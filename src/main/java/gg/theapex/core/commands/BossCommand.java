@@ -1,36 +1,30 @@
 package gg.theapex.core.commands;
 
 import gg.theapex.core.ApexCore;
+import gg.theapex.core.boss.BossDefinition;
 import gg.theapex.core.boss.BossEvent;
-import gg.theapex.core.boss.BossTier;
+import gg.theapex.core.gui.BossGUI;
+import gg.theapex.core.gui.BossModuleEditorGUI;
 import gg.theapex.core.managers.BossManager;
 import gg.theapex.core.utils.ChatUtil;
-import org.bukkit.Location;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandExecutor;
 import org.bukkit.command.CommandSender;
 import org.bukkit.command.TabCompleter;
 import org.bukkit.entity.Player;
 
-import java.util.*;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.List;
 
 /**
- * /boss — admin command for the tiered boss system.
- *
- * Subcommands:
- *   spawn [tier1|tier2|tier3]            — spawn a boss (default tier1)
- *   stop [reason]                        — force-end the active encounter
- *   status                               — active tier, phase, HP%
- *   setlocation [tier1|tier2|tier3]      — save your location as that tier's spawn
- *   reload                               — reload config
- *   info [tier1|tier2|tier3]             — per-tier config summary
+ * /boss — player hub by default; admin subs require apex.boss.admin (or apex.admin).
  */
 public class BossCommand implements CommandExecutor, TabCompleter {
 
-    private static final String PERM   = "apex.admin";
+    private static final String ADMIN_PERM = "apex.boss.admin";
     private static final String PREFIX = BossManager.PREFIX;
-
-    private static final List<String> TIERS = Arrays.asList("tier1", "tier2", "tier3");
 
     private final ApexCore plugin;
 
@@ -41,24 +35,58 @@ public class BossCommand implements CommandExecutor, TabCompleter {
     @Override
     public boolean onCommand(CommandSender sender, Command cmd, String label, String[] args) {
         BossManager bm = plugin.getBossManager();
+        if (bm == null) {
+            sender.sendMessage(PREFIX + cc(" &cBoss system unavailable."));
+            return true;
+        }
 
-        if (!sender.hasPermission(PERM)) {
+        if (args.length == 0) {
+            if (!(sender instanceof Player)) {
+                sendAdminHelp(sender);
+                return true;
+            }
+            if (plugin.getBossGUI() != null) {
+                plugin.getBossGUI().open((Player) sender);
+            } else {
+                sendStatus(sender, bm);
+            }
+            return true;
+        }
+
+        String sub = args[0].toLowerCase();
+
+        // Player-safe status
+        if (sub.equals("status") || sub.equals("info")) {
+            sendStatus(sender, bm);
+            return true;
+        }
+
+        if (!isAdmin(sender)) {
             sender.sendMessage(PREFIX + cc(" &cNo permission."));
             return true;
         }
 
-        if (args.length == 0) { sendHelp(sender); return true; }
+        switch (sub) {
+            case "edit":
+                if (!(sender instanceof Player)) {
+                    sender.sendMessage(PREFIX + cc(" &cIn-game only."));
+                    return true;
+                }
+                if (plugin.getBossModuleEditorGUI() != null) {
+                    plugin.getBossModuleEditorGUI().openHub((Player) sender);
+                }
+                break;
 
-        switch (args[0].toLowerCase()) {
-
-            // ── spawn [tier] ───────────────────────────────────────────────────
             case "spawn": {
-                BossTier tier = parseTier(args, 1, BossTier.TIER_1);
-                bm.spawnBoss(sender, tier, "manual/" + tier.configKey);
+                String id = args.length > 1 ? args[1] : null;
+                if (id == null) {
+                    sender.sendMessage(PREFIX + cc(" &cUsage: /boss spawn <id>"));
+                    return true;
+                }
+                bm.spawnBoss(sender, id, "manual/" + sender.getName());
                 break;
             }
 
-            // ── stop [reason] ──────────────────────────────────────────────────
             case "stop": {
                 String reason = args.length > 1
                         ? String.join(" ", Arrays.copyOfRange(args, 1, args.length))
@@ -67,146 +95,105 @@ public class BossCommand implements CommandExecutor, TabCompleter {
                 break;
             }
 
-            // ── status ─────────────────────────────────────────────────────────
-            case "status": {
-                if (!bm.isActive()) {
-                    sender.sendMessage(PREFIX + cc(" &8| &7No active encounter."));
-                    return true;
-                }
-                BossEvent ev   = bm.getActiveEvent();
-                BossTier  tier = bm.getActiveTier();
-                sender.sendMessage("");
-                sender.sendMessage(cc("&6&lAPEX &8| &6&lBoss Status"));
-                sender.sendMessage(cc("&8| &7Tier   &8| &f") + tier.displayName);
-                sender.sendMessage(cc("&8| &7Phase  &8| &f") + ev.getPhase().name());
-                sender.sendMessage(cc("&8| &7Health &8| &f") + ev.getBossHpPercentRounded() + "%");
-                sender.sendMessage("");
-                break;
-            }
-
-            // ── setlocation [tier] ─────────────────────────────────────────────
             case "setlocation": {
                 if (!(sender instanceof Player)) {
                     sender.sendMessage(PREFIX + cc(" &cIn-game only."));
                     return true;
                 }
-                BossTier tier = parseTier(args, 1, BossTier.TIER_1);
-                Location loc  = ((Player) sender).getLocation();
-                bm.setSpawnLocation(loc, tier, sender);
+                if (args.length < 2) {
+                    sender.sendMessage(PREFIX + cc(" &cUsage: /boss setlocation <id>"));
+                    return true;
+                }
+                bm.setSpawnLocation(((Player) sender).getLocation(), args[1], sender);
                 break;
             }
 
-            // ── reload ─────────────────────────────────────────────────────────
-            case "reload": {
+            case "reload":
                 bm.reload();
-                sender.sendMessage(PREFIX + cc(" &aConfig reloaded."));
+                sender.sendMessage(PREFIX + cc(" &aBoss config reloaded."));
                 break;
-            }
 
-            // ── info [tier] ────────────────────────────────────────────────────
-            case "info": {
-                if (args.length >= 2) {
-                    BossTier tier = parseTier(args, 1, null);
-                    if (tier == null) {
-                        sender.sendMessage(PREFIX + cc(" &cUnknown tier. Use: tier1, tier2, tier3."));
-                        return true;
-                    }
-                    sendTierInfo(sender, bm, tier);
-                } else {
-                    // Print summary for all tiers
-                    for (BossTier t : BossTier.values()) sendTierInfo(sender, bm, t);
+            case "list":
+                sender.sendMessage(cc("&6&lBoss Modules"));
+                for (BossDefinition def : bm.getDefinitions()) {
+                    sender.sendMessage(cc("&8| &e" + def.getId()
+                            + " &8| " + def.getRarity().colorTag + def.getRarity().name()
+                            + " &8| &7" + (def.isEnabled() ? "&aON" : "&cOFF")
+                            + " &8| &f" + (int) def.getHealth() + " HP"
+                            + " &8| pads &f" + def.getSpawns().size()));
                 }
                 break;
-            }
 
             default:
-                sendHelp(sender);
+                sendAdminHelp(sender);
                 break;
         }
         return true;
     }
 
-    private void sendTierInfo(CommandSender s, BossManager bm, BossTier tier) {
-        Location spawn = bm.getTierSpawn(tier);
-        String spawnStr = spawn != null
-                ? String.format("%.0f, %.0f, %.0f", spawn.getX(), spawn.getY(), spawn.getZ())
-                : cc("&cnot set");
-
-        s.sendMessage("");
-        s.sendMessage(cc(tier.colorTag + "&l" + tier.plainName + " &8| &7Config"));
-        s.sendMessage(cc("&8| &7Spawn   &8| &f") + spawnStr);
-        s.sendMessage(cc("&8| &7Health  &8| &f") + (int) bm.getTierHealth(tier));
-        s.sendMessage(cc("&8| &7Radius  &8| &f") + bm.getTierZoneRadius(tier));
-        s.sendMessage(cc("&8| &7Timeout &8| &f") + bm.getTierTimeout(tier) + "s");
-        s.sendMessage(cc("&8| &7Min dmg &8| &f") + bm.getTierMinContribution(tier));
-        s.sendMessage(cc("&8| &7Schedule:"));
-        List<String> sched = bm.getTierSchedule(tier);
-        if (sched.isEmpty()) {
-            s.sendMessage(cc("    &8- &7(none)"));
+    private void sendStatus(CommandSender sender, BossManager bm) {
+        sender.sendMessage("");
+        if (!bm.isActive()) {
+            sender.sendMessage(cc("&6&lAPEX &8| &6&lBoss"));
+            sender.sendMessage(cc("&8| &7No active boss."));
+            sender.sendMessage(cc("&8| &7Next: &f" + bm.getNextBossSummary()));
+            sender.sendMessage(cc("&8| &7Open &f/boss &7for the hub."));
         } else {
-            for (String t : sched) s.sendMessage(cc("    &8- &f") + t);
+            BossEvent ev = bm.getActiveEvent();
+            BossDefinition def = bm.getActiveDefinition();
+            sender.sendMessage(cc(def.getRarity().colorTag + "&l" + def.getPlainName() + " &8| &aACTIVE"));
+            sender.sendMessage(cc("&8| &7Phase &8| &f") + ev.getPhase().name());
+            sender.sendMessage(cc("&8| &7Health &8| &f") + ev.getBossHpPercentRounded() + "%");
+            if (sender instanceof Player) {
+                sender.sendMessage(ev.getPlayerStatusLine((Player) sender));
+            }
         }
-        s.sendMessage(cc("&8| &7Rewards:"));
-        String[] ranks = tier == BossTier.TIER_1
-                ? new String[]{"first", "second", "third", "participation"}
-                : new String[]{"first", "second", "third", "fourth", "fifth", "participation"};
-        for (String rank : ranks) {
-            double money = bm.getTierRewardMoney(tier, rank);
-            String key   = bm.getTierRewardKey(tier, rank);
-            int    kc    = bm.getTierRewardKeyCount(tier, rank);
-            StringBuilder line = new StringBuilder(cc("    &8- &e") + rank + "&8: ");
-            if (money > 0) line.append(cc("&a$")).append(String.format("%,.0f", money)).append(" ");
-            if (kc    > 0) line.append(cc("&e+")).append(kc).append("x ").append(key).append(" ");
-            s.sendMessage(line.toString().trim());
-        }
-        if (tier == BossTier.TIER_3) {
-            double dcm = bm.getDeathChestMoney();
-            String dck = bm.getDeathChestKey();
-            int dckc   = bm.getDeathChestKeyCount();
-            s.sendMessage(cc("    &8- &5death-chest&8: &a$") + String.format("%,.0f", dcm)
-                    + (dckc > 0 ? cc(" &e+") + dckc + "x " + dck : ""));
-        }
+        sender.sendMessage("");
+    }
+
+    private void sendAdminHelp(CommandSender s) {
+        s.sendMessage("");
+        s.sendMessage(cc("&6&lAPEX &8| &6&lBoss Admin"));
+        s.sendMessage(cc("&e/boss                  &8| &7Player hub"));
+        s.sendMessage(cc("&e/boss edit             &8| &7Module editor"));
+        s.sendMessage(cc("&e/boss spawn <id>       &8| &7Spawn module"));
+        s.sendMessage(cc("&e/boss stop [reason]    &8| &7Force end (no rewards)"));
+        s.sendMessage(cc("&e/boss setlocation <id> &8| &7Set/replace pad #1"));
+        s.sendMessage(cc("&e/boss list             &8| &7List modules"));
+        s.sendMessage(cc("&e/boss reload           &8| &7Reload config"));
         s.sendMessage("");
     }
 
     @Override
     public List<String> onTabComplete(CommandSender sender, Command cmd, String alias, String[] args) {
-        if (!sender.hasPermission(PERM)) return Collections.emptyList();
         if (args.length == 1) {
-            return Arrays.asList("spawn", "stop", "status", "setlocation", "reload", "info");
+            List<String> base = new ArrayList<String>(Arrays.asList("status", "info"));
+            if (isAdmin(sender)) {
+                base.addAll(Arrays.asList("edit", "spawn", "stop", "setlocation", "reload", "list"));
+            }
+            return filter(base, args[0]);
         }
+        if (!isAdmin(sender)) return Collections.emptyList();
         if (args.length == 2) {
             String sub = args[0].toLowerCase();
-            if (sub.equals("spawn") || sub.equals("setlocation") || sub.equals("info")) {
-                return TIERS;
+            if (sub.equals("spawn") || sub.equals("setlocation")) {
+                return filter(plugin.getBossManager().getDefinitionIds(), args[1]);
             }
         }
         return Collections.emptyList();
     }
 
-    // ── Helpers ────────────────────────────────────────────────────────────────
-
-    private BossTier parseTier(String[] args, int idx, BossTier fallback) {
-        if (args.length > idx) {
-            BossTier t = BossTier.fromKey(args[idx]);
-            if (t != null) return t;
-        }
-        return fallback;
+    private boolean isAdmin(CommandSender sender) {
+        return sender.hasPermission(ADMIN_PERM) || sender.hasPermission("apex.admin");
     }
 
-    private void sendHelp(CommandSender s) {
-        s.sendMessage("");
-        s.sendMessage(cc("&6&lAPEX &8| &6&lBoss Admin"));
-        s.sendMessage("");
-        s.sendMessage(cc("&e/boss spawn [tier1|tier2|tier3]        &8| &7Spawn a boss"));
-        s.sendMessage(cc("&e/boss stop [reason]                    &8| &7Force-end encounter"));
-        s.sendMessage(cc("&e/boss status                           &8| &7Active tier, phase, HP%"));
-        s.sendMessage(cc("&e/boss setlocation [tier1|tier2|tier3]  &8| &7Save spawn for tier"));
-        s.sendMessage(cc("&e/boss reload                           &8| &7Reload config"));
-        s.sendMessage(cc("&e/boss info [tier1|tier2|tier3]         &8| &7Config summary"));
-        s.sendMessage("");
-        s.sendMessage(cc("&7Config path: &fboss.tiers.<tier>.*"));
-        s.sendMessage("");
+    private static List<String> filter(List<String> opts, String prefix) {
+        List<String> out = new ArrayList<String>();
+        String p = prefix == null ? "" : prefix.toLowerCase();
+        for (String o : opts) {
+            if (o.toLowerCase().startsWith(p)) out.add(o);
+        }
+        return out;
     }
 
     private static String cc(String s) { return ChatUtil.color(s); }

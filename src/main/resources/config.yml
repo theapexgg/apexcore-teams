@@ -201,6 +201,12 @@ team-tokens:
     hardpoint-third: 10
     # Tiny drip to the voter's team. Not weekend-doubled (anti-alt).
     vote: 3
+    # Boss team placements (rarity multiplier applied in BossRewardService)
+    boss-team-first: 40
+    boss-team-second: 25
+    boss-team-third: 15
+    boss-team-fourth: 5
+    boss-team-fifth: 5
     # Weekly Team Challenges pay their own per-challenge value (see team-challenges).
   # Exact streak hits only (100, 200, … 1000). Awarded to the killer's team.
   streak-milestones:
@@ -1553,237 +1559,71 @@ punishments:
     proxy-owns-blacklist: true
     source-server: colosseum
 boss:
-  tiers:
-    tier1:
-      display-name: '&e&lWarden Scout'
-      health: 1000
-      zone-radius: 40
-      timeout-seconds: 900
-      min-contribution: 30.0
+  eligibility:
+    min-boss-health-percent: 1.0
+    min-active-seconds: 90
+  rarity-multipliers:
+    standard: 1.0
+    elite: 1.5
+    apex: 2.0
+  team-rewards:
+    first: { min-percent: 10, clan-points: 75, team-tokens: 40 }
+    second: { min-percent: 7, clan-points: 45, team-tokens: 25 }
+    third: { min-percent: 5, clan-points: 25, team-tokens: 15 }
+    fourth: { min-percent: 3, clan-points: 0, team-tokens: 5 }
+    fifth: { min-percent: 3, clan-points: 0, team-tokens: 5 }
+  individual-rewards:
+    first: { min-percent: 5 }
+    second: { min-percent: 3 }
+    third: { min-percent: 2 }
+    eligible: { min-percent: 1 }
+  bosses:
+    colosseum-warlord:
+      display-name: '&a&lColosseum Warlord'
+      plain-name: Colosseum Warlord
+      rarity: standard
+      entity-type: ZOMBIE
+      health: 12000
+      zone-radius: 45
+      timeout-seconds: 1500
       announce-warning-seconds: 0
-      schedule:
-      - 09:00
-      - '13:00'
-      - '17:00'
-      - '21:00'
-      spawn: {}
-      rewards:
-        first:
-          money: 1500
-          key: kill
-          key-count: 1
-        second:
-          money: 800
-          key: vote
-          key-count: 1
-        third:
-          money: 400
-          key: ''
-          key-count: 0
-        participation:
-          money: 150
-          key: ''
-          key-count: 0
-    tier2:
-      display-name: '&6&lIron Sovereign'
-      health: 4000
+      enabled: true
+      schedule: ['13:00', '17:00', '21:00']
+      spawn-rotation-index: 0
+      abilities: { slam: true, rage: true, guards: true, shield: false, lightning: false, pull: false, phases: true, enrage: false, hazard: false }
+      use-global-rewards: true
+      spawns: {}
+    pantheon-sentinel:
+      display-name: '&5&lPantheon Sentinel'
+      plain-name: Pantheon Sentinel
+      rarity: elite
+      entity-type: IRON_GOLEM
+      health: 20000
       zone-radius: 50
-      timeout-seconds: 1200
-      min-contribution: 50.0
+      timeout-seconds: 1500
       announce-warning-seconds: 300
-      schedule:
-      - '12:00'
-      - '20:00'
-      spawn: {}
-      rewards:
-        first:
-          money: 4000
-          key: event
-          key-count: 1
-        second:
-          money: 2500
-          key: kill
-          key-count: 1
-        third:
-          money: 1500
-          key: kill
-          key-count: 1
-        fourth:
-          money: 800
-          key: vote
-          key-count: 1
-        fifth:
-          money: 800
-          key: vote
-          key-count: 1
-        participation:
-          money: 300
-          key: ''
-          key-count: 0
-    tier3:
-      display-name: '&5&lThe APEX Overlord'
-      health: 15000
+      enabled: true
+      schedule: ['12:00', '20:00']
+      spawn-rotation-index: 0
+      abilities: { slam: true, rage: false, guards: false, shield: true, lightning: true, pull: true, phases: true, enrage: false, hazard: false }
+      use-global-rewards: true
+      spawns: {}
+    apex-titan:
+      display-name: '&6&lApex Titan'
+      plain-name: Apex Titan
+      rarity: apex
+      entity-type: IRON_GOLEM
+      health: 32000
       zone-radius: 60
-      timeout-seconds: 1800
-      min-contribution: 100.0
+      timeout-seconds: 1500
       announce-warning-seconds: 300
       koth-cooldown-minutes: 30
-      schedule:
-      - '21:00'
-      spawn: {}
-      rewards:
-        first:
-          money: 12000
-          key: apex
-          key-count: 1
-          key2: event
-          key2-count: 1
-        second:
-          money: 7500
-          key: apex
-          key-count: 1
-          key2: ''
-          key2-count: 0
-        third:
-          money: 4500
-          key: event
-          key-count: 1
-          key2: ''
-          key2-count: 0
-        fourth:
-          money: 2500
-          key: kill
-          key-count: 1
-          key2: ''
-          key2-count: 0
-        fifth:
-          money: 1500
-          key: vote
-          key-count: 1
-          key2: ''
-          key2-count: 0
-        participation:
-          money: 500
-          key: ''
-          key-count: 0
-        death-chest:
-          money: 5000
-          key: apex
-          key-count: 1
-    mini:
-      display-name: '&e&lMini-Boss'
-      health-multiplier: 0.5
-      schedule:
-      - '12:00'
-      - '18:00'
-      rewards:
-        first:
-          money: 3000
-          key: kill
-          key-count: 2
-          tokens: 50
-        second:
-          money: 1500
-          key: kill
-          key-count: 1
-          tokens: 25
-        third:
-          money: 750
-          key: ''
-          key-count: 0
-          tokens: 10
-        participation:
-          money: 200
-          key: ''
-          key-count: 0
-          tokens: 5
-    elite:
-      display-name: '&6&lElite Boss'
-      health-multiplier: 1.0
-      schedule:
-      - '14:00'
-      - '20:00'
-      rewards:
-        first:
-          money: 10000
-          key: rare
-          key-count: 3
-          tokens: 200
-        second:
-          money: 5000
-          key: kill
-          key-count: 2
-          tokens: 100
-        third:
-          money: 2500
-          key: kill
-          key-count: 1
-          tokens: 50
-        participation:
-          money: 500
-          key: ''
-          key-count: 0
-          tokens: 25
-    legendary:
-      display-name: '&c&lLegendary Boss'
-      health-multiplier: 2.0
-      schedule:
-      - '22:00'
-      rewards:
-        first:
-          money: 25000
-          key: rare
-          key-count: 5
-          tokens: 500
-        second:
-          money: 12500
-          key: rare
-          key-count: 3
-          tokens: 250
-        third:
-          money: 6000
-          key: kill
-          key-count: 2
-          tokens: 100
-        participation:
-          money: 1000
-          key: kill
-          key-count: 1
-          tokens: 50
-  schedule:
-  - '14:00'
-  - '20:00'
-  zone-radius: 40
-  timeout-seconds: 1200
-  min-contribution: 50.0
-  rewards:
-    first:
-      money: 10000
-      key: rare
-      key-count: 3
-      tokens: 200
-    second:
-      money: 5000
-      key: kill
-      key-count: 2
-      tokens: 100
-    third:
-      money: 2500
-      key: kill
-      key-count: 1
-      tokens: 50
-    participation:
-      money: 500
-      key: ''
-      key-count: 0
-      tokens: 25
-  spawn:
-    world: world
-    x: 2013.3090470958525
-    y: 8.0
-    z: 2002.4427821407635
-    yaw: -262.5160827636719
-    pitch: 90.0
+      enabled: true
+      schedule: ['21:00']
+      spawn-rotation-index: 0
+      abilities: { slam: true, rage: false, guards: true, shield: false, lightning: true, pull: false, phases: true, enrage: true, hazard: true }
+      use-global-rewards: true
+      spawns: {}
 portals:
   poll-interval-ticks: 5
   cooldown-ms: 2000

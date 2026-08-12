@@ -1,96 +1,364 @@
 package gg.theapex.core.managers;
 
 import gg.theapex.core.ApexCore;
+import gg.theapex.core.boss.BossDefinition;
 import gg.theapex.core.boss.BossEvent;
-import gg.theapex.core.boss.BossTier;
-import gg.theapex.core.util.WeekendRewardBoost;
+import gg.theapex.core.boss.BossRarity;
+import gg.theapex.core.boss.BossRewardService;
 import gg.theapex.core.utils.ApexTheme;
-import gg.theapex.core.utils.BroadcastUtil;
 import gg.theapex.core.utils.ChatUtil;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
 import org.bukkit.World;
 import org.bukkit.command.CommandSender;
+import org.bukkit.configuration.ConfigurationSection;
+import org.bukkit.entity.EntityType;
 import org.bukkit.scheduler.BukkitRunnable;
 import org.bukkit.scheduler.BukkitTask;
 
 import java.util.ArrayList;
-import java.util.EnumMap;
+import java.util.Collection;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
 /**
- * BossManager — owns scheduling, per-tier config, and the lifecycle of the active BossEvent.
- *
- * Config layout (all three tiers share the same key structure):
- *   boss.tiers.tier1.*
- *   boss.tiers.tier2.*
- *   boss.tiers.tier3.*
- *
- * Each tier block contains: schedule, spawn.*, health, zone-radius, timeout-seconds,
- * min-contribution, announce-warning-seconds, and rewards.*
+ * Owns boss module definitions, scheduling, and the active {@link BossEvent}.
  */
 public class BossManager {
 
-    private static final String CFG_ROOT = "boss.tiers.";
-
     public static final String PREFIX = ChatUtil.color("&6&lAPEX &8| &6&lBoss");
+    private static final String BOSSES_PATH = "boss.bosses";
 
     private final ApexCore plugin;
-    private BossEvent   activeEvent = null;
-    private BossTier    activeTier  = null;
-    private BukkitTask  scheduleTask;
+    private final BossRewardService rewardService;
+    private final Map<String, BossDefinition> definitions = new LinkedHashMap<String, BossDefinition>();
 
-    // Per-tier cached config data
-    private final Map<BossTier, Double>       tierHealth       = new EnumMap<BossTier, Double>(BossTier.class);
-    private final Map<BossTier, Double>       tierZoneRadius   = new EnumMap<BossTier, Double>(BossTier.class);
-    private final Map<BossTier, Integer>      tierTimeout      = new EnumMap<BossTier, Integer>(BossTier.class);
-    private final Map<BossTier, Double>       tierMinContrib   = new EnumMap<BossTier, Double>(BossTier.class);
-    private final Map<BossTier, Integer>      tierWarnSeconds  = new EnumMap<BossTier, Integer>(BossTier.class);
-    private final Map<BossTier, List<String>> tierSchedules    = new EnumMap<BossTier, List<String>>(BossTier.class);
-    private final Map<BossTier, Location>     tierSpawns       = new EnumMap<BossTier, Location>(BossTier.class);
+    private BossEvent activeEvent;
+    private BossDefinition activeDefinition;
+    private BukkitTask scheduleTask;
 
-    // KoTH cooldown for T3 (minutes)
-    private int kothCooldownMinutes = 30;
+    private double eligibilityMinPercent = 1.0;
+    private int eligibilityMinActiveSeconds = 90;
 
     public BossManager(ApexCore plugin) {
         this.plugin = plugin;
+        this.rewardService = new BossRewardService(plugin);
         reload();
         startScheduler();
     }
 
-    // ── Config reload ──────────────────────────────────────────────────────────
+    public BossRewardService getRewardService() { return rewardService; }
 
     public void reload() {
         plugin.reloadConfig();
+        eligibilityMinPercent = plugin.getConfig().getDouble("boss.eligibility.min-boss-health-percent", 1.0);
+        eligibilityMinActiveSeconds = plugin.getConfig().getInt("boss.eligibility.min-active-seconds", 90);
 
-        for (BossTier tier : BossTier.values()) {
-            String base = CFG_ROOT + tier.configKey + ".";
-            tierHealth.put(tier,      plugin.getConfig().getDouble(base + "health",          tier.baseHealth));
-            tierZoneRadius.put(tier,  plugin.getConfig().getDouble(base + "zone-radius",     40.0));
-            tierTimeout.put(tier,     plugin.getConfig().getInt(   base + "timeout-seconds", 1200));
-            tierMinContrib.put(tier,  plugin.getConfig().getDouble(base + "min-contribution",50.0));
-            tierWarnSeconds.put(tier, plugin.getConfig().getInt(   base + "announce-warning-seconds", 0));
-            List<String> sched = plugin.getConfig().getStringList(base + "schedule");
-            tierSchedules.put(tier, sched);
-            tierSpawns.put(tier, loadLocation(base + "spawn"));
+        definitions.clear();
+        ConfigurationSection root = plugin.getConfig().getConfigurationSection(BOSSES_PATH);
+        if (root == null || root.getKeys(false).isEmpty()) {
+            seedDefaultBosses();
+            root = plugin.getConfig().getConfigurationSection(BOSSES_PATH);
         }
-
-        kothCooldownMinutes = plugin.getConfig().getInt(
-                CFG_ROOT + BossTier.TIER_3.configKey + ".koth-cooldown-minutes", 30);
+        if (root != null) {
+            for (String id : root.getKeys(false)) {
+                BossDefinition def = loadDefinition(id, root.getConfigurationSection(id));
+                if (def != null) definitions.put(def.getId(), def);
+            }
+        }
+        persistRotationIndexes();
     }
 
-    // ── Scheduler ─────────────────────────────────────────────────────────────
+    /** Reload definitions from disk without full plugin config reload (editor saves). */
+    public void reloadDefinitions() {
+        Map<String, Integer> rotation = new LinkedHashMap<String, Integer>();
+        for (BossDefinition d : definitions.values()) {
+            rotation.put(d.getId(), d.getSpawnRotationIndex());
+        }
+        definitions.clear();
+        ConfigurationSection root = plugin.getConfig().getConfigurationSection(BOSSES_PATH);
+        if (root != null) {
+            for (String id : root.getKeys(false)) {
+                BossDefinition def = loadDefinition(id, root.getConfigurationSection(id));
+                if (def != null) {
+                    if (rotation.containsKey(def.getId())) {
+                        def.setSpawnRotationIndex(rotation.get(def.getId()));
+                    }
+                    definitions.put(def.getId(), def);
+                }
+            }
+        }
+    }
+
+    public void saveDefinition(BossDefinition def) {
+        if (def == null) return;
+        String base = BOSSES_PATH + "." + def.getId() + ".";
+        plugin.getConfig().set(base + "display-name", def.getDisplayName());
+        plugin.getConfig().set(base + "plain-name", def.getPlainName());
+        plugin.getConfig().set(base + "rarity", def.getRarity().configKey);
+        plugin.getConfig().set(base + "entity-type", def.getEntityType().name());
+        plugin.getConfig().set(base + "health", def.getHealth());
+        plugin.getConfig().set(base + "zone-radius", def.getZoneRadius());
+        plugin.getConfig().set(base + "timeout-seconds", def.getTimeoutSeconds());
+        plugin.getConfig().set(base + "announce-warning-seconds", def.getAnnounceWarningSeconds());
+        plugin.getConfig().set(base + "enabled", def.isEnabled());
+        plugin.getConfig().set(base + "koth-cooldown-minutes", def.getKothCooldownMinutes());
+        plugin.getConfig().set(base + "schedule", new ArrayList<String>(def.getSchedule()));
+        plugin.getConfig().set(base + "spawn-rotation-index", def.getSpawnRotationIndex());
+
+        plugin.getConfig().set(base + "abilities.slam", def.isAbilitySlam());
+        plugin.getConfig().set(base + "abilities.rage", def.isAbilityRage());
+        plugin.getConfig().set(base + "abilities.guards", def.isAbilityGuards());
+        plugin.getConfig().set(base + "abilities.shield", def.isAbilityShield());
+        plugin.getConfig().set(base + "abilities.lightning", def.isAbilityLightning());
+        plugin.getConfig().set(base + "abilities.pull", def.isAbilityPull());
+        plugin.getConfig().set(base + "abilities.phases", def.isAbilityPhases());
+        plugin.getConfig().set(base + "abilities.enrage", def.isAbilityEnrage());
+        plugin.getConfig().set(base + "abilities.hazard", def.isAbilityHazard());
+
+        plugin.getConfig().set(base + "use-global-rewards", def.isUseGlobalRewards());
+        for (Map.Entry<String, Integer> e : def.getTeamPointsOverride().entrySet()) {
+            plugin.getConfig().set(base + "team-rewards." + e.getKey() + ".clan-points", e.getValue());
+        }
+        for (Map.Entry<String, Integer> e : def.getTeamTokensOverride().entrySet()) {
+            plugin.getConfig().set(base + "team-rewards." + e.getKey() + ".team-tokens", e.getValue());
+        }
+
+        // Spawns list
+        plugin.getConfig().set(base + "spawns", null);
+        List<Location> spawns = def.getSpawns();
+        for (int i = 0; i < spawns.size(); i++) {
+            Location loc = spawns.get(i);
+            if (loc == null || loc.getWorld() == null) continue;
+            String p = base + "spawns." + i + ".";
+            plugin.getConfig().set(p + "world", loc.getWorld().getName());
+            plugin.getConfig().set(p + "x", loc.getX());
+            plugin.getConfig().set(p + "y", loc.getY());
+            plugin.getConfig().set(p + "z", loc.getZ());
+            plugin.getConfig().set(p + "yaw", (double) loc.getYaw());
+            plugin.getConfig().set(p + "pitch", (double) loc.getPitch());
+        }
+
+        plugin.saveConfig();
+        definitions.put(def.getId(), def);
+    }
+
+    public void deleteDefinition(String id) {
+        if (id == null) return;
+        plugin.getConfig().set(BOSSES_PATH + "." + id, null);
+        plugin.saveConfig();
+        definitions.remove(id.toLowerCase());
+    }
+
+    public BossDefinition createDefinition(String id) {
+        if (id == null || id.trim().isEmpty()) return null;
+        String clean = id.toLowerCase().replace(' ', '-').replaceAll("[^a-z0-9\\-_]", "");
+        if (clean.isEmpty()) return null;
+        if (definitions.containsKey(clean)) return definitions.get(clean);
+        BossDefinition def = new BossDefinition(clean);
+        def.setPlainName(clean.replace('-', ' '));
+        def.setDisplayName("&a&l" + def.getPlainName());
+        saveDefinition(def);
+        return def;
+    }
+
+    private BossDefinition loadDefinition(String id, ConfigurationSection sec) {
+        if (sec == null) return null;
+        BossDefinition def = new BossDefinition(id);
+        def.setDisplayName(sec.getString("display-name", "&a&l" + id));
+        def.setPlainName(sec.getString("plain-name", stripColor(def.getDisplayName())));
+        def.setRarity(BossRarity.fromKey(sec.getString("rarity", "standard")));
+        try {
+            def.setEntityType(EntityType.valueOf(sec.getString("entity-type", "IRON_GOLEM").toUpperCase()));
+        } catch (IllegalArgumentException ex) {
+            def.setEntityType(EntityType.IRON_GOLEM);
+        }
+        def.setHealth(sec.getDouble("health", 12000));
+        def.setZoneRadius(sec.getDouble("zone-radius", 45));
+        def.setTimeoutSeconds(sec.getInt("timeout-seconds", 1500));
+        def.setAnnounceWarningSeconds(sec.getInt("announce-warning-seconds", 0));
+        def.setEnabled(sec.getBoolean("enabled", true));
+        def.setKothCooldownMinutes(sec.getInt("koth-cooldown-minutes", 0));
+        def.getSchedule().clear();
+        def.getSchedule().addAll(sec.getStringList("schedule"));
+        def.setSpawnRotationIndex(sec.getInt("spawn-rotation-index", 0));
+
+        ConfigurationSection ab = sec.getConfigurationSection("abilities");
+        if (ab != null) {
+            def.setAbilitySlam(ab.getBoolean("slam", true));
+            def.setAbilityRage(ab.getBoolean("rage", false));
+            def.setAbilityGuards(ab.getBoolean("guards", false));
+            def.setAbilityShield(ab.getBoolean("shield", false));
+            def.setAbilityLightning(ab.getBoolean("lightning", false));
+            def.setAbilityPull(ab.getBoolean("pull", false));
+            def.setAbilityPhases(ab.getBoolean("phases", true));
+            def.setAbilityEnrage(ab.getBoolean("enrage", false));
+            def.setAbilityHazard(ab.getBoolean("hazard", false));
+        } else {
+            applyRarityAbilityDefaults(def);
+        }
+
+        def.setUseGlobalRewards(sec.getBoolean("use-global-rewards", true));
+        ConfigurationSection tr = sec.getConfigurationSection("team-rewards");
+        if (tr != null) {
+            for (String rank : tr.getKeys(false)) {
+                def.getTeamPointsOverride().put(rank, tr.getInt(rank + ".clan-points", 0));
+                def.getTeamTokensOverride().put(rank, tr.getInt(rank + ".team-tokens", 0));
+            }
+        }
+
+        def.getSpawns().clear();
+        ConfigurationSection spawns = sec.getConfigurationSection("spawns");
+        if (spawns != null) {
+            for (String key : spawns.getKeys(false)) {
+                Location loc = loadLocation(spawns.getConfigurationSection(key));
+                if (loc != null) def.getSpawns().add(loc);
+            }
+        } else if (sec.contains("spawn.world")) {
+            Location legacy = loadLocation(sec.getConfigurationSection("spawn"));
+            if (legacy != null) def.getSpawns().add(legacy);
+        }
+        return def;
+    }
+
+    private void applyRarityAbilityDefaults(BossDefinition def) {
+        switch (def.getRarity()) {
+            case ELITE:
+                def.setAbilitySlam(true);
+                def.setAbilityShield(true);
+                def.setAbilityLightning(true);
+                def.setAbilityPull(true);
+                def.setAbilityPhases(true);
+                break;
+            case APEX:
+                def.setAbilitySlam(true);
+                def.setAbilityGuards(true);
+                def.setAbilityLightning(true);
+                def.setAbilityHazard(true);
+                def.setAbilityPhases(true);
+                def.setAbilityEnrage(true);
+                break;
+            default:
+                def.setAbilitySlam(true);
+                def.setAbilityRage(true);
+                def.setAbilityGuards(true);
+                def.setAbilityPhases(true);
+                break;
+        }
+    }
+
+    private void seedDefaultBosses() {
+        // Preserve legacy single spawn if present
+        Location legacySpawn = null;
+        if (plugin.getConfig().contains("boss.spawn.world")) {
+            legacySpawn = loadLocation(plugin.getConfig().getConfigurationSection("boss.spawn"));
+        } else if (plugin.getConfig().contains("boss.tiers.tier1.spawn.world")) {
+            legacySpawn = loadLocation(plugin.getConfig().getConfigurationSection("boss.tiers.tier1.spawn"));
+        }
+
+        BossDefinition warlord = new BossDefinition("colosseum-warlord");
+        warlord.setDisplayName("&a&lColosseum Warlord");
+        warlord.setPlainName("Colosseum Warlord");
+        warlord.setRarity(BossRarity.STANDARD);
+        warlord.setEntityType(EntityType.ZOMBIE);
+        warlord.setHealth(12000);
+        warlord.setZoneRadius(45);
+        warlord.setTimeoutSeconds(1500);
+        warlord.getSchedule().add("13:00");
+        warlord.getSchedule().add("17:00");
+        warlord.getSchedule().add("21:00");
+        applyRarityAbilityDefaults(warlord);
+        if (legacySpawn != null) warlord.getSpawns().add(legacySpawn.clone());
+
+        BossDefinition sentinel = new BossDefinition("pantheon-sentinel");
+        sentinel.setDisplayName("&5&lPantheon Sentinel");
+        sentinel.setPlainName("Pantheon Sentinel");
+        sentinel.setRarity(BossRarity.ELITE);
+        sentinel.setEntityType(EntityType.IRON_GOLEM);
+        sentinel.setHealth(20000);
+        sentinel.setZoneRadius(50);
+        sentinel.setTimeoutSeconds(1500);
+        sentinel.setAnnounceWarningSeconds(300);
+        sentinel.getSchedule().add("12:00");
+        sentinel.getSchedule().add("20:00");
+        applyRarityAbilityDefaults(sentinel);
+        if (legacySpawn != null) sentinel.getSpawns().add(legacySpawn.clone());
+
+        BossDefinition titan = new BossDefinition("apex-titan");
+        titan.setDisplayName("&6&lApex Titan");
+        titan.setPlainName("Apex Titan");
+        titan.setRarity(BossRarity.APEX);
+        titan.setEntityType(EntityType.IRON_GOLEM);
+        titan.setHealth(32000);
+        titan.setZoneRadius(60);
+        titan.setTimeoutSeconds(1500);
+        titan.setAnnounceWarningSeconds(300);
+        titan.setKothCooldownMinutes(30);
+        titan.getSchedule().add("21:00");
+        applyRarityAbilityDefaults(titan);
+        if (legacySpawn != null) titan.getSpawns().add(legacySpawn.clone());
+
+        // Clear legacy tree then write modules
+        plugin.getConfig().set("boss.tiers", null);
+        plugin.getConfig().set("boss.schedule", null);
+        plugin.getConfig().set("boss.zone-radius", null);
+        plugin.getConfig().set("boss.timeout-seconds", null);
+        plugin.getConfig().set("boss.min-contribution", null);
+        plugin.getConfig().set("boss.rewards", null);
+        plugin.getConfig().set("boss.spawn", null);
+
+        plugin.getConfig().set("boss.eligibility.min-boss-health-percent", 1.0);
+        plugin.getConfig().set("boss.eligibility.min-active-seconds", 90);
+        plugin.getConfig().set("boss.rarity-multipliers.standard", 1.0);
+        plugin.getConfig().set("boss.rarity-multipliers.elite", 1.5);
+        plugin.getConfig().set("boss.rarity-multipliers.apex", 2.0);
+
+        plugin.getConfig().set("boss.team-rewards.first.min-percent", 10);
+        plugin.getConfig().set("boss.team-rewards.first.clan-points", 75);
+        plugin.getConfig().set("boss.team-rewards.first.team-tokens", 40);
+        plugin.getConfig().set("boss.team-rewards.second.min-percent", 7);
+        plugin.getConfig().set("boss.team-rewards.second.clan-points", 45);
+        plugin.getConfig().set("boss.team-rewards.second.team-tokens", 25);
+        plugin.getConfig().set("boss.team-rewards.third.min-percent", 5);
+        plugin.getConfig().set("boss.team-rewards.third.clan-points", 25);
+        plugin.getConfig().set("boss.team-rewards.third.team-tokens", 15);
+        plugin.getConfig().set("boss.team-rewards.fourth.min-percent", 3);
+        plugin.getConfig().set("boss.team-rewards.fourth.clan-points", 0);
+        plugin.getConfig().set("boss.team-rewards.fourth.team-tokens", 5);
+        plugin.getConfig().set("boss.team-rewards.fifth.min-percent", 3);
+        plugin.getConfig().set("boss.team-rewards.fifth.clan-points", 0);
+        plugin.getConfig().set("boss.team-rewards.fifth.team-tokens", 5);
+
+        plugin.getConfig().set("boss.individual-rewards.first.min-percent", 5);
+        plugin.getConfig().set("boss.individual-rewards.second.min-percent", 3);
+        plugin.getConfig().set("boss.individual-rewards.third.min-percent", 2);
+        plugin.getConfig().set("boss.individual-rewards.eligible.min-percent", 1);
+
+        plugin.getConfig().set("team-tokens.rewards.boss-team-first", 40);
+        plugin.getConfig().set("team-tokens.rewards.boss-team-second", 25);
+        plugin.getConfig().set("team-tokens.rewards.boss-team-third", 15);
+        plugin.getConfig().set("team-tokens.rewards.boss-team-fourth", 5);
+        plugin.getConfig().set("team-tokens.rewards.boss-team-fifth", 5);
+
+        saveDefinition(warlord);
+        saveDefinition(sentinel);
+        saveDefinition(titan);
+        plugin.saveConfig();
+    }
+
+    private void persistRotationIndexes() {
+        for (BossDefinition def : definitions.values()) {
+            plugin.getConfig().set(BOSSES_PATH + "." + def.getId() + ".spawn-rotation-index",
+                    def.getSpawnRotationIndex());
+        }
+    }
 
     private void startScheduler() {
-        if (scheduleTask != null) { scheduleTask.cancel(); scheduleTask = null; }
-
-        boolean anyScheduled = false;
-        for (BossTier tier : BossTier.values()) {
-            if (!tierSchedules.get(tier).isEmpty()) { anyScheduled = true; break; }
+        if (scheduleTask != null) {
+            scheduleTask.cancel();
+            scheduleTask = null;
         }
-        if (!anyScheduled) return;
-
         scheduleTask = new BukkitRunnable() {
             private String lastMinute = "";
             @Override public void run() {
@@ -99,18 +367,17 @@ public class BossManager {
                 if (hhmm.equals(lastMinute)) return;
                 lastMinute = hhmm;
 
-                for (BossTier tier : BossTier.values()) {
-                    List<String> sched = tierSchedules.get(tier);
-                    if (sched.contains(hhmm)) {
-                        handleScheduledTrigger(tier, hhmm);
+                for (BossDefinition def : definitions.values()) {
+                    if (!def.isEnabled()) continue;
+                    if (def.getSchedule().contains(hhmm)) {
+                        handleScheduledTrigger(def, hhmm);
                     }
-                    // Pre-announce for T2/T3 (configurable warn window)
-                    int warnSecs = tierWarnSeconds.get(tier);
+                    int warnSecs = def.getAnnounceWarningSeconds();
                     if (warnSecs > 0) {
                         java.time.LocalTime warnTime = now.plusSeconds(warnSecs);
                         String warnHhmm = String.format("%02d:%02d", warnTime.getHour(), warnTime.getMinute());
-                        if (sched.contains(warnHhmm)) {
-                            broadcastPreAnnounce(tier, warnSecs / 60);
+                        if (def.getSchedule().contains(warnHhmm)) {
+                            broadcastPreAnnounce(def, warnSecs / 60);
                         }
                     }
                 }
@@ -118,219 +385,207 @@ public class BossManager {
         }.runTaskTimer(plugin, 20L, 20L);
     }
 
-    private void handleScheduledTrigger(final BossTier tier, final String label) {
+    private void handleScheduledTrigger(BossDefinition def, String label) {
         if (activeEvent != null && activeEvent.isAlive()) return;
-        spawnBoss(Bukkit.getConsoleSender(), tier, label);
+        spawnBoss(Bukkit.getConsoleSender(), def.getId(), "schedule/" + label);
     }
 
-    private void broadcastPreAnnounce(BossTier tier, int minutesOut) {
-        String mins = minutesOut == 1 ? "1 minute" : minutesOut + " minutes";
+    private void broadcastPreAnnounce(BossDefinition def, int minutesOut) {
+        String mins = minutesOut <= 1 ? "1 minute" : minutesOut + " minutes";
         ApexTheme.announce(
-                tier.colorTag + "&l" + tier.plainName + " &8| &7Incoming",
-                "&8| &7Spawns in &c" + mins + "&7 in the Warzone.",
-                "&8| &7Stack damage for ranked rewards."
+                def.getRarity().colorTag + "&l" + def.getPlainName() + " &8| &7Incoming",
+                "&8| &7Spawns in &c" + mins + "&7. Use &f/boss&7.",
+                "&8| &7Teams contest damage for Points + Tokens."
         );
     }
 
-    // ── Public API ─────────────────────────────────────────────────────────────
-
-    /**
-     * Spawn a boss of the given tier immediately.
-     */
-    public void spawnBoss(CommandSender caller, BossTier tier, String label) {
+    public boolean spawnBoss(CommandSender caller, String bossId, String label) {
         if (activeEvent != null && activeEvent.isAlive()) {
-            caller.sendMessage(dynamicPrefix(tier) + ChatUtil.color(
-                    " &8| &cAn encounter is already active (" + activeTier.plainName + ")."));
-            return;
+            caller.sendMessage(PREFIX + ChatUtil.color(" &8| &cA boss is already active (&e"
+                    + activeDefinition.getPlainName() + "&c)."));
+            return false;
         }
-        Location spawn = tierSpawns.get(tier);
+        BossDefinition def = getDefinition(bossId);
+        if (def == null) {
+            caller.sendMessage(PREFIX + ChatUtil.color(" &8| &cUnknown boss &e" + bossId));
+            return false;
+        }
+        if (!def.isEnabled()) {
+            caller.sendMessage(PREFIX + ChatUtil.color(" &8| &cThat boss module is disabled."));
+            return false;
+        }
+        Location spawn = def.nextSpawn();
         if (spawn == null) {
-            caller.sendMessage(dynamicPrefix(tier) + ChatUtil.color(
-                    " &8| &cNo spawn set for " + tier.plainName + ". Use &e/boss setlocation " + tier.configKey));
-            return;
+            caller.sendMessage(PREFIX + ChatUtil.color(
+                    " &8| &cNo spawn pads for &e" + def.getPlainName()
+                            + "&c. Use &e/boss setlocation " + def.getId() + " &cor &e/boss edit"));
+            return false;
+        }
+        if (def.getKothCooldownMinutes() > 0 && isKothBlocking()) {
+            caller.sendMessage(PREFIX + ChatUtil.color(" &8| &cCannot spawn while KoTH is active."));
+            return false;
         }
 
-        // T3 KoTH guard
-        if (tier == BossTier.TIER_3 && isKothTooRecent()) {
-            caller.sendMessage(dynamicPrefix(tier) + ChatUtil.color(
-                    " &8| &cCannot spawn while a KoTH event is active."));
-            return;
-        }
+        // Persist rotated index
+        plugin.getConfig().set(BOSSES_PATH + "." + def.getId() + ".spawn-rotation-index",
+                def.getSpawnRotationIndex());
+        plugin.saveConfig();
 
-        activeTier  = tier;
-        activeEvent = new BossEvent(plugin, this, tier, spawn.clone(), label);
+        activeDefinition = def;
+        activeEvent = new BossEvent(plugin, this, def, spawn, label != null ? label : "manual");
         activeEvent.start();
-        caller.sendMessage(dynamicPrefix(tier) + ChatUtil.color(
-                " &8| &7Encounter started. Tier: &e" + tier.plainName + " &8| &7Label: &f" + label));
+        caller.sendMessage(PREFIX + ChatUtil.color(" &8| &aSpawned &e" + def.getPlainName()
+                + " &8| &7" + label));
+        return true;
     }
 
-    /**
-     * Force-stop the active boss.
-     */
     public void stopBoss(CommandSender caller, String reason) {
         if (activeEvent == null || !activeEvent.isAlive()) {
-            caller.sendMessage(PREFIX + ChatUtil.color(" &8| &cNo active encounter."));
+            caller.sendMessage(PREFIX + ChatUtil.color(" &8| &cNo active boss."));
             return;
         }
         activeEvent.forceEnd(reason);
         caller.sendMessage(PREFIX + ChatUtil.color(" &8| &7Stopped: &e" + reason));
     }
 
-    /**
-     * Called by BossEvent when an encounter ends (death or timeout).
-     */
     public void onEventEnd() {
         activeEvent = null;
-        activeTier  = null;
+        activeDefinition = null;
     }
 
     public void shutdown() {
-        if (scheduleTask != null) { scheduleTask.cancel(); scheduleTask = null; }
+        if (scheduleTask != null) {
+            scheduleTask.cancel();
+            scheduleTask = null;
+        }
         if (activeEvent != null && activeEvent.isAlive()) {
             try { activeEvent.forceEnd("Server shutdown"); } catch (Exception ignored) {}
         }
         activeEvent = null;
-        activeTier  = null;
+        activeDefinition = null;
     }
 
-    // ── Admin — spawn location ─────────────────────────────────────────────────
-
-    public void setSpawnLocation(Location loc, BossTier tier, CommandSender sender) {
-        String base = CFG_ROOT + tier.configKey + ".spawn.";
-        plugin.getConfig().set(base + "world", loc.getWorld().getName());
-        plugin.getConfig().set(base + "x",     loc.getX());
-        plugin.getConfig().set(base + "y",     loc.getY());
-        plugin.getConfig().set(base + "z",     loc.getZ());
-        plugin.getConfig().set(base + "yaw",   (double) loc.getYaw());
-        plugin.getConfig().set(base + "pitch", (double) loc.getPitch());
-        plugin.saveConfig();
-        tierSpawns.put(tier, loc.clone());
-        sender.sendMessage(dynamicPrefix(tier) + ChatUtil.color(
-                " &aSpawn saved for " + tier.plainName + " &8| &7"
-                + String.format("%.1f, %.1f, %.1f", loc.getX(), loc.getY(), loc.getZ())));
+    public void addSpawnAtFeet(BossDefinition def, Location loc, CommandSender sender) {
+        if (def == null || loc == null) return;
+        def.getSpawns().add(loc.clone());
+        saveDefinition(def);
+        sender.sendMessage(PREFIX + ChatUtil.color(" &aPad #" + def.getSpawns().size()
+                + " saved for &e" + def.getPlainName()));
     }
 
-    // ── Status ─────────────────────────────────────────────────────────────────
+    public void setSpawnLocation(Location loc, String bossId, CommandSender sender) {
+        BossDefinition def = getDefinition(bossId);
+        if (def == null) {
+            sender.sendMessage(PREFIX + ChatUtil.color(" &cUnknown boss."));
+            return;
+        }
+        if (def.getSpawns().isEmpty()) {
+            def.getSpawns().add(loc.clone());
+        } else {
+            def.getSpawns().set(0, loc.clone());
+        }
+        saveDefinition(def);
+        sender.sendMessage(PREFIX + ChatUtil.color(" &aSpawn updated for &e" + def.getPlainName()));
+    }
 
-    /** True while a boss is alive and the location lies within its configured zone radius. */
     public boolean isInsideActiveBossZone(Location loc) {
-        if (loc == null || !isActive() || activeTier == null) return false;
-        Location spawn = tierSpawns.get(activeTier);
-        if (spawn == null || spawn.getWorld() == null) return false;
-        if (!spawn.getWorld().equals(loc.getWorld())) return false;
-        double radius = tierZoneRadius.containsKey(activeTier) ? tierZoneRadius.get(activeTier) : 40.0;
-        return spawn.distanceSquared(loc) <= radius * radius;
+        if (loc == null || !isActive() || activeEvent == null) return false;
+        return activeEvent.isInsideZone(loc);
     }
 
-    public boolean    isActive()        { return activeEvent != null && activeEvent.isAlive(); }
-    public BossEvent  getActiveEvent()  { return activeEvent; }
-    public BossTier   getActiveTier()   { return activeTier; }
+    public boolean isActive() {
+        return activeEvent != null && activeEvent.isAlive();
+    }
 
-    /**
-     * Colored display name of the active tier, for scoreboard header.
-     * Returns null when no boss is active.
-     */
+    public BossEvent getActiveEvent() { return activeEvent; }
+    public BossDefinition getActiveDefinition() { return activeDefinition; }
+
+    /** Scoreboard header name. */
     public String getActiveTierName() {
-        if (activeTier == null) return null;
-        return activeTier.colorTag + "&l" + activeTier.plainName;
+        if (activeDefinition == null) return null;
+        return activeDefinition.coloredName();
     }
 
-    /**
-     * Compact scoreboard line — null when no boss active.
-     */
+    public String getActiveBossDisplayName() { return getActiveTierName(); }
+
     public String getScoreboardLine() {
         if (activeEvent == null || !activeEvent.isAlive()) return null;
         return activeEvent.getScoreboardLine();
     }
 
-    // ── Per-tier config getters (used by BossEvent) ────────────────────────────
+    public double getEligibilityMinPercent() { return eligibilityMinPercent; }
+    public int getEligibilityMinActiveSeconds() { return eligibilityMinActiveSeconds; }
 
-    public double  getTierHealth(BossTier t)         { return tierHealth.getOrDefault(t,      t.baseHealth); }
-    public double  getTierZoneRadius(BossTier t)     { return tierZoneRadius.getOrDefault(t,  40.0); }
-    public int     getTierTimeout(BossTier t)        { return tierTimeout.getOrDefault(t,     1200); }
-    public double  getTierMinContribution(BossTier t){ return tierMinContrib.getOrDefault(t,  50.0); }
-    public Location getTierSpawn(BossTier t)         { return tierSpawns.get(t); }
-
-    // ── Reward config getters ─────────────────────────────────────────────────
-
-    private String rewardBase(BossTier t, String rankKey) {
-        return CFG_ROOT + t.configKey + ".rewards." + rankKey + ".";
+    public BossDefinition getDefinition(String id) {
+        if (id == null) return null;
+        return definitions.get(id.toLowerCase());
     }
 
-    public double getTierRewardMoney(BossTier t, String rankKey) {
-        return scaleEventReward(plugin.getConfig().getDouble(rewardBase(t, rankKey) + "money", 0));
+    public Collection<BossDefinition> getDefinitions() {
+        return definitions.values();
     }
 
-    public String getTierRewardKey(BossTier t, String rankKey) {
-        return plugin.getConfig().getString(rewardBase(t, rankKey) + "key", "");
+    public List<String> getDefinitionIds() {
+        return new ArrayList<String>(definitions.keySet());
     }
 
-    public int getTierRewardKeyCount(BossTier t, String rankKey) {
-        return scaleEventReward(plugin.getConfig().getInt(rewardBase(t, rankKey) + "key-count", 0));
-    }
+    public ApexCore getPlugin() { return plugin; }
 
-    public String getTierRewardKey2(BossTier t, String rankKey) {
-        return plugin.getConfig().getString(rewardBase(t, rankKey) + "key2", "");
-    }
-
-    public int getTierRewardKey2Count(BossTier t, String rankKey) {
-        return scaleEventReward(plugin.getConfig().getInt(rewardBase(t, rankKey) + "key2-count", 0));
-    }
-
-    public double getDeathChestMoney() {
-        return scaleEventReward(plugin.getConfig().getDouble(
-                CFG_ROOT + BossTier.TIER_3.configKey + ".rewards.death-chest.money", 5000));
-    }
-
-    private int scaleEventReward(int base) {
-        return WeekendRewardBoost.scaleInt(plugin, WeekendRewardBoost.EVENT_CFG, base);
-    }
-
-    private double scaleEventReward(double base) {
-        return WeekendRewardBoost.scaleDouble(plugin, WeekendRewardBoost.EVENT_CFG, base);
-    }
-
-    public String getDeathChestKey() {
-        return plugin.getConfig().getString(
-                CFG_ROOT + BossTier.TIER_3.configKey + ".rewards.death-chest.key", "apex");
-    }
-
-    public int getDeathChestKeyCount() {
-        return scaleEventReward(plugin.getConfig().getInt(
-                CFG_ROOT + BossTier.TIER_3.configKey + ".rewards.death-chest.key-count", 1));
-    }
-
-    // ── Getters for command display ────────────────────────────────────────────
-
-    public List<String> getTierSchedule(BossTier t)  { return tierSchedules.getOrDefault(t, new ArrayList<String>()); }
-    public ApexCore     getPlugin()                  { return plugin; }
-
-    // ── Helpers ────────────────────────────────────────────────────────────────
-
-    private boolean isKothTooRecent() {
-        if (plugin.getKothManager() == null) return false;
-        // Active KoTH: block completely
-        if (plugin.getKothManager().getActiveKoth() != null) return true;
-        return false;
-    }
-
-    private String dynamicPrefix(BossTier tier) {
-        return ChatUtil.color("&6&lAPEX &8| " + tier.colorTag + "&l" + tier.plainName);
-    }
-
-    private Location loadLocation(String path) {
-        if (!plugin.getConfig().contains(path + ".world")) return null;
-        String wName = plugin.getConfig().getString(path + ".world");
-        World w = Bukkit.getWorld(wName);
-        if (w == null) {
-            plugin.getLogger().warning("[Boss] World '" + wName + "' not found for path: " + path);
-            return null;
+    /** Seconds until the next scheduled enabled boss across all modules. */
+    public long getNextScheduleSeconds() {
+        java.time.LocalTime now = java.time.LocalTime.now();
+        int nowSec = now.toSecondOfDay();
+        int best = Integer.MAX_VALUE;
+        for (BossDefinition def : definitions.values()) {
+            if (!def.isEnabled()) continue;
+            for (String hhmm : def.getSchedule()) {
+                int sec = parseHhmm(hhmm);
+                if (sec < 0) continue;
+                int delta = sec - nowSec;
+                if (delta <= 0) delta += 86400;
+                if (delta < best) best = delta;
+            }
         }
-        double x     = plugin.getConfig().getDouble(path + ".x");
-        double y     = plugin.getConfig().getDouble(path + ".y");
-        double z     = plugin.getConfig().getDouble(path + ".z");
-        float  yaw   = (float) plugin.getConfig().getDouble(path + ".yaw",   0);
-        float  pitch = (float) plugin.getConfig().getDouble(path + ".pitch", 0);
-        return new Location(w, x, y, z, yaw, pitch);
+        return best == Integer.MAX_VALUE ? -1 : best;
+    }
+
+    public String getNextBossSummary() {
+        long sec = getNextScheduleSeconds();
+        if (sec < 0) return "None scheduled";
+        long h = sec / 3600;
+        long m = (sec % 3600) / 60;
+        if (h > 0) return h + "h " + m + "m";
+        return m + "m";
+    }
+
+    private boolean isKothBlocking() {
+        return plugin.getKothManager() != null && plugin.getKothManager().getActiveKoth() != null;
+    }
+
+    private Location loadLocation(ConfigurationSection sec) {
+        if (sec == null || !sec.contains("world")) return null;
+        World w = Bukkit.getWorld(sec.getString("world"));
+        if (w == null) return null;
+        return new Location(w,
+                sec.getDouble("x"),
+                sec.getDouble("y"),
+                sec.getDouble("z"),
+                (float) sec.getDouble("yaw", 0),
+                (float) sec.getDouble("pitch", 0));
+    }
+
+    private static int parseHhmm(String hhmm) {
+        if (hhmm == null || !hhmm.contains(":")) return -1;
+        try {
+            String[] p = hhmm.split(":");
+            return Integer.parseInt(p[0]) * 3600 + Integer.parseInt(p[1]) * 60;
+        } catch (Exception ex) {
+            return -1;
+        }
+    }
+
+    private static String stripColor(String s) {
+        if (s == null) return "Boss";
+        return ChatUtil.color(s).replaceAll("(?i)§[0-9a-fk-or]", "").trim();
     }
 }

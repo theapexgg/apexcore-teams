@@ -370,7 +370,9 @@ public class ApexExpansion extends PlaceholderExpansion {
         if (params.equalsIgnoreCase("boss_next")) {
             if (plugin.getBossManager() == null) return "Not scheduled";
             if (plugin.getBossManager().isActive()) return "&4ACTIVE NOW";
-            return formatEtaFromSeconds(getNextScheduleSeconds(plugin.getConfig().getStringList("boss.schedule")));
+            long sec = plugin.getBossManager().getNextScheduleSeconds();
+            if (sec < 0) return "Not scheduled";
+            return formatEtaFromSeconds(sec);
         }
 
         // ------------------------------------------------------------------ //
@@ -1015,8 +1017,10 @@ public class ApexExpansion extends PlaceholderExpansion {
         if (plugin.getBossManager() != null) {
             long bSec = plugin.getBossManager().isActive()
                     ? 0L
-                    : getNextScheduleSeconds(plugin.getConfig().getStringList("boss.schedule"));
-            rows.add(new UpcomingEventRow(4, "Boss", bSec));
+                    : plugin.getBossManager().getNextScheduleSeconds();
+            if (bSec >= 0L) {
+                rows.add(new UpcomingEventRow(4, "Boss", bSec));
+            }
         }
 
         EventManager em = plugin.getEventManager();

@@ -1,6 +1,7 @@
 package gg.theapex.core.commands;
 
 import gg.theapex.core.ApexCore;
+import gg.theapex.core.boss.BossDefinition;
 import org.bukkit.ChatColor;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandExecutor;
@@ -23,17 +24,20 @@ public class GorlockCommand implements CommandExecutor {
 
         Player p = (Player) sender;
 
-        // Public status for the scheduled Juggernaut encounter.
-        if (plugin.getBossManager().isActive()) {
+        if (plugin.getBossManager() != null && plugin.getBossManager().isActive()) {
+            BossDefinition def = plugin.getBossManager().getActiveDefinition();
+            String name = def != null ? def.getPlainName() : "Boss";
             p.sendMessage(ChatColor.translateAlternateColorCodes('&',
-                    "&6&lAPEX &8» &4&lThe Juggernaut &8» &aACTIVE"));
-            p.sendMessage(ChatColor.translateAlternateColorCodes('&', 
-                    "&8» &7Enter the &cWarzone &7and deal damage for rewards."));
+                    "&6&lAPEX &8» &6&l" + name + " &8» &aACTIVE"));
+            p.sendMessage(ChatColor.translateAlternateColorCodes('&',
+                    "&8» &7Open &f/boss &7for damage, teams, and eligibility."));
         } else {
-            p.sendMessage(ChatColor.translateAlternateColorCodes('&', 
-                    "&6&lAPEX &8» &4&lThe Juggernaut &8» &7Inactive"));
-            p.sendMessage(ChatColor.translateAlternateColorCodes('&', 
-                    "&8» &7Scheduled windows: &e14:00 &7and &e20:00 &7daily."));
+            String next = plugin.getBossManager() != null
+                    ? plugin.getBossManager().getNextBossSummary() : "?";
+            p.sendMessage(ChatColor.translateAlternateColorCodes('&',
+                    "&6&lAPEX &8» &6&lBoss &8» &7Inactive"));
+            p.sendMessage(ChatColor.translateAlternateColorCodes('&',
+                    "&8» &7Next window: &e" + next + " &7— &f/boss"));
         }
 
         return true;

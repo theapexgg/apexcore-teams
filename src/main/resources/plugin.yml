@@ -67,10 +67,14 @@ commands:
     aliases: [upgrades]
 
   boss:
-    description: Tiered boss event management (Warden Scout / Iron Sovereign / APEX Overlord)
-    usage: /boss <spawn|stop|status|setlocation|reload|info> [tier1|tier2|tier3]
-    permission: apex.admin
+    description: Boss events hub and admin tools
+    usage: /boss [edit|spawn|stop|setlocation|reload|list|status] [id]
     aliases: [warboss, bossevent]
+
+  bosscrate:
+    description: Open or preview the Boss Crate
+    usage: /bosscrate
+    aliases: [bosskey]
 
   hardpoint:
     description: Hardpoint rotating zone event management
@@ -710,6 +714,9 @@ permissions:
     default: op
   apex.admin.migratepunishments:
     description: Import local punishments.json into NetworkCore
+    default: op
+  apex.boss.admin:
+    description: Spawn/stop bosses and open /boss edit module editor
     default: op
   apex.daily:
     description: Open daily rewards

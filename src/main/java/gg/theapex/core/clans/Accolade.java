@@ -11,7 +11,8 @@ public enum Accolade {
     TEAM_BRANCH("team-branch", "Team Builders", "Finished the Team upgrade branch."),
     FULL_TREE("full-tree", "Fully Upgraded", "Purchased every node in the Team Upgrade tree."),
     CHALLENGE_CLAIMER("challenge-claimer", "Challenge Claimer", "Claimed a weekly Team Challenge."),
-    TOKEN_SPENDER("token-spender", "Token Spender", "Spent Team Tokens on an upgrade.");
+    TOKEN_SPENDER("token-spender", "Token Spender", "Spent Team Tokens on an upgrade."),
+    BOSS_TROPHY("boss-trophy", "Boss Trophy", "A teammate took #1 damage on a world boss.");
 
     private final String id;
     private final String displayName;

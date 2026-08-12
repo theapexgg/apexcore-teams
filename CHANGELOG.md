@@ -4,6 +4,23 @@ Player- and staff-facing notes for shipped changes. Newest first.
 
 **Process:** update this file before every push / PR that ships gameplay or visible behaviour. See the Cursor rule `changelogs-on-push` (to be added under `.cursor/rules/`) — always include a Changelog section in the PR body.
 
+## 2026-08-12 — Boss Events redesign + Module Editor
+
+### Added
+- Contested Team boss events (Colosseum Warlord / Pantheon Sentinel / Apex Titan) with eligibility gates (1% HP + 90s active)
+- Team Points + Team Tokens placements; personal Boss Caches / Boss Keys (no death chest, no ground loot)
+- Player `/boss` hub GUI and `/bosscrate` preview
+- Full in-game Boss Module Editor at `/boss edit` (create/edit HP, pads, schedule, abilities, rewards)
+- Boss + Premium Boss crates (cosmetic/economy loot only)
+- `Boss Trophy` team accolade for #1 individual damage
+
+### Changed
+- Replaced legacy tier1/2/3 individual-damage boss stack
+- Timeout / `/boss stop` no longer pays placements
+
+### Removed
+- T3 death chest and absolute min-contribution as the primary reward gate
+
 ## 2026-08-10 — Economy, progression & kit ladder
 
 ### Added

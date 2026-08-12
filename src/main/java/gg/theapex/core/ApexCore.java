@@ -176,6 +176,8 @@ public class ApexCore extends JavaPlugin {
     private KothSetupGUI kothSetupGUI;
     private KothScheduleGUI kothScheduleGUI;
     private KothRewardsGUI kothRewardsGUI;
+    private BossGUI bossGUI;
+    private BossModuleEditorGUI bossModuleEditorGUI;
     private PetUpgradeGUI petUpgradeGUI;
     private SetUpgradeGUI setUpgradeGUI;
     private SwordUpgradeGUI swordUpgradeGUI;
@@ -470,6 +472,10 @@ public class ApexCore extends JavaPlugin {
         this.kothSetupGUI   = new KothSetupGUI(this);
         this.kothScheduleGUI = new KothScheduleGUI(this);
         this.kothRewardsGUI = new KothRewardsGUI(this);
+        this.bossGUI = new BossGUI(this);
+        getServer().getPluginManager().registerEvents(this.bossGUI, this);
+        this.bossModuleEditorGUI = new BossModuleEditorGUI(this);
+        getServer().getPluginManager().registerEvents(this.bossModuleEditorGUI, this);
         this.reportGUI      = new ReportGUI(this);
         this.rankChatColorGUI = new RankChatColorGUI(this);
         this.voteGUI = new VoteGUI(this);
@@ -789,6 +795,7 @@ public class ApexCore extends JavaPlugin {
         reg("mobcoins", new MobCoinsCommand(this));
         reg("mobshop", new MobShopCommand(this));
         reg("boss", new BossCommand(this));
+        reg("bosscrate", new BosscrateCommand(this));
         reg("hardpoint", new HardpointCommand(this));
         this.giveItemCommand = new GiveItemCommand(this, adminItemGUI);
         reg("giveitem", giveItemCommand);
@@ -1170,6 +1177,8 @@ public class ApexCore extends JavaPlugin {
     public KothSetupGUI getKothSetupGUI() { return kothSetupGUI; }
     public KothScheduleGUI getKothScheduleGUI() { return kothScheduleGUI; }
     public KothRewardsGUI getKothRewardsGUI() { return kothRewardsGUI; }
+    public BossGUI getBossGUI() { return bossGUI; }
+    public BossModuleEditorGUI getBossModuleEditorGUI() { return bossModuleEditorGUI; }
     public PetUpgradeGUI getPetUpgradeGUI() { return petUpgradeGUI; }
     public SetUpgradeGUI getSetUpgradeGUI() { return setUpgradeGUI; }
     public SwordUpgradeGUI getSwordUpgradeGUI() { return swordUpgradeGUI; }

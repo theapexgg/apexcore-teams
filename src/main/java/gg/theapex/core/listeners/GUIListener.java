@@ -106,6 +106,15 @@ public class GUIListener implements Listener {
                 title.equals(SetsCommand.GUI_MENU_TITLE) ||
                 title.equals(KothGUI.TITLE) ||
                 title.equals(KothSetupGUI.TITLE) ||
+                title.equals(BossGUI.TITLE) ||
+                title.equals(BossModuleEditorGUI.HUB_TITLE) ||
+                title.equals(BossModuleEditorGUI.STATS_TITLE) ||
+                title.equals(BossModuleEditorGUI.SPAWNS_TITLE) ||
+                title.equals(BossModuleEditorGUI.SCHEDULE_TITLE) ||
+                title.equals(BossModuleEditorGUI.ABILITIES_TITLE) ||
+                title.equals(BossModuleEditorGUI.REWARDS_TITLE) ||
+                title.equals(BossModuleEditorGUI.CONFIRM_DELETE_TITLE) ||
+                title.startsWith(BossModuleEditorGUI.MODULE_TITLE_PREFIX) ||
                 title.equals("Player Statistics") ||
                 title.equals(StatsGUI.TITLE) ||
                 title.equals(UpgradeGUI.TITLE) ||

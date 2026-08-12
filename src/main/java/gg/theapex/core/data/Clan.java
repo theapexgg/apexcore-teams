@@ -35,7 +35,7 @@ import java.util.*;
 public class Clan {
 
     /** Current Clan document schema; bumped when a one-shot migration is required. */
-    public static final int CURRENT_SCHEMA_VERSION = 2;
+    public static final int CURRENT_SCHEMA_VERSION = 3;
 
     // ─── Identity ───────────────────────────────────────────────────────────
     private final String id;
@@ -358,7 +358,7 @@ public class Clan {
     // ─────────────────────────────────────────────────────────────────────────
 
     public void addMember(UUID uuid) {
-        members.put(uuid, ClanRole.RECRUIT);
+        members.put(uuid, ClanRole.MEMBER);
         if (memberJoinedAt == null) memberJoinedAt = new LinkedHashMap<>();
         memberJoinedAt.put(uuid, System.currentTimeMillis());
     }
@@ -390,7 +390,20 @@ public class Clan {
     public Map<UUID, ClanRole> getMembers() { return members; }
 
     public ClanRole getRole(UUID uuid) {
-        return members.getOrDefault(uuid, null);
+        ClanRole role = members.get(uuid);
+        return role == ClanRole.RECRUIT ? ClanRole.MEMBER : role;
+    }
+
+    /** MEMBER is the lowest rank; rewrite stored RECRUIT entries. */
+    public boolean collapseRecruitRanks() {
+        boolean changed = false;
+        for (Map.Entry<UUID, ClanRole> entry : members.entrySet()) {
+            if (entry.getValue() == ClanRole.RECRUIT) {
+                entry.setValue(ClanRole.MEMBER);
+                changed = true;
+            }
+        }
+        return changed;
     }
 
     public boolean isLeader(UUID uuid) {
@@ -443,7 +456,8 @@ public class Clan {
     public void setRank(UUID uuid, String roleName) {
         if (!members.containsKey(uuid)) return;
         try {
-            members.put(uuid, ClanRole.valueOf(roleName.toUpperCase()));
+            ClanRole role = ClanRole.valueOf(roleName.toUpperCase());
+            members.put(uuid, role == ClanRole.RECRUIT ? ClanRole.MEMBER : role);
         } catch (IllegalArgumentException ignored) {}
     }
 

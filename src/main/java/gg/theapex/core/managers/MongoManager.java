@@ -97,6 +97,18 @@ public class MongoManager {
     public MongoCollection<Document> getKillDeathHistoryCollection() { return killDeathHistoryCollection; }
     public MongoCollection<Document> getSeasonArchivesCollection() { return seasonArchivesCollection; }
 
+    /** Shared NetworkCore `server_meta` (vote party lives here so Teams + Clash share one meter). */
+    public MongoCollection<Document> getNetworkServerMetaCollection() {
+        if (mongoClient == null) return null;
+        String dbName = plugin.getConfig().getString("mongodb.networkcore-database", "networkcore");
+        try {
+            return mongoClient.getDatabase(dbName).getCollection("server_meta");
+        } catch (Exception e) {
+            plugin.getLogger().log(Level.WARNING, "NetworkCore server_meta unavailable.", e);
+            return null;
+        }
+    }
+
     private void startBackupTask() {
         String intervalStr = plugin.getConfig().getString("mongodb.backup-interval", "1h");
         long ticks = plugin.parseTimeToTicks(intervalStr);

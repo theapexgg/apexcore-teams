@@ -1,7 +1,6 @@
 package gg.theapex.core.commands;
 
 import gg.theapex.core.ApexCore;
-import gg.theapex.core.clans.ClanRole;
 import gg.theapex.core.clans.TeamPermission;
 import gg.theapex.core.data.Clan;
 import gg.theapex.core.gui.ClanAdminGUI;
@@ -555,8 +554,6 @@ public class ClanCommand implements CommandExecutor {
                 rolePrefix = ChatColor.GOLD + "**";
             } else if (clan.isCaptain(id)) {
                 rolePrefix = ChatColor.YELLOW + "*";
-            } else if (clan.getRole(id) == ClanRole.RECRUIT) {
-                rolePrefix = TEXT + "+";
             } else {
                 rolePrefix = "";
             }

@@ -1,6 +1,7 @@
 package gg.theapex.core.clans;
 
 public enum ClanRole {
+    /** Legacy join rank — treated as MEMBER everywhere. */
     RECRUIT(0),
     MEMBER(1),
     CAPTAIN(2),

@@ -1000,6 +1000,124 @@ crates:
         broadcast: false
         items:
           - ENDER_CHEST 1 name:&6&lLarge_Money_Pouch lore:&8&m─────────────────|__&7A_sealed_&5ender_pouch_&7holding|__&7mystery_currency._Open_it_to|__&7reveal_your_balance_reward.|&6|_&7Large_tier_&8-_&6high_roller_rewards||__&7Possible_payout:|__&6&l$5,000_&8»_&6&l$50,000||__&7Result_&emay_broadcast_&7to_chat.|&8&m─────────────────|__&eRight-click_&7to_open| DURABILITY:1
+  boss:
+    name: '&6&lBOSS'
+    cosmetic: gui
+    preview-glass: 1
+    hologram-enabled: true
+    key-name: '&6&lBoss Key'
+    hologram:
+      - '&6&lBOSS CRATE'
+      - '&7(Right-Click to open)'
+    key-lore:
+      - '&8'
+      - '&6&l✦ &fWorld boss prestige loot'
+      - '&7Cosmetics / tags / economy — no P2W power'
+      - '&7&oRight-click a crate to open.'
+      - ''
+      - '&6BOSS &8» &7Boss Crate Key'
+    rewards:
+      - name: '&a$2,500'
+        chance: 22.0
+        preview-material: GOLD_INGOT
+        commands:
+          - eco give %player% 2500
+      - name: '&a$5,000'
+        chance: 12.0
+        preview-material: GOLD_BLOCK
+        commands:
+          - eco give %player% 5000
+      - name: '&eEvent Key Flair'
+        chance: 14.0
+        preview-material: TRIPWIRE_HOOK
+        commands:
+          - eco give %player% 1500
+      - name: '&bRename Token'
+        chance: 10.0
+        preview-material: PAPER
+        commands:
+          - giveitem rename %player%
+      - name: '&dChat Tag Voucher'
+        chance: 8.0
+        broadcast: true
+        preview-material: NAME_TAG
+        commands:
+          - giveitem rename %player%
+      - name: '&6Boss Trophy Flair'
+        chance: 4.0
+        broadcast: true
+        preview-material: NETHER_STAR
+        commands:
+          - eco give %player% 7500
+      - name: '&eVote Key Bundle'
+        chance: 15.0
+        preview-material: TRIPWIRE_HOOK
+        commands:
+          - eco give %player% 2000
+      - name: '&aCooked Beef x32'
+        chance: 15.0
+        items:
+          - COOKED_BEEF 32
+  boss-premium:
+    name: '&6&lBOSS PREMIUM'
+    cosmetic: gui
+    preview-glass: 14
+    hologram-enabled: true
+    key-name: '&6&lPremium Boss Key'
+    hologram:
+      - '&6&lPREMIUM BOSS CRATE'
+      - '&7(Right-Click to open)'
+    key-lore:
+      - '&8'
+      - '&6&l✦ &f#1 boss damage prestige'
+      - '&7Better cosmetics / economy — no combat power'
+      - '&7&oRight-click a crate to open.'
+      - ''
+      - '&6PREMIUM &8» &7Premium Boss Key'
+    rewards:
+      - name: '&a$7,500'
+        chance: 20.0
+        preview-material: GOLD_INGOT
+        commands:
+          - eco give %player% 7500
+      - name: '&a$12,500'
+        chance: 10.0
+        broadcast: true
+        preview-material: GOLD_BLOCK
+        commands:
+          - eco give %player% 12500
+      - name: '&eEvent Bonus'
+        chance: 16.0
+        preview-material: TRIPWIRE_HOOK
+        commands:
+          - eco give %player% 3000
+      - name: '&6Boss Cache Flair'
+        chance: 12.0
+        preview-material: TRIPWIRE_HOOK
+        commands:
+          - eco give %player% 4000
+      - name: '&bRename Token x2'
+        chance: 10.0
+        preview-material: PAPER
+        commands:
+          - giveitem rename %player%
+          - giveitem rename %player%
+      - name: '&6&lBoss Champion Tag'
+        chance: 6.0
+        broadcast: true
+        preview-material: NAME_TAG
+        commands:
+          - eco give %player% 10000
+      - name: '&dCosmetic Fragment'
+        chance: 10.0
+        preview-material: NETHER_STAR
+        commands:
+          - eco give %player% 5000
+      - name: '&eKill Key Bundle'
+        chance: 16.0
+        preview-material: TRIPWIRE_HOOK
+        commands:
+          - eco give %player% 2500
 locations:
   - world,4042,226,4812,koth
   - world,2018,94,2026,koth
@@ -1015,3 +1133,5 @@ locations:
   - world,2015,94,2027,event
   - world,2013,94,2023,apex
   - world,4047,226,4818,event
+  - world,2010,94,2024,boss
+  - world,4045,226,4812,boss

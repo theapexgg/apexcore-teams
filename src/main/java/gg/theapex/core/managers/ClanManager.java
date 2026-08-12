@@ -173,6 +173,12 @@ public class ClanManager {
             changed = true;
         }
 
+        if (clan.getSchemaVersion() < 3) {
+            clan.collapseRecruitRanks();
+            clan.setSchemaVersion(3);
+            changed = true;
+        }
+
         if (changed) {
             plugin.getLogger().info("[ClanManager] Migrated team '" + clan.getName()
                     + "' schema v" + from + "→" + clan.getSchemaVersion()
