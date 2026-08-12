@@ -1,6 +1,6 @@
-# ApexCore
+# ApexCore — Teams
 
-Server core for **The Apex** — a CarbonSpigot **1.8.9** KitPvP network plugin. Economy, teams, events, staff tools, seasons, and progression live in one Maven module (`gg.theapex.core`).
+Server core for **The Apex Teams** realm — a CarbonSpigot **1.8.9** KitPvP network plugin. Economy, teams, events, staff tools, seasons, and progression live in one Maven module (`gg.theapex.core`).
 
 | | |
 |---|---|
@@ -40,7 +40,7 @@ Place these jars next to the project so the build can compile:
 
 ```bash
 git clone <repo-url>
-cd apexcore-pantheon
+cd apexcore-teams
 mvn clean package
 ```
 
