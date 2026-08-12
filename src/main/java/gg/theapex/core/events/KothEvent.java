@@ -74,7 +74,24 @@ public class KothEvent extends GameEvent {
     // Legacy fields still used by handleConquestEnd rewards path
     private Player conquestDominantPlayer = null;
     private Clan   conquestCappingClan    = null;
-    public enum KothType { STANDARD, CONQUEST }
+
+    // --- CITADEL State (single WorldGuard hold zone, milestone floors) ---
+    private final Map<String, Integer> citadelProgress      = new LinkedHashMap<>();
+    private final Map<String, String>  citadelFactionNames  = new LinkedHashMap<>();
+    private final Map<String, Long>    citadelLastOnMs      = new HashMap<>();
+    private final Map<String, Integer> citadelFloors        = new HashMap<>();
+    private Set<String> citadelPrevKeys = new HashSet<>();
+    private int    citadelElapsedSeconds   = 0;
+    private int    citadelWinSeconds       = 720;
+    private int    citadelEventMaxSeconds  = 5400;
+    private long   citadelBleedGraceMs     = 90_000L;
+    private List<Integer> citadelMilestones = Arrays.asList(180, 420);
+    private String citadelWinnerKey        = null;
+    private String citadelControllerKey    = null;
+    private Player citadelDominantPlayer   = null;
+    private Clan   citadelCappingClan      = null;
+
+    public enum KothType { STANDARD, CONQUEST, CITADEL }
     public enum KothStatus { IDLE, ACTIVE, CONTESTED, GRACE }
 
     private KothStatus kothStatus = KothStatus.IDLE;
@@ -99,6 +116,10 @@ public class KothEvent extends GameEvent {
             this.regionName = plugin.getKothManager().getConquestRegion();
             this.displayName = plugin.getKothManager().getConquestDisplayName();
             this.prefix = "&5&lCONQUEST &8» &r";
+        } else if (type == KothType.CITADEL) {
+            this.regionName = plugin.getKothManager().getCitadelRegion();
+            this.displayName = plugin.getKothManager().getCitadelDisplayName();
+            this.prefix = "&6&lCITADEL &8» &r";
         } else {
             this.regionName = plugin.getKothManager().getRegionForHill(this.hill);
             this.displayName = plugin.getKothManager().getDisplayNameForHill(this.hill);
@@ -152,7 +173,9 @@ public class KothEvent extends GameEvent {
 
     @Override
     public String getName() {
-        return type == KothType.CONQUEST ? "Conquest" : "KoTH";
+        if (type == KothType.CONQUEST) return "Conquest";
+        if (type == KothType.CITADEL) return "Citadel";
+        return "KoTH";
     }
 
     @Override
@@ -160,7 +183,42 @@ public class KothEvent extends GameEvent {
         this.state = GameState.RUNNING;
         resetCapData();
 
-        if (type == KothType.CONQUEST) {
+        if (type == KothType.CITADEL) {
+            citadelElapsedSeconds  = 0;
+            citadelWinnerKey       = null;
+            citadelControllerKey   = null;
+            citadelDominantPlayer  = null;
+            citadelCappingClan     = null;
+            citadelProgress.clear();
+            citadelFactionNames.clear();
+            citadelLastOnMs.clear();
+            citadelFloors.clear();
+            citadelPrevKeys = new HashSet<>();
+
+            citadelWinSeconds = plugin.getKothManager().getCitadelWinSeconds();
+            citadelEventMaxSeconds = plugin.getKothManager().getCitadelEventMaxSeconds();
+            citadelBleedGraceMs = plugin.getKothManager().getCitadelBleedGraceSeconds() * 1000L;
+            citadelMilestones = new ArrayList<>(plugin.getKothManager().getCitadelMilestones());
+            timer = citadelWinSeconds;
+
+            String floorLabel = citadelMilestones.isEmpty()
+                    ? "&7none"
+                    : "&e" + formatOgClock(citadelMilestones.get(0))
+                    + (citadelMilestones.size() > 1
+                    ? " &7+ &e" + formatOgClock(citadelMilestones.get(1)) : "");
+            List<String> body = new ArrayList<>();
+            body.add("&f" + displayName);
+            body.add("&7Hold &8» &e" + formatOgClock(citadelWinSeconds)
+                    + " &7consecutive &8| &7floors at " + floorLabel);
+            body.add("&7Contested pauses &8| &7leave snaps to locked floor");
+            body.add("&7Max length &8» &f" + (citadelEventMaxSeconds / 60) + " min");
+            body.add("&7Rewards &8» &f" + plugin.getKothManager().getCitadelRewards().formatBroadcastLine());
+            body.add("&e/koth");
+            ApexTheme.announce("&6&lCITADEL", body.toArray(new String[0]));
+            if (regionName == null || regionName.isEmpty()) {
+                BroadcastUtil.inline("&cCitadel has no zone configured — admins: &f/koth setup");
+            }
+        } else if (type == KothType.CONQUEST) {
             conquestCapRegions = new ArrayList<>(plugin.getKothManager().getConquestCapRegions());
             if (conquestCapRegions.isEmpty() && regionName != null && !regionName.isEmpty()) {
                 conquestCapRegions.add(regionName);
@@ -258,9 +316,164 @@ public class KothEvent extends GameEvent {
 
         if (type == KothType.CONQUEST) {
             handleConquestEnd(false);
+        } else if (type == KothType.CITADEL) {
+            handleCitadelEnd();
         } else {
             handleStandardEnd();
         }
+    }
+
+    // ── CITADEL END ──────────────────────────────────────────────────────────
+
+    private void handleCitadelEnd() {
+        if (citadelProgress.isEmpty() && citadelWinnerKey == null) {
+            ApexTheme.announce("&6&lCITADEL &8» &7Ended", "&7No hold progress");
+            return;
+        }
+
+        List<Map.Entry<String, Integer>> sorted = new ArrayList<>(citadelProgress.entrySet());
+        sorted.sort((a, b) -> b.getValue() - a.getValue());
+
+        if (citadelWinnerKey != null) {
+            List<Map.Entry<String, Integer>> reordered = new ArrayList<>();
+            Map.Entry<String, Integer> winnerEntry = null;
+            for (Map.Entry<String, Integer> e : sorted) {
+                if (e.getKey().equals(citadelWinnerKey)) {
+                    winnerEntry = e;
+                } else {
+                    reordered.add(e);
+                }
+            }
+            if (winnerEntry == null) {
+                int winProgress = citadelProgress.getOrDefault(citadelWinnerKey, citadelWinSeconds);
+                winnerEntry = new AbstractMap.SimpleEntry<>(citadelWinnerKey, winProgress);
+            }
+            reordered.add(0, winnerEntry);
+            sorted = reordered;
+        }
+
+        String winnerName = citadelFactionNames.getOrDefault(sorted.get(0).getKey(), "Unknown");
+        int winnerHold = sorted.get(0).getValue();
+
+        List<String> body = new ArrayList<>();
+        if (citadelWinnerKey != null) {
+            body.add("&f" + winnerName + " &7holds the Citadel &8(&e" + formatOgClock(winnerHold) + "&8)!");
+        } else {
+            body.add("&f" + winnerName + " &7leads at &e" + formatOgClock(winnerHold) + " &7(time expired)");
+        }
+        body.add(null);
+        body.add("&7Placements:");
+
+        KothRewards.Set rewards = plugin.getKothManager().getCitadelRewards();
+        String[] placements = {"#1", "#2", "#3"};
+        String[] medals = {"&6#1", "&e#2", "&f#3"};
+        List<String> payoutLines = new ArrayList<>();
+
+        for (int rank = 0; rank < Math.min(3, sorted.size()); rank++) {
+            KothRewards.Tier tier = rewards.tier(rank);
+            double deposit = scaleEventReward(tier.getMoney());
+            double pts = scaleEventReward(tier.getClanPoints());
+            String clanKey  = sorted.get(rank).getKey();
+            String clanName = citadelFactionNames.getOrDefault(clanKey, "Unknown");
+            int score = sorted.get(rank).getValue();
+
+            if (rank == 0) {
+                body.add(medals[rank] + " &f" + clanName + " &8» &6&lWINNER &8| &e" + formatOgClock(score));
+            } else {
+                body.add(medals[rank] + " &f" + clanName + " &8» &e" + formatOgClock(score));
+            }
+
+            Clan clan = null;
+            if (clanKey.startsWith("CLAN_")) {
+                clan = plugin.getClanManager().getClanById(clanKey.substring(5));
+            }
+
+            Player rep = (rank == 0 && citadelDominantPlayer != null && citadelDominantPlayer.isOnline())
+                    ? citadelDominantPlayer : findClanRepresentative(clan);
+            if (rep == null && clanKey.startsWith("SOLO_")) {
+                try {
+                    rep = Bukkit.getPlayer(UUID.fromString(clanKey.substring(5)));
+                } catch (IllegalArgumentException ignored) { }
+            }
+            List<Player> keyRecipients = resolvePresentRewardPlayers(clan, rep, regionName);
+            int keyAmount = keyRecipients.size();
+
+            if (clan != null) {
+                clan.deposit(deposit, "Citadel " + placements[rank]);
+                if (pts > 0) {
+                    plugin.getClanManager().modifyCompetitivePoints(clan, pts, true,
+                            "citadel-" + placements[rank].toLowerCase().replace(' ', '-'),
+                            rep != null ? rep.getName() : "system", "Citadel " + placements[rank]);
+                }
+                if (rank == 0) {
+                    clan.addKothWin();
+                }
+                awardKothTokens(clan, rank, rep);
+                plugin.getClanManager().saveClan(clan);
+            } else if (rep != null) {
+                plugin.getEconomyManager().deposit(rep, deposit);
+            }
+
+            if (!keyRecipients.isEmpty()) {
+                for (Player recipient : keyRecipients) {
+                    plugin.getCrateManager().giveKey(recipient, tier.getKeyType(), 1);
+                }
+                if (rank == 0 && rep != null && rep.isOnline()) {
+                    int xp = scaleEventReward(plugin.getConfig().getInt("progression-xp.koth-capture", 180));
+                    plugin.getPlayerDataManager().addProgressionXp(rep, xp);
+                    awardScaledVanillaXp(rep, "vanilla-xp.koth-capture");
+                    VanillaXpUtil.giveBottles(plugin, rep, "koth-capture");
+                }
+            }
+
+            payoutLines.add(medals[rank] + " &f" + clanName + " &8» &a$"
+                    + String.format("%,.0f", deposit)
+                    + (keyAmount > 0 ? " &8+ &e" + keyAmount + (keyAmount == 1 ? " Key" : " Keys") : "")
+                    + (pts > 0 ? " &8+ &6" + (int) pts + " Pts" : ""));
+        }
+
+        if (!payoutLines.isEmpty()) {
+            body.add(null);
+            body.add("&7Rewards:");
+            body.addAll(payoutLines);
+        }
+
+        ApexTheme.announce("&6&lCITADEL &8» &aOver", body.toArray(new String[0]));
+
+        if (plugin.getCompetitiveQuestManager() != null) {
+            Set<UUID> countedParticipation = new HashSet<>();
+            for (Map.Entry<String, Integer> e : citadelProgress.entrySet()) {
+                if (e.getValue() <= 0) continue;
+                Player part = null;
+                String key = e.getKey();
+                if (key.startsWith("CLAN_")) {
+                    Clan c = plugin.getClanManager().getClanById(key.substring(5));
+                    part = findClanRepresentative(c);
+                } else if (key.startsWith("SOLO_")) {
+                    try {
+                        part = Bukkit.getPlayer(UUID.fromString(key.substring(5)));
+                    } catch (IllegalArgumentException ignored) { }
+                }
+                if (part == null || !part.isOnline()) continue;
+                if (!countedParticipation.add(part.getUniqueId())) continue;
+                plugin.getCompetitiveQuestManager().addProgress(part, QuestType.PARTICIPATE_EVENTS, 1);
+            }
+        }
+
+        List<String> topFactionKeys = new ArrayList<>();
+        for (int i = 0; i < Math.min(3, sorted.size()); i++) {
+            topFactionKeys.add(sorted.get(i).getKey());
+        }
+        creditKothPlacementQuests(topFactionKeys, citadelWinnerKey != null);
+
+        if (plugin.getClanTopCache() != null) {
+            Bukkit.getScheduler().runTaskAsynchronously(plugin, () -> plugin.getClanTopCache().run());
+        }
+    }
+
+    private String formatOgClock(int seconds) {
+        int sec = Math.max(0, seconds);
+        return (sec / 60) + ":" + String.format("%02d", sec % 60);
     }
 
     // ── CONQUEST END ─────────────────────────────────────────────────────────
@@ -581,7 +794,10 @@ public class KothEvent extends GameEvent {
             if (type == KothType.CONQUEST && conquestDominantPlayer != null && conquestDominantPlayer.isOnline()) {
                 return conquestDominantPlayer;
             }
-            if (type != KothType.CONQUEST && dominantPlayer != null && dominantPlayer.isOnline()) {
+            if (type == KothType.CITADEL && citadelDominantPlayer != null && citadelDominantPlayer.isOnline()) {
+                return citadelDominantPlayer;
+            }
+            if (type == KothType.STANDARD && dominantPlayer != null && dominantPlayer.isOnline()) {
                 return dominantPlayer;
             }
         }
@@ -636,12 +852,24 @@ public class KothEvent extends GameEvent {
 
     /**
      * Team Tokens for a KoTH placement. Standard KoTH only ever resolves rank 0
-     * (and only on an actual capture); Conquest resolves the top three.
+     * (and only on an actual capture); Conquest / Citadel resolve the top three.
      */
     private void awardKothTokens(Clan clan, int rank, Player rep) {
         if (clan == null || plugin.getTeamTokenManager() == null) return;
 
         String rewardKey;
+        if (type == KothType.CITADEL) {
+            switch (rank) {
+                case 0:  rewardKey = "citadel-win";    break;
+                case 1:  rewardKey = "citadel-second"; break;
+                case 2:  rewardKey = "citadel-third";  break;
+                default: return;
+            }
+            plugin.getTeamTokenManager().awardFromConfig(clan, rewardKey,
+                    rep != null ? rep.getName() : "system", "Citadel placement #" + (rank + 1));
+            return;
+        }
+
         switch (rank) {
             case 0:  rewardKey = "koth-win";    break;
             case 1:  rewardKey = "koth-second"; break;
@@ -659,9 +887,153 @@ public class KothEvent extends GameEvent {
 
         if (type == KothType.CONQUEST) {
             tickConquest();
+        } else if (type == KothType.CITADEL) {
+            tickCitadel();
         } else {
             tickStandard();
         }
+    }
+
+    // -----------------------------------------------------------------------
+    // CITADEL TICK — single zone hold, milestone floors, soft bleed
+    // -----------------------------------------------------------------------
+    private void tickCitadel() {
+        if (regionName == null || regionName.isEmpty()) return;
+
+        citadelElapsedSeconds++;
+        timer = getCitadelTimeRemaining();
+        if (citadelElapsedSeconds >= citadelEventMaxSeconds) {
+            plugin.getKothManager().stopKoth();
+            return;
+        }
+
+        long now = System.currentTimeMillis();
+        List<Player> playersInZone = getPlayersInZone(regionName);
+        Set<String> keys = new HashSet<>();
+        Map<String, String> resolvedNames = new HashMap<>();
+        Map<String, Player> keyRep = new HashMap<>();
+
+        for (Player p : playersInZone) {
+            Clan clan = plugin.getClanManager().getClanByPlayer(p);
+            String key  = clan != null ? "CLAN_" + clan.getId() : "SOLO_" + p.getUniqueId();
+            String name = clan != null ? clan.getName() : p.getName();
+            keys.add(key);
+            resolvedNames.put(key, name);
+            citadelFactionNames.put(key, name);
+            citadelLastOnMs.put(key, now);
+            if (!keyRep.containsKey(key)) keyRep.put(key, p);
+        }
+
+        for (String left : citadelPrevKeys) {
+            if (!keys.contains(left)) {
+                applyCitadelFloor(left);
+            }
+        }
+        citadelPrevKeys = new HashSet<>(keys);
+
+        if (keys.size() == 1) {
+            String sole = keys.iterator().next();
+            citadelControllerKey = sole;
+            Player rep = keyRep.get(sole);
+            citadelDominantPlayer = rep;
+            citadelCappingClan = plugin.getClanManager().getClanByPlayer(rep);
+
+            int floor = citadelFloors.getOrDefault(sole, 0);
+            int oldProgress = citadelProgress.getOrDefault(sole, floor);
+            int progress = Math.max(floor, oldProgress) + 1;
+            citadelProgress.put(sole, progress);
+
+            for (int i = 0; i < citadelMilestones.size(); i++) {
+                int milestone = citadelMilestones.get(i);
+                if (oldProgress < milestone && progress >= milestone) {
+                    citadelFloors.put(sole, milestone);
+                    String teamName = citadelFactionNames.getOrDefault(sole, "Unknown");
+                    ApexTheme.announceCitadelMilestone(teamName, i + 1, milestone);
+                }
+            }
+
+            if (progress >= citadelWinSeconds) {
+                citadelWinnerKey = sole;
+                plugin.getKothManager().stopKoth();
+                return;
+            }
+
+            kothStatus = KothStatus.ACTIVE;
+            sendCitadelActionBars(playersInZone, keys);
+        } else if (keys.size() > 1) {
+            citadelControllerKey = null;
+            kothStatus = KothStatus.CONTESTED;
+            sendCitadelActionBars(playersInZone, keys);
+        } else {
+            citadelControllerKey = null;
+            kothStatus = KothStatus.IDLE;
+            sendCitadelActionBars(playersInZone, keys);
+        }
+
+        for (String key : new HashSet<>(citadelProgress.keySet())) {
+            if (keys.contains(key)) continue;
+            long lastOn = citadelLastOnMs.getOrDefault(key, 0L);
+            if (now - lastOn < citadelBleedGraceMs) continue;
+            int floor = citadelFloors.getOrDefault(key, 0);
+            int progress = citadelProgress.getOrDefault(key, 0);
+            if (progress > floor) {
+                citadelProgress.put(key, progress - 1);
+            }
+        }
+
+        timer = getCitadelTimeRemaining();
+    }
+
+    /**
+     * Snap a team's progress to the highest unlocked milestone floor
+     * (0 if below Milestone I).
+     */
+    private void applyCitadelFloor(String key) {
+        if (key == null) return;
+        int progress = citadelProgress.getOrDefault(key, 0);
+        int floor = 0;
+        for (int milestone : citadelMilestones) {
+            if (progress >= milestone) floor = milestone;
+        }
+        int locked = citadelFloors.getOrDefault(key, 0);
+        floor = Math.max(floor, locked);
+        citadelFloors.put(key, floor);
+        citadelProgress.put(key, floor);
+    }
+
+    private void sendCitadelActionBars(List<Player> playersInZone, Set<String> zoneKeys) {
+        List<Player> audience = getActionBarAudience(regionName, playersInZone);
+        if (audience.isEmpty()) return;
+
+        if (zoneKeys.size() > 1) {
+            String[] names = resolveContestingNames(playersInZone, 2);
+            sendActionBarToPlayers(audience, ApexTheme.barCitadelContested(names[0], names[1]));
+            return;
+        }
+
+        if (zoneKeys.size() == 1) {
+            String holder = zoneKeys.iterator().next();
+            String holderName = citadelFactionNames.getOrDefault(holder, "Unknown");
+            int progress = citadelProgress.getOrDefault(holder, 0);
+            Set<UUID> inZone = new HashSet<>();
+            for (Player p : playersInZone) inZone.add(p.getUniqueId());
+
+            Map<Player, String> bars = new LinkedHashMap<>();
+            for (Player viewer : audience) {
+                String viewerKey = factionKey(viewer);
+                if (!inZone.contains(viewer.getUniqueId())) {
+                    bars.put(viewer, ApexTheme.barCitadelEnemyHolding(holderName, progress));
+                } else if (viewerKey.equals(holder)) {
+                    bars.put(viewer, ApexTheme.barCitadelHolding(holderName, progress));
+                } else {
+                    bars.put(viewer, ApexTheme.barCitadelEnemyHolding(holderName, progress));
+                }
+            }
+            publishActionBars(bars);
+            return;
+        }
+
+        sendActionBarToPlayers(audience, ApexTheme.barCitadelOpen());
     }
 
     // -----------------------------------------------------------------------
@@ -1163,9 +1535,24 @@ public class KothEvent extends GameEvent {
     // -----------------------------------------------------------------------
     // GETTERS
     // -----------------------------------------------------------------------
-    public Clan getCapper() { return type == KothType.CONQUEST ? conquestCappingClan : cappingClan; }
-    public String getCapperName() { return type == KothType.CONQUEST ? "N/A" : cappingName; }
-    public Player getKing() { return type == KothType.CONQUEST ? conquestDominantPlayer : dominantPlayer; }
+    public Clan getCapper() {
+        if (type == KothType.CONQUEST) return conquestCappingClan;
+        if (type == KothType.CITADEL) return citadelCappingClan;
+        return cappingClan;
+    }
+    public String getCapperName() {
+        if (type == KothType.CONQUEST) return "N/A";
+        if (type == KothType.CITADEL) {
+            if (citadelControllerKey == null) return "None";
+            return citadelFactionNames.getOrDefault(citadelControllerKey, "None");
+        }
+        return cappingName;
+    }
+    public Player getKing() {
+        if (type == KothType.CONQUEST) return conquestDominantPlayer;
+        if (type == KothType.CITADEL) return citadelDominantPlayer;
+        return dominantPlayer;
+    }
     /** Seconds remaining for the active capper to reach total-hold victory (0 when idle). */
     public int getTimer() { return timer; }
     /** Seconds held on the current uninterrupted cap. */
@@ -1199,6 +1586,27 @@ public class KothEvent extends GameEvent {
     // Legacy aliases kept for any existing scoreboard code
     public Map<String, Integer> getConquestTimeHeld()    { return conquestPoints; }
     public Map<String, String>  getConquestClanNames()   { return conquestFactionNames; }
+
+    // Citadel-specific getters for GUI/scoreboard
+    public Map<String, Integer> getCitadelProgress()       { return citadelProgress; }
+    public Map<String, String>  getCitadelFactionNames()   { return citadelFactionNames; }
+    public int  getCitadelWinSeconds()                     { return citadelWinSeconds; }
+    public int  getCitadelElapsedSeconds()                 { return citadelElapsedSeconds; }
+    public int  getCitadelEventMaxSeconds()                { return citadelEventMaxSeconds; }
+    /** Controller remaining to win, or event remaining when nobody holds. */
+    public int  getCitadelTimeRemaining() {
+        if (citadelControllerKey != null) {
+            int progress = citadelProgress.getOrDefault(citadelControllerKey, 0);
+            return Math.max(0, citadelWinSeconds - progress);
+        }
+        return Math.max(0, citadelEventMaxSeconds - citadelElapsedSeconds);
+    }
+    public String getCitadelControllerName() {
+        if (citadelControllerKey == null) return "None";
+        return citadelFactionNames.getOrDefault(citadelControllerKey, "None");
+    }
+    public String getCitadelControllerKey() { return citadelControllerKey; }
+    public List<Integer> getCitadelMilestones() { return citadelMilestones; }
 
     // Standard KoTH leaderboard getters
     public Map<String, Integer> getKothTimeHeld() { return kothTimeHeld; }

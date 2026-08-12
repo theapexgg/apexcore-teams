@@ -273,6 +273,35 @@ public final class ApexTheme {
         return ChatUtil.channel("CONQUEST") + ChatUtil.color("&7Zone open &8· &fstep on cap");
     }
 
+    /** Viewer's faction is holding Citadel. */
+    public static String barCitadelHolding(String factionName, int progressSeconds) {
+        return ChatUtil.channel("CITADEL") + ChatUtil.color("&a" + factionName + " holding &8· &e"
+                + formatOgClock(progressSeconds));
+    }
+
+    /** Enemy faction is holding Citadel. */
+    public static String barCitadelEnemyHolding(String enemyName, int progressSeconds) {
+        return ChatUtil.channel("CITADEL") + ChatUtil.color("&c" + enemyName + " holding &8· &e"
+                + formatOgClock(progressSeconds));
+    }
+
+    /** Citadel contested by multiple factions (timers paused). */
+    public static String barCitadelContested(String nameA, String nameB) {
+        return ChatUtil.channel("CITADEL") + ChatUtil.color("&cContested &8· &f" + nameA + " &7vs &f" + nameB);
+    }
+
+    /** Citadel zone open — no factions present. */
+    public static String barCitadelOpen() {
+        return ChatUtil.channel("CITADEL") + ChatUtil.color("&7Citadel open &8· &fclaim the zone");
+    }
+
+    /** Short Apex channel line when a Citadel milestone locks. */
+    public static void announceCitadelMilestone(String teamName, int milestoneIndex, int milestoneSeconds) {
+        String roman = milestoneIndex == 1 ? "I" : (milestoneIndex == 2 ? "II" : String.valueOf(milestoneIndex));
+        BroadcastUtil.inline("&6Team &f" + teamName + " &7locked &eMilestone " + roman
+                + " &8(" + formatOgClock(milestoneSeconds) + ")");
+    }
+
     private static String kothTimerRaw(int secondsRemaining) {
         int sec = Math.max(0, secondsRemaining);
         String color = sec <= 60 ? "&c" : "&f";

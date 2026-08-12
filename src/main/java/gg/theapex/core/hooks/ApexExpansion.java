@@ -210,6 +210,11 @@ public class ApexExpansion extends PlaceholderExpansion {
                         plugin.getKothManager().getNextEventFormatted(KothEvent.KothType.CONQUEST));
             }
 
+            if (params.equalsIgnoreCase("citadel_next")) {
+                return ChatColor.translateAlternateColorCodes('&',
+                        plugin.getKothManager().getNextEventFormatted(KothEvent.KothType.CITADEL));
+            }
+
             if (params.equalsIgnoreCase("conquest_progress_bar")) {
                 try {
                     KothManager km = plugin.getKothManager();
@@ -221,6 +226,26 @@ public class ApexExpansion extends PlaceholderExpansion {
                     int remaining = koth.getConquestTimeRemaining();
                     int elapsed = Math.max(0, maxTime - remaining);
                     return ChatColor.translateAlternateColorCodes('&', "&8[" + buildBar(elapsed, maxTime) + "&8]");
+                } catch (Exception e) {
+                    return "&8[&7::::::::::::::::::::&8]";
+                }
+            }
+
+            if (params.equalsIgnoreCase("citadel_progress_bar")) {
+                try {
+                    KothManager km = plugin.getKothManager();
+                    if (km == null || !km.isRunning()) return "&8[&7::::::::::::::::::::&8]";
+                    KothEvent koth = km.getActiveKoth();
+                    if (koth == null || koth.getType() != KothEvent.KothType.CITADEL)
+                        return "&8[&7::::::::::::::::::::&8]";
+                    int maxTime = Math.max(koth.getCitadelWinSeconds(), 60);
+                    String controller = koth.getCitadelControllerKey();
+                    int progress = 0;
+                    if (controller != null) {
+                        Integer p = koth.getCitadelProgress().get(controller);
+                        if (p != null) progress = p;
+                    }
+                    return ChatColor.translateAlternateColorCodes('&', "&8[" + buildBar(progress, maxTime) + "&8]");
                 } catch (Exception e) {
                     return "&8[&7::::::::::::::::::::&8]";
                 }
@@ -1011,7 +1036,7 @@ public class ApexExpansion extends PlaceholderExpansion {
         }
 
         if (km != null) {
-            rows.add(new UpcomingEventRow(3, "Conquest", km.getSecondsUntilNext(KothEvent.KothType.CONQUEST)));
+            rows.add(new UpcomingEventRow(3, "Citadel", km.getSecondsUntilNext(KothEvent.KothType.CITADEL)));
         }
 
         if (plugin.getBossManager() != null) {

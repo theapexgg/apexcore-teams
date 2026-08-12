@@ -483,23 +483,34 @@ public class BoardTask extends BukkitRunnable {
      * KoTH / Conquest — event display name + top 3 ({@link #DETAIL}).
      */
     private void addKothScoreboardLeaderboard(List<String> lines, KothEvent koth) {
-        String titleColor = koth.getType() == KothEvent.KothType.STANDARD ? "&6&l" : "&5&l";
+        String titleColor;
+        if (koth.getType() == KothEvent.KothType.STANDARD) titleColor = "&6&l";
+        else if (koth.getType() == KothEvent.KothType.CITADEL) titleColor = "&6&l";
+        else titleColor = "&5&l";
         String title = ChatColor.stripColor(koth.getDisplayName());
         if (title == null || title.isEmpty()) {
-            title = koth.getType() == KothEvent.KothType.STANDARD ? "KoTH" : "Conquest";
+            if (koth.getType() == KothEvent.KothType.STANDARD) title = "KoTH";
+            else if (koth.getType() == KothEvent.KothType.CITADEL) title = "Citadel";
+            else title = "Conquest";
         }
         lines.add(titleColor + title);
 
         if (koth.getType() == KothEvent.KothType.CONQUEST) {
             lines.add(DETAIL + "&7Time: &f" + kothMmSs(koth.getConquestTimeRemaining()));
+        } else if (koth.getType() == KothEvent.KothType.CITADEL) {
+            lines.add(DETAIL + "&7Time: &f" + kothMmSs(koth.getCitadelTimeRemaining()));
         }
 
         Map<String, Integer> held;
         Map<String, String> names;
         boolean conquest = koth.getType() == KothEvent.KothType.CONQUEST;
+        boolean citadel = koth.getType() == KothEvent.KothType.CITADEL;
         if (conquest) {
             held = koth.getConquestTimeHeld();
             names = koth.getConquestClanNames();
+        } else if (citadel) {
+            held = koth.getCitadelProgress();
+            names = koth.getCitadelFactionNames();
         } else {
             held = koth.getKothTimeHeld();
             names = koth.getKothClanNames();

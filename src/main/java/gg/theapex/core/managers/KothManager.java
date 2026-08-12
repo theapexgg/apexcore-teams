@@ -39,6 +39,12 @@ public class KothManager {
     private String endDisplayNameOverride;
     private String dinosaurDisplayNameOverride;
     private String conquestDisplayNameOverride;
+    private String citadelRegion = "conquest_zone";
+    private String citadelDisplayNameOverride = "Citadel";
+    private int citadelWinSeconds = 720;
+    private final List<Integer> citadelMilestones = new ArrayList<>(Arrays.asList(180, 420));
+    private int citadelBleedGraceSeconds = 90;
+    private int citadelEventMaxMinutes = 90;
     private int captureTime = 300;
 
     private String startAnnounceTitle = "&6&lKOTH HAS BEGUN";
@@ -50,8 +56,10 @@ public class KothManager {
     private KothRewards.Set endRewardSet = KothRewards.Set.defaultsEnd(6500);
     private KothRewards.Set dinosaurRewardSet = KothRewards.Set.defaultsDinosaur(6500);
     private KothRewards.Set conquestRewardSet = KothRewards.Set.defaultsConquest();
+    private KothRewards.Set citadelRewardSet = KothRewards.Set.defaultsCitadel();
 
     private final List<Location> conquestSpawnPoints = new ArrayList<>();
+    private final List<Location> citadelSpawnPoints = new ArrayList<>();
     private final List<Location> dinosaurSpawnPoints = new ArrayList<>();
     private final Map<UUID, BukkitTask> pendingTeleports = new HashMap<>();
 
@@ -91,6 +99,12 @@ public class KothManager {
         for (String entry : plugin.getConfig().getStringList("koth.dinosaur-spawn-points")) {
             Location loc = parseLocationString(entry);
             if (loc != null) dinosaurSpawnPoints.add(loc);
+        }
+
+        citadelSpawnPoints.clear();
+        for (String entry : plugin.getConfig().getStringList("koth.citadel-spawn-points")) {
+            Location loc = parseLocationString(entry);
+            if (loc != null) citadelSpawnPoints.add(loc);
         }
     }
 
@@ -351,6 +365,23 @@ public class KothManager {
         teleportWithWarmup(player, conquestSpawnPoints, "Conquest");
     }
 
+    /** Citadel-only: warmup teleport; falls back to Conquest spawn points when Citadel list is empty. */
+    public void teleportToCitadel(Player player) {
+        if (plugin.getCombatManager() != null && plugin.getCombatManager().blockCombatTeleport(player)) {
+            return;
+        }
+        if (!isRunning() || activeKoth == null || activeKoth.getType() != KothEvent.KothType.CITADEL) {
+            player.sendMessage(ChatColor.RED + "Citadel is not active right now.");
+            return;
+        }
+        List<Location> points = !citadelSpawnPoints.isEmpty() ? citadelSpawnPoints : conquestSpawnPoints;
+        if (points.isEmpty()) {
+            player.sendMessage(ChatColor.RED + "No Citadel spawn points configured. Ask staff to set citadel or conquest spawns.");
+            return;
+        }
+        teleportWithWarmup(player, points, "Citadel");
+    }
+
     /** Dinosaur KoTH-only: warmup teleport while that standard hill is live. */
     public void teleportToDinosaur(Player player) {
         if (plugin.getCombatManager() != null && plugin.getCombatManager().blockCombatTeleport(player)) {
@@ -435,7 +466,14 @@ public class KothManager {
     public void startEvent(KothEvent.KothType type, KothHill hill) {
         if (isRunning()) stopKoth();
 
-        int time = (type == KothEvent.KothType.CONQUEST) ? getConquestDurationSeconds() : captureTime;
+        int time;
+        if (type == KothEvent.KothType.CONQUEST) {
+            time = getConquestDurationSeconds();
+        } else if (type == KothEvent.KothType.CITADEL) {
+            time = getCitadelWinSeconds();
+        } else {
+            time = captureTime;
+        }
         KothHill useHill = type == KothEvent.KothType.STANDARD
                 ? (hill != null ? hill : KothHill.SNOW) : null;
         activeKoth = new KothEvent(plugin, time, type, useHill);
@@ -461,6 +499,10 @@ public class KothManager {
 
     public void startConquest() {
         startEvent(KothEvent.KothType.CONQUEST);
+    }
+
+    public void startCitadel() {
+        startEvent(KothEvent.KothType.CITADEL);
     }
 
     public void stopKoth() {
@@ -500,7 +542,9 @@ public class KothManager {
     public String getNextEventFormatted(KothEvent.KothType type, KothHill hill) {
         if (isRunning() && activeKoth != null && activeKoth.getType() == type) {
             if (hill == null || type != KothEvent.KothType.STANDARD || activeKoth.getHill() == hill) {
-                return type == KothEvent.KothType.CONQUEST ? "&d&lACTIVE NOW!" : "&a&lACTIVE NOW!";
+                if (type == KothEvent.KothType.CONQUEST) return "&d&lACTIVE NOW!";
+                if (type == KothEvent.KothType.CITADEL) return "&6&lACTIVE NOW!";
+                return "&a&lACTIVE NOW!";
             }
         }
 
@@ -585,6 +629,18 @@ public class KothManager {
         this.dinosaurRegion = section.getString("dinosaur-region", "koth_dinosaur_cap");
         this.conquestRegion = section.getString("conquest-region", kothRegion);
         this.conquestDurationMinutes = section.getInt("conquest-duration-minutes", 30);
+        this.citadelRegion = section.getString("citadel-region", "conquest_zone");
+        this.citadelWinSeconds = section.getInt("citadel-win-seconds", 720);
+        this.citadelBleedGraceSeconds = section.getInt("citadel-bleed-grace-seconds", 90);
+        this.citadelEventMaxMinutes = section.getInt("citadel-event-max-minutes", 90);
+        citadelMilestones.clear();
+        List<Integer> milestoneList = section.getIntegerList("citadel-milestones");
+        if (milestoneList != null && !milestoneList.isEmpty()) {
+            citadelMilestones.addAll(milestoneList);
+        } else {
+            citadelMilestones.add(180);
+            citadelMilestones.add(420);
+        }
         this.captureTime    = section.getInt("capture-time", 300);
 
         conquestCaps.clear();
@@ -606,6 +662,9 @@ public class KothManager {
         String conqDn = section.getString("conquest-display-name", "Conquest");
         if (conqDn != null) conqDn = conqDn.trim();
         this.conquestDisplayNameOverride = (conqDn == null || conqDn.isEmpty()) ? null : conqDn;
+        String citDn = section.getString("citadel-display-name", "Citadel");
+        if (citDn != null) citDn = citDn.trim();
+        this.citadelDisplayNameOverride = (citDn == null || citDn.isEmpty()) ? null : citDn;
 
         ConfigurationSection startAnnounce = section.getConfigurationSection("start-announce");
         if (startAnnounce != null) {
@@ -637,8 +696,13 @@ public class KothManager {
             String timeStr = String.valueOf(timeObj).trim();
             KothEvent.KothType parsedType = KothEvent.KothType.STANDARD;
 
-            if (typeObj != null && String.valueOf(typeObj).equalsIgnoreCase("CONQUEST")) {
-                parsedType = KothEvent.KothType.CONQUEST;
+            if (typeObj != null) {
+                String typeStr = String.valueOf(typeObj);
+                if (typeStr.equalsIgnoreCase("CONQUEST")) {
+                    parsedType = KothEvent.KothType.CONQUEST;
+                } else if (typeStr.equalsIgnoreCase("CITADEL")) {
+                    parsedType = KothEvent.KothType.CITADEL;
+                }
             }
 
             List<String> dayStrs = new ArrayList<>();
@@ -664,6 +728,7 @@ public class KothManager {
         KothRewards.Set snowDefaults = KothRewards.Set.defaultsSnow(legacyFirst);
         KothRewards.Set endDefaults = KothRewards.Set.defaultsEnd(legacyFirst);
         KothRewards.Set conquestDefaults = KothRewards.Set.defaultsConquest();
+        KothRewards.Set citadelDefaults = KothRewards.Set.defaultsCitadel();
 
         ConfigurationSection rewardsRoot = section != null ? section.getConfigurationSection("rewards") : null;
         KothRewards.Set dinosaurDefaults = KothRewards.Set.defaultsDinosaur(legacyFirst);
@@ -673,6 +738,7 @@ public class KothManager {
             endRewardSet = endDefaults;
             dinosaurRewardSet = dinosaurDefaults;
             conquestRewardSet = conquestDefaults;
+            citadelRewardSet = citadelDefaults;
             return;
         }
 
@@ -690,6 +756,7 @@ public class KothManager {
         dinosaurRewardSet = KothRewards.Set.load(dinosaurSection, dinosaurDefaults);
 
         conquestRewardSet = KothRewards.Set.load(rewardsRoot.getConfigurationSection("conquest"), conquestDefaults);
+        citadelRewardSet = KothRewards.Set.load(rewardsRoot.getConfigurationSection("citadel"), citadelDefaults);
     }
 
     public KothRewards.Set getSnowRewards() {
@@ -709,6 +776,10 @@ public class KothManager {
         return conquestRewardSet;
     }
 
+    public KothRewards.Set getCitadelRewards() {
+        return citadelRewardSet;
+    }
+
     public KothRewards.Set getDinosaurRewards() {
         return dinosaurRewardSet;
     }
@@ -721,6 +792,7 @@ public class KothManager {
 
     public KothRewards.Set getRewards(KothRewards.Mode mode) {
         if (mode == KothRewards.Mode.CONQUEST) return conquestRewardSet;
+        if (mode == KothRewards.Mode.CITADEL) return citadelRewardSet;
         if (mode == KothRewards.Mode.END) return endRewardSet;
         if (mode == KothRewards.Mode.DINOSAUR) return dinosaurRewardSet;
         return snowRewardSet;
@@ -732,6 +804,9 @@ public class KothManager {
         switch (mode) {
             case CONQUEST:
                 conquestRewardSet = copy;
+                break;
+            case CITADEL:
+                citadelRewardSet = copy;
                 break;
             case END:
                 endRewardSet = copy;
@@ -756,6 +831,9 @@ public class KothManager {
         switch (mode) {
             case CONQUEST:
                 key = "conquest";
+                break;
+            case CITADEL:
+                key = "citadel";
                 break;
             case END:
                 key = "end";
@@ -808,6 +886,23 @@ public class KothManager {
         plugin.saveConfig();
     }
 
+    public void setCitadelRegion(String region) {
+        this.citadelRegion = region;
+        plugin.getConfig().set("koth.citadel-region", region);
+        plugin.saveConfig();
+    }
+
+    public boolean setCitadelRegionFromFeet(Player p) {
+        String id = KothRegionUtil.highestPriorityRegionIdAt(p.getLocation());
+        if (id == null) {
+            p.sendMessage(ChatColor.RED + "No WorldGuard region here (excluding __global__).");
+            return false;
+        }
+        setCitadelRegion(id);
+        p.sendMessage(ChatColor.GOLD + "Citadel zone set to " + ChatColor.WHITE + id);
+        return true;
+    }
+
     public void setEndRegion(String region) {
         this.endRegion = region;
         plugin.getConfig().set("koth.end-region", region);
@@ -858,6 +953,8 @@ public class KothManager {
             entry.put("days", dayNames);
             if (schedule.getType() == KothEvent.KothType.CONQUEST) {
                 entry.put("type", "CONQUEST");
+            } else if (schedule.getType() == KothEvent.KothType.CITADEL) {
+                entry.put("type", "CITADEL");
             } else if (schedule.getHill() == KothHill.END) {
                 entry.put("hill", "end");
             } else if (schedule.getHill() == KothHill.DINOSAUR) {
@@ -951,6 +1048,15 @@ public class KothManager {
     public String getEndRegion() { return (endRegion != null && !endRegion.isEmpty()) ? endRegion : kothRegion; }
     public String getDinosaurRegion() { return (dinosaurRegion != null && !dinosaurRegion.isEmpty()) ? dinosaurRegion : kothRegion; }
     public String getConquestRegion() { return (conquestRegion != null && !conquestRegion.isEmpty()) ? conquestRegion : kothRegion; }
+    public String getCitadelRegion() {
+        return (citadelRegion != null && !citadelRegion.isEmpty()) ? citadelRegion : "conquest_zone";
+    }
+
+    public int getCitadelWinSeconds() { return Math.max(60, citadelWinSeconds); }
+    public int getCitadelBleedGraceSeconds() { return Math.max(0, citadelBleedGraceSeconds); }
+    public int getCitadelEventMaxSeconds() { return Math.max(60, citadelEventMaxMinutes * 60); }
+    public List<Integer> getCitadelMilestones() { return citadelMilestones; }
+    public List<Location> getCitadelSpawnPoints() { return citadelSpawnPoints; }
 
     public String getRegionForHill(KothHill hill) {
         if (hill == KothHill.END) return getEndRegion();
@@ -988,6 +1094,14 @@ public class KothManager {
             return ChatUtil.color(conquestDisplayNameOverride);
         }
         return KothEvent.buildDisplayName(getConquestRegion());
+    }
+
+    /** Clean player-facing label for the configured Citadel region. */
+    public String getCitadelDisplayName() {
+        if (citadelDisplayNameOverride != null && !citadelDisplayNameOverride.isEmpty()) {
+            return ChatUtil.color(citadelDisplayNameOverride);
+        }
+        return KothEvent.buildDisplayName(getCitadelRegion());
     }
     public static KothManager getInstance() { return ApexCore.getInstance().getKothManager(); }
 
@@ -1111,9 +1225,11 @@ public class KothManager {
         }
 
         public void cycleEventType() {
-            if (type == KothEvent.KothType.CONQUEST) {
+            if (type == KothEvent.KothType.CITADEL) {
                 type = KothEvent.KothType.STANDARD;
                 hill = KothHill.SNOW;
+            } else if (type == KothEvent.KothType.CONQUEST) {
+                type = KothEvent.KothType.CITADEL;
             } else if (hill == KothHill.SNOW) {
                 hill = KothHill.END;
             } else if (hill == KothHill.END) {
@@ -1124,6 +1240,7 @@ public class KothManager {
         }
 
         public String eventLabel() {
+            if (type == KothEvent.KothType.CITADEL) return "Citadel";
             if (type == KothEvent.KothType.CONQUEST) return "Conquest";
             if (hill == KothHill.END) return "End KoTH";
             if (hill == KothHill.DINOSAUR) return "Dinosaur KoTH";

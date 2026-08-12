@@ -193,6 +193,10 @@ team-tokens:
     koth-win: 40
     koth-second: 15
     koth-third: 10
+    # Citadel weekend hold event placements
+    citadel-win: 100
+    citadel-second: 50
+    citadel-third: 25
     # Awarded once per team per event, even for team minigames with many winners.
     event-win: 50
     # Hardpoint placement (team scoreboard) — separate from hardpoint.rewards.*.tokens (MobCoins).
@@ -868,6 +872,15 @@ koth:
   conquest-idle-grace-minutes: 5
   conquest-idle-deduct-per-minute: 1
   conquest-spawn-points: []
+  citadel-display-name: Citadel
+  citadel-region: conquest_zone
+  citadel-win-seconds: 720
+  citadel-milestones:
+  - 180
+  - 420
+  citadel-bleed-grace-seconds: 90
+  citadel-event-max-minutes: 90
+  citadel-spawn-points: []
   capture-time: 300
   actionbar-nearby-blocks: 48
   reward-key-scaling:
@@ -950,6 +963,25 @@ koth:
         max-keys: 2
         clan-points: 500
         key-type: conquest
+    citadel:
+      first:
+        money: 20000
+        min-keys: 8
+        max-keys: 8
+        clan-points: 5000
+        key-type: conquest
+      second:
+        money: 10000
+        min-keys: 4
+        max-keys: 4
+        clan-points: 2500
+        key-type: conquest
+      third:
+        money: 5000
+        min-keys: 2
+        max-keys: 2
+        clan-points: 1250
+        key-type: conquest
   schedules:
   - time: '11:00'
     hill: snow
@@ -1017,7 +1049,7 @@ koth:
     - SATURDAY
     - SUNDAY
   - time: '21:00'
-    type: CONQUEST
+    type: CITADEL
     days:
     - SATURDAY
     - SUNDAY

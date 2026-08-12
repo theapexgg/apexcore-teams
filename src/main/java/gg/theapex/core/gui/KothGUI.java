@@ -26,12 +26,12 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * KoTH / Conquest hub menu.
+ * KoTH / Citadel hub menu.
  *
  * Layout (54 slot, QuestGUI-style):
  *   slot 4  — header (overview + how-it-works)
  *   slot 20 — Standard KoTH tile
- *   slot 22 — Conquest tile
+ *   slot 22 — Citadel tile
  *   slot 24 — Schedule tile
  *   slot 40 — Live leaderboard (only while an event is running)
  *   slot 49 — Hint footer
@@ -42,7 +42,7 @@ public class KothGUI implements Listener {
 
     private static final int SLOT_HEADER     = 4;
     private static final int SLOT_KOTH       = 20;
-    private static final int SLOT_CONQUEST   = 22;
+    private static final int SLOT_CITADEL    = 22;
     private static final int SLOT_SCHEDULE   = 24;
     private static final int SLOT_LIVE_BOARD = 40;
     private static final int SLOT_FOOTER     = 49;
@@ -98,7 +98,7 @@ public class KothGUI implements Listener {
     private void refresh(Inventory inv) {
         inv.setItem(SLOT_HEADER,   buildHeader());
         inv.setItem(SLOT_KOTH,     buildKothTile());
-        inv.setItem(SLOT_CONQUEST, buildConquestTile());
+        inv.setItem(SLOT_CITADEL,  buildCitadelTile());
         inv.setItem(SLOT_SCHEDULE, buildScheduleTile());
 
         KothManager km = plugin.getKothManager();
@@ -128,7 +128,7 @@ public class KothGUI implements Listener {
         lore.add("&8\u2503 &eSnow KoTH     &8\u2014 &712:00 &7+ &f18:00 &7CET slots.");
         lore.add("&8\u2503 &bEnd KoTH      &8\u2014 &715:00 &7+ &f20:00 &7CET slots.");
         lore.add("&8\u2503 &2Dinosaur KoTH &8\u2014 &7special event with GUI teleport.");
-        lore.add("&8\u2503 &dConquest      &8\u2014 &7Sat &f21:00 &7CET.");
+        lore.add("&8\u2503 &6Citadel      &8\u2014 &7Sat/Sun &f21:00 &7CET weekend hold.");
         lore.add("");
         lore.add("&6&lTips");
         lore.add("&8\u2503 &7Standings stay live in the action bar.");
@@ -137,7 +137,10 @@ public class KothGUI implements Listener {
         lore.add("");
         if (running) {
             KothEvent ev = km.getActiveKoth();
-            String label = ev.getType() == KothEvent.KothType.CONQUEST ? "&d&lCONQUEST" : "&e&lKOTH";
+            String label;
+            if (ev.getType() == KothEvent.KothType.CITADEL) label = "&6&lCITADEL";
+            else if (ev.getType() == KothEvent.KothType.CONQUEST) label = "&d&lCONQUEST";
+            else label = "&e&lKOTH";
             lore.add("&7Now live &8\u00BB " + label + " &8\u2014 &f" + ev.getDisplayName());
         } else {
             lore.add("&7Now live &8\u00BB &c&lNOTHING");
@@ -210,44 +213,50 @@ public class KothGUI implements Listener {
     }
 
     // ───────────────────────────────────────────────────────────────────────
-    // Conquest tile
+    // Citadel tile
     // ───────────────────────────────────────────────────────────────────────
 
-    private ItemStack buildConquestTile() {
+    private ItemStack buildCitadelTile() {
         KothManager km = plugin.getKothManager();
         boolean active = km.isRunning()
                 && km.getActiveKoth() != null
-                && km.getActiveKoth().getType() == KothEvent.KothType.CONQUEST;
+                && km.getActiveKoth().getType() == KothEvent.KothType.CITADEL;
 
         List<String> lore = new ArrayList<>();
-        lore.add("&8Race-to-score mode");
+        lore.add("&8Weekend hold mode");
         lore.add(DIVIDER);
 
         if (active) {
             KothEvent ev = km.getActiveKoth();
-            int topPts = ev.getConquestPoints().values().stream().mapToInt(Integer::intValue).max().orElse(0);
-            lore.add(" &fEvent        &8\u00BB &d" + ev.getDisplayName());
-            lore.add(" &fTime left    &8\u00BB &f" + formatTime(ev.getConquestTimeRemaining()));
-            lore.add(" &fCaps         &8\u00BB &f" + ev.getConquestCapRegions().size() + " &7zones");
-            lore.add(" &fTop score    &8\u00BB &d" + topPts + " &7pts");
+            lore.add(" &fEvent        &8\u00BB &6" + ev.getDisplayName());
+            lore.add(" &fStatus       &8\u00BB " + statusLabel(ev.getKothStatus()));
+            lore.add(" &fHolding      &8\u00BB &6" + safe(ev.getCitadelControllerName(), "None"));
+            lore.add(" &fTo win       &8\u00BB &e" + formatMmSs(ev.getCitadelTimeRemaining()));
+            lore.add(" &fMilestones   &8\u00BB &e3:00 &7+ &e7:00 &7then &e12:00");
+            int top = 0;
+            for (Integer v : ev.getCitadelProgress().values()) {
+                if (v != null && v > top) top = v;
+            }
+            lore.add(" &fTop hold     &8\u00BB &e" + formatMmSs(top));
         } else {
-            lore.add(" &fDuration     &8\u00BB &f" + km.getConquestDurationMinutes() + " &7min");
-            lore.add(" &fZone        &8\u00BB &d" + km.getConquestDisplayName());
-            lore.add(" &fStatus      &8\u00BB &c&lINACTIVE");
-            lore.add(" &fNext start  &8\u00BB &f" + nextLabel(KothEvent.KothType.CONQUEST));
+            lore.add(" &fWin at       &8\u00BB &e" + formatMmSs(km.getCitadelWinSeconds()));
+            lore.add(" &fMilestones   &8\u00BB &e3:00 &7+ &e7:00");
+            lore.add(" &fZone         &8\u00BB &6" + km.getCitadelDisplayName());
+            lore.add(" &fStatus       &8\u00BB &c&lINACTIVE");
+            lore.add(" &fNext start   &8\u00BB &f" + nextLabel(KothEvent.KothType.CITADEL));
         }
         lore.add("");
-        lore.add("&5&lRewards");
-        appendRewardLore(lore, km.getConquestRewards(), "&d");
+        lore.add("&6&lRewards");
+        appendRewardLore(lore, km.getCitadelRewards(), "&6");
         lore.add("");
         lore.add(active
                 ? "&eClick &7to teleport nearby (&75s warmup, stand still&7)."
-                : "&8Teleport starts when Conquest is live.");
+                : "&8Teleport starts when Citadel is live.");
         lore.add(DIVIDER);
 
-        ItemStack item = new ItemStack(active ? Material.NETHER_STAR : Material.COAL_BLOCK);
+        ItemStack item = new ItemStack(active ? Material.GOLD_BLOCK : Material.COAL_BLOCK);
         ItemMeta meta = item.getItemMeta();
-        meta.setDisplayName(ChatUtil.color("&d&lConquest"));
+        meta.setDisplayName(ChatUtil.color("&6&lCitadel"));
         meta.setLore(loreLines(lore));
         item.setItemMeta(meta);
         return item;
@@ -270,9 +279,10 @@ public class KothGUI implements Listener {
             schedules.stream()
                     .sorted((a, b) -> a.getTime().compareTo(b.getTime()))
                     .forEach(s -> {
-                        String tag = s.getType() == KothEvent.KothType.CONQUEST
-                                ? "&d[Conquest]"
-                                : s.getHill().scheduleTag();
+                        String tag;
+                        if (s.getType() == KothEvent.KothType.CITADEL) tag = "&6[Citadel]";
+                        else if (s.getType() == KothEvent.KothType.CONQUEST) tag = "&d[Conquest]";
+                        else tag = s.getHill().scheduleTag();
                         lore.add(" &f" + s.getTime().format(fmt) + " &8\u00BB " + tag + " &7" + dayLabel(s));
                     });
         }
@@ -296,15 +306,23 @@ public class KothGUI implements Listener {
 
         Map<String, Integer> scores;
         Map<String, String>  names;
+        boolean asMmSs;
         String suffix;
         if (ev.getType() == KothEvent.KothType.CONQUEST) {
             scores = ev.getConquestPoints();
             names  = ev.getConquestFactionNames();
+            asMmSs = false;
             suffix = " pts";
+        } else if (ev.getType() == KothEvent.KothType.CITADEL) {
+            scores = ev.getCitadelProgress();
+            names  = ev.getCitadelFactionNames();
+            asMmSs = true;
+            suffix = null;
         } else {
             scores = ev.getKothTimeHeld();
             names  = ev.getKothClanNames();
-            suffix = null; // formatTime
+            asMmSs = true;
+            suffix = null;
         }
 
         if (scores.isEmpty()) {
@@ -316,17 +334,20 @@ public class KothGUI implements Listener {
                     .limit(5)
                     .forEach(e -> {
                         String nm  = names.getOrDefault(e.getKey(), "?");
-                        String val = suffix != null
-                                ? e.getValue() + suffix
-                                : formatTime(e.getValue());
+                        String val;
+                        if (suffix != null) val = e.getValue() + suffix;
+                        else if (asMmSs) val = formatMmSs(e.getValue());
+                        else val = formatTime(e.getValue());
                         lore.add(" &8#" + (rank[0]++) + " &f" + nm + " &8\u2014 &e" + val);
                     });
         }
 
         lore.add(DIVIDER);
 
-        Material icon = ev.getType() == KothEvent.KothType.CONQUEST
-                ? Material.DIAMOND : Material.GOLD_INGOT;
+        Material icon;
+        if (ev.getType() == KothEvent.KothType.CITADEL) icon = Material.GOLD_INGOT;
+        else if (ev.getType() == KothEvent.KothType.CONQUEST) icon = Material.DIAMOND;
+        else icon = Material.GOLD_INGOT;
         return new ItemBuilder(icon)
                 .setName("&6&lLive Standings")
                 .setLore(loreLines(lore))
@@ -343,8 +364,8 @@ public class KothGUI implements Listener {
                 .setLore(
                         DIVIDER,
                         "&e1. &7Watch the &fSchedule &7tile for next event.",
-                        "&e2. &7Snow/End KoTH: on foot. Dinosaur/Conquest: click to teleport.",
-                        "&e3. &7KoTH wins at total hold time. Conquest wins by points.",
+                        "&e2. &7Snow/End KoTH: on foot. Dinosaur/Citadel: click to teleport.",
+                        "&e3. &7KoTH wins at consecutive hold. Citadel wins at &e12:00 &7hold.",
                         "",
                         "&7Top &63 &7teams split keys, cash and points.",
                         DIVIDER
@@ -384,16 +405,16 @@ public class KothGUI implements Listener {
             return;
         }
 
-        if (slot == SLOT_CONQUEST) {
+        if (slot == SLOT_CITADEL) {
             if (!plugin.getKothManager().isRunning()
                     || plugin.getKothManager().getActiveKoth() == null
-                    || plugin.getKothManager().getActiveKoth().getType() != KothEvent.KothType.CONQUEST) {
-                p.sendMessage(ChatUtil.color("&d&lCONQUEST &8\u00BB &7Not active right now. Check the &fSchedule &7tile."));
+                    || plugin.getKothManager().getActiveKoth().getType() != KothEvent.KothType.CITADEL) {
+                p.sendMessage(ChatUtil.color("&6&lCITADEL &8\u00BB &7Not active right now. Check the &fSchedule &7tile."));
                 p.playSound(p.getLocation(), Sound.NOTE_BASS, 1f, 0.5f);
                 return;
             }
             p.closeInventory();
-            plugin.getKothManager().teleportToConquest(p);
+            plugin.getKothManager().teleportToCitadel(p);
             p.playSound(p.getLocation(), Sound.NOTE_PLING, 1f, 1.2f);
         }
     }
@@ -442,6 +463,11 @@ public class KothGUI implements Listener {
         if (seconds >= 3600) return (seconds / 3600) + "h " + ((seconds % 3600) / 60) + "m";
         if (seconds >= 60)   return (seconds / 60) + "m " + (seconds % 60) + "s";
         return seconds + "s";
+    }
+
+    private String formatMmSs(int seconds) {
+        int sec = Math.max(0, seconds);
+        return (sec / 60) + ":" + String.format("%02d", sec % 60);
     }
 
     private String safe(String s, String fallback) {

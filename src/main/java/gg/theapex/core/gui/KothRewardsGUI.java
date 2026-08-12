@@ -39,8 +39,9 @@ public class KothRewardsGUI implements Listener {
 
     private static final int HUB_SNOW = 11;
     private static final int HUB_END = 13;
-    private static final int HUB_DINOSAUR = 22;
     private static final int HUB_CONQUEST = 15;
+    private static final int HUB_CITADEL = 20;
+    private static final int HUB_DINOSAUR = 22;
     private static final int HUB_BACK = 40;
 
     private static final int[] TIER_SLOTS = {10, 13, 16};
@@ -101,14 +102,6 @@ public class KothRewardsGUI implements Listener {
                 "&8#3 &7" + km.getEndRewards().getThird().formatShort(),
                 "",
                 "&bClick to edit"));
-        inv.setItem(HUB_DINOSAUR, icon(Material.MONSTER_EGG, "&2&lDinosaur KoTH Rewards",
-                "&7Dinosaur hill payouts",
-                "",
-                "&8#1 &7" + km.getDinosaurRewards().getFirst().formatShort(),
-                "&8#2 &7" + km.getDinosaurRewards().getSecond().formatShort(),
-                "&8#3 &7" + km.getDinosaurRewards().getThird().formatShort(),
-                "",
-                "&2Click to edit"));
         inv.setItem(HUB_CONQUEST, icon(Material.NETHER_STAR, "&d&lConquest Rewards",
                 "&7Race-to-score Conquest payouts",
                 "",
@@ -117,6 +110,22 @@ public class KothRewardsGUI implements Listener {
                 "&8#3 &7" + km.getConquestRewards().getThird().formatShort(),
                 "",
                 "&dClick to edit"));
+        inv.setItem(HUB_CITADEL, icon(Material.GOLD_BLOCK, "&6&lCitadel Rewards",
+                "&7Weekend Citadel hold payouts",
+                "",
+                "&8#1 &7" + km.getCitadelRewards().getFirst().formatShort(),
+                "&8#2 &7" + km.getCitadelRewards().getSecond().formatShort(),
+                "&8#3 &7" + km.getCitadelRewards().getThird().formatShort(),
+                "",
+                "&6Click to edit"));
+        inv.setItem(HUB_DINOSAUR, icon(Material.MONSTER_EGG, "&2&lDinosaur KoTH Rewards",
+                "&7Dinosaur hill payouts",
+                "",
+                "&8#1 &7" + km.getDinosaurRewards().getFirst().formatShort(),
+                "&8#2 &7" + km.getDinosaurRewards().getSecond().formatShort(),
+                "&8#3 &7" + km.getDinosaurRewards().getThird().formatShort(),
+                "",
+                "&2Click to edit"));
         inv.setItem(HUB_BACK, icon(Material.ARROW, "&7&lBack",
                 returnToSetupOnBack ? "&7Return to &f/koth setup" : "&7Close"));
 
@@ -176,7 +185,9 @@ public class KothRewardsGUI implements Listener {
                 "&8(koth, conquest, event, basic, rare)"));
 
         String modeLabel;
-        if (session.mode == KothRewards.Mode.CONQUEST) {
+        if (session.mode == KothRewards.Mode.CITADEL) {
+            modeLabel = "Citadel";
+        } else if (session.mode == KothRewards.Mode.CONQUEST) {
             modeLabel = "Conquest";
         } else if (session.mode == KothRewards.Mode.END) {
             modeLabel = "End KoTH";
@@ -245,6 +256,10 @@ public class KothRewardsGUI implements Listener {
         }
         if (slot == HUB_CONQUEST) {
             openEditor(player, KothRewards.Mode.CONQUEST);
+            return;
+        }
+        if (slot == HUB_CITADEL) {
+            openEditor(player, KothRewards.Mode.CITADEL);
         }
     }
 
@@ -263,7 +278,9 @@ public class KothRewardsGUI implements Listener {
         if (slot == EDIT_SAVE) {
             plugin.getKothManager().saveRewards(session.mode, session.draft);
             String savedLabel;
-            if (session.mode == KothRewards.Mode.CONQUEST) {
+            if (session.mode == KothRewards.Mode.CITADEL) {
+                savedLabel = "Citadel";
+            } else if (session.mode == KothRewards.Mode.CONQUEST) {
                 savedLabel = "Conquest";
             } else if (session.mode == KothRewards.Mode.END) {
                 savedLabel = "End KoTH";

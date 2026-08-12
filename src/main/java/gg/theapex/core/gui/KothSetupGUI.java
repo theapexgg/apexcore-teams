@@ -30,8 +30,8 @@ import java.util.UUID;
  * Interactive KoTH editor ({@code /koth editor} / {@code /koth setup}).
  *
  * One hub for everything KoTH:
- *  - Live controls — start Snow / End / Dinosaur / Conquest, stop the active event, live status.
- *  - Zones — WG capture zones, Conquest caps, menu-TP spawns.
+ *  - Live controls — start Snow / End / Dinosaur / Conquest / Citadel, stop the active event, live status.
+ *  - Zones — WG capture zones, Conquest caps, Citadel zone, menu-TP spawns.
  *  - Timing — capture time, Conquest duration, uncaptured auto-cancel.
  *  - Sub-editors — schedule and rewards GUIs.
  */
@@ -48,6 +48,7 @@ public class KothSetupGUI implements Listener {
     private static final int SLOT_KOTH_REGION = 10;
     private static final int SLOT_DINOSAUR_REGION = 11;
     private static final int SLOT_END_REGION = 12;
+    private static final int SLOT_CITADEL_REGION = 13;
     private static final int SLOT_CONQUEST_REGION = 14;
     private static final int SLOT_ADD_CONQUEST_CAP = 15;
     private static final int SLOT_ADD_SPAWN = 16;
@@ -67,20 +68,21 @@ public class KothSetupGUI implements Listener {
     private static final int SLOT_START_ANNOUNCE = 33;
 
     // Row 4 — live controls
-    private static final int SLOT_START_SNOW = 38;
-    private static final int SLOT_START_END = 39;
-    private static final int SLOT_START_DINOSAUR = 40;
-    private static final int SLOT_START_CONQUEST = 41;
+    private static final int SLOT_START_SNOW = 37;
+    private static final int SLOT_START_END = 38;
+    private static final int SLOT_START_DINOSAUR = 39;
+    private static final int SLOT_START_CONQUEST = 40;
+    private static final int SLOT_START_CITADEL = 41;
     private static final int SLOT_STOP = 42;
 
     private static final int[] CONTENT_SLOTS = {
             SLOT_STATUS,
-            SLOT_KOTH_REGION, SLOT_DINOSAUR_REGION, SLOT_END_REGION,
+            SLOT_KOTH_REGION, SLOT_DINOSAUR_REGION, SLOT_END_REGION, SLOT_CITADEL_REGION,
             SLOT_CONQUEST_REGION, SLOT_ADD_CONQUEST_CAP, SLOT_ADD_SPAWN,
             SLOT_ADD_DINOSAUR_SPAWN, SLOT_LIST_REGIONS, SLOT_LIST_CAPS, SLOT_LIST_SPAWNS,
             SLOT_CAPTURE_TIME, SLOT_REWARDS, SLOT_CONQUEST_DURATION, SLOT_SCHEDULE, SLOT_AUTO_CANCEL,
             SLOT_START_ANNOUNCE,
-            SLOT_START_SNOW, SLOT_START_END, SLOT_START_DINOSAUR, SLOT_START_CONQUEST, SLOT_STOP
+            SLOT_START_SNOW, SLOT_START_END, SLOT_START_DINOSAUR, SLOT_START_CONQUEST, SLOT_START_CITADEL, SLOT_STOP
     };
 
     private enum AwaitingInput { TITLE, SUBTITLE, COORDS_LINE }
@@ -119,6 +121,13 @@ public class KothSetupGUI implements Listener {
                 "&7Current: &f" + km.getEndRegion(),
                 "",
                 "&bClick &7— stand inside the End hill poly."));
+        inv.setItem(SLOT_CITADEL_REGION, icon(Material.GOLD_BLOCK, "&6&lSet Citadel zone",
+                "&7Single hold zone at your feet",
+                "&7saved as &fkoth.citadel-region&7.",
+                "&7Current: &f" + km.getCitadelRegion(),
+                "&7Win: &e" + formatSeconds(km.getCitadelWinSeconds()),
+                "",
+                "&6Click &7— stand inside the Citadel poly."));
         inv.setItem(SLOT_CONQUEST_REGION, icon(Material.NETHER_STAR, "&5&lSet Conquest main zone",
                 "&7Big / center capture zone at your feet",
                 "&7saved as &fkoth.conquest-region&7.",
@@ -187,12 +196,12 @@ public class KothSetupGUI implements Listener {
         // ── Sub-editors ──────────────────────────────────────────────────────
         inv.setItem(SLOT_SCHEDULE, icon(Material.WATCH, "&e&lEdit schedule",
                 "&7Add, edit, or remove auto-start times",
-                "&7for Snow, End, Dinosaur, and Conquest.",
+                "&7for Snow, End, Dinosaur, Conquest, Citadel.",
                 "",
                 "&aClick"));
         inv.setItem(SLOT_REWARDS, icon(Material.GOLD_INGOT, "&6&lEdit rewards",
                 "&7Configure #1 / #2 / #3 payouts",
-                "&7for KoTH and Conquest.",
+                "&7for KoTH, Conquest, and Citadel.",
                 "",
                 "&aClick"));
         String coordsTpl = km.getStartAnnounceCoordsLineTemplate();
@@ -228,6 +237,11 @@ public class KothSetupGUI implements Listener {
                 "&7(&d" + km.getConquestDurationMinutes() + "m&7).",
                 "",
                 "&aClick to start"));
+        inv.setItem(SLOT_START_CITADEL, icon(Material.GOLD_BLOCK, "&6&lStart Citadel",
+                "&7Force-starts the Citadel hold event",
+                "&7(win at &e" + formatSeconds(km.getCitadelWinSeconds()) + "&7).",
+                "",
+                "&aClick to start"));
         inv.setItem(SLOT_STOP, icon(Material.BARRIER, "&c&lStop active KoTH",
                 km.isRunning()
                         ? "&7Ends the running event and pays out."
@@ -252,6 +266,10 @@ public class KothSetupGUI implements Listener {
         lore.add("&7Event: &f" + active.getDisplayName());
         if (active.getType() == KothEvent.KothType.CONQUEST) {
             lore.add("&7Mode: &dConquest &8(&7timed&8)");
+        } else if (active.getType() == KothEvent.KothType.CITADEL) {
+            lore.add("&7Mode: &6Citadel &8(&7hold&8)");
+            lore.add("&7Holding: &f" + active.getCitadelControllerName());
+            lore.add("&7To win: &e" + formatSeconds(active.getCitadelTimeRemaining()));
         } else {
             lore.add("&7Capper: &f" + active.getCapperName());
             lore.add("&7Capture in: &e" + formatSeconds(active.getTimer()));
@@ -329,6 +347,10 @@ public class KothSetupGUI implements Listener {
             case SLOT_END_REGION:
                 p.closeInventory();
                 sound(p, km.setEndRegionFromFeet(p));
+                return;
+            case SLOT_CITADEL_REGION:
+                p.closeInventory();
+                sound(p, km.setCitadelRegionFromFeet(p));
                 return;
             case SLOT_CONQUEST_REGION:
                 p.closeInventory();
@@ -454,6 +476,9 @@ public class KothSetupGUI implements Listener {
             case SLOT_START_CONQUEST:
                 startFromEditor(p, km, KothEvent.KothType.CONQUEST, null);
                 return;
+            case SLOT_START_CITADEL:
+                startFromEditor(p, km, KothEvent.KothType.CITADEL, null);
+                return;
             case SLOT_STOP:
                 if (!km.isRunning()) {
                     p.sendMessage(ChatColor.RED + "No KoTH is currently running.");
@@ -472,9 +497,10 @@ public class KothSetupGUI implements Listener {
     private void startFromEditor(Player p, KothManager km, KothEvent.KothType type, KothHill hill) {
         p.closeInventory();
         km.startEvent(type, hill);
-        String label = type == KothEvent.KothType.CONQUEST
-                ? "CONQUEST"
-                : km.getDisplayNameForHill(hill != null ? hill : KothHill.SNOW);
+        String label;
+        if (type == KothEvent.KothType.CITADEL) label = "CITADEL";
+        else if (type == KothEvent.KothType.CONQUEST) label = "CONQUEST";
+        else label = km.getDisplayNameForHill(hill != null ? hill : KothHill.SNOW);
         p.sendMessage(ChatColor.GREEN + "✓ Force-started " + ChatColor.YELLOW + label + ChatColor.GREEN + "!");
         p.playSound(p.getLocation(), Sound.LEVEL_UP, 0.5f, 1.4f);
     }

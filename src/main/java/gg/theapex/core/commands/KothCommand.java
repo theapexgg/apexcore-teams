@@ -83,14 +83,17 @@ public class KothCommand implements CommandExecutor {
                 if (args.length > 1) {
                     if (args[1].equalsIgnoreCase("conquest")) {
                         type = KothEvent.KothType.CONQUEST;
+                    } else if (args[1].equalsIgnoreCase("citadel")) {
+                        type = KothEvent.KothType.CITADEL;
                     } else {
                         hill = KothHill.fromConfig(args[1]);
                     }
                 }
                 plugin.getKothManager().startEvent(type, hill);
-                String eventLabel = type == KothEvent.KothType.CONQUEST
-                        ? "CONQUEST"
-                        : hill.name() + " KoTH";
+                String eventLabel;
+                if (type == KothEvent.KothType.CITADEL) eventLabel = "CITADEL";
+                else if (type == KothEvent.KothType.CONQUEST) eventLabel = "CONQUEST";
+                else eventLabel = hill.name() + " KoTH";
                 sender.sendMessage(c("&a✓ Force-started &e" + eventLabel + "&a!"));
                 break;
 
@@ -365,13 +368,25 @@ public class KothCommand implements CommandExecutor {
             else if (koth.getKothStatus() == KothEvent.KothStatus.GRACE) status = "&e&lGRACE PERIOD";
 
             boolean conq = koth.getType() == KothEvent.KothType.CONQUEST;
-            String modeName = conq ? "&d&lConquest" : "&e&lKing of the Hill";
-            String label    = conq ? "Zone" : "KoTH";
+            boolean citadel = koth.getType() == KothEvent.KothType.CITADEL;
+            String modeName;
+            if (citadel) modeName = "&6&lCitadel";
+            else if (conq) modeName = "&d&lConquest";
+            else modeName = "&e&lKing of the Hill";
+            String label = citadel ? "Zone" : (conq ? "Zone" : "KoTH");
 
             sender.sendMessage(c(" &7Mode    &8\u00BB " + modeName));
             sender.sendMessage(c(" &7" + label + "    &8\u00BB &f" + koth.getDisplayName()));
             sender.sendMessage(c(" &7Status  &8\u00BB " + status));
-            if (conq) {
+            if (citadel) {
+                int topHold = 0;
+                for (Integer v : koth.getCitadelProgress().values()) {
+                    if (v != null && v > topHold) topHold = v;
+                }
+                sender.sendMessage(c(" &7Holding &8\u00BB &6" + koth.getCitadelControllerName()));
+                sender.sendMessage(c(" &7To win  &8\u00BB &f" + formatKothSecs(koth.getCitadelTimeRemaining())));
+                sender.sendMessage(c(" &7Top     &8\u00BB &e" + formatKothSecs(topHold)));
+            } else if (conq) {
                 int topPts = koth.getConquestPoints().values().stream()
                         .mapToInt(Integer::intValue).max().orElse(0);
                 String leader = koth.getConquestPoints().entrySet().stream()
@@ -453,9 +468,10 @@ public class KothCommand implements CommandExecutor {
         } else {
             schedules.stream().sorted((a, b) -> a.getTime().compareTo(b.getTime())).forEach(schedule -> {
                 String time = schedule.getTime().format(DateTimeFormatter.ofPattern("HH:mm"));
-                String typeCol = schedule.getType() == KothEvent.KothType.CONQUEST
-                        ? "&d[Conquest]"
-                        : schedule.getHill().scheduleTag();
+                String typeCol;
+                if (schedule.getType() == KothEvent.KothType.CITADEL) typeCol = "&6[Citadel]";
+                else if (schedule.getType() == KothEvent.KothType.CONQUEST) typeCol = "&d[Conquest]";
+                else typeCol = schedule.getHill().scheduleTag();
                 sender.sendMessage(c(" &f" + time + " &8\u00BB " + typeCol + " &7" + getDayDisplay(schedule)));
             });
         }

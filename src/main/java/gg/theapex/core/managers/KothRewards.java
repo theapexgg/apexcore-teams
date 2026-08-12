@@ -7,10 +7,10 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.ThreadLocalRandom;
 
-/** Config-backed #1 / #2 / #3 payout tables for standard KoTH and Conquest. */
+/** Config-backed #1 / #2 / #3 payout tables for standard KoTH, Conquest, and Citadel. */
 public final class KothRewards {
 
-    public enum Mode { SNOW, END, DINOSAUR, CONQUEST }
+    public enum Mode { SNOW, END, DINOSAUR, CONQUEST, CITADEL }
 
     private static final String[] KEY_TYPE_CYCLE = {"koth", "conquest", "event", "basic", "rare"};
 
@@ -159,6 +159,14 @@ public final class KothRewards {
                     new Tier(20000, 8, 8, 5000, "conquest"),
                     new Tier(10000, 4, 4, 1000, "conquest"),
                     new Tier(5000, 2, 2, 500, "conquest")
+            );
+        }
+
+        public static Set defaultsCitadel() {
+            return new Set(
+                    new Tier(20000, 8, 8, 5000, "conquest"),
+                    new Tier(10000, 4, 4, 2500, "conquest"),
+                    new Tier(5000, 2, 2, 1250, "conquest")
             );
         }
 
