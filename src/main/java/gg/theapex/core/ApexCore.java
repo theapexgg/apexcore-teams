@@ -613,8 +613,7 @@ public class ApexCore extends JavaPlugin {
                 emeraldMerchantGUI,
                 new JoinListener(this),
                 new PunishmentLoginListener(this),
-                // Public chat format disabled — NetworkCore owns it.
-                // ChatListener only handles [item]/[inv] showcase tokens.
+                // Public chat owned by ApexCore-Teams on this realm (NetworkCore defers).
                 new ChatListener(this),
                 killListener = new KillListener(this),
                 new PlayerQuitVisibilityListener(),

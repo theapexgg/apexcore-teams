@@ -23,8 +23,8 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicLong;
 
 /**
- * Apex public chat formatting is disabled (NetworkCore owns that).
- * This listener only handles {@code [item]} / {@code [inv]} showcase tokens.
+ * Apex public chat formatting (tag, level, clan, rank, name) plus
+ * {@code [item]} / {@code [inv]} showcase tokens.
  */
 public class ChatListener implements Listener {
 
@@ -46,11 +46,6 @@ public class ChatListener implements Listener {
         if (sender == null) return;
 
         final String originalMsg = e.getMessage() == null ? "" : e.getMessage();
-        if (!containsToken(originalMsg, "[inv]")
-                && !containsToken(originalMsg, "[inventory]")
-                && !containsToken(originalMsg, "[item]")) {
-            return;
-        }
 
         if (plugin.getPunishmentManager() != null && plugin.getPunishmentManager().isMuted(sender)) {
             e.setCancelled(true);
