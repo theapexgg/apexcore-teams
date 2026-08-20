@@ -91,6 +91,9 @@ public class OutpostManager {
     // Domination tracking: clans that have already received a domination broadcast this session
     private final Set<String> dominationAlerted = Collections.newSetFromMap(new ConcurrentHashMap<>());
 
+    /** One global "~2 min until auto-neutral" warning per Drip hold. */
+    private final Set<String> dripNeutralWarnSent = Collections.newSetFromMap(new ConcurrentHashMap<>());
+
     // Buff tracking
     private BukkitRunnable buffTask;
     private final Set<UUID> buffedPlayers = Collections.newSetFromMap(new ConcurrentHashMap<>());
@@ -510,6 +513,15 @@ public class OutpostManager {
                             + " &7was auto-neutralized after a &e" + maxHoldMin + " minute &7hold."));
                     return;
                 }
+                // Global heads-up ~2 minutes before the auto-neutral so everyone can rotate in.
+                if (maxHoldMs > 120_000L && heldFor >= maxHoldMs - 120_000L
+                        && dripNeutralWarnSent.add(outpost.getId())) {
+                    Clan holder = controllerCache.get(outpost.getId());
+                    ApexTheme.announce(
+                            "&d&lThe Drip",
+                            "&f" + outpost.getDisplayName() + " &7goes &eneutral &7in about &c2 minutes&7."
+                                    + (holder != null ? " Held by &6" + holder.getName() + "&7." : ""));
+                }
                 // Drip only drops from the hold timer above — not the global idle-neutralize rule.
                 outpost.incrementCap();
                 return;
@@ -613,6 +625,7 @@ public class OutpostManager {
         controllerCache.put(outpost.getId(), clan);
         lastHolderCache.put(outpost.getId(), clan);
         capperCache.remove(outpost.getId());
+        dripNeutralWarnSent.remove(outpost.getId());
 
         if (plugin.getAccoladeManager() != null) {
             plugin.getAccoladeManager().onOutpostCaptured(clan);
@@ -637,6 +650,16 @@ public class OutpostManager {
 
         List<String> captureBody = new ArrayList<>();
         captureBody.add("&6" + clan.getName() + " &ehas captured &f" + outpost.getDisplayName() + "&e.");
+
+        // Drip pays a one-time capture bonus on top of its small 2-minute ticks.
+        double captureBonus = plugin.getConfig().getDouble(
+                "outposts." + outpost.getId().toLowerCase(Locale.ENGLISH) + ".capture-points", 0.0);
+        if (captureBonus > 0) {
+            plugin.getClanManager().modifyCompetitivePoints(clan, captureBonus, true,
+                    "outpost-capture", "system", outpost.getId() + " capture bonus");
+            captureBody.add("&6+" + (int) captureBonus + " team points &7for the capture.");
+        }
+
         if (appliedLockMs > 0L) {
             captureBody.add("&7Locked for &f" + formatLockCountdown(appliedLockMs / 1000L) + "&7.");
         } else {
@@ -710,6 +733,7 @@ public class OutpostManager {
             lastHolderCache.put(outpost.getId(), previousOwner);
         }
 
+        dripNeutralWarnSent.remove(outpost.getId());
         outpost.setController(null);
         outpost.resetCap();
         controllerCache.remove(outpost.getId());
@@ -745,6 +769,14 @@ public class OutpostManager {
 
         // Stop reward tasks
         stopRewardTasks(outpost.getId());
+    }
+
+    /** Whole numbers render without a decimal (8 not 8.0). */
+    private static String formatPoints(double value) {
+        if (Math.abs(value - Math.rint(value)) < 0.001) {
+            return String.valueOf((int) Math.rint(value));
+        }
+        return String.format(Locale.US, "%.1f", value);
     }
 
     private double rollClanPointsDripAmount(RewardConfig config) {
@@ -806,30 +838,20 @@ public class OutpostManager {
                 if (rewardUpcomingWarnSentForCycle.containsKey(cycleKey)) continue;
                 rewardUpcomingWarnSentForCycle.put(cycleKey, now);
 
+                // S3: Drip ticks every 2 minutes — a pre-warn would spam every cycle.
+                // Its global pings are the capture announce + the ~2-min-to-neutral alert.
+                if ("drip".equalsIgnoreCase(outpostId) && te.getKey() == OutpostRewardType.CLAN_POINTS_DRIP) {
+                    continue;
+                }
+
                 String detail = formatUpcomingRewardDetail(op, te.getKey());
                 long minsLeft = Math.max(1L, (diff + 59_999L) / 60_000L);
-                if ("drip".equalsIgnoreCase(outpostId) && te.getKey() == OutpostRewardType.CLAN_POINTS_DRIP) {
-                    broadcastDripDropUpcoming(op, owner, detail, minsLeft);
-                } else {
-                    broadcastToClan(owner,
-                            ApexTheme.prefix("&eUpcoming reward"),
-                            ChatUtil.color("&e" + detail + " &7@ &f" + op.getDisplayName()
-                                    + " &7in &e" + minsLeft + "m&7."),
-                            Sound.NOTE_PLING);
-                }
+                broadcastToClan(owner,
+                        ApexTheme.prefix("&eUpcoming reward"),
+                        ChatUtil.color("&e" + detail + " &7@ &f" + op.getDisplayName()
+                                + " &7in &e" + minsLeft + "m&7."),
+                        Sound.NOTE_PLING);
             }
-        }
-    }
-
-    /** Server-wide heads-up when The Drip clan-points payout is ~5 minutes away. */
-    private void broadcastDripDropUpcoming(Outpost op, Clan owner, String rewardDetail, long minsLeft) {
-        ApexTheme.announce(
-                "&d&lDrip Outpost",
-                "&f" + op.getDisplayName() + " &7drops " + rewardDetail + " &7in &e" + minsLeft + "m&7.",
-                "&7Held by &6" + owner.getName() + "&7."
-        );
-        for (Player p : Bukkit.getOnlinePlayers()) {
-            p.playSound(p.getLocation(), Sound.NOTE_PLING, 0.85f, 1.35f);
         }
     }
 
@@ -1106,8 +1128,14 @@ public class OutpostManager {
             case CLAN_POINTS_DRIP: {
                 Double preview = nextClanPointsDripPreview.remove(outpost.getId());
                 double points = preview != null ? preview : rollClanPointsDripAmount(config);
-                plugin.getClanManager().modifyCompetitivePoints(owner, points, true,
+                double applied = plugin.getClanManager().modifyCompetitivePoints(owner, points, true,
                         "outpost-drip", "system", outpost.getId());
+                // Team chat only — frequent small ticks must never hit global chat.
+                broadcastToClan(owner,
+                        ApexTheme.prefix("&eOutpost payout"),
+                        ChatUtil.color("&6+" + formatPoints(applied) + " team points &7from &f"
+                                + outpost.getDisplayName() + "&7."),
+                        Sound.ORB_PICKUP);
                 // Roll the *following* payout so holos show "12 Team Points in 7m …" until it fires
                 nextClanPointsDripPreview.put(outpost.getId(), rollClanPointsDripAmount(config));
                 break;
@@ -1375,8 +1403,28 @@ public class OutpostManager {
                 }
             }
         }
-        double cap = plugin.getConfig().getDouble("combat-balance.outpost-max-damage-boost-percent", 4.0D);
+        double cap = plugin.getConfig().getDouble("combat-balance.outpost-max-damage-boost-percent", 5.0D);
         return Math.min(boost, Math.max(0.0D, cap));
+    }
+
+    /**
+     * True while the player stands inside any loaded outpost WG region.
+     * Used by CombatManager to suppress enchant knockback on live capture points.
+     */
+    public boolean isInsideOutpostRegion(Player p) {
+        if (p == null || wg == null || outpostsByRegionIdLower.isEmpty()) return false;
+        try {
+            RegionManager rm = wg.getRegionManager(p.getWorld());
+            if (rm == null) return false;
+            ApplicableRegionSet set = rm.getApplicableRegions(p.getLocation());
+            for (ProtectedRegion r : set) {
+                if (r != null && outpostsByRegionIdLower.containsKey(r.getId().toLowerCase())) {
+                    return true;
+                }
+            }
+        } catch (Throwable ignored) {
+        }
+        return false;
     }
 
     public double getDamageReduction(Player p) {

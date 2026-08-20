@@ -136,6 +136,57 @@ mobcoins:
     SILVERFISH:
       min: 0
       max: 0
+
+# ─────────────────────────────────────────────────────────────────────────────
+# BOOSTER ITEMS — consumables (crates / mobshop / giveitem).
+# kill-money: personal 2x kill payouts (does not stack with Barbossa — 2x cap).
+# team-points / team-tokens: clutch team-wide boosters, one of each type active
+# per team at a time. Rare and expensive on purpose.
+# ─────────────────────────────────────────────────────────────────────────────
+boosters:
+  kill-money:
+    item-seconds: 600
+  team-points:
+    percent: 25
+    minutes: 15
+  team-tokens:
+    multiplier: 2.0
+    minutes: 15
+
+# ─────────────────────────────────────────────────────────────────────────────
+# BLOODBATH — 10-minute "most player damage in the warzone" event.
+# Rotates with the Target event (never both at once, strict alternation).
+# Same-team and same-IP damage never counts.
+# ─────────────────────────────────────────────────────────────────────────────
+bloodbath:
+  enabled: true
+  duration-seconds: 600
+  min-players: 3
+  # Minimum damage (half-hearts) dealt to appear on the podium.
+  min-damage-to-place: 40
+  rewards:
+    money:
+    - 2500
+    - 1500
+    - 800
+    clan-points:
+    - 100
+    - 60
+    - 35
+
+# ─────────────────────────────────────────────────────────────────────────────
+# LOCKED AIRDROP — announced with coords 90s ahead, lands, stays locked for
+# 5 minutes while everyone fights over it, then opens like a supply cache.
+# times use the same world-clock format as envoy times.
+# ─────────────────────────────────────────────────────────────────────────────
+locked-airdrop:
+  enabled: true
+  times:
+  - '20:15'
+  warn-seconds: 90
+  lock-seconds: 300
+  despawn-seconds: 600
+  unlock-clan-points: 25
 clans:
   strikes:
     max: 3
@@ -193,7 +244,7 @@ team-tokens:
   # Audit entries kept per team (also time-pruned to 30 days).
   history-limit: 200
   rewards:
-    # Standard KoTH only ever resolves a winner; second/third are Conquest only.
+    # S3: every hill pays top 3 (second/third by hold time).
     koth-win: 40
     koth-second: 15
     koth-third: 10
@@ -204,6 +255,10 @@ team-tokens:
     # Awarded once per team per event, even for team minigames with many winners.
     event-win: 50
     target-win: 25
+    # Bloodbath podium (damage event — anti-farmed, same-team/IP hits never count).
+    bloodbath-first: 25
+    bloodbath-second: 15
+    bloodbath-third: 8
     # Hardpoint placement (team scoreboard) — separate from hardpoint.rewards.*.tokens (MobCoins).
     hardpoint-first: 30
     hardpoint-second: 15
@@ -903,63 +958,65 @@ koth:
   reward-key-scaling:
     enabled: true
     max-online-present: 4
+  # S3 payout pass: daily hills pay modestly, Dino is the weekend bump,
+  # Citadel (Saturday only) is the weekly headline. Top 3 all get paid.
   rewards:
     snow:
       first:
-        money: 6500
-        min-keys: 2
-        max-keys: 5
-        clan-points: 1500
+        money: 2500
+        min-keys: 1
+        max-keys: 2
+        clan-points: 400
         key-type: koth
       second:
-        money: 3250
+        money: 1200
         min-keys: 1
-        max-keys: 2
-        clan-points: 350
+        max-keys: 1
+        clan-points: 150
         key-type: koth
       third:
-        money: 1625
-        min-keys: 1
-        max-keys: 2
-        clan-points: 175
+        money: 600
+        min-keys: 0
+        max-keys: 1
+        clan-points: 75
         key-type: koth
     end:
       first:
-        money: 6500
-        min-keys: 2
-        max-keys: 5
-        clan-points: 2250
+        money: 2500
+        min-keys: 1
+        max-keys: 2
+        clan-points: 400
         key-type: koth
       second:
-        money: 3250
+        money: 1200
+        min-keys: 1
+        max-keys: 1
+        clan-points: 150
+        key-type: koth
+      third:
+        money: 600
+        min-keys: 0
+        max-keys: 1
+        clan-points: 75
+        key-type: koth
+    dinosaur:
+      first:
+        money: 4500
+        min-keys: 2
+        max-keys: 3
+        clan-points: 800
+        key-type: koth
+      second:
+        money: 2000
         min-keys: 1
         max-keys: 2
         clan-points: 300
         key-type: koth
       third:
-        money: 1625
+        money: 1000
         min-keys: 1
-        max-keys: 2
-        clan-points: 175
-        key-type: koth
-    dinosaur:
-      first:
-        money: 6500
-        min-keys: 2
-        max-keys: 5
-        clan-points: 2750
-        key-type: koth
-      second:
-        money: 3250
-        min-keys: 1
-        max-keys: 2
-        clan-points: 400
-        key-type: koth
-      third:
-        money: 1625
-        min-keys: 1
-        max-keys: 2
-        clan-points: 225
+        max-keys: 1
+        clan-points: 150
         key-type: koth
     conquest:
       first:
@@ -982,22 +1039,22 @@ koth:
         key-type: conquest
     citadel:
       first:
-        money: 20000
-        min-keys: 8
-        max-keys: 8
-        clan-points: 5000
+        money: 8000
+        min-keys: 3
+        max-keys: 4
+        clan-points: 2000
         key-type: conquest
       second:
-        money: 10000
-        min-keys: 4
-        max-keys: 4
-        clan-points: 2500
-        key-type: conquest
-      third:
-        money: 5000
+        money: 4000
         min-keys: 2
         max-keys: 2
-        clan-points: 1250
+        clan-points: 800
+        key-type: conquest
+      third:
+        money: 2000
+        min-keys: 1
+        max-keys: 1
+        clan-points: 400
         key-type: conquest
   schedules:
   - time: '11:00'
@@ -1065,11 +1122,11 @@ koth:
     - FRIDAY
     - SATURDAY
     - SUNDAY
+  # S3: Citadel is the Saturday-night headline event only.
   - time: '21:00'
     type: CITADEL
     days:
     - SATURDAY
-    - SUNDAY
   conquest-caps:
   - conquest_zone
   auto-start: false
@@ -1098,8 +1155,8 @@ hardpoint:
   warning-seconds: 180
   rewards:
     first:
-      clan-points: 1000
-      money: 7500
+      clan-points: 400
+      money: 2500
       key: event
       key-count: 2
       tokens: 40
@@ -1177,16 +1234,18 @@ outposts:
       damage_boost:
         percent: 5.0
     rewards:
+      # S3: consumable war-supply bundle every 20-30 min (first at 10 min).
+      # Never sets / god heads / keys / P5U3 — the 5% damage buff is the prize.
       loot_drop:
         interval: 300
-        picks: 2
+        picks: 3
         items:
-        - RARE:DIAMOND:2:4
-        - LEGENDARY:GOLDEN_APPLE:1:2
-        - COMMON:ENDER_PEARL:2:4
-        interval-min-seconds: 7200
-        interval-max-seconds: 10800
-        first-interval: 1800
+        - LEGENDARY:GOLDEN_APPLE:8:12
+        - RARE:ENDER_PEARL:4:8
+        - COMMON:EXP_BOTTLE:8:16
+        interval-min-seconds: 1200
+        interval-max-seconds: 1800
+        first-interval: 600
   forge:
     name: The Forge
     region: theforge_cap
@@ -1200,7 +1259,7 @@ outposts:
     owner: 5bcbd397-697d-4f1c-ac1a-ab228e761ad5
     buffs:
       points_boost:
-        percent: 10.0
+        percent: 15.0
     rewards:
       crate_keys:
         interval: 180
@@ -1235,22 +1294,12 @@ outposts:
     lock-duration-ms: 600000
     post-capture-lock-mode: none
     owner: 5bcbd397-697d-4f1c-ac1a-ab228e761ad5
+    # S3: Shrine is the utility hold — XP + damage reduction only, no points income.
     buffs:
       xp_boost:
         percent: 25.0
       damage_reduction:
         percent: 5.0
-      points_boost:
-        percent: 10.0
-    rewards:
-      clan_points_drip:
-        interval-min-seconds: 600
-        interval-max-seconds: 1280
-        amount-min: 50.0
-        amount-max: 125.0
-        first-interval: 2400
-        interval: 599
-        amount: 32.0
   mint:
     name: The Mint
     region: outpost_mint
@@ -1262,19 +1311,10 @@ outposts:
     hidden: false
     post-capture-lock-mode: reward-aware
     owner: e287ef81-a188-4f2a-8a15-20fed58c3268
+    # S3: Mint is the coin hold — buff only, no bank money or points drips.
     buffs:
       coin_boost:
-        percent: 15.0
-    rewards:
-      money_periodic:
-        interval: 60
-        amount: 2400
-        interval-min-seconds: 7200
-        interval-max-seconds: 14400
-        first-interval: 1800
-      clan_points_drip:
-        interval: 600
-        amount: 32.0
+        percent: 20.0
     center:
       world: world
       x: 1884.3513919167165
@@ -1283,6 +1323,9 @@ outposts:
   drip:
     name: The Drip
     max-hold-minutes: 45
+    # S3: +75 team points once on capture, then +8 every 2 min (team chat only).
+    # ~251 points over a full 45-minute hold; auto-neutral warning ~2 min ahead.
+    capture-points: 75
     region: outpost_drip
     capture-time: 45
     coords:
@@ -1292,19 +1335,11 @@ outposts:
     hidden: false
     post-capture-lock-mode: none
     owner: None
-    buffs:
-      coin_boost:
-        percent: 5.0
     rewards:
       clan_points_drip:
-        interval: 599
-        interval-min-seconds: 599
-        interval-max-seconds: 1800
-        amount-min: 75.0
-        amount-max: 201.0
-      money_periodic:
-        interval: 3600
-        amount: 2400
+        interval: 120
+        first-interval: 120
+        amount: 8.0
     center:
       world: world
       x: 1884.3513919167165

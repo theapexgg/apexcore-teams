@@ -638,11 +638,17 @@ public class KothEvent extends GameEvent {
         KothRewards.Set rewards = plugin.getKothManager().getRewardsForHill(rewardHill);
         String[] places = {"#1", "#2", "#3"};
 
+        // S3: every standard hill pays top 3 (#2/#3 by hold time, min 30s held).
+        String[] standingRewards = new String[rewardKeys.size()];
+
         // Defer announce until after #1 payout so reward line can be included when captured
         String pendingWinnerName = null;
         int pendingWinnerHold = maxTime;
 
-        for (int rank = 0; rank < Math.min(1, rewardKeys.size()); rank++) {
+        for (int rank = 0; rank < Math.min(3, rewardKeys.size()); rank++) {
+            // Placement payouts require real presence on the hill; the capture winner is exempt.
+            if (rank > 0 && standingSeconds[rank] < 30) continue;
+
             KothRewards.Tier tier = rewards.tier(rank);
             String clanKey  = rewardKeys.get(rank);
             boolean captureWin = captured && rank == 0;
@@ -657,9 +663,24 @@ public class KothEvent extends GameEvent {
             if (rep == null || !rep.isOnline()) rep = findClanRepresentative(clan);
 
             List<Player> keyRecipients = resolvePresentRewardPlayers(clan, rep, regionName);
-            int keyCount = keyRecipients.size();
             double deposit = scaleEventReward(tier.getMoney());
             double pts = scaleEventReward(tier.getClanPoints());
+
+            // #1 keeps the classic 1-key-per-present-member payout; #2/#3 use the
+            // tier's rolled key count so light placements can pay 0-1 keys.
+            int keysGiven;
+            if (rank == 0) {
+                keysGiven = keyRecipients.size();
+                for (Player recipient : keyRecipients) {
+                    plugin.getCrateManager().giveKey(recipient, tier.getKeyType(), 1);
+                }
+            } else {
+                keysGiven = Math.max(0, tier.rollKeyCount());
+                for (int k = 0; k < keysGiven && !keyRecipients.isEmpty(); k++) {
+                    Player recipient = keyRecipients.get(k % keyRecipients.size());
+                    plugin.getCrateManager().giveKey(recipient, tier.getKeyType(), 1);
+                }
+            }
 
             if (clan != null) {
                 clan.deposit(deposit, "KoTH " + places[rank]);
@@ -671,6 +692,8 @@ public class KothEvent extends GameEvent {
                 if (captureWin) {
                     clan.addKothWin();
                     awardKothTokens(clan, 0, rep);
+                } else if (rank > 0) {
+                    awardKothTokens(clan, rank, rep);
                 }
                 plugin.getClanManager().saveClan(clan);
             } else if (rep != null && rep.isOnline()) {
@@ -679,14 +702,11 @@ public class KothEvent extends GameEvent {
                 try {
                     UUID soloUuid = UUID.fromString(clanKey.substring(5));
                     plugin.getLogger().info("[KoTH] Offline solo " + places[rank] + " " + soloUuid
-                            + " — queuing " + keyCount + " keys + $" + String.format("%.0f", deposit));
+                            + " — queuing " + keysGiven + " keys + $" + String.format("%.0f", deposit));
                 } catch (IllegalArgumentException ignored) {}
             }
 
             if (!keyRecipients.isEmpty()) {
-                for (Player recipient : keyRecipients) {
-                    plugin.getCrateManager().giveKey(recipient, tier.getKeyType(), 1);
-                }
                 if (captureWin && rep != null && rep.isOnline()) {
                     int xp = scaleEventReward(plugin.getConfig().getInt("progression-xp.koth-capture", 180));
                     plugin.getPlayerDataManager().addProgressionXp(rep, xp);
@@ -695,19 +715,21 @@ public class KothEvent extends GameEvent {
                     TitleUtils.sendTitle(rep, cc("&6&lKOTH"), cc("&f" + displayName), 10, 70, 15);
                     WeekendRewardBoost.notifyEventBoostIfActive(rep, plugin);
                 }
-            } else if (clanKey.startsWith("SOLO_") && plugin.getEventManager() != null) {
+            } else if (clanKey.startsWith("SOLO_") && plugin.getEventManager() != null && keysGiven > 0) {
                 try {
                     UUID soloUuid = UUID.fromString(clanKey.substring(5));
-                    plugin.getEventManager().queuePendingKeys(soloUuid, keyCount);
+                    plugin.getEventManager().queuePendingKeys(soloUuid, keysGiven);
                 } catch (IllegalArgumentException ignored) {}
             }
 
-            if (captured && rank == 0) {
-                winnerRewardLine = ApexTheme.formatKothRewardLine(deposit, keyCount, pts);
-                pendingWinnerName = clanName;
-                pendingWinnerHold = standingSeconds.length > 0 ? standingSeconds[0] : maxTime;
-            } else if (!captured && rank == 0) {
-                winnerRewardLine = ApexTheme.formatKothRewardLine(deposit, keyCount, pts);
+            standingRewards[rank] = ApexTheme.formatKothRewardShort(deposit, keysGiven, pts);
+
+            if (rank == 0) {
+                winnerRewardLine = ApexTheme.formatKothRewardLine(deposit, keysGiven, pts);
+                if (captured) {
+                    pendingWinnerName = clanName;
+                    pendingWinnerHold = standingSeconds.length > 0 ? standingSeconds[0] : maxTime;
+                }
             }
         }
 
@@ -716,10 +738,11 @@ public class KothEvent extends GameEvent {
                     ? pendingWinnerName
                     : kothClanNames.getOrDefault(standardCaptureWinnerKey, "Unknown");
             ApexTheme.announceKothCaptured(winnerName, displayName, pendingWinnerHold,
-                    standingNames, standingSeconds, winnerRewardLine);
+                    standingNames, standingSeconds, winnerRewardLine, standingRewards);
             playStandardKothEndSound(true);
         } else {
-            ApexTheme.announceKothEndedRankings(displayName, standingNames, standingSeconds, winnerRewardLine);
+            ApexTheme.announceKothEndedRankings(displayName, standingNames, standingSeconds,
+                    winnerRewardLine, standingRewards);
             playStandardKothEndSound(false);
         }
 
@@ -1333,6 +1356,26 @@ public class KothEvent extends GameEvent {
                 (min.getX() + max.getX()) / 2.0,
                 (min.getY() + max.getY()) / 2.0,
                 (min.getZ() + max.getZ()) / 2.0);
+    }
+
+    /**
+     * True while this event is RUNNING and the player stands on a live capture
+     * zone (standard/Citadel hill, or any Conquest cap). Used by
+     * CapKnockbackListener to stop Punch/KB from launching defenders off points.
+     */
+    public boolean isOnLiveCap(Player player) {
+        if (player == null || getState() != GameState.RUNNING) return false;
+        try {
+            if (type == KothType.CONQUEST) {
+                for (String region : conquestCapRegions) {
+                    if (isInWgRegion(player, region)) return true;
+                }
+                return false;
+            }
+            return isInWgRegion(player, regionName);
+        } catch (Exception ignored) {
+            return false;
+        }
     }
 
     private boolean isInWgRegion(Player player, String wgRegion) {

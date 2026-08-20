@@ -80,6 +80,12 @@ public class TeamTokenManager {
     public int award(Clan clan, int amount, String source, String actorName, String detail) {
         if (clan == null || amount <= 0 || !isEnabled()) return 0;
 
+        // Team Token Booster consumable (e.g. 2x while active).
+        if (plugin.getClanBoosterManager() != null) {
+            double mult = plugin.getClanBoosterManager().getTokenMultiplier(clan);
+            if (mult > 1.0) amount = (int) Math.round(amount * mult);
+        }
+
         int balanceAfter = clan.getTeamTokens() + amount;
         clan.setTeamTokens(balanceAfter);
         record(clan, source, amount, balanceAfter, actorName, detail);

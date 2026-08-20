@@ -276,6 +276,15 @@ public class PetManager implements Listener {
                 ? nbt.getInteger("apex_pet_uses")
                 : type.getMaxUses(level);
 
+        // S3: Lion is retired — Strength-on-demand warped every fight it touched.
+        // Old items stay in inventories as trophies but can no longer activate.
+        if (type == PetType.LION) {
+            player.sendMessage(ChatUtil.color(
+                    "&6&lPET &8» &cThe Lion Pet is retired this season &7— keep it as a trophy."));
+            player.playSound(player.getLocation(), Sound.NOTE_BASS, 1f, 0.6f);
+            return;
+        }
+
         if (uses <= 0) {
             String petDisplayName = type.name().charAt(0) + type.name().substring(1).toLowerCase();
             TitleUtils.sendActionBar(player, ChatUtil.color(

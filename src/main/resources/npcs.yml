@@ -39,7 +39,7 @@ npcs:
     signature: Fd49usNBpI98oFmt0BMBCzv53AbtHYIkD5ftbZuA2U5wVU++GfEQtRJMUL7dbWshgsTps1m6S2rHLCvsoq12cNrCoc8tc+cIWuWI3lszuyzafwA+3UpqpPDFXms5hFezex9zzdE3S4St+deVbXwqSjBqqD/fGErsKksgJvVCCdP1eW9XxsgrStmK2PkbLGRlwv94iPLEoYXjmhzDmn2n5rmhG4ANZDodshYstIvfqA/5Ug82p6O6Hm4+ykCDSzseKDwkRGBigJUoa/89biPazGvP7E16ymkjVjRGDTh8QvYfek9PXX5GSU4vli9Hco9YUqxe6MSg2kvGXkpJlqXlALof5dOc5YCdb0g7UBW25o7f/3HoPVYQRPIU4y7GlQ6iH32oRfUOstWGXkNIpj93zvSd1LbbJz82ywZwr7sdv0a3OiaB3mtsE1jVh8B5C6sSzIbg5bG1ypBXhVj0zgKNigBhfRhip6YebENg4ZJiZlxra0YYNJW0HQzVm35FPr/LW2w78JTu18BNdjpQm8s29v8Itah5T+NQAu9QlM9w571GAA+kxqwxP5p2yXCkE1CubaXCXdZYJo78tqb/VkZ6AXhN6VsXRrGjeD++mFOQGXntHFrPJNkJasD194PAp2oidQGWxUg01mb75QbxYOFsoaNTqZOXRy25JsU7TKonwwQ=
     cooldown: 0
     commands:
-    - '[CONSOLE] emeraldmerchant sell %player%'
+    - emeraldmerchant
     subtitle: '&7Sell emeralds here'
   elFish_Merchant:
     displayName: '&e&lFish Merchant'
@@ -53,7 +53,7 @@ npcs:
     signature: TH204Hi1Dpm+32r1um6qtaTvMVJc2PsDItTRi2YQon/5YEX4U4csFdT6NR9cYsCXXpdNklhqIesTP9rRyMmC7kwfr6fSajgK2q3iJpe7Oggz4UeI39ljOnMAgJ04f4pw1NJepMAbVPA8bAkcUKYRJgyke2CroGB4XPWwJ+/nh3OL/GOss9TNMBnACvg7S9Gi/Wm5aSfqkzQ5zFcKpTE8TWHRD4lTVQC6iNaPRzTa1+Um8Jsmsk427iwLBGaF+v65zy152VrTnuKqK1YowP19g5AFaJ+DzNKEk6W+CJIZLBn6YnS8lWTE2/e+tNX8auLczsZtOTXOetxQXmCRJri8VRgjrrN7yB7PycDazxRGg6QxLnM2pwZcSylGVckFcE6id7j054zx4C3oupwUPZAVcK8iBMagaIZegT+SckENud2PsYyaytiKk4jxtF+r3BWQPMNXxM6SRjXrJ1x4ljqMjn14zwxH3/l3Yk0b1CJUZHwAYIzHR+HvFmEgDHW4cn5cQPV2IUloTBt4BtderwaB3yoXn/ZzogyKctLG9SPL91Wup6YoEgKKOqJp+A9LdfE/rk/B19wqvMVbw7eV1TJfw+NE4nWxj/t+0EZ4B+m8vprz2jheUasc3tCDMDo2UBh2UvEyNxg+Eci2nLdpr89RFK8U7zGYX7N2KIZiC+DLem8=
     cooldown: 0
     commands:
-    - '[CONSOLE] sellfish sell %player%'
+    - sellfish
     subtitle: '&7Sell your fish &7here'
   6lStar_Merchant:
     displayName: '&6&lStar Merchant'
@@ -67,7 +67,7 @@ npcs:
     signature: UaPpV3w+sZQABSWDrEHGl2YqQfJKx5ypZZGpTPxbjRGVeqesfmJEqbk1gzsyBGGIU0bXmCwMEZLajQiVi4qwPKcxCwW6dJOyJWIvCSWg6bVJoFXLeWCcS51bpThJuTsBhbE/oW9+MUXxBC3k2BOaW24WhQgkImIDzTzhi0N6oAR4JoeIfqja/xLtpqoSrut8Fty4+LGXJ6tasBLJitS040lVtOd3B1jtQnvWdWky+u9/+45J7niUloxZadbkzKL6hFncCUsGaV0dAH65WSsOH2eBtcjJCRx6oTF3/PMEKgS+wcIcnwDZkr8q8pmlVjXqyhNdu0vRRxswZs+DAk9oS4KI9pkxOjzFigODf0eX91i3wI/bs9z1WEYTh+b83+BIqX2FnyQ2LgOYy66mzwoyxAolLuxt5wWVmsAASC/B3BBOslYHWLIO7hXvQngFeaXe9Rc1gTeOXiH0lx+erL1G+1iKyOTNQ40lRlhpspOh5jZLACMJ8O5JboUcqJy/POzEbMdXslbhzbD1mZo6cuBVcv9BFW2i0nhJVtBw3vwgBpPzFSjguqezdFW0Co+sVHKbDpyAze/vSYkwZkxUFzTL2xd4Xjiw43BSJjViZF3o3Xs5rMKvykxrITm9lnc9MLnCNA7W7dRVAmTWcaGJW6ETeCjhFtywEwVN2ljwHvJT6oM=
     cooldown: 0
     commands:
-    - '[CONSOLE] starmerchant sell %player%'
+    - starmerchant
     subtitle: '&7Sell your Nether Stars here'
   '&d&lGifts':
     displayName: '&d&lGifts'

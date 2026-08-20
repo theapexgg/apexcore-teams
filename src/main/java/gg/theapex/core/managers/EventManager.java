@@ -605,9 +605,7 @@ public class EventManager {
     public void announceMinigameCancelled(String eventName, String detail) {
         ApexTheme.announce(
                 "&6&lMINIGAME &8| &c&lCancelled",
-                "&7" + eventName,
-                null,
-                "&c" + formatCancellationDetail(detail)
+                "&7" + eventName + " &8— &c" + formatCancellationDetail(detail)
         );
     }
 

@@ -45,6 +45,10 @@ public class FishingManager {
     private FishingContest contest;
     private ContestDailyScheduler dailyScheduler;
 
+    /** Rarity of the most recent {@link #rollFishingCatch} roll, consumed by {@link #handleCatch}. */
+    public enum CatchTier { COMMON, UNCOMMON, RARE, SUPER_RARE, LEGENDARY, SPECIAL }
+    private CatchTier lastCatchTier = CatchTier.COMMON;
+
     /**
      * UUID → unban timestamp (epoch ms).
      * Players are unbanned automatically when their timestamp elapses.
@@ -237,6 +241,9 @@ public class FishingManager {
     }
 
     public void handleCatch(Player player) {
+        CatchTier tier = lastCatchTier;
+        lastCatchTier = CatchTier.COMMON;
+
         awardVanillaCatchXp(player, 1);
 
         int progressionXp = plugin.getConfig().getInt("progression-xp.fishing-catch", 4);
@@ -258,8 +265,29 @@ public class FishingManager {
             plugin.getCompetitiveQuestManager().addProgress(player, QuestType.CATCH_FISH, 1);
         }
 
+        boolean rareOrBetter = tier == CatchTier.RARE
+                || tier == CatchTier.SUPER_RARE
+                || tier == CatchTier.LEGENDARY;
+
         if (plugin.getClanManager() != null) {
             plugin.getClanManager().maybeAwardClanPoints(player, "fishing-catch", true);
+
+            // S3: rare or better fish pay guaranteed team points (5 / 15 / 40).
+            String bonusKey = null;
+            if (tier == CatchTier.RARE)            bonusKey = "fishing-rare";
+            else if (tier == CatchTier.SUPER_RARE) bonusKey = "fishing-super-rare";
+            else if (tier == CatchTier.LEGENDARY)  bonusKey = "fishing-legendary";
+            if (bonusKey != null) {
+                double amount = plugin.getClanManager().getConfiguredClanPoints(bonusKey);
+                if (amount > 0) {
+                    plugin.getClanManager().awardClanPoints(player, amount, true, true, bonusKey);
+                }
+            }
+        }
+
+        // Weekly team challenge progress (FISH_CATCHES / RARE_FISH).
+        if (plugin.getTeamChallengeManager() != null) {
+            plugin.getTeamChallengeManager().onFishCaught(player, rareOrBetter);
         }
 
         // MobCoins: silvermite kills only (see config silvermite.mobcoins).
@@ -365,6 +393,10 @@ public class FishingManager {
      * Otherwise falls back to regular fish-only loot.
      */
     public ItemStack rollFishingCatch(Player player, int looterLevel) {
+        // Special-table pulls default to SPECIAL; getRegularFishLoot overwrites
+        // with the real fish tier when the roll falls through to the fish table.
+        lastCatchTier = CatchTier.SPECIAL;
+
         // Admin-editable rare table first (low chance, /fishing loot editor).
         ItemStack rarePull = rareLootTable != null ? rareLootTable.maybeRoll() : null;
         if (rarePull != null) {
@@ -410,10 +442,11 @@ public class FishingManager {
         double superRareCutoff = Math.min(99.5, rareCutoff + Math.min(4.0, 2.5 + shift * 0.2));
 
         double roll = ThreadLocalRandom.current().nextDouble(100.0);
-        if (roll < commonCutoff) return getCommonFish();
-        if (roll < uncommonCutoff) return getUncommonFish();
-        if (roll < rareCutoff) return getRareFish();
-        if (roll < superRareCutoff) return getSuperRareFish();
+        if (roll < commonCutoff)    { lastCatchTier = CatchTier.COMMON;     return getCommonFish(); }
+        if (roll < uncommonCutoff)  { lastCatchTier = CatchTier.UNCOMMON;   return getUncommonFish(); }
+        if (roll < rareCutoff)      { lastCatchTier = CatchTier.RARE;       return getRareFish(); }
+        if (roll < superRareCutoff) { lastCatchTier = CatchTier.SUPER_RARE; return getSuperRareFish(); }
+        lastCatchTier = CatchTier.LEGENDARY;
         return getLegendaryFish();
     }
 

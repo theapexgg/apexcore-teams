@@ -100,6 +100,9 @@ public class AdminItemGUI implements Listener {
         registerItem(AdminCategory.UTILITIES, plugin.getItemManager().getRenameToken(), "rename");
         registerItem(AdminCategory.UTILITIES, plugin.getItemManager().createPrivateVaultUnlocker(), "vault_unlocker");
         registerItem(AdminCategory.UTILITIES, plugin.getItemManager().createMobcoinBooster(), "mobcoin_booster");
+        registerItem(AdminCategory.UTILITIES, plugin.getItemManager().createKillMoneyBooster(), "kill_money_booster");
+        registerItem(AdminCategory.UTILITIES, plugin.getItemManager().createTeamPointBooster(), "team_point_booster");
+        registerItem(AdminCategory.UTILITIES, plugin.getItemManager().createTeamTokenBooster(), "team_token_booster");
         registerMoneyPouchItems();
         registerItem(AdminCategory.UTILITIES, plugin.getItemManager().createBankNote(10000), "banknote_10k");
         registerItem(AdminCategory.UTILITIES, plugin.getItemManager().createXPBottle(5000), "xpbottle_5k");
@@ -129,6 +132,7 @@ public class AdminItemGUI implements Listener {
 
         if (plugin.getPetManager() != null) {
             for (PetType pet : PetType.values()) {
+                if (pet == PetType.LION) continue; // retired S3 — activation refused, no giveitem id
                 for (int lv = 1; lv <= 3; lv++) {
                     String id = "pet_" + pet.name().toLowerCase() + "_" + lv;
                     registerItem(AdminCategory.PETS, plugin.getPetManager().createPetItem(pet, lv), id);

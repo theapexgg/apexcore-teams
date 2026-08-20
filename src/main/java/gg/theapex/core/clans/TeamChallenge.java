@@ -87,6 +87,21 @@ public class TeamChallenge {
         }
     }
 
+    /** Adds fishing progress (any catch; {@code rareOrBetter} gates RARE_FISH). Returns true if progress changed. */
+    public boolean addFishProgress(boolean rareOrBetter) {
+        TeamChallengeType t = getTypeEnum();
+        if (t == null || claimed || progress >= target) return false;
+        if (t == TeamChallengeType.FISH_CATCHES) {
+            progress++;
+            return true;
+        }
+        if (t == TeamChallengeType.RARE_FISH && rareOrBetter) {
+            progress++;
+            return true;
+        }
+        return false;
+    }
+
     /** Updates peak concurrent online. Returns true if progress changed. */
     public boolean updateOnlinePeak(int onlineEligible) {
         TeamChallengeType t = getTypeEnum();

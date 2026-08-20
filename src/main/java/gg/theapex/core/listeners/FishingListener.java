@@ -201,7 +201,7 @@ public class FishingListener implements Listener {
         if (v.getCustomName() == null) return;
         if (ChatColor.stripColor(v.getCustomName()).contains("Fish Merchant")) {
             e.setCancelled(true);
-            plugin.getFishingManager().sellFish(e.getPlayer());
+            plugin.getFishMerchantGUI().open(e.getPlayer());
         }
     }
 

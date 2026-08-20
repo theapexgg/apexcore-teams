@@ -257,6 +257,16 @@ commands:
     usage: /<command>
     permission: apex.admin
 
+  forcebloodbath:
+    description: Force start or stop a Bloodbath event (Admin)
+    usage: /<command> [stop]
+    permission: apex.admin
+
+  forceairdrop:
+    description: Force start a locked airdrop sequence (Admin)
+    usage: /<command>
+    permission: apex.admin
+
   starmerchant:
     description: NPC/console sell hook for grind stars
     usage: /starmerchant

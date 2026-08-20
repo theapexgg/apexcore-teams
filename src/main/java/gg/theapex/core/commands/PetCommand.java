@@ -105,13 +105,17 @@ public class PetCommand implements CommandExecutor {
 
         if (sub.equals("give")) {
             if (args.length < 4) {
-                sender.sendMessage(ChatUtil.color("&cUsage: /pet give <player> <LION|RHINO|CHEETAH|CAGE> <1-3>"));
+                sender.sendMessage(ChatUtil.color("&cUsage: /pet give <player> <RHINO|CHEETAH|CAGE> <1-3>"));
                 return true;
             }
             Player target = Bukkit.getPlayer(args[1]);
             if (target == null) { sender.sendMessage(ChatUtil.color("&cPlayer not found.")); return true; }
             try {
                 PetType type  = PetType.valueOf(args[2].toUpperCase());
+                if (type == PetType.LION) {
+                    sender.sendMessage(ChatUtil.color("&cThe Lion Pet is retired this season and cannot be given."));
+                    return true;
+                }
                 int level     = Integer.parseInt(args[3]);
                 if (level < 1 || level > 3) throw new IllegalArgumentException();
                 ItemStack pet = plugin.getPetManager().createPetItem(type, level);

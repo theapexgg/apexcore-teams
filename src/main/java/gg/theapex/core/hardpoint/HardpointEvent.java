@@ -488,7 +488,8 @@ public class HardpointEvent implements Listener {
 
     // ── Player detection ──────────────────────────────────────────────────────
 
-    private boolean isPlayerInActiveZone(Player p) {
+    /** Public for CapKnockbackListener — Punch/KB velocity is dampened on the live point. */
+    public boolean isPlayerInActiveZone(Player p) {
         if (activeRegion == null) return false;
         if (p.getGameMode() == GameMode.SPECTATOR || p.getGameMode() == GameMode.CREATIVE) return false;
         

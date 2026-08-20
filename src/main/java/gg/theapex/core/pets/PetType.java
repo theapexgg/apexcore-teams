@@ -120,17 +120,22 @@ public enum PetType {
 
 
 
+    /**
+     * S3 pass: pets are clutch buttons, not rotation staples. Upgrades improve
+     * duration/hearts — never the cooldown — except Cage, which sharpens slightly.
+     * Lion is retired (activation refused in PetManager); value kept for old items.
+     */
     public int getCooldownSeconds(int level) {
 
         switch (this) {
 
-            case LION:    return level == 1 ? 120 : (level == 2 ? 130 : 140);
+            case LION:    return 300;
 
-            case RHINO:   return level == 1 ? 135 : (level == 2 ? 125 : 115);
+            case RHINO:   return 300;
 
-            case CHEETAH: return level == 1 ? 105 : (level == 2 ? 100 : 100);
+            case CHEETAH: return 180;
 
-            case CAGE:    return level == 1 ? 150 : (level == 2 ? 165 : 180);
+            case CAGE:    return level == 1 ? 300 : (level == 2 ? 285 : 270);
 
             default:      return 120;
 

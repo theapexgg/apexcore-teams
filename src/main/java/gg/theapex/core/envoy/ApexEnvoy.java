@@ -401,7 +401,8 @@ public class ApexEnvoy implements Listener, CommandExecutor {
         scheduledTasks.add(new BukkitRunnable() {
             @Override public void run() {
                 if (envoyRunning.get())
-                    ApexTheme.line("&6&lSupply &8» &73 minutes left");
+                    ApexTheme.line("&6&lSupply &8» &f" + activeChestKeys.size()
+                            + " &7caches left &8· &7expire in &f3 minutes");
             }
         }.runTaskLater(plugin, (durationMs() - 180_000L) / 50L));
 
@@ -409,16 +410,20 @@ public class ApexEnvoy implements Listener, CommandExecutor {
         scheduledTasks.add(new BukkitRunnable() {
             @Override public void run() {
                 if (envoyRunning.get())
-                    ApexTheme.line("&6&lSupply &8» &71 minute left");
+                    ApexTheme.line("&6&lSupply &8» &f" + activeChestKeys.size()
+                            + " &7caches left &8· &7expire in &c1 minute");
             }
         }.runTaskLater(plugin, (durationMs() - 60_000L) / 50L));
 
-        // Expiry
+        // Expiry — state change gets a proper block, not a garbled one-liner.
         scheduledTasks.add(new BukkitRunnable() {
             @Override public void run() {
                 if (envoyRunning.get()) {
-                    ApexTheme.line("&6&lSupply &8» &7ended &8| &f" + activeChestKeys.size()
-                            + " &7left");
+                    int left = activeChestKeys.size();
+                    ApexTheme.announce(
+                            "&6&lSupply Caches &8| &7Expired",
+                            "&f" + left + " &7uncollected cache" + (left == 1 ? "" : "s") + " removed"
+                    );
                     cleanupChests();
                     envoyRunning.set(false);
                 }
@@ -513,7 +518,7 @@ public class ApexEnvoy implements Listener, CommandExecutor {
         chest.update(true);
 
         spawnHologram(loc, rarity);
-        startChestParticles(loc);
+        startChestParticles(loc, rarity);
     }
 
     /**
@@ -585,14 +590,54 @@ public class ApexEnvoy implements Listener, CommandExecutor {
         envoyHoloSpinners.clear();
     }
 
-    private void startChestParticles(final Location loc) {
+    /**
+     * Unclaimed-cache beacon: a rarity-tinted ground ring plus a rising particle
+     * column so caches read from across the warzone instead of only up close.
+     */
+    private void startChestParticles(final Location loc, final SupplyDropLoot.Rarity rarity) {
         BukkitTask t = new BukkitRunnable() {
+            double angle = 0;
+            int tick = 0;
+
             @Override public void run() {
                 if (!isActiveChest(loc) || loc.getBlock().getType() != Material.CHEST) { cancel(); return; }
-                loc.getWorld().spigot().playEffect(loc.clone().add(0.5, 1.0, 0.5),
-                        Effect.HAPPY_VILLAGER, 0, 0, 0.3f, 0.3f, 0.3f, 0.01f, 3, 20);
+                Location center = loc.clone().add(0.5, 0.4, 0.5);
+                World world = center.getWorld();
+
+                // Rotating twin-point ring around the chest, tinted by rarity.
+                for (int i = 0; i < 2; i++) {
+                    double a = angle + i * Math.PI;
+                    Location ring = center.clone().add(Math.cos(a) * 0.9, 0.1, Math.sin(a) * 0.9);
+                    switch (rarity) {
+                        case LEGENDARY:
+                            world.spigot().playEffect(ring, Effect.FLAME, 0, 0, 0f, 0f, 0f, 0.01f, 2, 48);
+                            break;
+                        case RARE:
+                            world.spigot().playEffect(ring, Effect.MAGIC_CRIT, 0, 0, 0f, 0f, 0f, 0.01f, 2, 48);
+                            break;
+                        default:
+                            world.spigot().playEffect(ring, Effect.HAPPY_VILLAGER, 0, 0, 0f, 0f, 0f, 0.01f, 1, 48);
+                            break;
+                    }
+                }
+                angle += Math.PI / 8;
+
+                // Rising beacon column once a second — the from-a-distance tell.
+                if (tick % 4 == 0) {
+                    Location column = center.clone().add(0, 1.2, 0);
+                    if (rarity == SupplyDropLoot.Rarity.LEGENDARY) {
+                        world.spigot().playEffect(column, Effect.FIREWORKS_SPARK, 0, 0, 0.15f, 1.2f, 0.15f, 0.04f, 12, 64);
+                        world.spigot().playEffect(center, Effect.LAVA_POP, 0, 0, 0.2f, 0.3f, 0.2f, 0f, 2, 48);
+                    } else if (rarity == SupplyDropLoot.Rarity.RARE) {
+                        world.spigot().playEffect(column, Effect.FLYING_GLYPH, 0, 0, 0.2f, 1.0f, 0.2f, 0.5f, 15, 64);
+                        world.spigot().playEffect(column, Effect.FIREWORKS_SPARK, 0, 0, 0.1f, 0.9f, 0.1f, 0.03f, 5, 64);
+                    } else {
+                        world.spigot().playEffect(column, Effect.FIREWORKS_SPARK, 0, 0, 0.1f, 0.7f, 0.1f, 0.02f, 3, 64);
+                    }
+                }
+                tick++;
             }
-        }.runTaskTimer(plugin, 0L, 10L);
+        }.runTaskTimer(plugin, 0L, 5L);
         particleTasks.add(t);
     }
 

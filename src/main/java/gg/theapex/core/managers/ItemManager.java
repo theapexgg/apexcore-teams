@@ -488,6 +488,117 @@ public class ItemManager implements Listener {
         return getMobcoinBoosterItemSeconds();
     }
 
+    // ─── S3 booster consumables ──────────────────────────────────────────────
+
+    /** Personal 2x kill-money booster (capped at 2x total — never stacks with Barbossa). */
+    public ItemStack createKillMoneyBooster() {
+        int seconds = Math.max(1, plugin.getConfig().getInt("boosters.kill-money.item-seconds", 600));
+        ItemStack item = new ItemStack(Material.BLAZE_POWDER);
+        ItemMeta meta = item.getItemMeta();
+        meta.setDisplayName(ChatColor.translateAlternateColorCodes('&', "&6&l2x Kill Money Booster"));
+        List<String> lore = new ArrayList<>();
+        lore.add(ChatColor.translateAlternateColorCodes('&', "&8&m─────────────────"));
+        lore.add(ChatColor.translateAlternateColorCodes('&', "  &7Doubles your kill payouts"));
+        lore.add(ChatColor.translateAlternateColorCodes('&', "  &7while active &8(&e2x cap&8, &7no"));
+        lore.add(ChatColor.translateAlternateColorCodes('&', "  &7stacking with set bonuses&8)"));
+        lore.add(ChatColor.translateAlternateColorCodes('&', "  &7Duration: &e" + formatBoosterDuration(seconds)));
+        lore.add(ChatColor.translateAlternateColorCodes('&', "&8&m─────────────────"));
+        lore.add(ChatColor.translateAlternateColorCodes('&', "  &eRight-click to activate"));
+        meta.setLore(lore);
+        meta.addEnchant(org.bukkit.enchantments.Enchantment.DURABILITY, 1, true);
+        meta.addItemFlags(org.bukkit.inventory.ItemFlag.HIDE_ENCHANTS);
+        item.setItemMeta(meta);
+        NBTItem nbt = new NBTItem(item);
+        nbt.setString("apex_item_type", "kill_money_booster");
+        nbt.setInteger("apex_kill_booster_seconds", seconds);
+        return nbt.getItem();
+    }
+
+    public boolean isKillMoneyBooster(ItemStack item) {
+        return hasApexItemType(item, "kill_money_booster");
+    }
+
+    public int getKillMoneyBoosterSeconds(ItemStack item) {
+        try {
+            NBTItem nbt = new NBTItem(item);
+            if (nbt.hasKey("apex_kill_booster_seconds")) {
+                return Math.max(1, nbt.getInteger("apex_kill_booster_seconds"));
+            }
+        } catch (Exception ignored) {
+        }
+        return Math.max(1, plugin.getConfig().getInt("boosters.kill-money.item-seconds", 600));
+    }
+
+    /** Team-wide +X% team point booster — the "clutch before a Hardpoint" item. */
+    public ItemStack createTeamPointBooster() {
+        int percent = Math.max(1, plugin.getConfig().getInt("boosters.team-points.percent", 25));
+        int minutes = Math.max(1, plugin.getConfig().getInt("boosters.team-points.minutes", 15));
+        ItemStack item = new ItemStack(Material.EMERALD);
+        ItemMeta meta = item.getItemMeta();
+        meta.setDisplayName(ChatColor.translateAlternateColorCodes('&', "&b&lTeam Point Booster"));
+        List<String> lore = new ArrayList<>();
+        lore.add(ChatColor.translateAlternateColorCodes('&', "&8&m─────────────────"));
+        lore.add(ChatColor.translateAlternateColorCodes('&', "  &7Your whole team earns"));
+        lore.add(ChatColor.translateAlternateColorCodes('&', "  &6+" + percent + "% team points &7for &e" + minutes + "m"));
+        lore.add(ChatColor.translateAlternateColorCodes('&', "  &7Pop it before a Hardpoint or KoTH."));
+        lore.add(ChatColor.translateAlternateColorCodes('&', "  &8One active per team at a time."));
+        lore.add(ChatColor.translateAlternateColorCodes('&', "&8&m─────────────────"));
+        lore.add(ChatColor.translateAlternateColorCodes('&', "  &eRight-click to activate"));
+        meta.setLore(lore);
+        meta.addEnchant(org.bukkit.enchantments.Enchantment.DURABILITY, 1, true);
+        meta.addItemFlags(org.bukkit.inventory.ItemFlag.HIDE_ENCHANTS);
+        item.setItemMeta(meta);
+        NBTItem nbt = new NBTItem(item);
+        nbt.setString("apex_item_type", "team_point_booster");
+        nbt.setInteger("apex_team_booster_percent", percent);
+        nbt.setInteger("apex_team_booster_minutes", minutes);
+        return nbt.getItem();
+    }
+
+    public boolean isTeamPointBooster(ItemStack item) {
+        return hasApexItemType(item, "team_point_booster");
+    }
+
+    /** Team-wide 2x team token booster. */
+    public ItemStack createTeamTokenBooster() {
+        double mult = Math.max(1.1, plugin.getConfig().getDouble("boosters.team-tokens.multiplier", 2.0));
+        int minutes = Math.max(1, plugin.getConfig().getInt("boosters.team-tokens.minutes", 15));
+        ItemStack item = new ItemStack(Material.QUARTZ);
+        ItemMeta meta = item.getItemMeta();
+        meta.setDisplayName(ChatColor.translateAlternateColorCodes('&', "&b&lTeam Token Booster"));
+        List<String> lore = new ArrayList<>();
+        lore.add(ChatColor.translateAlternateColorCodes('&', "&8&m─────────────────"));
+        lore.add(ChatColor.translateAlternateColorCodes('&', "  &7Your whole team earns"));
+        lore.add(ChatColor.translateAlternateColorCodes('&', "  &b" + (mult == Math.rint(mult) ? String.valueOf((int) mult) : String.valueOf(mult))
+                + "x team tokens &7for &e" + minutes + "m"));
+        lore.add(ChatColor.translateAlternateColorCodes('&', "  &7Pop it before a token event."));
+        lore.add(ChatColor.translateAlternateColorCodes('&', "  &8One active per team at a time."));
+        lore.add(ChatColor.translateAlternateColorCodes('&', "&8&m─────────────────"));
+        lore.add(ChatColor.translateAlternateColorCodes('&', "  &eRight-click to activate"));
+        meta.setLore(lore);
+        meta.addEnchant(org.bukkit.enchantments.Enchantment.DURABILITY, 1, true);
+        meta.addItemFlags(org.bukkit.inventory.ItemFlag.HIDE_ENCHANTS);
+        item.setItemMeta(meta);
+        NBTItem nbt = new NBTItem(item);
+        nbt.setString("apex_item_type", "team_token_booster");
+        nbt.setDouble("apex_team_booster_multiplier", mult);
+        nbt.setInteger("apex_team_booster_minutes", minutes);
+        return nbt.getItem();
+    }
+
+    public boolean isTeamTokenBooster(ItemStack item) {
+        return hasApexItemType(item, "team_token_booster");
+    }
+
+    private boolean hasApexItemType(ItemStack item, String type) {
+        if (item == null || item.getType() == Material.AIR || !item.hasItemMeta()) return false;
+        try {
+            return type.equalsIgnoreCase(new NBTItem(item).getString("apex_item_type"));
+        } catch (Exception ignored) {
+            return false;
+        }
+    }
+
     private static String formatBoosterDuration(int seconds) {
         if (seconds >= 3600) {
             long hours = seconds / 3600L;
@@ -1404,6 +1515,50 @@ public class ItemManager implements Listener {
             consumeItem(p, hand);
             plugin.getMobCoinManager().extendPersonalBooster(p, seconds);
             p.playSound(p.getLocation(), Sound.LEVEL_UP, 1f, 1.5f);
+            return;
+        }
+
+        // 2x Kill Money Booster (personal)
+        if (isKillMoneyBooster(hand)) {
+            e.setCancelled(true);
+            if (plugin.getKillMoneyBoosterManager() == null) {
+                p.sendMessage(ChatColor.RED + "Boosters are unavailable right now.");
+                return;
+            }
+            int seconds = getKillMoneyBoosterSeconds(hand);
+            consumeItem(p, hand);
+            plugin.getKillMoneyBoosterManager().activate(p, seconds);
+            p.sendMessage(ChatColor.translateAlternateColorCodes('&',
+                    "&6&lBooster &8» &7Kill money doubled for &e" + formatBoosterDuration(seconds) + "&7."));
+            p.playSound(p.getLocation(), Sound.LEVEL_UP, 1f, 1.5f);
+            return;
+        }
+
+        // Team Point Booster (whole team)
+        if (isTeamPointBooster(hand)) {
+            e.setCancelled(true);
+            if (plugin.getClanBoosterManager() == null) {
+                p.sendMessage(ChatColor.RED + "Boosters are unavailable right now.");
+                return;
+            }
+            if (plugin.getClanBoosterManager().activateTeamPointBooster(p, hand)) {
+                consumeItem(p, hand);
+                p.playSound(p.getLocation(), Sound.LEVEL_UP, 1f, 1.2f);
+            }
+            return;
+        }
+
+        // Team Token Booster (whole team)
+        if (isTeamTokenBooster(hand)) {
+            e.setCancelled(true);
+            if (plugin.getClanBoosterManager() == null) {
+                p.sendMessage(ChatColor.RED + "Boosters are unavailable right now.");
+                return;
+            }
+            if (plugin.getClanBoosterManager().activateTeamTokenBooster(p, hand)) {
+                consumeItem(p, hand);
+                p.playSound(p.getLocation(), Sound.LEVEL_UP, 1f, 1.2f);
+            }
             return;
         }
 

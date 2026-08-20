@@ -573,11 +573,12 @@ crates:
         preview-material: DIAMOND_SWORD
         commands:
           - giveitem armandossword %player%
-      - name: '&6&lLion Pet (Strength II)'
+      - name: '&b&lTeam Point Booster (+25% 15m)'
         chance: 0.88
         broadcast: true
+        preview-material: EMERALD
         commands:
-          - pet give %player% lion 1
+          - giveitem team_point_booster %player%
       - name: '&6&lRhino Pet (Absorption V)'
         chance: 2.49
         broadcast: true
@@ -676,11 +677,12 @@ crates:
         preview-material: TRIPWIRE_HOOK
         commands:
           - keyall spring 1
-      - name: '&6&lStrength Lion Pet (Strength II)'
+      - name: '&6&l2x Kill Money Booster (10m)'
         chance: 0.93
         broadcast: true
+        preview-material: BLAZE_POWDER
         commands:
-          - pet give %player% lion 1
+          - giveitem kill_money_booster %player%
       - name: '&6&lAbsorption Rhino Pet (Absorption V)'
         chance: 1.45
         broadcast: true
@@ -1006,6 +1008,18 @@ crates:
         broadcast: true
         commands:
           - pet give %player% cage 3
+      - name: '&b&lTeam Token Booster (2x 15m)'
+        chance: 1.2
+        broadcast: true
+        preview-material: QUARTZ
+        commands:
+          - giveitem team_token_booster %player%
+      - name: '&b&lTeam Point Booster (+25% 15m)'
+        chance: 1.5
+        broadcast: true
+        preview-material: EMERALD
+        commands:
+          - giveitem team_point_booster %player%
       - name: '&5&lA&d&lP&5&lE&d&lX &5&lB&d&lo&5&lw'
         chance: 1.33
         broadcast: false

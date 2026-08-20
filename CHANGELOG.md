@@ -4,6 +4,32 @@ Player- and staff-facing notes for shipped changes. Newest first.
 
 **Process:** update this file before every push / PR that ships gameplay or visible behaviour. See the Cursor rule `changelogs-on-push` (to be added under `.cursor/rules/`) — always include a Changelog section in the PR body.
 
+## 2026-08-20 — S3 events wave: Bloodbath, Target rework, boosters, locked airdrop
+
+### Added
+- **BLOODBATH** — 10-minute most-player-damage race in the warzone, strictly alternating with the Target event (never both at once). Podium pays $2500 / $1500 / $800 + 100 / 60 / 35 Team Points + `bloodbath-*` tokens. Same-team and same-IP hits never count; overkill damage doesn't pad totals. `/forcebloodbath [stop]` for staff.
+- **Locked Airdrop** — announced with exact coords 90s ahead, crashes into the warzone, stays **sealed for 5 minutes** while everyone fights over the site, then first punch takes legendary-tier loot (+25 TP to the claiming team). Live countdown hologram + flame-ring particles. `/forceairdrop` for staff.
+- **Booster consumables** (rare/expensive clutch items — in crates, mobshop rotation, and `giveitem`):
+  - `2x Kill Money Booster` (10m, personal) — capped at 2x total, never stacks with Barbossa.
+  - `Team Point Booster` (+25% team points, 15m, whole team) — pop it before a Hardpoint or KoTH.
+  - `Team Token Booster` (2x tokens, 15m, whole team). One of each active per team at a time.
+- **Target streaks** — consecutive survive streaks and hunter streaks (broken when someone else claims, or when you die as the Target). x2 / x3 / x4+ pay +50/+100/+150 TP and +10/+20/+30 tokens extra, called out in chat.
+- Punch/Knockback enchant velocity is **clamped to normal-hit knockback** while the victim stands on a live cap (running KoTH / Conquest / Citadel, any outpost, active Hardpoint) — no more yeeting defenders off points.
+
+### Changed
+- **Target event** pays 150 Team Points + 25 tokens on **both** survive and bounty claim; cancelled hunts (safezone / disconnect) pay nothing; same-team / same-IP claims pay nothing. Start announce is one compact block instead of the centered wall.
+- **Supply caches** now beacon while unclaimed: rarity-tinted rotating ring (green / aqua crit / flame) plus a rising spark column visible across the warzone; legendary chests spit lava embers.
+- Mobshop rotation can now stock the three boosters; Prot I–IV / Unb III books use real stored-enchant books.
+
+### Removed
+- Old tier-rolled Target clan points (200–300 display) — the action bar now shows the flat amount actually paid.
+
+## 2026-08-20 — Merchant sell confirm GUIs
+
+### Changed
+- **Fish / Emerald / Star Merchant** NPCs open a Sell All confirmation menu instead of selling on click. Confirm in the GUI to sell.
+- Legacy Fish Merchant villagers also open the same menu.
+
 ## 2026-08-20 — Team point history & Teams data fixes
 
 ### Fixed

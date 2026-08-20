@@ -173,6 +173,14 @@ public final class ApexTheme {
     public static void announceKothCaptured(String winnerName, String displayName, int winnerHoldSeconds,
                                             String[] standingNames, int[] standingSeconds,
                                             String winnerRewardLine) {
+        announceKothCaptured(winnerName, displayName, winnerHoldSeconds,
+                standingNames, standingSeconds, winnerRewardLine, null);
+    }
+
+    /** Capture announce; when {@code standingRewards} is provided, #2/#3 payouts show inline. */
+    public static void announceKothCaptured(String winnerName, String displayName, int winnerHoldSeconds,
+                                            String[] standingNames, int[] standingSeconds,
+                                            String winnerRewardLine, String[] standingRewards) {
         List<String> body = new ArrayList<>();
         body.add("&f" + winnerName + " &7has held the position for &f"
                 + formatHumanDuration(winnerHoldSeconds) + " &7and captured the hill!");
@@ -185,8 +193,12 @@ public final class ApexTheme {
                 standingNames != null ? standingNames.length : 0,
                 standingSeconds != null ? standingSeconds.length : 0));
         for (int i = 0; i < count; i++) {
+            String reward = (standingRewards != null && i < standingRewards.length)
+                    ? standingRewards[i] : null;
             if (i == 0) {
                 body.add(KOTH_MEDALS[i] + " &f" + standingNames[i] + " &8» &6&lWINNER");
+            } else if (reward != null && !reward.isEmpty()) {
+                body.add(KOTH_MEDALS[i] + " &f" + standingNames[i] + " &8» " + reward);
             } else {
                 body.add(KOTH_MEDALS[i] + " &f" + standingNames[i] + " &8» &f"
                         + formatHumanDuration(standingSeconds[i]));
@@ -203,6 +215,13 @@ public final class ApexTheme {
     public static void announceKothEndedRankings(String displayName,
                                                  String[] standingNames, int[] standingSeconds,
                                                  String rewardLine) {
+        announceKothEndedRankings(displayName, standingNames, standingSeconds, rewardLine, null);
+    }
+
+    /** Timeout ending; when {@code standingRewards} is provided, placement payouts show inline. */
+    public static void announceKothEndedRankings(String displayName,
+                                                 String[] standingNames, int[] standingSeconds,
+                                                 String rewardLine, String[] standingRewards) {
         List<String> body = new ArrayList<>();
         body.add(null);
         body.add("&7Placements:");
@@ -210,8 +229,14 @@ public final class ApexTheme {
                 standingNames != null ? standingNames.length : 0,
                 standingSeconds != null ? standingSeconds.length : 0));
         for (int i = 0; i < count; i++) {
-            body.add(KOTH_MEDALS[i] + " &f" + standingNames[i] + " &8» &f"
-                    + formatHumanDuration(standingSeconds[i]));
+            String reward = (standingRewards != null && i < standingRewards.length)
+                    ? standingRewards[i] : null;
+            String base = KOTH_MEDALS[i] + " &f" + standingNames[i] + " &8» &f"
+                    + formatHumanDuration(standingSeconds[i]);
+            if (reward != null && !reward.isEmpty() && i > 0) {
+                base += " &8· " + reward;
+            }
+            body.add(base);
         }
         if (count == 0) {
             body.add("&7No winner");
@@ -241,6 +266,18 @@ public final class ApexTheme {
     public static String formatKothRewardLine(double deposit, int keyCount, double clanPts) {
         StringBuilder sb = new StringBuilder("&7Reward &8» &a$"
                 + String.format(Locale.US, "%,.0f", deposit));
+        if (keyCount > 0) {
+            sb.append(" &8+ &e").append(keyCount).append(keyCount == 1 ? " Key" : " Keys");
+        }
+        if (clanPts > 0) {
+            sb.append(" &8+ &6").append((int) clanPts).append(" Pts");
+        }
+        return sb.toString();
+    }
+
+    /** Compact placement payout for standings lines (no {@code Reward »} prefix). */
+    public static String formatKothRewardShort(double deposit, int keyCount, double clanPts) {
+        StringBuilder sb = new StringBuilder("&a$" + String.format(Locale.US, "%,.0f", deposit));
         if (keyCount > 0) {
             sb.append(" &8+ &e").append(keyCount).append(keyCount == 1 ? " Key" : " Keys");
         }

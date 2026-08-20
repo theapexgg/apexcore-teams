@@ -11,7 +11,8 @@ import org.bukkit.command.ConsoleCommandSender;
 import org.bukkit.entity.Player;
 
 /**
- * Selling is NPC/console only ({@code [CONSOLE] sellfish sell %player%}).
+ * Player interact / {@code /sellfish} opens the Fish Merchant sell GUI.
+ * Console {@code sellfish sell <player>} sells immediately (admin).
  */
 public class FishCommand implements CommandExecutor {
 
@@ -44,18 +45,11 @@ public class FishCommand implements CommandExecutor {
             }
             p.sendMessage(ChatUtil.color(
                     "&b&lFISHING &8» &7Merchants use the packet NPC system: &f/npc create \"Fish Merchant\"&7, then "
-                            + "&f/npc add Fish_Merchant command [CONSOLE] sellfish sell %player%"));
+                            + "&f/npc add Fish_Merchant command sellfish"));
             return true;
         }
 
-        if (args.length > 0) {
-            p.sendMessage(ChatUtil.color(
-                    "&b&lFISHING &8» &7Fish are sold only at the &3Fish Merchant &7NPC &8(&7interact to sell&8)&7."));
-            return true;
-        }
-
-        p.sendMessage(ChatUtil.color(
-                "&b&lFISHING &8» &7Sell your catch at the &3Fish Merchant &7NPC &8(&7right-click&8)&7."));
+        plugin.getFishMerchantGUI().open(p);
         return true;
     }
 }

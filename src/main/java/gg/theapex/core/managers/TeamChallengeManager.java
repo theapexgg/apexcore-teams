@@ -156,6 +156,29 @@ public class TeamChallengeManager {
     }
 
     /**
+     * Feed a fishing catch into challenge progress (FISH_CATCHES / RARE_FISH).
+     * Called from {@code FishingManager.handleCatch} — one call per landed catch.
+     */
+    public void onFishCaught(Player player, boolean rareOrBetter) {
+        if (!isEnabled() || player == null) return;
+        if (plugin.getClanManager() == null) return;
+
+        Clan clan = plugin.getClanManager().getClanByPlayer(player);
+        if (clan == null) return;
+        if (!isEligibleContributor(clan, player)) return;
+
+        boolean changed = false;
+        for (TeamChallenge challenge : getOrRefreshChallenges(clan)) {
+            if (challenge.addFishProgress(rareOrBetter)) {
+                changed = true;
+            }
+        }
+        if (changed) {
+            plugin.getClanManager().saveClan(clan);
+        }
+    }
+
+    /**
      * Claim a completed challenge. Enforces the 2-of-3 weekly claim cap.
      *
      * @return null on success, otherwise an error message
