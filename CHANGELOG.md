@@ -4,6 +4,18 @@ Player- and staff-facing notes for shipped changes. Newest first.
 
 **Process:** update this file before every push / PR that ships gameplay or visible behaviour. See the Cursor rule `changelogs-on-push` (to be added under `.cursor/rules/`) — always include a Changelog section in the PR body.
 
+## 2026-08-20 — Team point history & Teams data fixes
+
+### Fixed
+- **Point / token history** no longer auto-deletes entries older than 30 days on every write — audit trails are append-only (count cap only). Admin point edits will not wipe prior history.
+- **Team vault items** now persist across restart (vaultBase64 was Gson-transient and never written to Mongo).
+- **Admin force-kick** of a team leader is blocked; transfer leadership first so teams are not orphaned.
+- Clan saves serialize per-team and flush synchronously on shutdown so recent bank/point/vault changes are not lost.
+
+### Changed
+- `/team admin inspect` Point History / Breakdown GUIs show **current CP**, entry count, and **net from history** so staff can tell when pre-audit or season balance is outside the trail.
+- **Team Top podium NPCs** show the ranked team name in the header (`#1 - TeamName`) instead of rank only.
+
 ## 2026-08-12 — Season 3 Citadel
 
 ### Added

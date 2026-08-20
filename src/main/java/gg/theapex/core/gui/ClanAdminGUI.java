@@ -186,13 +186,15 @@ public class ClanAdminGUI implements Listener {
 
         inv.setItem(SLOT_POINT_HIST, makeItem(Material.BOOK,
                 cc("&6&lPOINT HISTORY"),
-                Arrays.asList(cc("&7View audited team point changes."),
+                Arrays.asList(cc("&7Full audit trail of team point changes."),
+                        cc("&7Up to 5000 entries (newest first)."),
                         cc("&7Sources, amounts, players, timestamps."))));
 
         inv.setItem(SLOT_POINT_SUM, makeItem(Material.GOLD_NUGGET,
                 cc("&e&lPOINT BREAKDOWN"),
                 Arrays.asList(cc("&7Totals grouped by source."),
-                        cc("&7Useful for spotting farming patterns."))));
+                        cc("&7Compare with current CP — pre-audit"),
+                        cc("&7or season balance may not be in trail."))));
 
         inv.setItem(SLOT_BANK_LOG, makeItem(Material.GOLD_INGOT,
                 cc("&a&lVIEW BANK LOG"),

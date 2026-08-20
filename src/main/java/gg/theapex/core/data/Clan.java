@@ -73,8 +73,6 @@ public class Clan {
     /** Dedicated team point audit trail — separate from bank logs. */
     private List<String> pointHistory = new ArrayList<>();
     public static final String POINT_HISTORY_DELIM = "|";
-    /** Keep every point history entry from the last 30 days. */
-    public static final long POINT_HISTORY_RETENTION_MS = 30L * 24L * 60L * 60L * 1000L;
 
     // ─── Team Tokens ─────────────────────────────────────────────────────────
     /**
@@ -90,8 +88,6 @@ public class Clan {
     /** Token earn/spend audit trail — separate from bank logs and point history. */
     private List<String> tokenHistory = new ArrayList<>();
     public static final String TOKEN_HISTORY_DELIM = "|";
-    /** Keep every token history entry from the last 30 days. */
-    public static final long TOKEN_HISTORY_RETENTION_MS = 30L * 24L * 60L * 60L * 1000L;
 
     // ─── Strikes ────────────────────────────────────────────────────────────
     private int strikes;
@@ -142,9 +138,10 @@ public class Clan {
      */
     private Map<String, Boolean> teamPermissions = new LinkedHashMap<>();
 
-    // ─── Runtime (not persisted) ─────────────────────────────────────────
+    // ─── Runtime (vaultBase64 is persisted manually — Gson skips transient) ──
     private transient Inventory vaultInventory;
-    private transient String vaultBase64;          // persisted field backing the vault
+    /** Backing store for vault items; written/read by ClanManager outside Gson. */
+    private transient String vaultBase64;
     private transient Set<UUID> chatToggled = new HashSet<>(); // players locked into /cc
 
     // ─────────────────────────────────────────────────────────────────────────
@@ -290,6 +287,15 @@ public class Clan {
             vaultBase64 = gg.theapex.core.utils.BukkitSerialization
                     .toBase64(vaultInventory.getContents());
         }
+    }
+
+    /** Persisted vault contents (Base64). Gson skips this field because it is transient. */
+    public String getVaultBase64() {
+        return vaultBase64;
+    }
+
+    public void setVaultBase64(String vaultBase64) {
+        this.vaultBase64 = vaultBase64;
     }
 
     /** Returns whether the given role has a specific vault permission. */
@@ -562,27 +568,9 @@ public class Clan {
                 + safeDetail;
         pointHistory.add(entry);
 
-        // Time-based retention: keep every entry from the last 30 days so daily
-        // breakdowns are complete. Entries are chronological, so stop pruning at
-        // the first entry inside the window.
-        long cutoff = System.currentTimeMillis() - POINT_HISTORY_RETENTION_MS;
-        java.util.Iterator<String> it = pointHistory.iterator();
-        while (it.hasNext()) {
-            String existing = it.next();
-            int delim = existing.indexOf(POINT_HISTORY_DELIM);
-            if (delim <= 0) { it.remove(); continue; }
-            try {
-                if (Long.parseLong(existing.substring(0, delim)) < cutoff) {
-                    it.remove();
-                } else {
-                    break;
-                }
-            } catch (NumberFormatException ex) {
-                it.remove();
-            }
-        }
-
-        // Size cap is only a safety net so persisted documents stay bounded.
+        // Append-only audit trail: drop oldest entries only when over the count
+        // cap (config clan-points.history-limit). Never prune by age — staff
+        // inspect needs the full history to check how a team earned CP.
         int cap = Math.max(1000, maxEntries);
         while (pointHistory.size() > cap) {
             pointHistory.remove(0);
@@ -644,27 +632,7 @@ public class Clan {
                 + safeActor + TOKEN_HISTORY_DELIM
                 + safeDetail);
 
-        // Time-based retention mirrors point history: keep the last 30 days in
-        // full so weekly earn-rate tuning has complete data. Entries are
-        // chronological, so stop at the first one inside the window.
-        long cutoff = System.currentTimeMillis() - TOKEN_HISTORY_RETENTION_MS;
-        Iterator<String> it = tokenHistory.iterator();
-        while (it.hasNext()) {
-            String existing = it.next();
-            int delim = existing.indexOf(TOKEN_HISTORY_DELIM);
-            if (delim <= 0) { it.remove(); continue; }
-            try {
-                if (Long.parseLong(existing.substring(0, delim)) < cutoff) {
-                    it.remove();
-                } else {
-                    break;
-                }
-            } catch (NumberFormatException ex) {
-                it.remove();
-            }
-        }
-
-        // Size cap is only a safety net so persisted documents stay bounded.
+        // Append-only like point history: count cap only, never age-based prune.
         int cap = Math.max(1000, maxEntries);
         while (tokenHistory.size() > cap) {
             tokenHistory.remove(0);

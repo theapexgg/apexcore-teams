@@ -30,6 +30,10 @@ public class ClanManager {
     private final Map<String, Clan> clansByName = new ConcurrentHashMap<>();
     private final Map<UUID, Clan> playerClanCache = new ConcurrentHashMap<>();
     private final Map<UUID, Set<String>> pendingInvites = new ConcurrentHashMap<>();
+    /** Per-clan write locks so concurrent saves cannot race replaceOne. */
+    private final ConcurrentHashMap<String, Object> clanSaveLocks = new ConcurrentHashMap<>();
+    private final List<CompletableFuture<Void>> pendingClanSaves =
+            Collections.synchronizedList(new ArrayList<CompletableFuture<Void>>());
     private List<Clan> topClans = new ArrayList<>();
     private long lastLeaderboardUpdate = 0;
 
@@ -83,6 +87,11 @@ public class ClanManager {
                 try {
                     Clan clan = gson.fromJson(doc.toJson(), Clan.class);
                     if (clan != null) {
+                        // vaultBase64 is transient — Gson skips it; restore manually.
+                        Object vaultRaw = doc.get("vaultBase64");
+                        if (vaultRaw instanceof String) {
+                            clan.setVaultBase64((String) vaultRaw);
+                        }
                         cacheClan(clan);
                         loaded++;
                     } else {
@@ -316,6 +325,14 @@ public class ClanManager {
     }
 
     public void saveClan(Clan clan) {
+        saveClan(clan, false);
+    }
+
+    /**
+     * Persists a clan document. Async by default; pass {@code sync=true} on shutdown
+     * so writes complete before Mongo is closed.
+     */
+    public void saveClan(Clan clan, boolean sync) {
         if (plugin.isMongoWritesSuspended()) return;
         if (clan == null) return;
         clan.saveVaultState();
@@ -324,10 +341,51 @@ public class ClanManager {
         doc.put("_id", clan.getId().toString());
         doc.put("nameLower", clan.getName() != null ? clan.getName().toLowerCase(Locale.ROOT) : "");
         doc.put("tagLower", clan.getTag().toLowerCase(Locale.ROOT));
-        CompletableFuture.runAsync(() -> plugin.getMongoManager().getClanCollection().replaceOne(new Document("_id", clan.getId().toString()), doc, new ReplaceOptions().upsert(true)));
+        // vaultBase64 is transient — Gson omits it; write manually after saveVaultState().
+        doc.put("vaultBase64", clan.getVaultBase64());
+
+        final String clanId = clan.getId();
+        final Document snapshot = doc;
+        Runnable write = () -> {
+            Object lock = clanSaveLocks.computeIfAbsent(clanId, k -> new Object());
+            synchronized (lock) {
+                plugin.getMongoManager().getClanCollection().replaceOne(
+                        new Document("_id", clanId), snapshot, new ReplaceOptions().upsert(true));
+            }
+        };
+
+        if (sync) {
+            write.run();
+            return;
+        }
+        CompletableFuture<Void> future = CompletableFuture.runAsync(write);
+        pendingClanSaves.add(future);
+        future.whenComplete((unused, ex) -> {
+            pendingClanSaves.remove(future);
+            if (ex != null) {
+                plugin.getLogger().warning("[ClanManager] Failed to save clan " + clanId + ": " + ex.getMessage());
+            }
+        });
     }
 
-    public void saveAll() { clansById.values().forEach(this::saveClan); }
+    /** Flush all clans synchronously and await any in-flight async saves (shutdown). */
+    public void saveAll() {
+        if (plugin.isMongoWritesSuspended()) return;
+        for (Clan clan : clansById.values()) {
+            saveClan(clan, true);
+        }
+        List<CompletableFuture<Void>> inflight;
+        synchronized (pendingClanSaves) {
+            inflight = new ArrayList<CompletableFuture<Void>>(pendingClanSaves);
+        }
+        if (!inflight.isEmpty()) {
+            try {
+                CompletableFuture.allOf(inflight.toArray(new CompletableFuture[0])).join();
+            } catch (Exception e) {
+                plugin.getLogger().warning("[ClanManager] Interrupted waiting for clan saves: " + e.getMessage());
+            }
+        }
+    }
 
     /** Clears cached clans after a deliberate Mongo wipe (no save). */
     public void clearAllCachesForSeasonReset() {
@@ -723,12 +781,20 @@ public class ClanManager {
         saveClan(clan);
         NametagHook.update(p, (Clan) null);
     }
-    public void kickMember(UUID uuid, Clan clan) {
+    /**
+     * Removes a member from the clan. Refuses to kick the leader — transfer
+     * leadership first so the team is never orphaned.
+     * @return true if the member was removed
+     */
+    public boolean kickMember(UUID uuid, Clan clan) {
+        if (clan == null || uuid == null) return false;
+        if (clan.isLeader(uuid)) return false;
         clan.removeMember(uuid);
         playerClanCache.remove(uuid);
         saveClan(clan);
         Player p = Bukkit.getPlayer(uuid);
         if (p != null) NametagHook.update(p, (Clan) null);
+        return true;
     }
     public int getPointHistoryLimit() {
         return Math.max(50, plugin.getConfig().getInt("clan-points.history-limit", 200));

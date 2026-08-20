@@ -566,7 +566,18 @@ public final class TeamAdminHubGUI implements Listener {
             openPlayerPicker(staff, mode, holder.getPage());
             return;
         }
-        plugin.getClanManager().kickMember(target.getUniqueId(), clan);
+        if (clan.isLeader(target.getUniqueId())) {
+            staff.sendMessage(ChatColor.RED + "✖ " + ChatColor.GRAY
+                    + "Cannot force-kick the leader. Transfer leadership first "
+                    + "(inspect → Transfer).");
+            openPlayerPicker(staff, mode, holder.getPage());
+            return;
+        }
+        if (!plugin.getClanManager().kickMember(target.getUniqueId(), clan)) {
+            staff.sendMessage(ChatColor.RED + "✖ " + ChatColor.GRAY + "Could not kick that player.");
+            openPlayerPicker(staff, mode, holder.getPage());
+            return;
+        }
         LogUtil.logAdminAction(staff.getName(), "clan forcekick (gui)",
                 target.getName() + " from " + clan.getName());
         staff.sendMessage(ChatColor.GREEN + "✔ " + ChatColor.GRAY

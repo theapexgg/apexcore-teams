@@ -17,6 +17,7 @@ import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
@@ -28,7 +29,8 @@ public class ClanPointHistoryGUI implements Listener {
 
     private static final int PAGE_SIZE = 28;
     private static final int SLOT_PREV = 45;
-    private static final int SLOT_BACK = 49;
+    private static final int SLOT_INFO = 49;
+    private static final int SLOT_BACK = 48;
     private static final int SLOT_NEXT = 53;
 
     public static final class HistoryHolder implements InventoryHolder {
@@ -102,6 +104,14 @@ public class ClanPointHistoryGUI implements Listener {
         for (int i = 0; i < 54; i++) inv.setItem(i, filler);
 
         List<String> entries = cm.getPointHistoryPage(clan, page, PAGE_SIZE, sourceFilter);
+        int totalEntries = 0;
+        if (clan.getPointHistory() != null) {
+            if (sourceFilter == null || sourceFilter.isEmpty()) {
+                totalEntries = clan.getPointHistory().size();
+            } else {
+                totalEntries = cm.getPointHistoryPage(clan, 1, Integer.MAX_VALUE, sourceFilter).size();
+            }
+        }
         for (int i = 0; i < entries.size() && i < PAGE_SIZE; i++) {
             String entry = entries.get(i);
             String[] parts = Clan.parsePointHistoryEntry(entry);
@@ -120,6 +130,12 @@ public class ClanPointHistoryGUI implements Listener {
             inv.setItem(SLOT_PREV, makeItem(Material.ARROW, cc("&ePrevious Page"),
                     Collections.singletonList(cc("&7Page " + (page - 1)))));
         }
+        inv.setItem(SLOT_INFO, makeItem(Material.BOOK,
+                cc("&6&l" + clan.getName()),
+                Arrays.asList(
+                        cc("&7Current CP: &e" + ClanManager.formatClanPoints(clan.getPoints())),
+                        cc("&7Entries: &f" + totalEntries + " &8(newest first)"),
+                        cc("&7Page &f" + page + "&7/&f" + totalPages))));
         inv.setItem(SLOT_BACK, makeItem(Material.BARRIER, cc("&cBack to Inspect"),
                 Collections.singletonList(cc("&7Return to team admin panel."))));
         if (page < totalPages) {
@@ -140,6 +156,22 @@ public class ClanPointHistoryGUI implements Listener {
         for (int i = 0; i < 54; i++) inv.setItem(i, filler);
 
         Map<String, Double> totals = plugin.getClanManager().summarizePointHistory(clan);
+        double net = 0;
+        for (Double v : totals.values()) {
+            if (v != null) net += v;
+        }
+        double current = clan.getPoints();
+        boolean mismatch = Math.abs(current - net) >= 0.05;
+
+        List<String> infoLore = new ArrayList<String>();
+        infoLore.add(cc("&7Current CP: &e" + ClanManager.formatClanPoints(current)));
+        infoLore.add(cc("&7Net from history: &e" + ClanManager.formatClanPoints(net)));
+        if (mismatch) {
+            infoLore.add(cc("&8Pre-audit / season balance"));
+            infoLore.add(cc("&8not fully covered by this trail."));
+        }
+        inv.setItem(4, makeItem(Material.BOOK, cc("&6&l" + clan.getName()), infoLore));
+
         int slot = 10;
         if (totals.isEmpty()) {
             inv.setItem(22, makeItem(Material.BARRIER, cc("&7No point history"),

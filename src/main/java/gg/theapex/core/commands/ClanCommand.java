@@ -186,6 +186,11 @@ public class ClanCommand implements CommandExecutor {
             if (t == null) { p.sendMessage(ERROR_PREFIX + "Player offline."); return; }
             Clan c = clanManager.getClanByPlayer(t);
             if (c == null) { p.sendMessage(ERROR_PREFIX + "Player is not in a team."); return; }
+            if (c.isLeader(t.getUniqueId())) {
+                p.sendMessage(ERROR_PREFIX + "Cannot force-kick the leader. Transfer leadership first "
+                        + "(/team admin inspect → Transfer).");
+                return;
+            }
 
             clanManager.kickMember(t.getUniqueId(), c);
             LogUtil.logAdminAction(p.getName(), "clan forcekick", t.getName() + " from " + c.getName());

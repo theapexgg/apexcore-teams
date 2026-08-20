@@ -123,7 +123,7 @@ public class ClanTopNPCManager {
                 String clanName = cached.clan.getName();
                 String npcId = id;
 
-                npc.setDisplayName(rankColor(rank) + "#" + rank);
+                npc.setDisplayName(buildDisplayName(rank, clanName));
                 npc.setSubtitle(null);
 
                 String skinOwner = cached.leaderName;
@@ -141,7 +141,7 @@ public class ClanTopNPCManager {
                 appliedClanByNpc.put(npcId, clanName);
                 appliedSkinByNpc.put(npcId, skinOwner);
             } else {
-                npc.setDisplayName(rankColor(rank) + "#" + rank);
+                npc.setDisplayName(buildDisplayName(rank, null));
                 npc.setSubtitle(null);
                 npcManager.refreshNameTag(npc);
                 npcManager.refreshSubtitle(npc);
@@ -156,5 +156,12 @@ public class ClanTopNPCManager {
         if (rank == 1) return "&6&l";
         if (rank == 2) return "&f&l";
         return "&c&l";
+    }
+
+    private String buildDisplayName(int rank, String clanName) {
+        if (clanName == null || clanName.trim().isEmpty()) {
+            return rankColor(rank) + "#" + rank;
+        }
+        return rankColor(rank) + "#" + rank + " &8- &f" + clanName;
     }
 }
