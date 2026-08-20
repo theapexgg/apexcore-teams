@@ -1,0 +1,266 @@
+package gg.theapex.core.listeners;
+
+import gg.theapex.core.ApexCore;
+import gg.theapex.core.managers.GrindingMobManager;
+import gg.theapex.core.quests.QuestType;
+import gg.theapex.core.sets.SetBonus;
+import org.bukkit.Bukkit;
+import org.bukkit.Material;
+import org.bukkit.Sound;
+import org.bukkit.entity.*;
+import org.bukkit.event.EventHandler;
+import org.bukkit.event.EventPriority;
+import org.bukkit.event.Listener;
+import org.bukkit.event.entity.EntityDamageByEntityEvent;
+import org.bukkit.event.entity.EntityDamageEvent;
+import org.bukkit.event.player.PlayerItemDamageEvent;
+import org.bukkit.inventory.ItemStack;
+import org.bukkit.projectiles.ProjectileSource;
+
+import java.util.concurrent.ThreadLocalRandom;
+
+public class CombatMechanicsListener implements Listener {
+
+    private final ApexCore plugin;
+
+    /**
+     * Durability model — KitPvP drain, tuned for multi-fight sessions:
+     *
+     *   Armor (PvP melee, applied manually — Unbreaking does not reduce loss):
+     *            sword 1 / axe 2 (non-set) / axe vs set: 2 (helm/legs/boots) or 3 (chest).
+     *            Full custom set averages 2.25x sword drain — axes counter full-set bonuses.
+     *   Armor (PvP projectile): 1 per hit.
+     *   Armor (Silvermites): 1 per piece, 50% chance per bite (light grind tax).
+     *   Weapons: 1 per connecting swing vs a player.
+     *
+     * Other non-PvP (mobs, fall, fire, magic, explosions…) → 0.
+     * Adjust ARMOR_LOSS_* constants if in-game feedback wants it faster or slower.
+     */
+
+    private static final int ARMOR_LOSS_SWORD_PER_HIT = 1;
+    private static final int ARMOR_LOSS_SILVERMITE_PER_HIT = 1;
+    private static final int ARMOR_LOSS_AXE_PER_HIT   = 2;
+    /** Set helm/legs/boots — pairs with chest tier for 2.25x avg on a full custom set. */
+    private static final int ARMOR_LOSS_AXE_SET_LIGHT_PER_HIT = 2;
+    /** Set chestplate — highest-loss slot on a full 4-piece set (2+3+2+2 = 9 vs sword 4). */
+    private static final int ARMOR_LOSS_AXE_SET_CHEST_PER_HIT = 3;
+    private static final int ARMOR_LOSS_PROJECTILE_PER_HIT = 1;
+    private static final int WEAPON_LOSS_PER_HIT = 1;
+
+    public CombatMechanicsListener(ApexCore plugin) {
+        this.plugin = plugin;
+    }
+
+    // ─────────────────────────────────────────────────────────────────────────
+    // 1. ARMOR DURABILITY — flat loss per PvP hit, 0 for everything else
+    // ─────────────────────────────────────────────────────────────────────────
+
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    public void onArmorDurability(PlayerItemDamageEvent e) {
+        if (!isArmor(e.getItem().getType())) return;
+
+        Player victim = e.getPlayer();
+        EntityDamageEvent lastDamage = victim.getLastDamageCause();
+
+        if (lastDamage == null) { e.setDamage(0); return; }
+
+        EntityDamageEvent.DamageCause cause = lastDamage.getCause();
+        if (cause != EntityDamageEvent.DamageCause.ENTITY_ATTACK
+                && cause != EntityDamageEvent.DamageCause.PROJECTILE) {
+            e.setDamage(0);
+            return;
+        }
+
+        if (!(lastDamage instanceof EntityDamageByEntityEvent)) { e.setDamage(0); return; }
+
+        Entity damager = ((EntityDamageByEntityEvent) lastDamage).getDamager();
+        Player attacker = resolvePlayer(damager);
+
+        int loss;
+        if (attacker != null) {
+            if (cause == EntityDamageEvent.DamageCause.ENTITY_ATTACK) {
+                loss = resolveArmorLoss(attacker, e.getItem());
+                if (loss <= 0) { e.setDamage(0); return; }
+            } else {
+                loss = ARMOR_LOSS_PROJECTILE_PER_HIT;
+            }
+        } else if (cause == EntityDamageEvent.DamageCause.ENTITY_ATTACK
+                && GrindingMobManager.isApexSilvermite(damager)) {
+            if (ThreadLocalRandom.current().nextBoolean()) {
+                e.setDamage(0);
+                return;
+            }
+            loss = ARMOR_LOSS_SILVERMITE_PER_HIT;
+        } else {
+            e.setDamage(0);
+            return;
+        }
+
+        e.setCancelled(true);
+        final Material armorType = e.getItem().getType();
+        final int lossFinal = loss;
+        // Defer slot mutation: RefinedSpigot's damageArmor loop still holds this.armor[i]
+        // when PlayerItemDamageEvent fires; clearing the slot synchronously nulls it and
+        // crashes PlayerInventory.a with NPE on the same packet.
+        Bukkit.getScheduler().runTask(plugin, () -> applyArmorDurabilityNextTick(victim, armorType, lossFinal));
+    }
+
+    // ─────────────────────────────────────────────────────────────────────────
+    // 2. WEAPON DURABILITY — 1 per connected swing vs a player, 0 vs mobs/env
+    // ─────────────────────────────────────────────────────────────────────────
+
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    public void onWeaponDurability(PlayerItemDamageEvent e) {
+        if (!isWeapon(e.getItem().getType())) return;
+        // PlayerItemDamageEvent fires on the attacker when they hit something.
+        // Zero it out by default; we let it through only on the EntityDamage event below.
+        e.setDamage(0);
+    }
+
+    // Fires on attacker when their weapon strikes a player — apply flat weapon loss.
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onWeaponHitPlayer(EntityDamageByEntityEvent e) {
+        if (!(e.getEntity() instanceof Player)) return;
+        Player attacker = resolvePlayer(e.getDamager());
+        if (attacker == null) return;
+        ItemStack weapon = attacker.getItemInHand();
+        if (weapon == null || !isWeapon(weapon.getType())) return;
+
+        int next = weapon.getDurability() + WEAPON_LOSS_PER_HIT;
+        if (next >= weapon.getType().getMaxDurability()) {
+            // Defer break off the attack stack — same mid-packet inventory mutation issue as armor.
+            Bukkit.getScheduler().runTask(plugin, () -> breakWeaponNextTick(attacker));
+        } else {
+            // In-place durability change propagates without a forced resync.
+            weapon.setDurability((short) next);
+        }
+    }
+
+    // ─────────────────────────────────────────────────────────────────────────
+    // 3. HIT REGISTRATION — Outpost Buffs + Quests + Projectile Mechanics
+    //    Priority HIGH: runs after WorldGuard, before most other plugins.
+    //    ignoreCancelled = true: no processing inside safezones.
+    // ─────────────────────────────────────────────────────────────────────────
+
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onCombatDamage(EntityDamageByEntityEvent e) {
+        if (!(e.getEntity() instanceof Player)) return;
+
+        Player victim   = (Player) e.getEntity();
+        Player attacker = resolvePlayer(e.getDamager());
+
+        // ── Rod / throwable mechanics (zero damage, keep knockback) ──────────
+        if (e.getDamager() instanceof FishHook
+                || e.getDamager() instanceof Snowball
+                || e.getDamager() instanceof Egg) {
+            e.setDamage(0);
+            return;
+        }
+
+        if (attacker != null && !attacker.equals(victim)) {
+            if (plugin.getCompetitiveQuestManager() != null) {
+                int dmgPoints = (int) (e.getFinalDamage() / 2);
+                if (dmgPoints > 0) {
+                    plugin.getCompetitiveQuestManager().addProgress(attacker, QuestType.DEAL_DAMAGE, dmgPoints);
+                }
+            }
+        }
+
+        // ── Outpost combat buffs ──────────────────────────────────────────────
+        // Applied BEFORE getFinalDamage() is used for rewards/quests.
+        if (attacker != null && !attacker.equals(victim)
+                && plugin.getOutpostManager().shouldApplyCombatBuffs(attacker, victim)) {
+            double damage = e.getDamage();
+
+            double boost = plugin.getOutpostManager().getDamageBoost(attacker);
+            if (boost > 0) damage *= (1.0 + (boost / 100.0));
+
+            double reduction = plugin.getOutpostManager().getDamageReduction(victim);
+            if (reduction > 0) damage *= (1.0 - (reduction / 100.0));
+
+            e.setDamage(damage);
+        }
+    }
+
+    // ─────────────────────────────────────────────────────────────────────────
+    // UTILS
+    // ─────────────────────────────────────────────────────────────────────────
+
+    private Player resolvePlayer(Entity damager) {
+        if (damager instanceof Player) return (Player) damager;
+        if (damager instanceof Projectile) {
+            ProjectileSource source = ((Projectile) damager).getShooter();
+            if (source instanceof Player) return (Player) source;
+        }
+        return null;
+    }
+
+    private boolean isArmor(Material m) {
+        if (m == null) return false;
+        String n = m.name();
+        return n.endsWith("_HELMET") || n.endsWith("_CHESTPLATE")
+                || n.endsWith("_LEGGINGS") || n.endsWith("_BOOTS");
+    }
+
+    private boolean isWeapon(Material m) {
+        if (m == null) return false;
+        String n = m.name();
+        return n.endsWith("_SWORD") || n.endsWith("_AXE");
+    }
+
+    private boolean isAxe(Material m) {
+        return m != null && m.name().endsWith("_AXE");
+    }
+
+    private int resolveArmorLoss(Player attacker, ItemStack armorPiece) {
+        ItemStack hand = attacker.getItemInHand();
+        if (hand == null || hand.getType() == Material.AIR) return 0;
+        if (!isAxe(hand.getType())) return ARMOR_LOSS_SWORD_PER_HIT;
+        if (SetBonus.detectSetFromSinglePiece(armorPiece) != null) {
+            if (armorPiece.getType().name().endsWith("_CHESTPLATE")) {
+                return ARMOR_LOSS_AXE_SET_CHEST_PER_HIT;
+            }
+            return ARMOR_LOSS_AXE_SET_LIGHT_PER_HIT;
+        }
+        return ARMOR_LOSS_AXE_PER_HIT;
+    }
+
+    private void applyArmorDurabilityNextTick(Player victim, Material type, int loss) {
+        if (!victim.isOnline()) return;
+
+        ItemStack[] armor = victim.getInventory().getArmorContents();
+        for (int i = 0; i < armor.length; i++) {
+            ItemStack piece = armor[i];
+            if (piece == null || piece.getType() != type) continue;
+
+            int next = piece.getDurability() + loss;
+            if (next >= type.getMaxDurability()) {
+                armor[i] = new ItemStack(Material.AIR);
+                victim.getInventory().setArmorContents(armor);
+                victim.playSound(victim.getLocation(), Sound.ITEM_BREAK, 1f, 1f);
+            } else {
+                // CRITICAL (1.8.9): do NOT updateInventory() on a normal durability tick.
+                // A forced resync mid-eat cancels the victim's gapple animation on every hit.
+                piece.setDurability((short) next);
+            }
+            return;
+        }
+    }
+
+    private void breakWeaponNextTick(Player attacker) {
+        if (!attacker.isOnline()) return;
+
+        ItemStack weapon = attacker.getItemInHand();
+        if (weapon == null || !isWeapon(weapon.getType())) return;
+
+        int next = weapon.getDurability() + WEAPON_LOSS_PER_HIT;
+        if (next < weapon.getType().getMaxDurability()) {
+            weapon.setDurability((short) next);
+            return;
+        }
+
+        attacker.getInventory().setItemInHand(new ItemStack(Material.AIR));
+        attacker.playSound(attacker.getLocation(), Sound.ITEM_BREAK, 1f, 1f);
+        attacker.updateInventory();
+    }
+}

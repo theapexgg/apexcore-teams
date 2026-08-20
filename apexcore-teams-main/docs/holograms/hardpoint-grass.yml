@@ -1,0 +1,31 @@
+# DecentHolograms — Hardpoint zone board (Grass / hp_grass)
+# Copy to: plugins/DecentHolograms/holograms/hardpoint-grass.yml
+# Requires PlaceholderAPI + ApexCore (%apex_*%)
+#
+# All hardpoint boards (docs/holograms/):
+#   hardpoint-grass.yml     → hp_grass
+#   hardpoint-big-tree.yml  → hp_big_tree
+#   hardpoint-ice.yml       → hp_ice
+#   hardpoint-stones.yml    → hp_stones
+#
+# WorldGuard region: hp_grass
+location: world:2083.504:11.000:1984.551
+enabled: true
+display-range: 48
+update-range: 48
+update-interval: 250
+facing: 0.0
+down-origin: false
+pages:
+- lines:
+  - content: '&a&l✦ <#ANIM:wave:&a&l,&2&l>Grass Hardpoint</#ANIM> &a&l✦'
+    height: 0.3
+  - content: '%apex_hardpoint_zone_status_hp_grass%'
+    height: 0.28
+  - content: '&7Zone timer &8&l| &e%apex_hardpoint_zone_time_hp_grass%'
+    height: 0.28
+  - content: '&7Event timer &8&l| &e%apex_hardpoint_event_time%'
+    height: 0.28
+  - content: '&7Next hardpoint &8&l| &e%apex_hardpoint_next%'
+    height: 0.28
+  actions: {}

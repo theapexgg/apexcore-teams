@@ -1,0 +1,49 @@
+---
+description: ApexCore targets CarbonSpigot 1.8.9 only — Java 8, legacy Materials, no 1.9+ APIs
+alwaysApply: true
+---
+
+# CarbonSpigot 1.8.9 (ApexCore)
+
+This project runs on **CarbonSpigot 1.8.9** (Spigot 1.8.8 API). Treat every change as **1.8.9 KitPvP** unless the user explicitly says otherwise.
+
+Hard defaults — do not drift:
+- **Server:** CarbonSpigot 1.8.9
+- **API compile:** `spigot 1.8.8-R0.1-SNAPSHOT` in `pom.xml` (1.8.8/1.8.9 compatible)
+- **Language:** **Java 8** only (`javac` target 1.8)
+- **NMS:** `v1_8_R3` when touching NMS/CraftBukkit
+
+## Forbidden (1.9+ / modern Java)
+
+- Off-hand / dual wield: `PlayerInteractEvent.getHand()`, `getItemInOffHand()`, `setItemInOffHand()`, `EquipmentSlot.OFF_HAND`
+- Shields, attack cooldown, dual-wield interact events, Adventure API, modern BossBar API
+- Modern Materials / sounds renamed after 1.8 (use legacy names)
+- Java 9+ syntax: `var`, text blocks, `switch` expressions, records, sealed classes, pattern-matching `instanceof`
+
+```java
+// BAD — Java 16+
+if (sender instanceof Player player && player.isOnline()) {
+    plugin.openGui(player);
+}
+
+// GOOD — Java 8
+if (sender instanceof Player) {
+    Player player = (Player) sender;
+    if (player.isOnline()) {
+        plugin.openGui(player);
+    }
+}
+```
+
+## Required 1.8.9 patterns
+
+- Single hand only: `player.getItemInHand()`
+- Legacy item API: durability/data bytes (`INK_SACK`, `STAINED_GLASS_PANE`, `SKULL_ITEM`, god apple = `GOLDEN_APPLE` data `1`)
+- Match existing GUI idiom — no `ItemFlag`/Adventure assumptions unless already used nearby
+- `updateInventory()` after cancelled interacts when client desync is a risk
+- Cooldowns on **interact start** where possible (see pearl / god apple in `CooldownListener`)
+- Prefer existing 1.8 utilities (`StackableItemUtil`, NBT-API, existing listeners)
+
+## When reviewing or implementing
+
+If a change would only work on 1.9+, rewrite it for 1.8.9. Do not add “compatibility shims” for off-hand unless the user is upgrading Minecraft version.

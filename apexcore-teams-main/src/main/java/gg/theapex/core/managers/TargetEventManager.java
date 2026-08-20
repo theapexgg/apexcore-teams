@@ -1,0 +1,643 @@
+package gg.theapex.core.managers;
+
+import com.sk89q.worldguard.bukkit.WGBukkit;
+import com.sk89q.worldguard.protection.ApplicableRegionSet;
+import com.sk89q.worldguard.protection.managers.RegionManager;
+import com.sk89q.worldguard.protection.regions.ProtectedRegion;
+import gg.theapex.core.ApexCore;
+import gg.theapex.core.data.Clan;
+import gg.theapex.core.data.PlayerData;
+import gg.theapex.core.util.WeekendRewardBoost;
+import gg.theapex.core.hooks.LunarTargetHook;
+import gg.theapex.core.hooks.NametagHook;
+import gg.theapex.core.utils.ApexTheme;
+import gg.theapex.core.utils.ChatUtil;
+import gg.theapex.core.utils.TitleUtils;
+import gg.theapex.core.utils.VanillaXpUtil;
+import me.neznamy.tab.api.TabAPI;
+import me.neznamy.tab.api.TabPlayer;
+import org.bukkit.Bukkit;
+import org.bukkit.ChatColor;
+import org.bukkit.Location;
+import org.bukkit.Sound;
+import org.bukkit.entity.Player;
+import org.bukkit.event.EventHandler;
+import org.bukkit.event.EventPriority;
+import org.bukkit.event.Listener;
+import org.bukkit.event.player.PlayerMoveEvent;
+import org.bukkit.event.player.PlayerQuitEvent;
+import org.bukkit.event.player.PlayerTeleportEvent;
+import org.bukkit.scheduler.BukkitRunnable;
+import org.bukkit.scheduler.BukkitTask;
+
+import java.text.DecimalFormat;
+import java.util.*;
+import java.util.concurrent.ConcurrentHashMap;
+
+public class TargetEventManager implements Listener {
+
+    private final ApexCore plugin;
+    private final Random random = new Random();
+
+    // Event State
+    private UUID currentTarget;
+    private int currentBounty;
+    private int currentClanPoints;
+    private int timeRemainingSeconds;
+    private BukkitTask eventTimer;
+    private long lastEventEndTime = 0;
+
+    // Configuration
+    private static final String END_WORLD_NAME = "world_the_end";
+    private static final Set<String> WARZONE_REGIONS = new HashSet<>(Arrays.asList(
+            "arena", "end_area", "silvermite_spawn",
+            "portal_to_end", "end_portal", "silverfish_portal",
+            "koth1", "koth1_cap"
+    ));
+    private static final Set<String> PROTECTED_REGIONS = new HashSet<>(Arrays.asList(
+            "spawn", "safezone", "lobby", "shop", "koth", "warp"
+    ));
+    private static final int EVENT_DURATION_SECONDS = 300; // 5 minutes
+    private static final int MIN_PLAYERS = 3; // Minimum players required
+    private static final long MIN_COOLDOWN_MS = 1_800_000L; // 30 mins
+    private static final long RETRY_DELAY_TICKS = 200L; // 10 seconds retry
+
+    // Caching
+    private static final long CACHE_EXPIRE_MS = 2000L;
+    private final Map<UUID, Boolean> regionCache = new ConcurrentHashMap<>();
+    private final Map<UUID, Long> regionCacheTime = new ConcurrentHashMap<>();
+    private final DecimalFormat moneyFormat = new DecimalFormat("#,##0");
+
+    // Snapcraft-style progression tiers
+    // Tier 1 (default): $400-600
+    // Tier 2:           $750-900
+    // Tier 3:           $1000-1250
+    // Tier 4:           $1250-1500
+    private static final int TARGET_TIER_1_MIN = 400;
+    private static final int TARGET_TIER_1_MAX = 600;
+    private static final int TARGET_TIER_2_MIN = 750;
+    private static final int TARGET_TIER_2_MAX = 900;
+    private static final int TARGET_TIER_3_MIN = 1000;
+    private static final int TARGET_TIER_3_MAX = 1250;
+    private static final int TARGET_TIER_4_MIN = 1250;
+    private static final int TARGET_TIER_4_MAX = 1500;
+    private static final int CLAN_PTS_TIER_1_MIN = 200;
+    private static final int CLAN_PTS_TIER_1_MAX = 220;
+    private static final int CLAN_PTS_TIER_2_MIN = 220;
+    private static final int CLAN_PTS_TIER_2_MAX = 250;
+    private static final int CLAN_PTS_TIER_3_MIN = 250;
+    private static final int CLAN_PTS_TIER_3_MAX = 275;
+    private static final int CLAN_PTS_TIER_4_MIN = 275;
+    private static final int CLAN_PTS_TIER_4_MAX = 300;
+    private static final int DEFAULT_CLAN_POINTS = 150;
+
+    public TargetEventManager(ApexCore plugin) {
+        this.plugin = plugin;
+        plugin.getServer().getPluginManager().registerEvents(this, plugin);
+        startScheduler();
+    }
+
+    private void startScheduler() {
+        new BukkitRunnable() {
+            @Override
+            public void run() {
+                if (!plugin.isEnabled()) {
+                    cancel();
+                    return;
+                }
+                if (isActive()) return;
+
+                // Strict Cooldown Check
+                if (System.currentTimeMillis() - lastEventEndTime < MIN_COOLDOWN_MS) return;
+
+                attemptStart(false);
+            }
+        }.runTaskTimer(plugin, 1200L, 1200L); // Check every 60s
+    }
+
+    /**
+     * Attempts to start the event.
+     * @param force If true, ignores cooldowns.
+     */
+    private void attemptStart(boolean force) {
+        if (isActive()) return;
+
+        if (!force && System.currentTimeMillis() - lastEventEndTime < MIN_COOLDOWN_MS) {
+            return;
+        }
+
+        List<Player> eligible = getCachedWarzonePlayers();
+        if (eligible.size() >= MIN_PLAYERS) {
+            startEvent(eligible);
+        }
+    }
+
+    public boolean isActive() {
+        return currentTarget != null;
+    }
+
+    public UUID getCurrentTarget() {
+        return currentTarget;
+    }
+
+    public boolean isTarget(Player p) {
+        return p != null && isActive() && p.getUniqueId().equals(currentTarget);
+    }
+
+    public int getCurrentBounty() {
+        return currentBounty;
+    }
+
+    public int getTimeRemainingSeconds() {
+        return timeRemainingSeconds;
+    }
+
+    // Manual start command (bypasses cooldown)
+    public void forceStart() {
+        attemptStart(true);
+    }
+
+    // Manual stop
+    public void stopEvent() {
+        stopEventInternal(true, false);
+    }
+
+    private void startEvent(List<Player> eligiblePlayers) {
+        if (isActive() || eligiblePlayers.isEmpty()) return;
+
+        Player target = eligiblePlayers.get(random.nextInt(eligiblePlayers.size()));
+        currentTarget = target.getUniqueId();
+        int tier = getTargetTier(target.getUniqueId());
+        currentBounty = WeekendRewardBoost.scaleInt(plugin, WeekendRewardBoost.EVENT_CFG, rollBountyForTier(tier));
+        currentClanPoints = rollClanPointsForTier(tier);
+        timeRemainingSeconds = EVENT_DURATION_SECONDS;
+
+        broadcastStartMessage(target, currentBounty);
+        target.sendMessage(ChatColor.RED + "" + ChatColor.BOLD + "SURVIVE! "
+                + ChatColor.YELLOW + "Stay in warzone for 5 minutes.");
+        applyTargetVisuals(target);
+
+        startEventTimer();
+    }
+
+    private void startEventTimer() {
+        if (eventTimer != null) eventTimer.cancel();
+
+        eventTimer = new BukkitRunnable() {
+            int tickCounter = 0;
+
+            @Override
+            public void run() {
+                if (!isActive()) {
+                    cancel();
+                    return;
+                }
+
+                Player target = Bukkit.getPlayer(currentTarget);
+
+                // 1. Fail-Fast Checks
+                if (target == null || !target.isOnline()) {
+                    handleDisconnect();
+                    cancel();
+                    return;
+                }
+
+                // 2. Heavy Logic (Every 20 ticks = 1 second)
+                if (tickCounter % 20 == 0) {
+                    if (!isInWarzone(target)) {
+                        cancelEventDueToSafezone(target);
+                        cancel();
+                        return;
+                    }
+
+                    timeRemainingSeconds--;
+                    if (timeRemainingSeconds <= 0) {
+                        handleSurvivalWin();
+                        cancel();
+                        return;
+                    }
+
+                    if (timeRemainingSeconds == 60) {
+                        target.sendMessage(ChatColor.RED + "60 SECONDS LEFT!");
+                        target.playSound(target.getLocation(), Sound.NOTE_PLING, 1f, 2f);
+                        broadcast("&6&lTARGET &8» &eEvent ends in &c1 minute&e!");
+                    }
+                }
+
+                // 3. Visuals (Every Tick)
+                updateActionBars(target);
+                tickCounter++;
+            }
+        }.runTaskTimer(plugin, 0L, 1L);
+    }
+
+    private void updateActionBars(Player target) {
+        String timeColored = formatTargetTimeColored(timeRemainingSeconds);
+        String bountyStr = moneyFormat.format(currentBounty);
+        String markedBar = ApexTheme.barTargetMarked(timeColored, bountyStr, currentClanPoints);
+
+        Location targetLoc = target.getLocation();
+        String targetWorld = targetLoc.getWorld().getName();
+        UUID targetUUID = target.getUniqueId();
+
+        for (Player p : Bukkit.getOnlinePlayers()) {
+            if (p.getUniqueId().equals(targetUUID)) {
+                TitleUtils.sendActionBar(p, markedBar);
+                continue;
+            }
+
+            // Distance calculation (safe)
+            if (p.getWorld().getName().equals(targetWorld)) {
+                try {
+                    int dist = (int) p.getLocation().distance(targetLoc);
+                    p.setCompassTarget(targetLoc);
+                    TitleUtils.sendActionBar(p, ApexTheme.barTargetTrack(target.getName(), dist, timeColored, bountyStr));
+                } catch (Exception e) {
+                    TitleUtils.sendActionBar(p, ApexTheme.barTargetRemote(target.getName(), timeColored, bountyStr));
+                }
+            } else {
+                TitleUtils.sendActionBar(p, ApexTheme.barTargetRemote(target.getName(), timeColored, bountyStr));
+            }
+        }
+    }
+
+    /** Timer segment for action bars — turns red in the final minute. */
+    private String formatTargetTimeColored(int seconds) {
+        String time = formatMMSS(seconds);
+        if (seconds <= 60) {
+            return ChatUtil.color("&c&l" + time);
+        }
+        return ChatUtil.color("&f" + time);
+    }
+
+    // ==================== WORLDGUARD CHECK ====================
+
+    private boolean isInWarzone(Player player) {
+        UUID uuid = player.getUniqueId();
+        long now = System.currentTimeMillis();
+
+        if (regionCache.containsKey(uuid) && (now - regionCacheTime.getOrDefault(uuid, 0L) < CACHE_EXPIRE_MS)) {
+            return regionCache.get(uuid);
+        }
+
+        boolean result = computeIsInWarzone(player.getLocation());
+        regionCache.put(uuid, result);
+        regionCacheTime.put(uuid, now);
+        return result;
+    }
+
+    private boolean computeIsInWarzone(Location loc) {
+        if (loc == null || loc.getWorld() == null) return false;
+
+        try {
+            RegionManager rm = WGBukkit.getRegionManager(loc.getWorld());
+            if (rm == null) return true; // Fallback: assume warzone if WG missing
+
+            ApplicableRegionSet set = rm.getApplicableRegions(loc);
+            boolean isSafe = false;
+            boolean isWarzone = false;
+            boolean endWorld = END_WORLD_NAME.equalsIgnoreCase(loc.getWorld().getName());
+
+            for (ProtectedRegion r : set) {
+                String id = r.getId().toLowerCase(Locale.ROOT);
+                if (PROTECTED_REGIONS.contains(id)) {
+                    isSafe = true;
+                    break;
+                }
+                if (isWarzoneRegion(id)) isWarzone = true;
+            }
+
+            if (endWorld && !isSafe) return true;
+            return !isSafe && isWarzone;
+        } catch (Exception e) {
+            return true; // Fallback
+        }
+    }
+
+    private boolean isWarzoneRegion(String id) {
+        if (WARZONE_REGIONS.contains(id)) return true;
+        return id.contains("silvermite");
+    }
+
+    private List<Player> getCachedWarzonePlayers() {
+        List<Player> eligible = new ArrayList<>();
+        for (Player p : Bukkit.getOnlinePlayers()) {
+            if (isInWarzone(p)) eligible.add(p);
+        }
+        return eligible;
+    }
+
+    // ==================== EVENT HANDLERS ====================
+
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onMove(PlayerMoveEvent e) {
+        if (!isActive()) return;
+
+        // Optimize: Ignore same-block moves
+        if (e.getFrom().getBlockX() == e.getTo().getBlockX() &&
+                e.getFrom().getBlockZ() == e.getTo().getBlockZ() &&
+                e.getFrom().getBlockY() == e.getTo().getBlockY()) {
+            return;
+        }
+
+        Player p = e.getPlayer();
+        if (isTarget(p)) {
+            // Force cache update for target (real-time accuracy)
+            refreshWarzoneCache(p, e.getTo());
+        }
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onTeleport(PlayerTeleportEvent e) {
+        if (!isActive()) return;
+        if (isTarget(e.getPlayer())) {
+            refreshWarzoneCache(e.getPlayer(), e.getTo());
+        }
+    }
+
+    private void refreshWarzoneCache(Player player, Location loc) {
+        boolean inWarzone = computeIsInWarzone(loc);
+        regionCache.put(player.getUniqueId(), inWarzone);
+        regionCacheTime.put(player.getUniqueId(), System.currentTimeMillis());
+    }
+
+    @EventHandler
+    public void onQuit(PlayerQuitEvent event) {
+        if (!isActive()) return;
+        if (isTarget(event.getPlayer())) {
+            handleDisconnect();
+        }
+    }
+
+    // ==================== EVENT ENDING LOGIC ====================
+
+    private void handleSurvivalWin() {
+        if (!isActive()) return;
+
+        Player target = Bukkit.getPlayer(currentTarget);
+        if (target != null && target.isOnline()) {
+            plugin.getEconomyManager().deposit(target, currentBounty);
+            PlayerData pd = plugin.getPlayerDataManager().getData(target);
+            if (pd != null) pd.addTargetSurvival();
+            plugin.getPlayerDataManager().addTargetProgress(target.getUniqueId(), 1);
+            plugin.getPlayerDataManager().saveData(target.getUniqueId());
+
+            broadcast("&6&lTARGET &8» &e" + target.getName() + " &7survived and won &a$"
+                    + moneyFormat.format(currentBounty) + "&7!");
+            TitleUtils.sendTitle(target, ChatColor.GREEN + "SURVIVED!",
+                    ChatColor.YELLOW + "You kept the bounty.", 10, 60, 10);
+            target.playSound(target.getLocation(), Sound.LEVEL_UP, 1f, 1f);
+            VanillaXpUtil.giveBottles(plugin, target, "target-event-win");
+            WeekendRewardBoost.notifyEventBoostIfActive(target, plugin);
+        }
+
+        stopEventInternal(true, false); // Normal end
+    }
+
+    public void handleTargetDeath(Player victim, Player killer) {
+        if (victim == null || !isActive() || !victim.getUniqueId().equals(currentTarget)) return;
+
+        if (killer != null && killer.isOnline()) {
+            plugin.getEconomyManager().deposit(killer, currentBounty);
+            PlayerData kd = plugin.getPlayerDataManager().getData(killer);
+            if (kd != null) kd.addTargetKill();
+            plugin.getPlayerDataManager().addTargetProgress(killer.getUniqueId(), 1);
+            plugin.getPlayerDataManager().saveData(killer.getUniqueId());
+
+            Clan clan = plugin.getClanManager().getClanByPlayer(killer);
+            int clanPoints = getRewardClanPoints();
+            if (clan != null && clanPoints > 0) {
+                plugin.getClanManager().modifyCompetitivePoints(clan, clanPoints, true,
+                        "target-event", killer.getName(), "target bounty kill");
+            }
+
+            broadcast("&6&lTARGET &8» &c" + victim.getName() + " &7was eliminated by &e"
+                    + killer.getName() + "&7!");
+            killer.sendMessage(ChatColor.GREEN + "You claimed the $" + moneyFormat.format(currentBounty) + " bounty!");
+            killer.playSound(killer.getLocation(), Sound.LEVEL_UP, 1f, 1.2f);
+            VanillaXpUtil.giveBottles(plugin, killer, "target-event-win");
+            WeekendRewardBoost.notifyEventBoostIfActive(killer, plugin);
+        } else {
+            broadcast("&6&lTARGET &8» &eThe Target died to natural causes.");
+        }
+
+        stopEventInternal(true, false); // Normal end
+    }
+
+    private void handleDisconnect() {
+        broadcast("&6&lTARGET &8» &cThe Target disconnected! Event cancelled.");
+        stopEventInternal(false, true); // Abnormal, retry
+    }
+
+    private void cancelEventDueToSafezone(Player target) {
+        broadcast("&6&lTARGET &8» &c" + target.getName() + " entered a safezone! Event cancelled.");
+        stopEventInternal(true, true); // Abnormal, retry
+    }
+
+    /**
+     * @param clearBars Whether to clear actionbars
+     * @param retryShortly If true, retries in 10s. If false, enforces 30min cooldown.
+     */
+    private void stopEventInternal(boolean clearBars, boolean retryShortly) {
+        if (eventTimer != null) {
+            eventTimer.cancel();
+            eventTimer = null;
+        }
+
+        if (currentTarget != null) {
+            Player p = Bukkit.getPlayer(currentTarget);
+            LunarTargetHook.clear(currentTarget);
+            resetTargetTab(p);
+        }
+
+        if (clearBars) {
+            for (Player p : Bukkit.getOnlinePlayers()) TitleUtils.sendActionBar(p, "");
+        }
+
+        currentTarget = null;
+        currentBounty = 0;
+        currentClanPoints = 0;
+        timeRemainingSeconds = 0;
+        regionCache.clear();
+        regionCacheTime.clear();
+
+        if (retryShortly) {
+            scheduleRetry();
+        } else {
+            lastEventEndTime = System.currentTimeMillis(); // Start 30min cooldown
+        }
+    }
+
+    private void scheduleRetry() {
+        new BukkitRunnable() {
+            @Override
+            public void run() {
+                attemptStart(true); // Force = bypass cooldown
+            }
+        }.runTaskLater(plugin, RETRY_DELAY_TICKS);
+    }
+
+    private int getRewardClanPoints() {
+        int base = (int) plugin.getConfig().getDouble("clan-points.target-event-win", DEFAULT_CLAN_POINTS);
+        return WeekendRewardBoost.scaleInt(plugin, WeekendRewardBoost.EVENT_CFG, base);
+    }
+
+    // ==================== VISUALS ====================
+
+    private void broadcastStartMessage(Player target, double amount) {
+        String targetName = target.getName();
+        String reward = "$" + moneyFormat.format(amount);
+        int minutes = EVENT_DURATION_SECONDS / 60;
+        String duration = minutes + (minutes == 1 ? " minute" : " minutes");
+
+        String[] msg = {
+                "",
+                centerText("&fA new target has been selected!"),
+                centerText("&c&l" + targetName + " &7is now the target"),
+                centerText("&7Time: &f" + duration),
+                "",
+                centerText("&c&lREWARD &8» &a&l" + reward + " &7+ &6&l" + getRewardClanPoints() + " Team Points"),
+                ""
+        };
+
+        for (String line : msg) broadcast(line);
+
+        for (Player p : Bukkit.getOnlinePlayers()) {
+            p.playSound(p.getLocation(), Sound.ENDERDRAGON_GROWL, 0.8f, 1.2f);
+            p.playSound(p.getLocation(), Sound.ANVIL_LAND, 0.5f, 1.5f);
+        }
+    }
+
+    private String centerText(String text) {
+        text = ChatColor.translateAlternateColorCodes('&', text);
+        int CENTER_PX = 154;
+        int messagePxSize = 0;
+        boolean previousCode = false;
+        boolean isBold = false;
+
+        for (char c : text.toCharArray()) {
+            if (c == '§') {
+                previousCode = true;
+                continue;
+            }
+            if (previousCode) {
+                previousCode = false;
+                isBold = (c == 'l' || c == 'L');
+                continue;
+            }
+            int charWidth = getCharWidth(c);
+            if (isBold) charWidth += 1;
+            messagePxSize += charWidth;
+        }
+
+        int toCompensate = CENTER_PX - (messagePxSize / 2);
+        StringBuilder sb = new StringBuilder();
+        while (toCompensate > 0) {
+            sb.append(" ");
+            toCompensate -= 4;
+        }
+        return sb.toString() + text;
+    }
+
+    private int getCharWidth(char c) {
+        if (c == ' ') return 4;
+        if ("Il!|.,:;'".indexOf(c) >= 0) return 2;
+        if ("@~".indexOf(c) >= 0) return 7;
+        return 6;
+    }
+
+    // ==================== UTILS ====================
+
+    private void broadcast(String message) {
+        Bukkit.broadcastMessage(ChatColor.translateAlternateColorCodes('&', message));
+    }
+
+    private String formatMMSS(int seconds) {
+        if (seconds < 0) seconds = 0;
+        int m = seconds / 60;
+        int s = seconds % 60;
+        return (m < 10 ? "0" : "") + m + ":" + (s < 10 ? "0" : "") + s;
+    }
+
+    private void resetTargetTab(Player target) {
+        if (target == null) return;
+
+        try {
+            TabPlayer tabPlayer = TabAPI.getInstance().getPlayer(target.getUniqueId());
+            if (tabPlayer != null) {
+                if (TabAPI.getInstance().getNameTagManager() != null)
+                    TabAPI.getInstance().getNameTagManager().setPrefix(tabPlayer, null);
+                if (TabAPI.getInstance().getTabListFormatManager() != null)
+                    TabAPI.getInstance().getTabListFormatManager().setPrefix(tabPlayer, null);
+            }
+        } catch (Throwable ignored) {}
+
+        LunarTargetHook.clear(target);
+        Clan clan = plugin.getClanManager().getClanByPlayer(target);
+        NametagHook.update(target, clan);
+    }
+
+    private void applyTargetVisuals(Player target) {
+        try {
+            TabPlayer tabPlayer = TabAPI.getInstance().getPlayer(target.getUniqueId());
+            if (tabPlayer != null) {
+                String prefix = ChatColor.translateAlternateColorCodes('&', "&4&lTARGET &7");
+                if (TabAPI.getInstance().getNameTagManager() != null)
+                    TabAPI.getInstance().getNameTagManager().setPrefix(tabPlayer, prefix);
+                if (TabAPI.getInstance().getTabListFormatManager() != null)
+                    TabAPI.getInstance().getTabListFormatManager().setPrefix(tabPlayer, prefix);
+            }
+        } catch (Throwable ignored) {}
+
+        // Lunar: red glow + [TARGET] nametag line (Apollo). Non-Lunar keep TAB prefix.
+        LunarTargetHook.apply(target);
+        NametagHook.update(target, plugin.getClanManager().getClanByPlayer(target));
+        TitleUtils.sendTitle(target, ChatColor.RED + "YOU ARE THE TARGET",
+                ChatColor.YELLOW + "Survive for rewards!", 10, 70, 20);
+    }
+
+    public String getCurrentTargetName() {
+        if (currentTarget == null) return ChatColor.translateAlternateColorCodes('&', "&7Searching...");
+        Player p = Bukkit.getPlayer(currentTarget);
+        return (p != null) ? p.getName() : ChatColor.RED + "Offline";
+    }
+
+    private int getTargetTier(UUID uuid) {
+        int progress = plugin.getPlayerDataManager().getTargetProgress(uuid);
+        if (progress >= 20) return 4;
+        if (progress >= 12) return 3;
+        if (progress >= 5) return 2;
+        return 1;
+    }
+
+    private int rollBountyForTier(int tier) {
+        switch (tier) {
+            case 2:
+                return randomRange(TARGET_TIER_2_MIN, TARGET_TIER_2_MAX);
+            case 3:
+                return randomRange(TARGET_TIER_3_MIN, TARGET_TIER_3_MAX);
+            case 4:
+                return randomRange(TARGET_TIER_4_MIN, TARGET_TIER_4_MAX);
+            default:
+                return randomRange(TARGET_TIER_1_MIN, TARGET_TIER_1_MAX);
+        }
+    }
+
+    private int rollClanPointsForTier(int tier) {
+        switch (tier) {
+            case 2:
+                return randomRange(CLAN_PTS_TIER_2_MIN, CLAN_PTS_TIER_2_MAX);
+            case 3:
+                return randomRange(CLAN_PTS_TIER_3_MIN, CLAN_PTS_TIER_3_MAX);
+            case 4:
+                return randomRange(CLAN_PTS_TIER_4_MIN, CLAN_PTS_TIER_4_MAX);
+            default:
+                return randomRange(CLAN_PTS_TIER_1_MIN, CLAN_PTS_TIER_1_MAX);
+        }
+    }
+
+    private int randomRange(int min, int max) {
+        if (max <= min) return min;
+        return min + random.nextInt((max - min) + 1);
+    }
+}

@@ -1,0 +1,39 @@
+# DecentHolograms — Dinosaur KoTH spawn / staging info board
+# Copy to: plugins/DecentHolograms/holograms/koth-dinosaur-spawn-info.yml
+# Requires PlaceholderAPI + ApexCore (%apex_*%) for live schedule line
+location: world:9734.355:192.000:3723.663
+enabled: true
+display-range: 48
+update-range: 48
+update-interval: 250
+facing: 0.0
+down-origin: false
+pages:
+- lines:
+  - content: '&8&m        &r &2&lDINOSAUR KOTH &8&m        '
+    height: 0.55
+  - content: '&7Special weekend hill &8&l| &2Sat &7+ &2Sun &8&l| &f18:00 CET'
+    height: 0.28
+  - content: '&7Next event &8&l| &2%apex_dinosaur_koth_next%'
+    height: 0.28
+  - content: '&8&m                              '
+    height: 0.30
+  - content: '&e&lHow to join'
+    height: 0.28
+  - content: '&7When live, open &f/koth &7and click'
+    height: 0.22
+  - content: '&7the KoTH tile to teleport in.'
+    height: 0.22
+  - content: '&8&m                              '
+    height: 0.30
+  - content: '&c&l⚠ &c&lWARNINGS'
+    height: 0.30
+  - content: '&c&l✖ &7All commands are &c&ldisabled &7here.'
+    height: 0.24
+  - content: '&c&l✖ &7There is &c&lno world border&7.'
+    height: 0.24
+  - content: '&7Falling off the island can put you in the &4&lvoid&7.'
+    height: 0.26
+  - content: '&8&m                              '
+    height: 0.28
+  actions: {}

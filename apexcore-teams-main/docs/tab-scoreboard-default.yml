@@ -1,0 +1,45 @@
+# ApexCore — TAB scoreboard (default layout)
+# Paste into TAB's scoreboard `fixed-slots` for the `default` condition.
+# Placeholders come from PlaceholderAPI expansion `apex_*`.
+#
+# Design: compact right-rail — thin section labels, muted body, gold accents.
+
+    default:
+      fixed-slots:
+            # ── Outposts ────────────────────────────────────────────────────
+            - '44|&8┃ &6&lOutposts'
+            - '45|&8│ %apex_outpost_line_arsenal%'
+            - '46|&8│ %apex_outpost_line_mint%'
+            - '47|&8│ %apex_outpost_line_forge%'
+            - '48|&8│ %apex_outpost_line_shrine%'
+            - '49|&8│ %apex_outpost_line_drip%'
+            - '50|&8│'
+            # ── Events ──────────────────────────────────────────────────────
+            - '51|&8┃ &6&lEvents'
+            - '52|&8│ %apex_events_upcoming_1%'
+            - '53|&8│ %apex_events_upcoming_2%'
+            - '54|&8│ %apex_events_upcoming_3%'
+            - '55|&8│ %apex_events_upcoming_4%'
+            - '56|&8│ %apex_events_upcoming_5%'
+            - '57|&8│ %apex_events_upcoming_6%'
+            - '58|&8│'
+            # ── Clan Top ────────────────────────────────────────────────────
+            - '59|&8┃ &6&lClan Top'
+            - '60|&8│ &6#1 &f%apex_top_clan_name_1% &8· &e%apex_top_clan_value_1%'
+            - '61|&8│ &7#2 &f%apex_top_clan_name_2% &8· &7%apex_top_clan_value_2%'
+            - '62|&8│ &7#3 &f%apex_top_clan_name_3% &8· &7%apex_top_clan_value_3%'
+            - '63|&8│ &8#4 &7%apex_top_clan_name_4% &8· &8%apex_top_clan_value_4%'
+            - '64|&8│ &8#5 &7%apex_top_clan_name_5% &8· &8%apex_top_clan_value_5%'
+            - '65|&8│ &8#6 &7%apex_top_clan_name_6% &8· &8%apex_top_clan_value_6%'
+            - '66|&8│'
+            # ── Missions (gray; strikethrough when done via placeholder) ────
+            - '67|&8┃ &7&lMissions'
+            - '68|&8│ %apex_quest_daily_name_1%'
+            - '69|&8│ %apex_quest_daily_name_2%'
+            - '70|&8│ %apex_quest_daily_name_3%'
+            - '71|&8│ %apex_quest_daily_name_4%'
+            - '72|&8╹'
+            - '73|&8'
+            - '74|&8 '
+            - '75|&7play.theapex.gg'
+            - '76|&8  '

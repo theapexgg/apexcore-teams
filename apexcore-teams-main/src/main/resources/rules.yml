@@ -1,0 +1,187 @@
+# Network Rules — player-facing content for /rules GUI and docs/network-rules.md
+# Edit here first; keep docs/network-rules.md in sync when changing rule text.
+
+hub-title: '&8▎ &c&lNETWORK RULES &8▎ &7The APEX'
+lines-per-page: 7
+
+sections:
+  overview:
+    title: '&f&lOverview'
+    icon: NETHER_STAR
+    icon-data: 0
+    summary: '&7Rules apply everywhere on the network.'
+    punishment-category: ''
+    lines:
+      - '&7These rules apply to every player on &6The APEX&7.'
+      - '&7By continuing to play, you agree to follow them.'
+      - ''
+      - '&8┃ &7Play fairly and respect other players.'
+      - '&8┃ &7Do not ruin the experience for others.'
+      - '&8┃ &7Staff decisions are final on the server.'
+      - ''
+      - '&8┃ &7Appeals: &9discord.gg/theapex'
+      - '&8┃ &7Report rule-breakers: &e/report'
+
+  combat-cheating:
+    title: '&c&lCombat & Cheating'
+    icon: DIAMOND_SWORD
+    icon-data: 0
+    summary: '&7No unfair combat advantages.'
+    punishment-category: Cheating
+    lines:
+      - '&7The use of &cany combat cheats&7 is strictly prohibited.'
+      - ''
+      - '&c&lProhibited examples:'
+      - '&8▪ &7KillAura, Aimbot, Triggerbot'
+      - '&8▪ &7Reach, Velocity, Anti-Knockback'
+      - '&8▪ &7Fly, Speed, Bunny Hop (BHop)'
+      - '&8▪ &7X-Ray, ESP, Tracers'
+      - '&8▪ &7Autoclickers & macros that give combat advantage'
+      - ''
+      - '&7If you are caught using combat cheats, you will be'
+      - '&7punished immediately. Repeat offences escalate through'
+      - '&7our &elabour camp&7 tiers up to permanent removal.'
+      - ''
+      - '&8┃ &7Refusing a screenshare: &cRefusing SS &7ladder'
+      - '&8┃ &7Botting / AFK combat farms: &cBotting &7ladder'
+
+  exploits-duping:
+    title: '&4&lExploits & Duping'
+    icon: TNT
+    icon-data: 0
+    summary: '&7No bugs, dupes, or economy abuse.'
+    punishment-category: Exploiting
+    lines:
+      - '&7The following are &cstrictly forbidden&7:'
+      - ''
+      - '&8▪ &7Bug abuse & glitch exploitation'
+      - '&8▪ &7Item duping of any kind'
+      - '&8▪ &7Economy abuse or fraudulent transactions'
+      - '&8▪ &7Abusing unintended mechanics for gain'
+      - ''
+      - '&7These offences follow the same escalation system as'
+      - '&7combat cheating. Repeated violations result in'
+      - '&7increasingly severe &elabour camp&7 sentences.'
+      - ''
+      - '&7If you discover a bug, report it to staff.'
+      - '&7Do &cnot&7 share or use it for personal gain.'
+
+  chat-conduct:
+    title: '&e&lChat & Conduct'
+    icon: BOOK_AND_QUILL
+    icon-data: 0
+    summary: '&7Be respectful in chat.'
+    punishment-category: Toxicity
+    lines:
+      - '&7Keep chat appropriate for a competitive community.'
+      - ''
+      - '&c&lNot allowed:'
+      - '&8▪ &7Toxicity, harassment, or hate speech'
+      - '&8▪ &7Slurs, threats, or targeted abuse'
+      - '&8▪ &7Spam, flood, or chat advertising'
+      - '&8▪ &7Staff disrespect or trolling staff'
+      - ''
+      - '&7Our chat filter may auto-mute for spam or'
+      - '&7advertising. Repeat offences escalate through'
+      - '&7mute tiers (&eToxicity&7, &eSpamming&7).'
+      - ''
+      - '&8┃ &7Advertising other servers: &cpermanent ban'
+
+  accounts-alts:
+    title: '&b&lAccounts & Alts'
+    icon: SKULL_ITEM
+    icon-data: 3
+    summary: '&7One player, fair play — no alt abuse.'
+    punishment-category: Cheating
+    lines:
+      - '&7Your account is your responsibility.'
+      - ''
+      - '&c&lProhibited:'
+      - '&8▪ &7Ban evasion (joining on alts while banned)'
+      - '&8▪ &7Alt boosting stats, economy, or events'
+      - '&8▪ &7Sharing accounts to bypass punishments'
+      - '&8▪ &7Using alts to farm rewards or clan points'
+      - ''
+      - '&7Staff may link accounts by IP and take action'
+      - '&7on all related accounts when rules are broken.'
+      - ''
+      - '&8┃ &7Use &e/report &7if you suspect alt abuse.'
+
+  gameplay:
+    title: '&a&lGameplay'
+    icon: IRON_SWORD
+    icon-data: 0
+    summary: '&7Fair play in PvP, events, and regions.'
+    punishment-category: ''
+    lines:
+      - '&7Play the game as intended. Do not abuse mechanics.'
+      - ''
+      - '&8▪ &7&lCombat logging:&7 Disconnecting while in combat'
+      - '&7  counts as a death — you will lose items.'
+      - '&8▪ &7&lFishing:&7 Fish only in the designated'
+      - '&7  WorldGuard fishing region.'
+      - '&8▪ &7&lEvents:&7 No illegal teaming in solo modes.'
+      - '&7  Play fair in KoTH, tournaments, and duels.'
+      - '&8▪ &7&lTrapping / griefing:&7 Do not intentionally'
+      - '&7  trap players outside normal PvP.'
+      - ''
+      - '&7Exploiting event rules may result in punishment'
+
+  clans-strikes:
+    title: '&6&lClans & Strikes'
+    icon: BANNER
+    icon-data: 1
+    summary: '&7Clan leaders are accountable for members.'
+    punishment-category: ''
+    lines:
+      - '&7Clans compete for season standings and rewards.'
+      - '&7Clan leaders are responsible for member conduct.'
+      - ''
+      - '&c&lClan Strike System'
+      - '&7Staff may issue strikes when a clan or its members'
+      - '&7break network rules or harm the community.'
+      - ''
+      - '&8▪ &7&lStrike 1:&7 &c-10%&7 of current clan points'
+      - '&8▪ &7&lStrike 2:&7 &c-20%&7 of current clan points'
+      - '&8▪ &7&lStrike 3:&7 &4Clan force-disbanded'
+      - ''
+      - '&7Strikes are visible on &e/clan info&7.'
+      - '&7A server-wide public announce is broadcast when a strike is issued.'
+
+  store-chargebacks:
+    title: '&5&lStore & Chargebacks'
+    icon: GOLD_INGOT
+    icon-data: 0
+    summary: '&7Chargebacks = permanent removal.'
+    punishment-category: Chargeback
+    lines:
+      - '&7Purchases on our store support the network.'
+      - ''
+      - '&c&lChargebacks are not allowed.'
+      - '&7If you dispute a payment with your bank or PayPal,'
+      - '&7you will be &4permanently removed&7 from the network.'
+      - ''
+      - '&7This includes blacklist from all related accounts.'
+      - '&7Chargeback bans cannot be purchased off.'
+      - ''
+      - '&8┃ &7Store issues? Open a ticket on Discord first.'
+
+  reporting:
+    title: '&9&lReporting & Appeals'
+    icon: PAPER
+    icon-data: 0
+    summary: '&7How to report players and appeal punishments.'
+    punishment-category: ''
+    lines:
+      - '&7We take rule-breaking seriously.'
+      - ''
+      - '&8▪ &7&lReport in-game:&7 &e/report &7— select a category'
+      - '&7  and provide evidence when possible.'
+      - '&8▪ &7&lAppeals:&7 &9discord.gg/theapex &7— open a ticket.'
+      - ''
+      - '&7There are no excuses for intentional rule-breaking.'
+      - '&7If you cheat, abuse bugs, exploit, or dupe, you will'
+      - '&7be punished accordingly.'
+      - ''
+      - '&7We gave the community a fresh start — play fairly'
+      - '&7and help keep APEX competitive for everyone.'

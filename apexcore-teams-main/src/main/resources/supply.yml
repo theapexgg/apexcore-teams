@@ -1,0 +1,146 @@
+# Supply cache configuration — edited in-game via /supply admin
+# Timed warzone drops (Envoy) + player-placed Supply Signals share tier loot profiles.
+
+envoy:
+  enabled: true
+  interval-minutes: 37
+  times: []
+  chest-count: 0
+  chest-count-min: 7
+  chest-count-max: 12
+  loot-rolls-min: 7
+  loot-rolls-max: 12
+  region: arena_envoy
+  duration-seconds: 300
+  min-gap-seconds: 60
+  max-spawn-y: 20
+  start-on-boot: false
+  punch-cooldown-ms: 400
+
+# Per-chest rarity roll for envoy supply drops (Common / Rare / Legendary).
+# Higher rarities roll extra loot and boost lucky/jackpot odds.
+rarity-weights:
+  common: 60
+  rare: 30
+  legendary: 10
+
+signal:
+  drop-delay-seconds: 25
+  owner-lock-seconds: 7
+  despawn-seconds: 120
+  punch-cooldown-ms: 400
+  blocked-regions:
+    - spawn
+  rolls-min: 6
+  rolls-max: 8
+  one-emerald-stack-per-cache: true
+  starter-items:
+    - "ENDER_PEARL 1-2"
+    - "EXP_BOTTLE 4-8"
+    - "EXP_BOTTLE 6"
+
+profiles:
+  envoy:
+    tier-weights:
+      junk: 475
+      usable: 250
+      uncommon: 170
+      lucky: 85
+      jackpot: 15
+      strength8: 5
+    tiers:
+      junk:
+        - { weight: 35, entry: "GOLDEN_APPLE 1-2" }
+        - { weight: 30, entry: "potion:8226:&bSpeed_II" }
+        - { weight: 25, entry: "item:grind_emerald:3-6" }
+        - { weight: 7, entry: "potion:16426:&7Slowness_Splash_(1:30)" }
+        - { weight: 3, entry: "potion:16458:&7Slowness_Splash_(3:00)" }
+      usable:
+        - { weight: 22, entry: "ENDER_PEARL 2-3" }
+        - { weight: 48, entry: "EXP_BOTTLE 6-12" }
+        - { weight: 10, entry: "potion:16388:&2Poison_Splash" }
+        - { weight: 8, entry: "potion:16426:&7Slowness_Splash_(1:30)" }
+        - { weight: 7, entry: "EXP_BOTTLE 8-12" }
+        - { weight: 5, entry: "item:combat_web:1" }
+      uncommon:
+        - { weight: 18, entry: "item:mystery_book:Common" }
+        - { weight: 10, entry: "item:mystery_book:Common_or_Rare:12" }
+        - { weight: 14, entry: "item:instant_health_splash:1" }
+        - { weight: 10, entry: "potion:8226:&dSpeed_II" }
+        - { weight: 10, entry: "item:rare_combat_web:1" }
+        - { weight: 20, entry: "ENDER_PEARL 2-3" }
+        - { weight: 18, entry: "item:combat_web:1" }
+      lucky:
+        - { weight: 10, entry: "item:jump_boost_splash:1" }
+        - { weight: 11, entry: "item:mystery_book:Rare" }
+        - { weight: 11, entry: "item:mystery_book:Rare_or_Legendary:5" }
+        - { weight: 11, entry: "item:mystery_book:Common" }
+        - { weight: 11, entry: "item:diamond_piece:2" }
+        - { weight: 11, entry: "item:supply_sword:lucky" }
+        - { weight: 11, entry: "item:punch_bow:2" }
+        - { weight: 11, entry: "EXP_BOTTLE 8-11" }
+        - { weight: 8, entry: "item:crate_key:vote:14" }
+      jackpot:
+        - { weight: 13, entry: "item:mystery_book:Legendary" }
+        - { weight: 13, entry: "item:diamond_piece:2" }
+        - { weight: 13, entry: "item:diamond_piece:3" }
+        - { weight: 13, entry: "EXP_BOTTLE 12-18" }
+        - { weight: 8, entry: "item:crate_key:kill:1" }
+        - { weight: 6, entry: "item:crate_key:vote:1" }
+        - { weight: 12, entry: "item:supply_sword:jackpot" }
+        - { weight: 12, entry: "item:mystery_book:Rare" }
+        - { weight: 12, entry: "item:supply_sword:jackpot" }
+      strength8:
+        - { weight: 100, entry: "item:strength_potion_8min" }
+  signal:
+    tier-weights:
+      junk: 372
+      usable: 270
+      uncommon: 230
+      lucky: 95
+      jackpot: 25
+      strength8: 8
+    tiers:
+      junk:
+        - { weight: 35, entry: "GOLDEN_APPLE 1-2" }
+        - { weight: 30, entry: "potion:8226:&bSpeed_II" }
+        - { weight: 25, entry: "item:grind_emerald:3-6" }
+        - { weight: 7, entry: "potion:16426:&7Slowness_Splash_(1:30)" }
+        - { weight: 3, entry: "potion:16458:&7Slowness_Splash_(3:00)" }
+      usable:
+        - { weight: 22, entry: "ENDER_PEARL 2-3" }
+        - { weight: 48, entry: "EXP_BOTTLE 6-14" }
+        - { weight: 10, entry: "potion:16388:&2Poison_Splash" }
+        - { weight: 8, entry: "potion:16426:&7Slowness_Splash_(1:30)" }
+        - { weight: 7, entry: "EXP_BOTTLE 10-16" }
+        - { weight: 5, entry: "item:combat_web:1" }
+      uncommon:
+        - { weight: 18, entry: "item:mystery_book:Common" }
+        - { weight: 10, entry: "item:mystery_book:Common_or_Rare:22" }
+        - { weight: 14, entry: "item:instant_health_splash:1" }
+        - { weight: 10, entry: "potion:8226:&dSpeed_II" }
+        - { weight: 10, entry: "item:rare_combat_web:1" }
+        - { weight: 20, entry: "ENDER_PEARL 2-3" }
+        - { weight: 4, entry: "item:crate_key:vote:1" }
+        - { weight: 14, entry: "item:combat_web:1" }
+      lucky:
+        - { weight: 14, entry: "item:jump_boost_splash:1" }
+        - { weight: 11, entry: "item:mystery_book:Rare" }
+        - { weight: 11, entry: "item:mystery_book:Rare_or_Legendary:10" }
+        - { weight: 11, entry: "item:mystery_book:Common" }
+        - { weight: 11, entry: "item:diamond_piece:2" }
+        - { weight: 11, entry: "item:supply_sword:lucky" }
+        - { weight: 11, entry: "item:punch_bow:2" }
+        - { weight: 11, entry: "EXP_BOTTLE 8-11" }
+        - { weight: 9, entry: "item:crate_key:vote:22" }
+      jackpot:
+        - { weight: 13, entry: "item:mystery_book:Legendary" }
+        - { weight: 13, entry: "item:diamond_piece:3" }
+        - { weight: 13, entry: "item:diamond_piece:4" }
+        - { weight: 13, entry: "EXP_BOTTLE 16-24" }
+        - { weight: 8, entry: "item:crate_key:kill:1" }
+        - { weight: 6, entry: "item:crate_key:vote:1" }
+        - { weight: 12, entry: "item:supply_sword:jackpot" }
+        - { weight: 12, entry: "item:supply_sword:jackpot" }
+      strength8:
+        - { weight: 100, entry: "item:strength_potion_8min" }

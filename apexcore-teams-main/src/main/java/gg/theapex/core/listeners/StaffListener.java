@@ -1,0 +1,1171 @@
+package gg.theapex.core.listeners;
+
+import gg.theapex.core.ApexCore;
+import gg.theapex.core.commands.ReportCommand;
+import gg.theapex.core.managers.StaffItems;
+import gg.theapex.core.managers.StaffManager;
+import gg.theapex.core.utils.ChatUtil;
+import gg.theapex.core.utils.ItemBuilder;
+import org.bukkit.*;
+import org.bukkit.entity.*;
+import org.bukkit.event.*;
+import org.bukkit.event.block.Action;
+import org.bukkit.event.block.BlockBreakEvent;
+import org.bukkit.event.block.BlockPlaceEvent;
+import org.bukkit.event.entity.EntityDamageByEntityEvent;
+import org.bukkit.event.entity.EntityDamageEvent;
+import org.bukkit.event.inventory.InventoryClickEvent;
+import org.bukkit.event.player.*;
+import org.bukkit.potion.PotionEffect;
+import org.bukkit.inventory.*;
+import org.bukkit.inventory.meta.SkullMeta;
+
+import java.util.*;
+import java.util.concurrent.TimeUnit;
+
+public class StaffListener implements Listener {
+
+    private final ApexCore    plugin;
+    private final StaffManager staffManager;
+    private final ReportCommand reportCommand;
+
+    // Chat-input flow: UUID → pending target name (or "awaiting" for typed-name mode)
+    private final Map<UUID, String>  awaitingJailTarget  = new HashMap<>();
+    private final Map<UUID, UUID> awaitingEvidenceTarget = new HashMap<>();
+
+    // Double-fire prevention: last interact timestamp per player
+    private final Map<UUID, Long>    interactCooldown    = new HashMap<>();
+    private static final long        INTERACT_COOLDOWN_MS = 250L;
+    private final Map<UUID, Deque<Long>> swingSamples = new HashMap<>();
+    private final Map<UUID, Deque<Long>> hitSamples = new HashMap<>();
+    private final Map<UUID, Double> kbSamples = new HashMap<>();
+
+    public StaffListener(ApexCore plugin) {
+        this.plugin        = plugin;
+        this.staffManager  = plugin.getStaffManager();
+        this.reportCommand = new ReportCommand(plugin);
+    }
+
+    // ─────────────────────────────────────────────
+    // INTERACT — Staff Item Right/Left Click
+    // ─────────────────────────────────────────────
+
+    @EventHandler(priority = EventPriority.HIGHEST)
+    public void onInteract(PlayerInteractEvent e) {
+        Player p = e.getPlayer();
+        if (!staffManager.isInStaffMode(p)) return;
+
+        // Always cancel block/item interaction in staff mode
+        e.setCancelled(true);
+
+        ItemStack hand = p.getItemInHand();
+        if (hand == null || hand.getType() == Material.AIR) return;
+
+        // Debounce double-fire
+        long now = System.currentTimeMillis();
+        Long last = interactCooldown.get(p.getUniqueId());
+        if (last != null && (now - last) < INTERACT_COOLDOWN_MS) return;
+        interactCooldown.put(p.getUniqueId(), now);
+
+        boolean isRight = e.getAction() == Action.RIGHT_CLICK_AIR
+                || e.getAction() == Action.RIGHT_CLICK_BLOCK;
+        boolean isLeft  = e.getAction() == Action.LEFT_CLICK_AIR
+                || e.getAction() == Action.LEFT_CLICK_BLOCK;
+
+        Material m = hand.getType();
+
+        // ── Freeze Stick: hit-only, prompt on right-click
+        if (m == Material.PACKED_ICE && isRight) {
+            p.sendMessage(ChatUtil.color("&8[&b&lFREEZE&8] &7Hit a player to freeze them."));
+            return;
+        }
+
+        // ── Random Teleport
+        if (m == Material.ENDER_PEARL && isRight) {
+            List<Player> targets = new ArrayList<>();
+            for (Player online : Bukkit.getOnlinePlayers()) {
+                if (!online.equals(p) && !staffManager.isVanished(online) && !staffManager.isInStaffMode(online))
+                    targets.add(online);
+            }
+            if (targets.isEmpty()) { p.sendMessage(ChatUtil.color("&cNo valid players online.")); return; }
+            Player target = targets.get(new Random().nextInt(targets.size()));
+            p.teleport(target.getLocation());
+            p.sendMessage(ChatUtil.color("&8[&d&lRANDOM TP&8] &7Teleported to &f" + target.getName() + "&7."));
+            return;
+        }
+
+        // ── Player Teleporter GUI
+        if (m == Material.COMPASS && isRight) {
+            openPlayerTeleportGUI(p);
+            return;
+        }
+
+        // ── Inspect Inventory: hit-only, prompt on right-click
+        if (m == Material.CHEST && isRight) {
+            openInspectGUI(p);
+            return;
+        }
+
+        // ── Jail Stick: right-click → type name
+        if (m == Material.BLAZE_ROD && isRight) {
+            p.sendMessage(ChatUtil.color("&8[&c&lJAIL&8] &7Type the player's name in chat, or type &ccancel&7."));
+            awaitingJailTarget.put(p.getUniqueId(), "awaiting");
+            return;
+        }
+
+        // ── Player Editor: open player selector GUI
+        if (m == Material.BOOK_AND_QUILL && isRight) {
+            openPlayerEditorSelectorGUI(p);
+            return;
+        }
+
+        // ── Staff Menu (NETHER_STAR)
+        if (m == Material.NETHER_STAR && isRight) {
+            openStaffMenuGUI(p);
+            return;
+        }
+
+        // ── Chat Controls (BOOK — NOT BOOK_AND_QUILL, no open-book issue)
+        if (m == Material.BOOK) {
+            if (isLeft)  p.performCommand("chat lock");
+            if (isRight) p.performCommand("chat clear");
+            return;
+        }
+
+        // ── AntiCheat Panel
+        if (m == Material.WATCH) {
+            if (isLeft)  p.performCommand("karhu alerts");
+            if (isRight) openAntiCheatLogsGUI(p);
+            return;
+        }
+
+        // ── Vanish Toggle
+        if (m == Material.INK_SACK) {
+            staffManager.toggleVanish(p);
+            return;
+        }
+
+        // ── Reports — call ReportCommand directly to avoid NetworkCore
+        //    DynamicBukkitCommand intercepting the dispatch and crashing.
+        if (m == Material.PAPER) {
+            if (isLeft || isRight)
+                reportCommand.onCommand(p, null, "report", new String[]{"list"});
+            return;
+        }
+
+        // ── Exit Staff Mode
+        if (m == Material.BARRIER) {
+            staffManager.disableStaffMode(p);
+        }
+    }
+
+    // ─────────────────────────────────────────────
+    // HIT — Freeze Stick, Jail Stick, Inspect
+    // ─────────────────────────────────────────────
+
+    @EventHandler(priority = EventPriority.HIGH)
+    public void onHit(EntityDamageByEntityEvent e) {
+        if (!(e.getDamager() instanceof Player)) return;
+        Player staff = (Player) e.getDamager();
+        if (!staffManager.isInStaffMode(staff)) return;
+
+        e.setCancelled(true);
+
+        if (!(e.getEntity() instanceof Player)) return;
+        Player target = (Player) e.getEntity();
+
+        ItemStack hand = staff.getItemInHand();
+        if (hand == null) return;
+
+        switch (hand.getType()) {
+
+            case PACKED_ICE: // Freeze Stick — toggle freeze
+                if (staffManager.isFrozen(target)) staffManager.unfreezePlayer(target, staff);
+                else staffManager.freezePlayer(target, staff);
+                break;
+
+            case BLAZE_ROD: // Jail Stick — confirm flow
+                staff.sendMessage(ChatUtil.color("&8[&c&lJAIL&8] &7Jail &f" + target.getName() + "&7? Type &aconfirm &7or &ccancel&7."));
+                awaitingJailTarget.put(staff.getUniqueId(), target.getName());
+                break;
+
+            case CHEST: // Inspect Inventory — open their inventory
+                openTargetInventoryView(staff, target);
+                break;
+
+            default:
+                break;
+        }
+    }
+
+    // ─────────────────────────────────────────────
+    // CHAT INTERCEPT — Jail confirm flow
+    // ─────────────────────────────────────────────
+
+    @EventHandler(priority = EventPriority.LOWEST)
+    public void onChat(AsyncPlayerChatEvent e) {
+        Player p = e.getPlayer();
+
+        if (awaitingEvidenceTarget.containsKey(p.getUniqueId())) {
+            e.setCancelled(true);
+            String note = e.getMessage().trim();
+            UUID targetUuid = awaitingEvidenceTarget.remove(p.getUniqueId());
+            if (note.equalsIgnoreCase("cancel")) {
+                p.sendMessage(ChatUtil.color("&cEvidence note cancelled."));
+                return;
+            }
+            Player target = Bukkit.getPlayer(targetUuid);
+            String targetName = target != null ? target.getName() : "Unknown";
+            String staffMsg = ChatUtil.color("&8[&6EVIDENCE&8] &7" + p.getName() + " &f-> &e" + targetName + "&8: &f" + note);
+            p.sendMessage(ChatUtil.color("&aEvidence note saved for &f" + targetName + "&a."));
+            staffManager.broadcastToStaff(staffMsg, null);
+            return;
+        }
+
+        if (!awaitingJailTarget.containsKey(p.getUniqueId())) return;
+
+        e.setCancelled(true);
+        String input  = e.getMessage().trim();
+        String stored = awaitingJailTarget.get(p.getUniqueId());
+
+        if (input.equalsIgnoreCase("cancel")) {
+            awaitingJailTarget.remove(p.getUniqueId());
+            p.sendMessage(ChatUtil.color("&cJail action cancelled."));
+            return;
+        }
+
+        // Step 1: received player name
+        if (stored.equals("awaiting")) {
+            awaitingJailTarget.put(p.getUniqueId(), input);
+            p.sendMessage(ChatUtil.color("&8[&c&lJAIL&8] &7Jail &f" + input + "&7? Type &aconfirm &7or &ccancel&7."));
+            return;
+        }
+
+        // Step 2: received confirm
+        if (input.equalsIgnoreCase("confirm")) {
+            String targetName = stored;
+            awaitingJailTarget.remove(p.getUniqueId());
+
+            Bukkit.getScheduler().runTask(plugin, () -> {
+                Player target = Bukkit.getPlayer(targetName);
+                if (target == null) {
+                    p.sendMessage(ChatUtil.color("&cPlayer &f" + targetName + " &cis not online."));
+                    return;
+                }
+                plugin.getJailManager().jailPlayer(target.getUniqueId());
+                p.sendMessage(ChatUtil.color("&a✔ Jailed &f" + targetName + "&a."));
+                staffManager.broadcastToStaff(
+                        ChatUtil.color("&8[&c&lJAIL&8] &7" + p.getName() + " &fjailed &7" + targetName), p);
+            });
+        }
+    }
+
+    // ─────────────────────────────────────────────
+    // PROTECTION — no item drop, restricted inv click
+    // ─────────────────────────────────────────────
+
+    @EventHandler
+    public void onDrop(PlayerDropItemEvent e) {
+        if (staffManager.isInStaffMode(e.getPlayer())) e.setCancelled(true);
+    }
+
+    /**
+     * Vanished or staff-mode players should never pick up items — otherwise
+     * their presence becomes visible (items "teleporting" to invisible
+     * players) or they pollute the inventory snapshot we took on enter.
+     */
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onPickup(PlayerPickupItemEvent e) {
+        Player p = e.getPlayer();
+        if (staffManager.isInStaffMode(p) || staffManager.isVanished(p)) {
+            e.setCancelled(true);
+        }
+    }
+
+    /**
+     * Block modification is never allowed while in staff mode. Prevents
+     * accidental builds, greifs while ghost-fast-flying, and creative-mode
+     * item pushes into the world.
+     */
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onPlace(BlockPlaceEvent e) {
+        if (staffManager.isInStaffMode(e.getPlayer())) e.setCancelled(true);
+    }
+
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onBreak(BlockBreakEvent e) {
+        if (staffManager.isInStaffMode(e.getPlayer())) e.setCancelled(true);
+    }
+
+    /**
+     * Staff-mode players are invulnerable (fall, drown, void, cactus, fire,
+     * etc.) and frozen players are invulnerable to PvP damage — otherwise a
+     * staff investigating a cheater can be chain-killed while frozen.
+     */
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    public void onDamage(EntityDamageEvent e) {
+        if (!(e.getEntity() instanceof Player)) return;
+        Player victim = (Player) e.getEntity();
+        if (staffManager.isInStaffMode(victim) || staffManager.isFrozen(victim)) {
+            e.setCancelled(true);
+        }
+    }
+
+    /**
+     * Block projectile-shooter cases where a staff-mode member would
+     * otherwise deal damage (the existing {@link #onHit} only covers direct
+     * melee). Also stops projectile damage against frozen victims.
+     */
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    public void onPvpProjectile(EntityDamageByEntityEvent e) {
+        if (e.getDamager() instanceof Projectile) {
+            Projectile proj = (Projectile) e.getDamager();
+            if (proj.getShooter() instanceof Player) {
+                Player shooter = (Player) proj.getShooter();
+                if (staffManager.isInStaffMode(shooter)) { e.setCancelled(true); return; }
+            }
+        }
+        if (e.getEntity() instanceof Player) {
+            Player victim = (Player) e.getEntity();
+            if (staffManager.isFrozen(victim)) e.setCancelled(true);
+        }
+    }
+
+    /**
+     * Only cancel clicks inside the player's own hotbar/inventory while in staff mode.
+     * Do NOT cancel when the player has a GUI open (top inventory = a chest/GUI).
+     */
+    @EventHandler
+    public void onInvClick(InventoryClickEvent e) {
+        if (!(e.getWhoClicked() instanceof Player)) return;
+        Player p = (Player) e.getWhoClicked();
+        if (!staffManager.isInStaffMode(p)) return;
+
+        // If they have a custom GUI open (holder is one of ours), let the specific handlers deal with it
+        if (e.getInventory().getHolder() instanceof TeleportHolder
+                || e.getInventory().getHolder() instanceof AnticheatHolder
+                || e.getInventory().getHolder() instanceof StaffMenuHolder
+                || e.getInventory().getHolder() instanceof InspectHolder
+                || e.getInventory().getHolder() instanceof InspectViewHolder
+                || e.getInventory().getHolder() instanceof EventUtilityHolder
+                || e.getInventory().getHolder() instanceof RollbackTargetHolder
+                || e.getInventory().getHolder() instanceof CommandLogTargetHolder
+                || e.getInventory().getHolder() instanceof PunishTargetHolder
+                || e.getInventory().getHolder() instanceof PunishPresetHolder
+                || e.getInventory().getHolder() instanceof TelemetryHolder) return;
+
+        // Only cancel clicks in their own inventory (bottom inv)
+        if (e.getClickedInventory() == p.getInventory()) e.setCancelled(true);
+    }
+
+    // ─────────────────────────────────────────────
+    // FREEZE — movement + command lock
+    // ─────────────────────────────────────────────
+
+    @EventHandler(priority = EventPriority.HIGHEST)
+    public void onMove(PlayerMoveEvent e) {
+        Player p = e.getPlayer();
+        if (!staffManager.isFrozen(p)) return;
+
+        if (e.getFrom().getBlockX() != e.getTo().getBlockX()
+                || e.getFrom().getBlockY() != e.getTo().getBlockY()
+                || e.getFrom().getBlockZ() != e.getTo().getBlockZ()) {
+            e.setTo(e.getFrom());
+            p.sendMessage(ChatUtil.color("&c&lFROZEN! &7Join Discord: &bdiscord.gg/theapex"));
+        }
+    }
+
+    @EventHandler(priority = EventPriority.HIGHEST)
+    public void onFrozenCommand(PlayerCommandPreprocessEvent e) {
+        Player p = e.getPlayer();
+        if (!staffManager.isFrozen(p)) return;
+        String cmd = e.getMessage().toLowerCase();
+        // Allow a small whitelist so the player can actually talk to staff
+        // while frozen (msg/reply) and read onboarding info.
+        boolean allowed = cmd.startsWith("/discord")
+                || cmd.startsWith("/help")
+                || cmd.startsWith("/helpop")
+                || cmd.startsWith("/msg ")
+                || cmd.startsWith("/m ")
+                || cmd.startsWith("/tell ")
+                || cmd.startsWith("/w ")
+                || cmd.startsWith("/r ")
+                || cmd.startsWith("/reply ");
+        if (!allowed) {
+            e.setCancelled(true);
+            p.sendMessage(ChatUtil.color("&c&lFROZEN! &7Join Discord: &bdiscord.gg/theapex"));
+        }
+    }
+
+    // ─────────────────────────────────────────────
+    // JOIN / QUIT
+    // ─────────────────────────────────────────────
+
+    @EventHandler
+    public void onJoin(PlayerJoinEvent e) {
+        staffManager.applyVanishToNewPlayer(e.getPlayer());
+    }
+
+    @EventHandler
+    public void onQuit(PlayerQuitEvent e) {
+        staffManager.handleQuit(e.getPlayer());
+        awaitingJailTarget.remove(e.getPlayer().getUniqueId());
+        awaitingEvidenceTarget.remove(e.getPlayer().getUniqueId());
+        interactCooldown.remove(e.getPlayer().getUniqueId());
+        swingSamples.remove(e.getPlayer().getUniqueId());
+        hitSamples.remove(e.getPlayer().getUniqueId());
+        kbSamples.remove(e.getPlayer().getUniqueId());
+    }
+
+    // ═══════════════════════════════════════════════════════════════
+    // GUI: PLAYER TELEPORT
+    // ═══════════════════════════════════════════════════════════════
+
+    private void openPlayerTeleportGUI(Player staff) {
+        List<Player> others = new ArrayList<>();
+        for (Player online : Bukkit.getOnlinePlayers())
+            if (!online.equals(staff)) others.add(online);
+
+        if (others.isEmpty()) { staff.sendMessage(ChatUtil.color("&cNo players online.")); return; }
+
+        int size = Math.min(54, (int) Math.ceil(others.size() / 9.0) * 9);
+        Inventory inv = Bukkit.createInventory(new TeleportHolder(), Math.max(size, 9),
+                ChatUtil.color("&8» Teleport to Player"));
+
+        for (Player online : others) {
+            ItemStack head = skull(online,
+                    ChatUtil.color("&e" + online.getName()),
+                    Arrays.asList(
+                            ChatUtil.color("&7World: &f" + online.getWorld().getName()),
+                            ChatUtil.color("&7Staff: " + (staffManager.isInStaffMode(online) ? "&aYes" : "&cNo")),
+                            ChatUtil.color("&7Vanish: " + (staffManager.isVanished(online) ? "&aYes" : "&cNo")),
+                            "",
+                            ChatUtil.color("&eClick to teleport.")
+                    ));
+            inv.addItem(head);
+        }
+        staff.openInventory(inv);
+    }
+
+    @EventHandler
+    public void onTeleportGUIClick(InventoryClickEvent e) {
+        if (!(e.getInventory().getHolder() instanceof TeleportHolder)) return;
+        e.setCancelled(true);
+        if (e.getCurrentItem() == null || e.getCurrentItem().getType() != Material.SKULL_ITEM) return;
+        if (e.getCurrentItem().getItemMeta() == null) return;
+
+        Player staff = (Player) e.getWhoClicked();
+        String name  = ChatColor.stripColor(e.getCurrentItem().getItemMeta().getDisplayName());
+        Player target = Bukkit.getPlayer(name);
+
+        staff.closeInventory();
+        if (target == null) { staff.sendMessage(ChatUtil.color("&cPlayer is no longer online.")); return; }
+        staff.teleport(target.getLocation());
+        staff.sendMessage(ChatUtil.color("&8[&e&lTP&8] &7Teleported to &f" + target.getName() + "&7."));
+    }
+
+    // ═══════════════════════════════════════════════════════════════
+    // GUI: INSPECT INVENTORY (player picker)
+    // ═══════════════════════════════════════════════════════════════
+
+    private void openInspectGUI(Player staff) {
+        List<Player> others = new ArrayList<>();
+        for (Player online : Bukkit.getOnlinePlayers())
+            if (!online.equals(staff)) others.add(online);
+
+        if (others.isEmpty()) { staff.sendMessage(ChatUtil.color("&cNo players to inspect.")); return; }
+
+        int size = Math.min(54, Math.max(9, (int) Math.ceil(others.size() / 9.0) * 9));
+        Inventory inv = Bukkit.createInventory(new InspectHolder(), size,
+                ChatUtil.color("&8» Inspect Player"));
+
+        for (Player online : others) {
+            inv.addItem(skull(online,
+                    ChatUtil.color("&b" + online.getName()),
+                    Arrays.asList("", ChatUtil.color("&eClick to inspect inventory."))));
+        }
+        staff.openInventory(inv);
+    }
+
+    @EventHandler
+    public void onInspectGUIClick(InventoryClickEvent e) {
+        if (!(e.getInventory().getHolder() instanceof InspectHolder)) return;
+        e.setCancelled(true);
+        if (e.getCurrentItem() == null || e.getCurrentItem().getType() != Material.SKULL_ITEM) return;
+        if (e.getCurrentItem().getItemMeta() == null) return;
+
+        Player staff = (Player) e.getWhoClicked();
+        String name  = ChatColor.stripColor(e.getCurrentItem().getItemMeta().getDisplayName());
+        Player target = Bukkit.getPlayer(name);
+
+        staff.closeInventory();
+        if (target == null) { staff.sendMessage(ChatUtil.color("&cPlayer is no longer online.")); return; }
+        openTargetInventoryView(staff, target);
+    }
+
+    /**
+     * Opens a read-only snapshot of the target's inventory for the staff member.
+     * Items are cloned so staff cannot take them.
+     */
+    private void openTargetInventoryView(Player staff, Player target) {
+        Inventory inv = Bukkit.createInventory(new InspectViewHolder(target.getUniqueId()), 54,
+                ChatUtil.color("&8Inspecting: &f" + target.getName()));
+
+        ItemStack[] contents = target.getInventory().getContents();
+        for (int i = 0; i < Math.min(contents.length, 36); i++) {
+            if (contents[i] != null) inv.setItem(i, contents[i].clone());
+        }
+
+        // Armor in last 4 slots (rows 5)
+        ItemStack[] armor = target.getInventory().getArmorContents();
+        for (int i = 0; i < armor.length; i++) {
+            if (armor[i] != null) inv.setItem(36 + i, armor[i].clone());
+        }
+
+        staff.openInventory(inv);
+        staff.sendMessage(ChatUtil.color("&8[&b&lINSPECT&8] &7Viewing &f" + target.getName() + "&7's inventory."));
+    }
+
+    @EventHandler
+    public void onInspectViewClick(InventoryClickEvent e) {
+        // Read-only — cancel all clicks
+        if (!(e.getInventory().getHolder() instanceof InspectViewHolder)) return;
+        e.setCancelled(true);
+    }
+
+    // ═══════════════════════════════════════════════════════════════
+    // GUI: ANTICHEAT LOGS
+    // ═══════════════════════════════════════════════════════════════
+
+    private void openAntiCheatLogsGUI(Player staff) {
+        int size = Math.max(9, Math.min(54, (int) Math.ceil(Bukkit.getOnlinePlayers().size() / 9.0) * 9));
+        Inventory inv = Bukkit.createInventory(new AnticheatHolder(), size,
+                ChatUtil.color("&8» AntiCheat Logs"));
+
+        for (Player online : Bukkit.getOnlinePlayers()) {
+            inv.addItem(skull(online,
+                    ChatUtil.color("&d" + online.getName()),
+                    Arrays.asList("", ChatUtil.color("&eClick to view AC logs."))));
+        }
+        staff.openInventory(inv);
+    }
+
+    @EventHandler
+    public void onAnticheatGUIClick(InventoryClickEvent e) {
+        if (!(e.getInventory().getHolder() instanceof AnticheatHolder)) return;
+        e.setCancelled(true);
+        if (e.getCurrentItem() == null || e.getCurrentItem().getType() != Material.SKULL_ITEM) return;
+        if (e.getCurrentItem().getItemMeta() == null) return;
+
+        Player staff = (Player) e.getWhoClicked();
+        String name  = ChatColor.stripColor(e.getCurrentItem().getItemMeta().getDisplayName());
+        staff.closeInventory();
+        staff.performCommand("karhu logs " + name);
+    }
+
+    // ═══════════════════════════════════════════════════════════════
+    // GUI: STAFF MENU (NETHER_STAR — central item)
+    // Layout: 3-row GUI, decorative glass border + functional buttons
+    // ═══════════════════════════════════════════════════════════════
+
+    private void openStaffMenuGUI(Player staff) {
+        Inventory inv = Bukkit.createInventory(new StaffMenuHolder(), 54,
+                ChatUtil.color("&8&lAPEX STAFF &8» &7Control Hub"));
+
+        // Glass border
+        ItemStack glass = new ItemBuilder(Material.STAINED_GLASS_PANE, 1, (short) 15)
+                .setName("&7").build();
+        for (int i = 0; i < 54; i++) {
+            if (i < 9 || i >= 45 || i % 9 == 0 || i % 9 == 8) inv.setItem(i, glass);
+        }
+
+        inv.setItem(10, StaffItems.CHAT_CONTROLS.build());
+        inv.setItem(11, StaffItems.ANTICHEAT_MENU.build());
+        inv.setItem(12, StaffItems.HOST_EVENTS.build());
+        inv.setItem(13, StaffItems.VANISH_TOGGLE.build());
+        inv.setItem(14, StaffItems.REPORTS.build());
+        inv.setItem(15, new ItemBuilder(Material.EYE_OF_ENDER).setName("&b&lCombat Telemetry")
+                .setLore("&7Open player telemetry panel", "&7(health, potion, CPS, KB)").addGlow().build());
+        inv.setItem(16, new ItemBuilder(Material.IRON_SWORD).setName("&c&lPunish Presets")
+                .setLore("&7One-click punishment flow", "&7with reason/evidence actions.").addGlow().build());
+        inv.setItem(30, new ItemBuilder(Material.CHEST).setName("&d&lInventory Rollback")
+                .setLore("&7Open rollback player picker", "&7restore death backup inventories").addGlow().build());
+        inv.setItem(31, new ItemBuilder(Material.NAME_TAG).setName("&e&lQuick Utilities")
+                .setLore("&7- Random TP", "&7- Refresh Tools", "&7- Inspect / Invsee").addGlow().build());
+        inv.setItem(32, new ItemBuilder(Material.BOOK_AND_QUILL).setName("&6&lCommand History")
+                .setLore("&7Open player command history", "&7for investigation").addGlow().build());
+        inv.setItem(33, new ItemBuilder(Material.BOOK).setName("&e&lAudit Logs")
+                .setLore("&7Browse trades, gifts, auctions,", "&7crates, vaults, and admin actions").addGlow().build());
+        inv.setItem(49, StaffItems.EXIT_STAFF_MODE.build());
+
+        staff.openInventory(inv);
+    }
+
+    public void openStaffMenuDirect(Player staff) {
+        openStaffMenuGUI(staff);
+    }
+
+    @EventHandler
+    public void onStaffMenuClick(InventoryClickEvent e) {
+        if (!(e.getInventory().getHolder() instanceof StaffMenuHolder)) return;
+        e.setCancelled(true);
+
+        Player staff = (Player) e.getWhoClicked();
+        ItemStack item = e.getCurrentItem();
+        if (item == null || item.getType() == Material.AIR
+                || item.getType() == Material.STAINED_GLASS_PANE) return;
+
+        staff.closeInventory();
+
+        int clickedSlot = e.getRawSlot();
+
+        if (clickedSlot == 33 && item.getType() == Material.BOOK) {
+            plugin.getStaffLogHubGUI().open(staff);
+            return;
+        }
+
+        switch (item.getType()) {
+
+            case BOOK: // Chat Controls (slot 10)
+                staff.sendMessage(ChatUtil.color("&8[&a&lCHAT&8] &7Use: &f/chat lock &8| &f/chat clear &8| &f/chat slow <s>"));
+                break;
+
+            case WATCH: // AntiCheat
+                openAntiCheatLogsGUI(staff);
+                break;
+
+            case FIREWORK: // Host Events
+                openEventUtilityGUI(staff);
+                break;
+
+            case INK_SACK: // Vanish
+                staffManager.toggleVanish(staff);
+                break;
+
+            case PAPER: // Reports
+                staff.performCommand("report list");
+                break;
+
+            case EYE_OF_ENDER:
+                openTelemetryGUI(staff);
+                break;
+
+            case IRON_SWORD:
+                openPunishTargetGUI(staff);
+                break;
+            case CHEST:
+                openRollbackTargetGUI(staff);
+                break;
+
+            case NAME_TAG:
+                staff.sendMessage(ChatUtil.color("&8[&6APEX STAFF&8] &7Use &f/staffmode randomtp&7, &f/staffmode tools&7, &f/staffmode inspect <player>"));
+                break;
+            case BOOK_AND_QUILL:
+                openCommandLogTargetGUI(staff);
+                break;
+
+            case BARRIER: // Exit
+                staffManager.disableStaffMode(staff);
+                break;
+
+            default:
+                break;
+        }
+    }
+
+    // ═══════════════════════════════════════════════════════════════
+    // PLAYER EDITOR GUI
+    // ═══════════════════════════════════════════════════════════════
+
+    private void openPlayerEditorSelectorGUI(Player staff) {
+        List<Player> targets = new ArrayList<>();
+        for (Player online : Bukkit.getOnlinePlayers()) {
+            if (!online.equals(staff)) targets.add(online);
+        }
+        int size = Math.max(9, Math.min(54, ((targets.size() + 8) / 9) * 9));
+        Inventory inv = Bukkit.createInventory(new PlayerEditorSelectorHolder(), size,
+                ChatUtil.color("&8APEX &6Player Editor"));
+        for (Player t : targets) {
+            inv.addItem(skull(t, ChatUtil.color("&6" + t.getName()),
+                    Arrays.asList(ChatUtil.color("&7Click to edit this player"))));
+        }
+        staff.openInventory(inv);
+    }
+
+    @EventHandler
+    public void onPlayerEditorSelectorClick(InventoryClickEvent e) {
+        if (!(e.getInventory().getHolder() instanceof PlayerEditorSelectorHolder)) return;
+        e.setCancelled(true);
+        if (!(e.getWhoClicked() instanceof Player)) return;
+        Player staff = (Player) e.getWhoClicked();
+        ItemStack item = e.getCurrentItem();
+        if (item == null || item.getType() != Material.SKULL_ITEM || item.getItemMeta() == null) return;
+        String targetName = ChatColor.stripColor(item.getItemMeta().getDisplayName());
+        Player target = Bukkit.getPlayer(targetName);
+        if (target == null) {
+            staff.closeInventory();
+            staff.sendMessage(ChatUtil.color("&cPlayer is offline."));
+            return;
+        }
+        openPlayerEditorActionGUI(staff, target);
+    }
+
+    private void openPlayerEditorActionGUI(Player staff, Player target) {
+        Inventory inv = Bukkit.createInventory(new PlayerEditorActionHolder(target.getUniqueId()), 54,
+                ChatUtil.color("&8Edit &6" + target.getName()));
+        ItemStack filler = new ItemBuilder(Material.STAINED_GLASS_PANE, 1, (short) 7).setName("&7").build();
+        for (int i = 0; i < 54; i++) {
+            if (i < 9 || i >= 45 || i % 9 == 0 || i % 9 == 8) inv.setItem(i, filler);
+        }
+
+        inv.setItem(10, new ItemBuilder(Material.EXP_BOTTLE).setName("&e&lSet Level")
+                .setLore("&7Click to set profile level.", "&7Uses: &f/player " + target.getName() + " setlevel <amount>").addGlow().build());
+        inv.setItem(11, new ItemBuilder(Material.ENCHANTMENT_TABLE).setName("&a&lSet XP")
+                .setLore("&7Click to set profile XP.", "&7Uses: &f/player " + target.getName() + " setxp <amount>").addGlow().build());
+        inv.setItem(12, new ItemBuilder(Material.GOLD_INGOT).setName("&6&lSet Balance")
+                .setLore("&7Click to set economy balance.", "&7Uses: &f/player " + target.getName() + " setbalance <amount>").addGlow().build());
+        inv.setItem(13, new ItemBuilder(Material.EMERALD).setName("&a&lGive Money")
+                .setLore("&7Click to give money.", "&7Uses: &f/player " + target.getName() + " addmoney <amount>").addGlow().build());
+        inv.setItem(14, new ItemBuilder(Material.REDSTONE).setName("&c&lTake Money")
+                .setLore("&7Click to take money.", "&7Uses: &f/player " + target.getName() + " takemoney <amount>").addGlow().build());
+        inv.setItem(15, new ItemBuilder(Material.IRON_SWORD).setName("&c&lSet Kills")
+                .setLore("&7Click to set kill count.", "&7Uses: &f/player " + target.getName() + " setkills <amount>").addGlow().build());
+        inv.setItem(16, new ItemBuilder(Material.SKULL_ITEM, 1, (short) 0).setName("&7&lSet Deaths")
+                .setLore("&7Click to set death count.", "&7Uses: &f/player " + target.getName() + " setdeaths <amount>").addGlow().build());
+        inv.setItem(19, new ItemBuilder(Material.BARRIER).setName("&c&lReset Stats")
+                .setLore("&7Reset all PvP stats to 0.", "&7Uses: &f/player " + target.getName() + " resetstats").addGlow().build());
+        inv.setItem(20, new ItemBuilder(Material.CHEST).setName("&b&lClear Inventory")
+                .setLore("&7Clear player's inventory.", "&7Uses: &f/player " + target.getName() + " clearinv").addGlow().build());
+        inv.setItem(21, new ItemBuilder(Material.ENDER_CHEST).setName("&5&lClear Ender Chest")
+                .setLore("&7Clear player's ender chest.", "&7Uses: &f/player " + target.getName() + " clearec").addGlow().build());
+        inv.setItem(22, new ItemBuilder(Material.GOLDEN_APPLE, 1, (short) 1).setName("&d&lHeal")
+                .setLore("&7Full heal + feed.", "&7Uses: &f/player " + target.getName() + " heal").addGlow().build());
+        inv.setItem(23, new ItemBuilder(Material.COOKED_BEEF).setName("&6&lFeed")
+                .setLore("&7Full hunger.", "&7Uses: &f/player " + target.getName() + " feed").addGlow().build());
+        inv.setItem(24, new ItemBuilder(Material.TNT).setName("&4&lKill")
+                .setLore("&7Instantly kill player.", "&7Uses: &f/player " + target.getName() + " kill").addGlow().build());
+        inv.setItem(25, new ItemBuilder(Material.PAPER).setName("&e&lShow Info")
+                .setLore("&7Display player stats.", "&7Uses: &f/player " + target.getName() + " info").addGlow().build());
+        inv.setItem(31, new ItemBuilder(Material.BOOK).setName("&a&lOpen Inventory")
+                .setLore("&7View/edit live inventory.", "&7Uses: &f/invsee " + target.getName()).addGlow().build());
+        inv.setItem(32, new ItemBuilder(Material.ENDER_PEARL).setName("&5&lOpen Ender Chest")
+                .setLore("&7View/edit live ender chest.", "&7Uses: &f/endersee " + target.getName()).addGlow().build());
+        inv.setItem(49, new ItemBuilder(Material.ARROW).setName("&7Back").build());
+
+        staff.openInventory(inv);
+    }
+
+    @EventHandler
+    public void onPlayerEditorActionClick(InventoryClickEvent e) {
+        if (!(e.getInventory().getHolder() instanceof PlayerEditorActionHolder)) return;
+        e.setCancelled(true);
+        if (!(e.getWhoClicked() instanceof Player)) return;
+        Player staff = (Player) e.getWhoClicked();
+        PlayerEditorActionHolder holder = (PlayerEditorActionHolder) e.getInventory().getHolder();
+        Player target = Bukkit.getPlayer(holder.target);
+        if (target == null) {
+            staff.closeInventory();
+            staff.sendMessage(ChatUtil.color("&cTarget is offline."));
+            return;
+        }
+        ItemStack item = e.getCurrentItem();
+        if (item == null || item.getType() == Material.STAINED_GLASS_PANE) return;
+
+        staff.closeInventory();
+        String targetName = target.getName();
+
+        Material type = item.getType();
+        if (type == Material.EXP_BOTTLE) {
+            staff.sendMessage(ChatUtil.color("&7Type in chat: &f/player " + targetName + " setlevel <amount>"));
+            return;
+        }
+        if (type == Material.ENCHANTMENT_TABLE) {
+            staff.sendMessage(ChatUtil.color("&7Type in chat: &f/player " + targetName + " setxp <amount>"));
+            return;
+        }
+
+        switch (type) {
+            case GOLD_INGOT:
+                staff.sendMessage(ChatUtil.color("&7Type in chat: &f/player " + targetName + " setbalance <amount>"));
+                break;
+            case EMERALD:
+                staff.sendMessage(ChatUtil.color("&7Type in chat: &f/player " + targetName + " addmoney <amount>"));
+                break;
+            case REDSTONE:
+                staff.sendMessage(ChatUtil.color("&7Type in chat: &f/player " + targetName + " takemoney <amount>"));
+                break;
+            case IRON_SWORD:
+                staff.sendMessage(ChatUtil.color("&7Type in chat: &f/player " + targetName + " setkills <amount>"));
+                break;
+            case SKULL_ITEM:
+                staff.sendMessage(ChatUtil.color("&7Type in chat: &f/player " + targetName + " setdeaths <amount>"));
+                break;
+            case BARRIER:
+                staff.performCommand("player " + targetName + " resetstats");
+                break;
+            case CHEST:
+                staff.performCommand("player " + targetName + " clearinv");
+                break;
+            case ENDER_CHEST:
+                staff.performCommand("player " + targetName + " clearec");
+                break;
+            case GOLDEN_APPLE:
+                staff.performCommand("player " + targetName + " heal");
+                break;
+            case COOKED_BEEF:
+                staff.performCommand("player " + targetName + " feed");
+                break;
+            case TNT:
+                staff.performCommand("player " + targetName + " kill");
+                break;
+            case PAPER:
+                staff.performCommand("player " + targetName + " info");
+                break;
+            case BOOK:
+                staff.performCommand("invsee " + targetName);
+                break;
+            case ENDER_PEARL:
+                staff.performCommand("endersee " + targetName);
+                break;
+            case ARROW:
+                openPlayerEditorSelectorGUI(staff);
+                break;
+            default:
+                break;
+        }
+    }
+
+    // ═══════════════════════════════════════════════════════════════
+    // UTILITY
+    // ═══════════════════════════════════════════════════════════════
+
+    @SuppressWarnings("deprecation")
+    private ItemStack skull(Player player, String name, List<String> lore) {
+        ItemStack head = new ItemStack(Material.SKULL_ITEM, 1, (short) 3);
+        SkullMeta meta = (SkullMeta) head.getItemMeta();
+        meta.setOwner(player.getName());
+        meta.setDisplayName(name);
+        meta.setLore(lore);
+        head.setItemMeta(meta);
+        return head;
+    }
+
+    private void openEventUtilityGUI(Player staff) {
+        Inventory inv = Bukkit.createInventory(new EventUtilityHolder(), 27, ChatUtil.color("&8APEX &6Event Utilities"));
+        ItemStack filler = new ItemBuilder(Material.STAINED_GLASS_PANE, 1, (short) 7).setName("&7").build();
+        for (int i = 0; i < 27; i++) inv.setItem(i, filler);
+        inv.setItem(10, new ItemBuilder(Material.NETHER_STAR).setName("&eStart Random Event").setLore("&7Runs /event force").addGlow().build());
+        inv.setItem(12, new ItemBuilder(Material.BARRIER).setName("&cStop Event").setLore("&7Runs /event stop").addGlow().build());
+        inv.setItem(14, new ItemBuilder(Material.LADDER).setName("&6Start KOTL").setLore("&7Runs /kotl start").addGlow().build());
+        inv.setItem(13, new ItemBuilder(Material.BEACON).setName("&6Supply Cache Editor").setLore("&7Runs /supply admin").addGlow().build());
+        inv.setItem(16, new ItemBuilder(Material.CHEST).setName("&dStart Envoy").setLore("&7Runs /envoy start").addGlow().build());
+        inv.setItem(22, new ItemBuilder(Material.ARROW).setName("&7Back").build());
+        staff.openInventory(inv);
+    }
+
+    @EventHandler
+    public void onEventUtilityClick(InventoryClickEvent e) {
+        if (!(e.getInventory().getHolder() instanceof EventUtilityHolder)) return;
+        e.setCancelled(true);
+        if (!(e.getWhoClicked() instanceof Player)) return;
+        Player staff = (Player) e.getWhoClicked();
+        ItemStack item = e.getCurrentItem();
+        if (item == null) return;
+        if (item.getType() == Material.ARROW) {
+            openStaffMenuGUI(staff);
+            return;
+        }
+        if (item.getType() == Material.NETHER_STAR) staff.performCommand("event force");
+        if (item.getType() == Material.BARRIER) staff.performCommand("event stop");
+        if (item.getType() == Material.LADDER) staff.performCommand("kotl start");
+        if (item.getType() == Material.BEACON) staff.performCommand("supply admin");
+        if (item.getType() == Material.CHEST) staff.performCommand("envoy start");
+        staff.closeInventory();
+    }
+
+    private void openRollbackTargetGUI(Player staff) {
+        List<Player> targets = new ArrayList<>();
+        for (Player online : Bukkit.getOnlinePlayers()) {
+            if (!online.equals(staff)) targets.add(online);
+        }
+        int size = Math.max(9, Math.min(54, ((targets.size() + 8) / 9) * 9));
+        Inventory inv = Bukkit.createInventory(new RollbackTargetHolder(), size,
+                ChatUtil.color("&8APEX &dRollback Targets"));
+        for (Player t : targets) {
+            inv.addItem(skull(t, ChatUtil.color("&d" + t.getName()),
+                    Arrays.asList(ChatUtil.color("&7Click to open rollback history"))));
+        }
+        staff.openInventory(inv);
+    }
+
+    @EventHandler
+    public void onRollbackTargetClick(InventoryClickEvent e) {
+        if (!(e.getInventory().getHolder() instanceof RollbackTargetHolder)) return;
+        e.setCancelled(true);
+        if (!(e.getWhoClicked() instanceof Player)) return;
+        Player staff = (Player) e.getWhoClicked();
+        ItemStack item = e.getCurrentItem();
+        if (item == null || item.getType() != Material.SKULL_ITEM || item.getItemMeta() == null) return;
+        String targetName = ChatColor.stripColor(item.getItemMeta().getDisplayName());
+        Player target = Bukkit.getPlayer(targetName);
+        staff.closeInventory();
+        if (target == null) {
+            staff.sendMessage(ChatUtil.color("&cPlayer is offline."));
+            return;
+        }
+        staff.performCommand("rollback " + target.getName());
+    }
+
+    public void openCommandLogTargetGUI(Player staff) {
+        List<Player> targets = new ArrayList<>();
+        for (Player online : Bukkit.getOnlinePlayers()) {
+            if (!online.equals(staff)) targets.add(online);
+        }
+        int size = Math.max(9, Math.min(54, ((targets.size() + 8) / 9) * 9));
+        Inventory inv = Bukkit.createInventory(new CommandLogTargetHolder(), size,
+                ChatUtil.color("&8APEX &6Command Logs"));
+        for (Player t : targets) {
+            inv.addItem(skull(t, ChatUtil.color("&6" + t.getName()),
+                    Arrays.asList(ChatUtil.color("&7Click to inspect command history"))));
+        }
+        staff.openInventory(inv);
+    }
+
+    @EventHandler
+    public void onCommandLogTargetClick(InventoryClickEvent e) {
+        if (!(e.getInventory().getHolder() instanceof CommandLogTargetHolder)) return;
+        e.setCancelled(true);
+        if (!(e.getWhoClicked() instanceof Player)) return;
+        Player staff = (Player) e.getWhoClicked();
+        ItemStack item = e.getCurrentItem();
+        if (item == null || item.getType() != Material.SKULL_ITEM || item.getItemMeta() == null) return;
+        String targetName = ChatColor.stripColor(item.getItemMeta().getDisplayName());
+        Player target = Bukkit.getPlayer(targetName);
+        staff.closeInventory();
+        if (target == null) {
+            staff.sendMessage(ChatUtil.color("&cPlayer is offline."));
+            return;
+        }
+        staff.performCommand("apexlog " + target.getName());
+    }
+
+    private void openPunishTargetGUI(Player staff) {
+        List<Player> targets = new ArrayList<>();
+        for (Player online : Bukkit.getOnlinePlayers()) {
+            if (!online.equals(staff)) targets.add(online);
+        }
+        int size = Math.max(9, Math.min(54, ((targets.size() + 8) / 9) * 9));
+        Inventory inv = Bukkit.createInventory(new PunishTargetHolder(), size, ChatUtil.color("&8APEX &cPunish Targets"));
+        for (Player t : targets) {
+            inv.addItem(skull(t, ChatUtil.color("&c" + t.getName()), Arrays.asList(ChatUtil.color("&7Click for quick punish presets"))));
+        }
+        staff.openInventory(inv);
+    }
+
+    @EventHandler
+    public void onPunishTargetClick(InventoryClickEvent e) {
+        if (!(e.getInventory().getHolder() instanceof PunishTargetHolder)) return;
+        e.setCancelled(true);
+        if (!(e.getWhoClicked() instanceof Player)) return;
+        Player staff = (Player) e.getWhoClicked();
+        ItemStack item = e.getCurrentItem();
+        if (item == null || item.getType() != Material.SKULL_ITEM || item.getItemMeta() == null) return;
+        String targetName = ChatColor.stripColor(item.getItemMeta().getDisplayName());
+        Player target = Bukkit.getPlayer(targetName);
+        if (target == null) {
+            staff.sendMessage(ChatUtil.color("&cPlayer is offline."));
+            return;
+        }
+        openPunishPresetGUI(staff, target);
+    }
+
+    private void openPunishPresetGUI(Player staff, Player target) {
+        Inventory inv = Bukkit.createInventory(new PunishPresetHolder(target.getUniqueId()), 27, ChatUtil.color("&8Punish &c" + target.getName()));
+        ItemStack filler = new ItemBuilder(Material.STAINED_GLASS_PANE, 1, (short) 15).setName("&7").build();
+        for (int i = 0; i < 27; i++) inv.setItem(i, filler);
+        inv.setItem(10, new ItemBuilder(Material.IRON_SWORD).setName("&cCheating (Jail Ban)")
+                .setLore("&7Tiered jail ban", "&7Reason: Combat Cheating").addGlow().build());
+        inv.setItem(12, new ItemBuilder(Material.TNT).setName("&cExploiting (Jail Ban)")
+                .setLore("&7Tiered jail ban", "&7Reason: Exploit Abuse").addGlow().build());
+        inv.setItem(14, new ItemBuilder(Material.SIGN).setName("&eChat Abuse (Mute)")
+                .setLore("&7Quick mute preset").addGlow().build());
+        inv.setItem(16, new ItemBuilder(Material.BOOK_AND_QUILL).setName("&6Add Evidence Note")
+                .setLore("&7Attach evidence note via chat.").addGlow().build());
+        inv.setItem(22, new ItemBuilder(Material.ARROW).setName("&7Back").build());
+        staff.openInventory(inv);
+    }
+
+    @EventHandler
+    public void onPunishPresetClick(InventoryClickEvent e) {
+        if (!(e.getInventory().getHolder() instanceof PunishPresetHolder)) return;
+        e.setCancelled(true);
+        if (!(e.getWhoClicked() instanceof Player)) return;
+        Player staff = (Player) e.getWhoClicked();
+        PunishPresetHolder holder = (PunishPresetHolder) e.getInventory().getHolder();
+        Player target = Bukkit.getPlayer(holder.target);
+        if (target == null) {
+            staff.closeInventory();
+            staff.sendMessage(ChatUtil.color("&cTarget is offline."));
+            return;
+        }
+        ItemStack item = e.getCurrentItem();
+        if (item == null) return;
+        if (item.getType() == Material.ARROW) {
+            openPunishTargetGUI(staff);
+            return;
+        }
+        if (item.getType() == Material.BOOK_AND_QUILL) {
+            awaitingEvidenceTarget.put(staff.getUniqueId(), target.getUniqueId());
+            staff.closeInventory();
+            staff.sendMessage(ChatUtil.color("&6Type evidence note for &f" + target.getName() + "&6 in chat. Type &ccancel &6to abort."));
+            return;
+        }
+        if (item.getType() == Material.IRON_SWORD) {
+            plugin.getPunishmentManager().issuePunishment(target.getName(), target.getUniqueId(), staff,
+                    gg.theapex.core.data.Punishment.Type.BAN, "Combat Cheating (Preset)", TimeUnit.DAYS.toMillis(7));
+            staff.closeInventory();
+            return;
+        }
+        if (item.getType() == Material.TNT) {
+            plugin.getPunishmentManager().issuePunishment(target.getName(), target.getUniqueId(), staff,
+                    gg.theapex.core.data.Punishment.Type.BAN, "Exploit Abuse (Preset)", TimeUnit.DAYS.toMillis(14));
+            staff.closeInventory();
+            return;
+        }
+        if (item.getType() == Material.SIGN) {
+            plugin.getPunishmentManager().issuePunishment(target.getName(), target.getUniqueId(), staff,
+                    gg.theapex.core.data.Punishment.Type.MUTE, "Chat Abuse (Preset)", TimeUnit.HOURS.toMillis(12));
+            staff.closeInventory();
+        }
+    }
+
+    private void openTelemetryGUI(Player staff) {
+        List<Player> others = new ArrayList<>();
+        for (Player online : Bukkit.getOnlinePlayers()) if (!online.equals(staff)) others.add(online);
+        int size = Math.max(9, Math.min(54, ((others.size() + 8) / 9) * 9));
+        Inventory inv = Bukkit.createInventory(new TelemetryHolder(), size, ChatUtil.color("&8APEX &bCombat Telemetry"));
+        for (Player t : others) {
+            inv.addItem(skull(t, ChatUtil.color("&b" + t.getName()), Arrays.asList(
+                    ChatUtil.color("&7Click for PvP snapshot"),
+                    ChatUtil.color("&7Armor/Potions/CPS/KB")
+            )));
+        }
+        staff.openInventory(inv);
+    }
+
+    @EventHandler
+    public void onTelemetryClick(InventoryClickEvent e) {
+        if (!(e.getInventory().getHolder() instanceof TelemetryHolder)) return;
+        e.setCancelled(true);
+        if (!(e.getWhoClicked() instanceof Player)) return;
+        Player staff = (Player) e.getWhoClicked();
+        ItemStack item = e.getCurrentItem();
+        if (item == null || item.getType() != Material.SKULL_ITEM || item.getItemMeta() == null) return;
+        String targetName = ChatColor.stripColor(item.getItemMeta().getDisplayName());
+        Player target = Bukkit.getPlayer(targetName);
+        if (target == null) {
+            staff.sendMessage(ChatUtil.color("&cPlayer is offline."));
+            return;
+        }
+        staff.closeInventory();
+        sendCombatSnapshot(staff, target);
+    }
+
+    private void sendCombatSnapshot(Player staff, Player target) {
+        cleanupOldSamples(target.getUniqueId());
+        int cps = swingSamples.getOrDefault(target.getUniqueId(), new ArrayDeque<Long>()).size();
+        int hitRate = hitSamples.getOrDefault(target.getUniqueId(), new ArrayDeque<Long>()).size();
+        double kb = kbSamples.getOrDefault(target.getUniqueId(), 0.0D);
+        StringBuilder potions = new StringBuilder();
+        for (PotionEffect effect : target.getActivePotionEffects()) {
+            if (potions.length() > 0) potions.append(", ");
+            potions.append(effect.getType().getName()).append(" ").append(effect.getAmplifier() + 1);
+        }
+        if (potions.length() == 0) potions.append("None");
+
+        int armorPoints = 0;
+        for (ItemStack armor : target.getInventory().getArmorContents()) {
+            if (armor != null && armor.getType() != Material.AIR) armorPoints++;
+        }
+
+        staff.sendMessage(ChatUtil.color("&8&m--------------------------------------"));
+        staff.sendMessage(ChatUtil.color("&b&lAPEX COMBAT SNAPSHOT &7» &f" + target.getName()));
+        staff.sendMessage(ChatUtil.color("&7Health: &c" + String.format("%.1f", target.getHealth()) + "&7/&c" + String.format("%.1f", target.getMaxHealth())));
+        staff.sendMessage(ChatUtil.color("&7Tagged: " + (plugin.getCombatManager().isTagged(target) ? "&cYes" : "&aNo")));
+        staff.sendMessage(ChatUtil.color("&7Potions: &f" + potions));
+        staff.sendMessage(ChatUtil.color("&7Armor Pieces: &f" + armorPoints + "/4"));
+        staff.sendMessage(ChatUtil.color("&7CPS(1s): &f" + cps + " &8| &7Hits Taken(10s): &f" + hitRate));
+        staff.sendMessage(ChatUtil.color("&7KB Sample: &f" + String.format("%.3f", kb)));
+        staff.sendMessage(ChatUtil.color("&7Location: &f" + target.getWorld().getName() + " "
+                + target.getLocation().getBlockX() + ","
+                + target.getLocation().getBlockY() + ","
+                + target.getLocation().getBlockZ()));
+        staff.sendMessage(ChatUtil.color("&8&m--------------------------------------"));
+    }
+
+    public void sendCombatSnapshotDirect(Player staff, Player target) {
+        sendCombatSnapshot(staff, target);
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onSwing(PlayerAnimationEvent e) {
+        Deque<Long> swings = swingSamples.computeIfAbsent(e.getPlayer().getUniqueId(), k -> new ArrayDeque<Long>());
+        swings.addLast(System.currentTimeMillis());
+        cleanupOldSamples(e.getPlayer().getUniqueId());
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onCombatTelemetry(EntityDamageByEntityEvent e) {
+        if (!(e.getEntity() instanceof Player)) return;
+        Player victim = (Player) e.getEntity();
+        Deque<Long> hits = hitSamples.computeIfAbsent(victim.getUniqueId(), k -> new ArrayDeque<Long>());
+        hits.addLast(System.currentTimeMillis());
+        Bukkit.getScheduler().runTask(plugin, () -> kbSamples.put(victim.getUniqueId(), victim.getVelocity().length()));
+        cleanupOldSamples(victim.getUniqueId());
+    }
+
+    private void cleanupOldSamples(UUID uuid) {
+        long now = System.currentTimeMillis();
+        Deque<Long> swings = swingSamples.computeIfAbsent(uuid, k -> new ArrayDeque<Long>());
+        while (!swings.isEmpty() && now - swings.peekFirst() > 1000L) swings.pollFirst();
+        Deque<Long> hits = hitSamples.computeIfAbsent(uuid, k -> new ArrayDeque<Long>());
+        while (!hits.isEmpty() && now - hits.peekFirst() > 10000L) hits.pollFirst();
+    }
+
+    // ═══════════════════════════════════════════════════════════════
+    // HOLDERS
+    // ═══════════════════════════════════════════════════════════════
+
+    public static class TeleportHolder    implements InventoryHolder { @Override public Inventory getInventory() { return null; } }
+    public static class AnticheatHolder   implements InventoryHolder { @Override public Inventory getInventory() { return null; } }
+    public static class StaffMenuHolder   implements InventoryHolder { @Override public Inventory getInventory() { return null; } }
+    public static class InspectHolder     implements InventoryHolder { @Override public Inventory getInventory() { return null; } }
+    public static class EventUtilityHolder implements InventoryHolder { @Override public Inventory getInventory() { return null; } }
+    public static class RollbackTargetHolder implements InventoryHolder { @Override public Inventory getInventory() { return null; } }
+    public static class CommandLogTargetHolder implements InventoryHolder { @Override public Inventory getInventory() { return null; } }
+    public static class PunishTargetHolder implements InventoryHolder { @Override public Inventory getInventory() { return null; } }
+    public static class TelemetryHolder implements InventoryHolder { @Override public Inventory getInventory() { return null; } }
+
+    public static class InspectViewHolder implements InventoryHolder {
+        private final UUID targetUUID;
+        public InspectViewHolder(UUID uuid) { this.targetUUID = uuid; }
+        public UUID getTargetUUID() { return targetUUID; }
+        @Override public Inventory getInventory() { return null; }
+    }
+
+    public static class PunishPresetHolder implements InventoryHolder {
+        private final UUID target;
+        public PunishPresetHolder(UUID target) { this.target = target; }
+        @Override public Inventory getInventory() { return null; }
+    }
+
+    public static class PlayerEditorSelectorHolder implements InventoryHolder {
+        @Override public Inventory getInventory() { return null; }
+    }
+
+    public static class PlayerEditorActionHolder implements InventoryHolder {
+        private final UUID target;
+        public PlayerEditorActionHolder(UUID target) { this.target = target; }
+        @Override public Inventory getInventory() { return null; }
+    }
+}

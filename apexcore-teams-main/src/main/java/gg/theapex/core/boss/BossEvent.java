@@ -1,0 +1,624 @@
+package gg.theapex.core.boss;
+
+import gg.theapex.core.ApexCore;
+import gg.theapex.core.managers.BossManager;
+import gg.theapex.core.utils.ApexTheme;
+import gg.theapex.core.utils.ChatUtil;
+import gg.theapex.core.utils.TitleUtils;
+import org.bukkit.Bukkit;
+import org.bukkit.Effect;
+import org.bukkit.Location;
+import org.bukkit.Material;
+import org.bukkit.entity.Entity;
+import org.bukkit.entity.EntityType;
+import org.bukkit.entity.IronGolem;
+import org.bukkit.entity.LivingEntity;
+import org.bukkit.entity.Player;
+import org.bukkit.entity.Projectile;
+import org.bukkit.entity.Zombie;
+import org.bukkit.event.EventHandler;
+import org.bukkit.event.EventPriority;
+import org.bukkit.event.HandlerList;
+import org.bukkit.event.Listener;
+import org.bukkit.event.entity.EntityDamageByEntityEvent;
+import org.bukkit.event.entity.EntityDamageEvent;
+import org.bukkit.event.entity.EntityDeathEvent;
+import org.bukkit.event.player.PlayerQuitEvent;
+import org.bukkit.inventory.ItemStack;
+import org.bukkit.potion.PotionEffect;
+import org.bukkit.potion.PotionEffectType;
+import org.bukkit.scheduler.BukkitRunnable;
+import org.bukkit.scheduler.BukkitTask;
+import org.bukkit.util.Vector;
+
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
+import java.util.UUID;
+import java.util.concurrent.ThreadLocalRandom;
+
+/**
+ * Contested Team boss fight. Damage tracked via {@link BossDamageTracker};
+ * payouts only on kill via {@link BossRewardService}.
+ */
+public class BossEvent implements Listener {
+
+    public enum Phase { ONE, TWO, THREE }
+
+    private static final double P2_THRESHOLD = 0.65;
+    private static final double P3_THRESHOLD = 0.30;
+    private static final double VANILLA_HEALTH_CAP = 2048.0;
+    private static final int[] RETARGET_TICKS = {100, 50, 20};
+    private static final int[] ABILITY_TICKS = {160, 100, 60};
+
+    private final ApexCore plugin;
+    private final BossManager manager;
+    private final BossDefinition definition;
+    private final Location spawnLoc;
+    private final String label;
+    private final BossDamageTracker tracker;
+
+    private LivingEntity boss;
+    private double maxHealth;
+    private double displayedMaxHealth;
+    private boolean useVirtualHealth;
+    private double virtualHealth;
+
+    private Phase currentPhase = Phase.ONE;
+    private boolean alive;
+    private boolean ended;
+    private boolean bossImmune;
+    private boolean enraged;
+    private boolean tenPercentWarned;
+    private boolean guardsSpawned;
+
+    private int tickCount;
+    private int retargetCountdown;
+    private int abilityCountdown;
+    private int secondAccumulator;
+
+    private final Set<UUID> minions = new HashSet<UUID>();
+    private BukkitTask mainTask;
+    private BukkitTask timeoutTask;
+    private BukkitTask bossBarTask;
+
+    public BossEvent(ApexCore plugin, BossManager manager, BossDefinition definition,
+                     Location spawnLoc, String label) {
+        this.plugin = plugin;
+        this.manager = manager;
+        this.definition = definition;
+        this.spawnLoc = spawnLoc;
+        this.label = label;
+        this.maxHealth = definition.getHealth();
+        this.displayedMaxHealth = Math.min(this.maxHealth, VANILLA_HEALTH_CAP);
+        this.useVirtualHealth = this.maxHealth > VANILLA_HEALTH_CAP;
+        this.virtualHealth = this.maxHealth;
+        this.tracker = new BossDamageTracker(
+                this.maxHealth,
+                manager.getEligibilityMinPercent(),
+                manager.getEligibilityMinActiveSeconds());
+    }
+
+    public void start() {
+        alive = true;
+        ended = false;
+        spawnBossEntity();
+        Bukkit.getPluginManager().registerEvents(this, plugin);
+        broadcastSpawn();
+
+        mainTask = new BukkitRunnable() {
+            @Override public void run() {
+                if (!alive || boss == null || boss.isDead()) {
+                    endFromDeath();
+                    cancel();
+                    return;
+                }
+                tickCount++;
+                tick();
+            }
+        }.runTaskTimer(plugin, 10L, 1L);
+
+        final int timeout = definition.getTimeoutSeconds();
+        timeoutTask = Bukkit.getScheduler().runTaskLater(plugin, new Runnable() {
+            @Override public void run() {
+                if (alive) forceEnd("Timed out after " + (timeout / 60) + " minutes.");
+            }
+        }, 20L * timeout);
+
+        bossBarTask = new BukkitRunnable() {
+            @Override public void run() {
+                if (!alive) { cancel(); return; }
+                String bar = buildBossBar();
+                for (Player p : getNearbyPlayers(definition.getZoneRadius() * 2.0)) {
+                    TitleUtils.sendActionBar(p, bar);
+                }
+            }
+        }.runTaskTimer(plugin, 40L, 40L);
+    }
+
+    private void spawnBossEntity() {
+        EntityType type = definition.getEntityType();
+        if (type == EntityType.ZOMBIE) {
+            Zombie z = (Zombie) spawnLoc.getWorld().spawnEntity(spawnLoc, EntityType.ZOMBIE);
+            z.setMaxHealth(displayedMaxHealth);
+            z.setHealth(displayedMaxHealth);
+            z.setCustomName(phaseTitle(Phase.ONE));
+            z.setCustomNameVisible(true);
+            z.setRemoveWhenFarAway(false);
+            z.setBaby(false);
+            z.getEquipment().setHelmet(new ItemStack(Material.IRON_HELMET));
+            z.getEquipment().setChestplate(new ItemStack(Material.CHAINMAIL_CHESTPLATE));
+            z.getEquipment().setLeggings(new ItemStack(Material.IRON_LEGGINGS));
+            z.getEquipment().setBoots(new ItemStack(Material.CHAINMAIL_BOOTS));
+            z.getEquipment().setHelmetDropChance(0);
+            z.getEquipment().setChestplateDropChance(0);
+            z.getEquipment().setLeggingsDropChance(0);
+            z.getEquipment().setBootsDropChance(0);
+            z.addPotionEffect(new PotionEffect(PotionEffectType.SPEED, Integer.MAX_VALUE, 1, false, false));
+            z.addPotionEffect(new PotionEffect(PotionEffectType.FIRE_RESISTANCE, Integer.MAX_VALUE, 0, false, false));
+            boss = z;
+        } else {
+            IronGolem g = (IronGolem) spawnLoc.getWorld().spawnEntity(spawnLoc, EntityType.IRON_GOLEM);
+            g.setMaxHealth(displayedMaxHealth);
+            g.setHealth(displayedMaxHealth);
+            g.setCustomName(phaseTitle(Phase.ONE));
+            g.setCustomNameVisible(true);
+            g.setRemoveWhenFarAway(false);
+            g.addPotionEffect(new PotionEffect(PotionEffectType.SLOW, Integer.MAX_VALUE, 0, false, false));
+            boss = g;
+        }
+    }
+
+    private void tick() {
+        Phase phase = computePhase();
+        if (definition.isAbilityPhases() && phase != currentPhase) {
+            transitionPhase(phase);
+        }
+
+        int idx = phaseIndex();
+        retargetCountdown--;
+        if (retargetCountdown <= 0) {
+            retargetCountdown = RETARGET_TICKS[idx] + ThreadLocalRandom.current().nextInt(20) - 10;
+            retargetNearest();
+        }
+
+        double radius = definition.getZoneRadius();
+        if (boss.getLocation().distance(spawnLoc) > radius) {
+            boss.teleport(spawnLoc);
+            alertNearby(barBoss("&7Returned to arena"), radius * 1.5);
+        }
+
+        abilityCountdown--;
+        if (abilityCountdown <= 0) {
+            abilityCountdown = ABILITY_TICKS[idx] + ThreadLocalRandom.current().nextInt(20) - 10;
+            dispatchAbility();
+        }
+
+        secondAccumulator++;
+        if (secondAccumulator >= 20) {
+            secondAccumulator = 0;
+            tracker.tickActiveNear(getNearbyPlayers(radius));
+        }
+
+        // One-shot phase hooks
+        double hp = healthPct();
+        if (definition.isAbilityGuards() && !guardsSpawned && hp <= 0.65) {
+            guardsSpawned = true;
+            doSummonGuards();
+        }
+        if (definition.isAbilityEnrage() && !enraged && hp <= 0.30) {
+            doEnrage();
+        }
+        if (definition.getRarity() == BossRarity.APEX && !tenPercentWarned && hp <= 0.10) {
+            tenPercentWarned = true;
+            ApexTheme.announce(definition.getRarity().colorTag + "&l" + definition.getPlainName()
+                            + " &8| &c&l10% HP",
+                    "&8| &7Finish it — or get wiped.");
+            for (Player p : Bukkit.getOnlinePlayers()) {
+                TitleUtils.sendTitle(p, cc("&c&l10%"), cc("&7Apex Titan enraged"), 5, 40, 10);
+            }
+        }
+
+        // Short shield windows for Sentinel
+        if (definition.isAbilityShield() && tickCount % 400 == 200) {
+            bossImmune = true;
+            alertNearby(barBoss("&5Shield up &8| &720s"), radius);
+            Bukkit.getScheduler().runTaskLater(plugin, new Runnable() {
+                @Override public void run() {
+                    bossImmune = false;
+                    if (alive) alertNearby(barBoss("&5Shield down"), definition.getZoneRadius());
+                }
+            }, 20L * 8);
+        }
+    }
+
+    private void dispatchAbility() {
+        List<Player> near = getNearbyPlayers(definition.getZoneRadius());
+        if (near.isEmpty()) return;
+        int roll = ThreadLocalRandom.current().nextInt(100);
+
+        if (definition.isAbilitySlam() && roll < 35) {
+            doSlam(near);
+        } else if (definition.isAbilityLightning() && roll < 55) {
+            doLightning(near);
+        } else if (definition.isAbilityPull() && roll < 70) {
+            doPull(near);
+        } else if (definition.isAbilityHazard() && roll < 85) {
+            doHazard(near);
+        } else if (definition.isAbilityRage() && roll < 95) {
+            doRage();
+        } else if (definition.isAbilitySlam()) {
+            doSlam(near);
+        }
+    }
+
+    private void doSlam(List<Player> targets) {
+        alertNearby(barBoss("&cSlam!"), definition.getZoneRadius());
+        Location center = boss.getLocation();
+        spawnRingParticles(center, 4.0, 16);
+        for (Player p : targets) {
+            if (p.getLocation().distanceSquared(center) > 36) continue;
+            p.damage(4.0, boss);
+            Vector kb = p.getLocation().toVector().subtract(center.toVector()).normalize().multiply(1.1);
+            kb.setY(0.45);
+            p.setVelocity(kb);
+        }
+    }
+
+    private void doLightning(List<Player> targets) {
+        Player t = targets.get(ThreadLocalRandom.current().nextInt(targets.size()));
+        t.getWorld().strikeLightningEffect(t.getLocation());
+        t.damage(3.0, boss);
+        TitleUtils.sendActionBar(t, barBoss("&bLightning"));
+    }
+
+    private void doPull(List<Player> targets) {
+        Location center = boss.getLocation();
+        alertNearby(barBoss("&5Pull"), definition.getZoneRadius());
+        for (Player p : targets) {
+            Vector pull = center.toVector().subtract(p.getLocation().toVector()).normalize().multiply(0.9);
+            pull.setY(0.25);
+            p.setVelocity(pull);
+        }
+    }
+
+    private void doHazard(List<Player> targets) {
+        alertNearby(barBoss("&6Arena hazard"), definition.getZoneRadius());
+        for (Player p : targets) {
+            if (ThreadLocalRandom.current().nextBoolean()) {
+                p.getWorld().strikeLightningEffect(p.getLocation());
+                p.damage(2.5, boss);
+            }
+        }
+    }
+
+    private void doRage() {
+        alertNearby(barBoss("&cRage &8| &75s"), definition.getZoneRadius());
+        boss.addPotionEffect(new PotionEffect(PotionEffectType.SPEED, 20 * 5, 2, false, false));
+        boss.addPotionEffect(new PotionEffect(PotionEffectType.INCREASE_DAMAGE, 20 * 5, 0, false, false));
+    }
+
+    private void doSummonGuards() {
+        alertNearby(barBoss("&eGuards incoming"), definition.getZoneRadius());
+        for (int i = 0; i < 3 && minions.size() < 8; i++) {
+            Location at = spawnLoc.clone().add(
+                    ThreadLocalRandom.current().nextDouble() * 4 - 2, 0,
+                    ThreadLocalRandom.current().nextDouble() * 4 - 2);
+            Zombie z = (Zombie) at.getWorld().spawnEntity(at, EntityType.ZOMBIE);
+            z.setCustomName(cc("&7Guard"));
+            z.setCustomNameVisible(true);
+            z.setRemoveWhenFarAway(false);
+            z.setMaxHealth(40);
+            z.setHealth(40);
+            minions.add(z.getUniqueId());
+        }
+    }
+
+    private void doEnrage() {
+        enraged = true;
+        alertNearby(barBoss("&c&lENRAGE"), definition.getZoneRadius() * 1.5);
+        boss.addPotionEffect(new PotionEffect(PotionEffectType.SPEED, Integer.MAX_VALUE, 1, false, false));
+        ApexTheme.announce(definition.getRarity().colorTag + "&l" + definition.getPlainName()
+                        + " &8| &cEnraged",
+                "&8| &7Slams faster. Finish the fight.");
+    }
+
+    private Phase computePhase() {
+        if (!definition.isAbilityPhases()) return Phase.ONE;
+        double hp = healthPct();
+        if (hp <= P3_THRESHOLD) return Phase.THREE;
+        if (hp <= P2_THRESHOLD) return Phase.TWO;
+        return Phase.ONE;
+    }
+
+    private int phaseIndex() {
+        switch (currentPhase) {
+            case THREE: return 2;
+            case TWO: return 1;
+            default: return 0;
+        }
+    }
+
+    private void transitionPhase(Phase newPhase) {
+        currentPhase = newPhase;
+        if (boss != null) boss.setCustomName(phaseTitle(newPhase));
+        String label = phaseTitle(newPhase);
+        ApexTheme.announce(definition.getRarity().colorTag + "&l" + definition.getPlainName()
+                        + " &8| &7" + newPhase.name(),
+                "&8| &7Phase shift — stay sharp.");
+        for (Player p : getNearbyPlayers(definition.getZoneRadius() * 2)) {
+            TitleUtils.sendTitle(p, label, cc("&7New phase"), 5, 30, 10);
+        }
+    }
+
+    // ── Damage ────────────────────────────────────────────────────────────────
+
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onBossShieldCheck(EntityDamageByEntityEvent e) {
+        if (!alive || boss == null || !e.getEntity().equals(boss)) return;
+        if (bossImmune) {
+            e.setCancelled(true);
+            return;
+        }
+        if (minions.contains(e.getDamager().getUniqueId())) {
+            e.setCancelled(true);
+            return;
+        }
+        if (useVirtualHealth) {
+            e.setCancelled(true);
+            Player attacker = resolveAttacker(e.getDamager());
+            applyVirtualDamage(e.getFinalDamage(), attacker);
+        }
+    }
+
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onBossGenericDamage(EntityDamageEvent e) {
+        if (!useVirtualHealth || !alive || boss == null || !e.getEntity().equals(boss)) return;
+        if (e instanceof EntityDamageByEntityEvent) return;
+        e.setCancelled(true);
+        // Environmental — do not credit players
+        applyVirtualDamage(e.getDamage(), null);
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onBossDamage(EntityDamageByEntityEvent e) {
+        if (!alive || boss == null || !e.getEntity().equals(boss)) return;
+        if (useVirtualHealth) return;
+        Player attacker = resolveAttacker(e.getDamager());
+        if (attacker == null) return;
+        double dmg = Math.min(e.getFinalDamage(), boss.getHealth());
+        tracker.addDamage(attacker.getUniqueId(), dmg);
+        creditBossQuestDamage(attacker, dmg);
+
+        if (enraged) {
+            Bukkit.getScheduler().runTaskLater(plugin, new Runnable() {
+                @Override public void run() {
+                    if (boss != null && !boss.isDead()) boss.setVelocity(new Vector(0, 0, 0));
+                }
+            }, 1L);
+        }
+    }
+
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onBossAttackPlayer(EntityDamageByEntityEvent e) {
+        if (!alive || boss == null) return;
+        if (!(e.getEntity() instanceof Player) || !e.getDamager().equals(boss)) return;
+        if (enraged) e.setDamage(e.getDamage() * 1.35);
+    }
+
+    @EventHandler
+    public void onBossDeath(EntityDeathEvent e) {
+        if (!alive || boss == null || !e.getEntity().equals(boss)) return;
+        e.getDrops().clear();
+        e.setDroppedExp(0);
+        endFromDeath();
+    }
+
+    @EventHandler
+    public void onQuit(PlayerQuitEvent e) {
+        // damage retained
+    }
+
+    private void applyVirtualDamage(double rawDamage, Player attacker) {
+        if (bossImmune || ended || !alive) return;
+        double dmg = Math.max(0, rawDamage);
+        if (attacker != null) {
+            double applied = Math.min(dmg, virtualHealth);
+            tracker.addDamage(attacker.getUniqueId(), applied);
+            creditBossQuestDamage(attacker, applied);
+        }
+        virtualHealth = Math.max(0, virtualHealth - dmg);
+        double visual = Math.max(1.0, (virtualHealth / maxHealth) * displayedMaxHealth);
+        boss.setHealth(Math.min(boss.getMaxHealth(), visual));
+        if (virtualHealth <= 0) {
+            boss.setHealth(0);
+        }
+    }
+
+    private synchronized void endFromDeath() {
+        if (ended) return;
+        ended = true;
+        alive = false;
+        cleanup(boss != null && !boss.isDead());
+        manager.getRewardService().payout(definition, tracker, "killed");
+        manager.onEventEnd();
+    }
+
+    public void forceEnd(String reason) {
+        if (ended) return;
+        ended = true;
+        alive = false;
+        cleanup(true);
+        ApexTheme.announce(definition.getRarity().colorTag + "&l" + definition.getPlainName()
+                        + " &8| &cEnded",
+                "&8| &7" + reason,
+                "&8| &7No placement rewards.");
+        plugin.getLogger().info("[Boss] Force end: " + reason + " boss=" + definition.getId());
+        manager.onEventEnd();
+    }
+
+    private void cleanup(boolean killBoss) {
+        if (mainTask != null) { mainTask.cancel(); mainTask = null; }
+        if (timeoutTask != null) { timeoutTask.cancel(); timeoutTask = null; }
+        if (bossBarTask != null) { bossBarTask.cancel(); bossBarTask = null; }
+        for (UUID uid : minions) {
+            Entity e = getEntityByUUID(uid);
+            if (e != null && !e.isDead()) e.remove();
+        }
+        minions.clear();
+        if (killBoss && boss != null && !boss.isDead()) boss.remove();
+        HandlerList.unregisterAll(this);
+    }
+
+    private void broadcastSpawn() {
+        ApexTheme.announce(
+                definition.getRarity().colorTag + "&lBOSS EVENT &8| "
+                        + definition.getRarity().colorTag + definition.getPlainName(),
+                "&8| &7A contested fight has started.",
+                "&8| &7Location: &f/boss",
+                "&8| &7Stay active & deal real damage for Team Points + Tokens."
+        );
+    }
+
+    public String buildBossBar() {
+        int pct = getBossHpPercentRounded();
+        String phase = currentPhase.name();
+        return ChatUtil.color(definition.getRarity().colorTag + "&l" + definition.getPlainName()
+                + " &8| &f" + pct + "% &8| &7" + phase
+                + (enraged ? " &cENRAGE" : "")
+                + (bossImmune ? " &5SHIELD" : ""));
+    }
+
+    public String getScoreboardLine() {
+        String top = topTeamShort();
+        return getBossHpPercentRounded() + "%" + (top != null ? "|" + top : "|Fight");
+    }
+
+    private String topTeamShort() {
+        java.util.Map<String, Double> teams = tracker.eligibleTeamDamage(new BossDamageTracker.ClanResolver() {
+            @Override public String resolveClanId(UUID playerId) {
+                if (plugin.getClanManager() == null) return null;
+                gg.theapex.core.data.Clan c = plugin.getClanManager().getClanByPlayer(playerId);
+                return c != null ? c.getName() : null;
+            }
+        });
+        String best = null;
+        double bestD = 0;
+        for (java.util.Map.Entry<String, Double> e : teams.entrySet()) {
+            if (e.getValue() > bestD) {
+                bestD = e.getValue();
+                best = e.getKey();
+            }
+        }
+        return best;
+    }
+
+    public boolean isAlive() { return alive && boss != null && !boss.isDead(); }
+    public Phase getPhase() { return currentPhase; }
+    public LivingEntity getBoss() { return boss; }
+    public BossDefinition getDefinition() { return definition; }
+    public BossDamageTracker getTracker() { return tracker; }
+
+    public int getBossHpPercentRounded() {
+        return (int) Math.max(0, Math.round(healthPct() * 100.0));
+    }
+
+    public boolean isInsideZone(Location loc) {
+        if (loc == null || spawnLoc.getWorld() == null) return false;
+        if (!spawnLoc.getWorld().equals(loc.getWorld())) return false;
+        double r = definition.getZoneRadius();
+        return spawnLoc.distanceSquared(loc) <= r * r;
+    }
+
+    public String getPlayerStatusLine(Player player) {
+        if (player == null) return "";
+        double dmg = tracker.getDamage(player.getUniqueId());
+        double pct = (dmg / Math.max(1.0, maxHealth)) * 100.0;
+        return ChatUtil.color("&7Your dmg: &f" + String.format("%.0f", dmg)
+                + " &8(&f" + String.format("%.1f", pct) + "%&8) &8| &7"
+                + tracker.eligibilityHint(player.getUniqueId()));
+    }
+
+    private void retargetNearest() {
+        Player t = closestPlayer(getNearbyPlayers(definition.getZoneRadius()));
+        if (t != null && boss instanceof org.bukkit.entity.Creature) {
+            ((org.bukkit.entity.Creature) boss).setTarget(t);
+        }
+    }
+
+    private String phaseTitle(Phase phase) {
+        return ChatUtil.color(definition.getRarity().colorTag + "&l" + definition.getPlainName()
+                + " &8| &7P" + (phase.ordinal() + 1));
+    }
+
+    private String barBoss(String detail) {
+        return ChatUtil.color(definition.getRarity().colorTag + "&lBoss &8» " + detail);
+    }
+
+    private List<Player> getNearbyPlayers(double radius) {
+        List<Player> out = new ArrayList<Player>();
+        if (boss == null) return out;
+        double r2 = radius * radius;
+        for (Player p : Bukkit.getOnlinePlayers()) {
+            if (!p.getWorld().equals(boss.getWorld())) continue;
+            if (p.getLocation().distanceSquared(boss.getLocation()) <= r2) out.add(p);
+        }
+        return out;
+    }
+
+    private Player closestPlayer(List<Player> players) {
+        Player best = null;
+        double bestD = Double.MAX_VALUE;
+        for (Player p : players) {
+            double d = p.getLocation().distanceSquared(boss.getLocation());
+            if (d < bestD) { bestD = d; best = p; }
+        }
+        return best;
+    }
+
+    private Player resolveAttacker(Entity damager) {
+        if (damager instanceof Player) return (Player) damager;
+        if (damager instanceof Projectile) {
+            Projectile proj = (Projectile) damager;
+            if (proj.getShooter() instanceof Player) return (Player) proj.getShooter();
+        }
+        return null;
+    }
+
+    private Entity getEntityByUUID(UUID uid) {
+        for (Entity e : spawnLoc.getWorld().getEntities()) {
+            if (e.getUniqueId().equals(uid)) return e;
+        }
+        return null;
+    }
+
+    private void spawnRingParticles(Location center, double radius, int points) {
+        for (int i = 0; i < points; i++) {
+            double a = (Math.PI * 2 * i) / points;
+            Location at = center.clone().add(Math.cos(a) * radius, 0.2, Math.sin(a) * radius);
+            center.getWorld().playEffect(at, Effect.CRIT, 0);
+        }
+    }
+
+    private void alertNearby(String msg, double radius) {
+        for (Player p : getNearbyPlayers(radius)) TitleUtils.sendActionBar(p, msg);
+    }
+
+    private double currentHealth() {
+        return useVirtualHealth ? virtualHealth : (boss != null ? boss.getHealth() : 0);
+    }
+
+    private double healthPct() {
+        return currentHealth() / Math.max(1.0, maxHealth);
+    }
+
+    private void creditBossQuestDamage(Player attacker, double damage) {
+        if (attacker == null || plugin.getCompetitiveQuestManager() == null) return;
+        int hearts = (int) Math.max(1, Math.ceil(damage / 2.0));
+        plugin.getCompetitiveQuestManager().addProgress(
+                attacker, gg.theapex.core.quests.QuestType.DEAL_BOSS_DAMAGE, hearts);
+    }
+
+    private static String cc(String s) { return ChatUtil.color(s); }
+}

@@ -1,0 +1,26 @@
+# DecentHolograms — Hardpoint zone board (Big Tree / hp_big_tree)
+# Copy to: plugins/DecentHolograms/holograms/hardpoint-big-tree.yml
+# Requires PlaceholderAPI + ApexCore (%apex_*%)
+#
+# WorldGuard region: hp_big_tree
+# Set location: stand at zone center → /dh movehere hardpoint-big-tree
+location: world:1996.500:11.000:2018.500
+enabled: true
+display-range: 48
+update-range: 48
+update-interval: 250
+facing: 0.0
+down-origin: false
+pages:
+- lines:
+  - content: '&2&l✦ <#ANIM:wave:&2&l,&6&l>Big Tree Hardpoint</#ANIM> &2&l✦'
+    height: 0.3
+  - content: '%apex_hardpoint_zone_status_hp_big_tree%'
+    height: 0.28
+  - content: '&7Zone timer &8&l| &e%apex_hardpoint_zone_time_hp_big_tree%'
+    height: 0.28
+  - content: '&7Event timer &8&l| &e%apex_hardpoint_event_time%'
+    height: 0.28
+  - content: '&7Next hardpoint &8&l| &e%apex_hardpoint_next%'
+    height: 0.28
+  actions: {}

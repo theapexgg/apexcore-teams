@@ -1,0 +1,170 @@
+package gg.theapex.core.commands;
+
+import gg.theapex.core.ApexCore;
+import gg.theapex.core.crates.Crate;
+import gg.theapex.core.utils.ChatUtil;
+import org.bukkit.Material;
+import org.bukkit.command.Command;
+import org.bukkit.command.CommandExecutor;
+import org.bukkit.command.CommandSender;
+import org.bukkit.configuration.file.FileConfiguration;
+import org.bukkit.entity.Player;
+import org.bukkit.inventory.ItemStack;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+
+/**
+ * HCF-style one-time-per-map reclaim for ranked players.
+ */
+public class ReclaimCommand implements CommandExecutor {
+
+    private final ApexCore plugin;
+
+    public ReclaimCommand(ApexCore plugin) {
+        this.plugin = plugin;
+    }
+
+    @Override
+    public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
+        if (!(sender instanceof Player)) {
+            sender.sendMessage(ChatUtil.color("&cOnly players can use /reclaim."));
+            return true;
+        }
+
+        Player player = (Player) sender;
+        FileConfiguration cfg = plugin.getConfig();
+        if (!cfg.getBoolean("reclaim.enabled", true)) {
+            player.sendMessage(ChatUtil.color(cfg.getString("reclaim.messages.disabled",
+                    "&cReclaim is currently disabled.")));
+            return true;
+        }
+
+        if (!hasRankPermission(player, cfg)) {
+            player.sendMessage(ChatUtil.color(cfg.getString("reclaim.messages.no-permission",
+                    "&cOnly &fVANGUARD&c, &fSERPENT&c and &fAPEX&c ranks can use /reclaim.")));
+            return true;
+        }
+
+        String mapId = cfg.getString("reclaim.map-id", "map-1").trim().toLowerCase();
+        if (mapId.isEmpty()) mapId = "map-1";
+        UUID uuid = player.getUniqueId();
+
+        if (plugin.getPlayerDataManager().hasClaimedReclaim(uuid, mapId)) {
+            player.sendMessage(ChatUtil.color(cfg.getString("reclaim.messages.already-claimed",
+                    "&cYou already claimed your reclaim for this map.")));
+            return true;
+        }
+
+        List<KeyReward> rewards = loadRewards(cfg);
+        if (rewards.isEmpty()) {
+            player.sendMessage(ChatUtil.color("&cReclaim has no key rewards configured."));
+            return true;
+        }
+
+        List<String> missing = new ArrayList<String>();
+        for (KeyReward reward : rewards) {
+            if (plugin.getCrateManager().getCrate(reward.crateId) == null) {
+                missing.add(reward.crateId);
+            }
+        }
+        if (!missing.isEmpty()) {
+            player.sendMessage(ChatUtil.color("&cReclaim is not ready. Missing crate id(s): &f" + String.join(", ", missing)));
+            plugin.getLogger().warning("[Reclaim] Missing crate id(s) in reclaim config: " + String.join(", ", missing));
+            return true;
+        }
+
+        for (KeyReward reward : rewards) {
+            giveKey(player, reward.crateId, reward.amount);
+        }
+
+        plugin.getPlayerDataManager().markReclaimClaimed(uuid, mapId);
+
+        player.sendMessage(ChatUtil.color(cfg.getString("reclaim.messages.claimed-header",
+                "&6&lRECLAIM &8» &aYou claimed your Starter Keys Pack!")));
+        for (KeyReward reward : rewards) {
+            player.sendMessage(ChatUtil.color(" &8• &fx" + reward.amount + " &e" + reward.crateId + " &7Key" + (reward.amount == 1 ? "" : "s")));
+        }
+        player.sendMessage(ChatUtil.color(cfg.getString("reclaim.messages.claimed-footer",
+                "&7This reclaim is now locked for the current map.")));
+        return true;
+    }
+
+    private boolean hasRankPermission(Player player, FileConfiguration cfg) {
+        if (player.hasPermission("apex.reclaim")) return true;
+        List<String> permissions = cfg.getStringList("reclaim.permissions");
+        if (permissions == null || permissions.isEmpty()) {
+            permissions = new ArrayList<String>();
+            permissions.add("apex.rank.vanguard");
+            permissions.add("apex.rank.serpent");
+            permissions.add("apex.rank.apex");
+        }
+        for (String permission : permissions) {
+            if (permission != null && !permission.trim().isEmpty() && player.hasPermission(permission.trim())) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private List<KeyReward> loadRewards(FileConfiguration cfg) {
+        List<KeyReward> rewards = new ArrayList<KeyReward>();
+
+        List<Map<?, ?>> maps = cfg.getMapList("reclaim.keys");
+        if (maps != null && !maps.isEmpty()) {
+            for (Map<?, ?> map : maps) {
+                Object rawId = map.containsKey("crate") ? map.get("crate") : map.get("id");
+                if (rawId == null) rawId = map.get("key");
+                String crateId = rawId == null ? null : String.valueOf(rawId).trim();
+                int amount = 1;
+                Object rawAmount = map.get("amount");
+                if (rawAmount instanceof Number) amount = ((Number) rawAmount).intValue();
+                else if (rawAmount != null) {
+                    try { amount = Integer.parseInt(String.valueOf(rawAmount)); } catch (NumberFormatException ignored) {}
+                }
+                addReward(rewards, crateId, amount);
+            }
+        }
+
+        if (rewards.isEmpty()) {
+            for (String line : cfg.getStringList("reclaim.key-pack")) {
+                if (line == null || line.trim().isEmpty()) continue;
+                String[] parts = line.split(":");
+                String crateId = parts[0].trim();
+                int amount = 1;
+                if (parts.length >= 2) {
+                    try { amount = Integer.parseInt(parts[1].trim()); } catch (NumberFormatException ignored) {}
+                }
+                addReward(rewards, crateId, amount);
+            }
+        }
+
+        if (rewards.isEmpty()) {
+            addReward(rewards, "TEST-KEY1", 1);
+            addReward(rewards, "TEST-KEY2", 1);
+        }
+        return rewards;
+    }
+
+    private void addReward(List<KeyReward> rewards, String crateId, int amount) {
+        if (crateId == null || crateId.trim().isEmpty()) return;
+        rewards.add(new KeyReward(crateId.trim(), Math.max(1, amount)));
+    }
+
+    private void giveKey(Player player, String crateId, int amount) {
+        if (plugin.getCrateManager().getCrate(crateId) == null) return;
+        plugin.getCrateManager().giveKey(player, crateId, Math.max(1, amount));
+    }
+
+    private static final class KeyReward {
+        private final String crateId;
+        private final int amount;
+
+        private KeyReward(String crateId, int amount) {
+            this.crateId = crateId;
+            this.amount = amount;
+        }
+    }
+}

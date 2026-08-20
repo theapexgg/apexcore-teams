@@ -1,0 +1,775 @@
+chat-tags:
+  og:
+    display: '&6&lOG'
+    description: '&7Original Gangster'
+    icon: NAME_TAG
+    costDollars: 50000
+    free: false
+  beta:
+    display: '&b&lBETA'
+    description: '&7Early Supporter'
+    icon: NAME_TAG
+    costDollars: 25000
+    free: false
+  apex:
+    display: '&e&lAPEX'
+    description: '&7Top 1% of Players'
+    icon: NAME_TAG
+    costDollars: 100000
+    free: false
+  legend:
+    display: '&d&lLEGEND'
+    description: '&7A living myth'
+    icon: NAME_TAG
+    costDollars: 75000
+    free: false
+  god:
+    display: '&c&lGOD'
+    description: '&7Ascended'
+    icon: NAME_TAG
+    costDollars: 200000
+    free: false
+  bestww:
+    display: '&4&lBestWW'
+    description: '&7Best WW'
+    icon: NAME_TAG
+    costDollars: 10000
+    free: false
+  eugene:
+    display: '&c&lEUGENE'
+    description: '&7Iykyk'
+    icon: NAME_TAG
+    costDollars: 5000
+    free: false
+  npc:
+    display: '&7&lNPC'
+    description: '&7Just a bot'
+    icon: NAME_TAG
+    costDollars: 1000
+    free: false
+  random:
+    display: '&f&lRANDOM'
+    description: '&7Who are you?'
+    icon: NAME_TAG
+    costDollars: 2000
+    free: false
+  washed:
+    display: '&b&lWASHED'
+    description: '&7Past your prime'
+    icon: NAME_TAG
+    costDollars: 3000
+    free: false
+  ez:
+    display: '&a&lEZ'
+    description: '&7Too easy'
+    icon: NAME_TAG
+    costDollars: 5000
+    free: false
+  l:
+    display: '&c&lL'
+    description: '&7Take the L'
+    icon: NAME_TAG
+    costDollars: 1000
+    free: false
+  boxed:
+    display: '&e&lBOXED'
+    description: '&7Like a fish'
+    icon: NAME_TAG
+    costDollars: 5000
+    free: false
+  clipped:
+    display: '&d&lCLIPPED'
+    description: '&7Check YouTube'
+    icon: NAME_TAG
+    costDollars: 5000
+    free: false
+  cheater:
+    display: '&4&lCHEATER'
+    description: '&7Definitely legit'
+    icon: NAME_TAG
+    costDollars: 20000
+    free: false
+  reach:
+    display: '&c&lREACH'
+    description: '&73.1 blocks'
+    icon: NAME_TAG
+    costDollars: 15000
+    free: false
+  ping:
+    display: '&a&lPING'
+    description: '&70ms Warrior'
+    icon: NAME_TAG
+    costDollars: 5000
+    free: false
+  kb:
+    display: '&b&lKB'
+    description: '&7Taking none'
+    icon: NAME_TAG
+    costDollars: 10000
+    free: false
+  vape:
+    display: '&a&lVAPE'
+    description: '&7Injecting...'
+    icon: NAME_TAG
+    costDollars: 10000
+    free: false
+  drip:
+    display: '&d&lDRIP'
+    description: '&7Drip Lite user'
+    icon: NAME_TAG
+    costDollars: 10000
+    free: false
+  lunar:
+    display: '&f&lLUNAR'
+    description: '&7Clean client'
+    icon: NAME_TAG
+    costDollars: 2000
+    free: false
+  badlion:
+    display: '&6&lBADLION'
+    description: '&7PedoLion'
+    icon: NAME_TAG
+    costDollars: 2000
+    free: false
+  manthe:
+    display: '&2&lMANTHE'
+    description: '&7Clicker God'
+    icon: NAME_TAG
+    costDollars: 5000
+    free: false
+  rich:
+    display: '&a&lRICH'
+    description: '&7Money talks'
+    icon: NAME_TAG
+    costDollars: 100000
+    free: false
+  broke:
+    display: '&8&lBROKE'
+    description: '&7Spare change?'
+    icon: NAME_TAG
+    costDollars: 100
+    free: false
+  btc:
+    display: '&6&lBTC'
+    description: '&7Bitcoin Hodler'
+    icon: NAME_TAG
+    costDollars: 25000
+    free: false
+  eth:
+    display: '&3&lETH'
+    description: '&7Ethereum'
+    icon: NAME_TAG
+    costDollars: 15000
+    free: false
+  paypal:
+    display: '&9&lPAYPAL'
+    description: '&7F&F only'
+    icon: NAME_TAG
+    costDollars: 10000
+    free: false
+  cashapp:
+    display: '&a&lCASHAPP'
+    description: '&7Send money'
+    icon: NAME_TAG
+    costDollars: 10000
+    free: false
+  grinch:
+    display: '&2G&aR&2I&aN&2C&aH'
+    description: '&7Stealing Christmas'
+    icon: NAME_TAG
+    costDollars: 1000
+    free: false
+  santa:
+    display: '&cS&fA&cN&fT&cA'
+    description: '&7Ho Ho Ho!'
+    icon: NAME_TAG
+    costDollars: 1500
+    free: false
+  elf:
+    display: '&aELF'
+    description: '&7Making toys'
+    icon: NAME_TAG
+    costDollars: 800
+    free: false
+  snowman:
+    display: '&f&lSNOWMAN'
+    description: '&7Frosty'
+    icon: NAME_TAG
+    costDollars: 500
+    free: false
+  krampus:
+    display: '&4&lKRAMPUS'
+    description: '&7You were naughty'
+    icon: NAME_TAG
+    costDollars: 6666
+    free: false
+  ice:
+    display: '&b&lICE'
+    description: '&7Frozen'
+    icon: NAME_TAG
+    costDollars: 2000
+    free: false
+  egirl:
+    display: '&d&lEGIRL'
+    description: '&7Buying nitro'
+    icon: NAME_TAG
+    costDollars: 5000
+    free: false
+  simp:
+    display: '&d&lSIMP'
+    description: '&7Tier 3 Sub'
+    icon: NAME_TAG
+    costDollars: 1000
+    free: false
+  daddy:
+    display: '&c&lDADDY'
+    description: '&7...'
+    icon: NAME_TAG
+    costDollars: 10000
+    free: false
+  mommy:
+    display: '&d&lMOMMY'
+    description: '&7...'
+    icon: NAME_TAG
+    costDollars: 10000
+    free: false
+  uwu:
+    display: '&d&luwu'
+    description: '&7owo'
+    icon: NAME_TAG
+    costDollars: 2000
+    free: false
+  ratio:
+    display: '&c&lRATIO'
+    description: '&7Twitter moment'
+    icon: NAME_TAG
+    costDollars: 3000
+    free: false
+  bozo:
+    display: '&4&lBOZO'
+    description: '&7Rest in piss'
+    icon: NAME_TAG
+    costDollars: 2500
+    free: false
+  sigma:
+    display: '&8&lSIGMA'
+    description: '&7Grindset'
+    icon: NAME_TAG
+    costDollars: 5000
+    free: false
+  gigachad:
+    display: '&8&lGIGACHAD'
+    description: '&7Average enjoyer'
+    icon: NAME_TAG
+    costDollars: 5000
+    free: false
+  ruby:
+    display: '&4&lRUBY'
+    description: '&7Gemstone'
+    icon: NAME_TAG
+    costDollars: 5000
+    free: false
+  sapphire:
+    display: '&9&lSAPPHIRE'
+    description: '&7Gemstone'
+    icon: NAME_TAG
+    costDollars: 5000
+    free: false
+  emerald:
+    display: '&a&lEMERALD'
+    description: '&7Gemstone'
+    icon: NAME_TAG
+    costDollars: 5000
+    free: false
+  void:
+    display: '&0&lVOID'
+    description: '&7Darkness'
+    icon: NAME_TAG
+    costDollars: 10000
+    free: false
+  light:
+    display: '&f&lLIGHT'
+    description: '&7Brightness'
+    icon: NAME_TAG
+    costDollars: 5000
+    free: false
+  toxic:
+    display: '&2&lTOXIC'
+    description: '&7Radioactive'
+    icon: NAME_TAG
+    costDollars: 5000
+    free: false
+  demon:
+    display: '&4&lDEMON'
+    description: '&7Evil'
+    icon: NAME_TAG
+    costDollars: 6666
+    free: false
+  angel:
+    display: '&f&lANGEL'
+    description: '&7Pure'
+    icon: NAME_TAG
+    costDollars: 7777
+    free: false
+  master:
+    display: '&6&lMASTER'
+    description: '&7Ranked Master'
+    icon: NAME_TAG
+    costDollars: 20000
+    free: false
+  diamond:
+    display: '&b&lDIAMOND'
+    description: '&7Ranked Diamond'
+    icon: NAME_TAG
+    costDollars: 10000
+    free: false
+  gold:
+    display: '&e&lGOLD'
+    description: '&7Ranked Gold'
+    icon: NAME_TAG
+    costDollars: 5000
+    free: false
+  rookie:
+    display: '&7&lROOKIE'
+    description: '&7Just started'
+    icon: NAME_TAG
+    costDollars: 100
+    free: false
+  sweat:
+    display: '&b&lSWEAT'
+    description: '&7Tryhard'
+    icon: NAME_TAG
+    costDollars: 8000
+    free: false
+  king:
+    display: '&e&lKING'
+    description: '&7Ruler'
+    icon: NAME_TAG
+    costDollars: 30000
+    free: false
+  prince:
+    display: '&e&lPRINCE'
+    description: '&7Heir'
+    icon: NAME_TAG
+    costDollars: 15000
+    free: false
+  muted:
+    display: '&8&lMUTED'
+    description: '&7Shhh'
+    icon: NAME_TAG
+    costDollars: 500
+    free: false
+  banned:
+    display: '&4&lBANNED'
+    description: '&7See ya'
+    icon: NAME_TAG
+    costDollars: 666
+    free: false
+  op:
+    display: '&4&lOP'
+    description: '&7Not actually OP'
+    icon: NAME_TAG
+    costDollars: 100000
+    free: false
+  dev:
+    display: '&b&lDEV'
+    description: '&7Coding...'
+    icon: NAME_TAG
+    costDollars: 99999
+    free: false
+  owner:
+    display: '&4&lOWNER'
+    description: '&7Not actually Owner'
+    icon: NAME_TAG
+    costDollars: 100000
+    free: false
+  senpai:
+    display: '&d&lSENPAI'
+    description: '&7Notice me'
+    icon: NAME_TAG
+    costDollars: 5000
+    free: false
+  weeb:
+    display: '&f&lWEEB'
+    description: '&7Ara ara~'
+    icon: NAME_TAG
+    costDollars: 2000
+    free: false
+  otaku:
+    display: '&b&lOTAKU'
+    description: '&7Anime > sleep'
+    icon: NAME_TAG
+    costDollars: 3000
+    free: false
+  kawaii:
+    display: '&d&lKAWAII'
+    description: '&7Desu ne'
+    icon: NAME_TAG
+    costDollars: 1500
+    free: false
+  waifu:
+    display: '&d&lWAIFU'
+    description: '&72D > 3D'
+    icon: NAME_TAG
+    costDollars: 4000
+    free: false
+  husbando:
+    display: '&3&lHUSBANDO'
+    description: '&7Best boy'
+    icon: NAME_TAG
+    costDollars: 4000
+    free: false
+  chuuni:
+    display: '&5&lCHUUNI'
+    description: '&7Chuuni intensifies'
+    icon: NAME_TAG
+    costDollars: 2500
+    free: false
+  degen:
+    display: '&c&lDEGEN'
+    description: '&7Gacha gambling'
+    icon: NAME_TAG
+    costDollars: 1000
+    free: false
+  murica:
+    display: '&f&lMURICA'
+    description: '&7Freedom'
+    icon: NAME_TAG
+    costDollars: 5000
+    free: false
+  canada:
+    display: '&c&lCA&f&lNA&c&lDA'
+    description: '&7Sorry eh'
+    icon: NAME_TAG
+    costDollars: 2000
+    free: false
+  brazil:
+    display: '&2&lBrazil'
+    description: '&7Lag king'
+    icon: NAME_TAG
+    costDollars: 1000
+    free: false
+  eu:
+    display: '&b&lEU'
+    description: '&7Eastern ping'
+    icon: NAME_TAG
+    costDollars: 3000
+    free: false
+  aussie:
+    display: '&6&lAUSSIE'
+    description: '&7300ms warrior'
+    icon: NAME_TAG
+    costDollars: 2500
+    free: false
+  russia:
+    display: '&9&lRU&f&lSS&c&lIA'
+    description: '&7Cyka'
+    icon: NAME_TAG
+    costDollars: 4000
+    free: false
+  mexico:
+    display: '&2&lME&f&lXI&c&lCO'
+    description: '&7Si señor'
+    icon: NAME_TAG
+    costDollars: 1500
+    free: false
+  china:
+    display: '&4&lCHINA'
+    description: '&7Copy paste'
+    icon: NAME_TAG
+    costDollars: 1000
+    free: false
+  goat:
+    display: '&6&lGOAT'
+    description: '&7Greatest ever'
+    icon: NAME_TAG
+    costDollars: 10000
+    free: false
+  mvp:
+    display: '&3&lMVP'
+    description: '&7Most valuable'
+    icon: NAME_TAG
+    costDollars: 15000
+    free: false
+  noob:
+    display: '&7&lNOOB'
+    description: '&7L2P'
+    icon: NAME_TAG
+    costDollars: 100
+    free: false
+  pro:
+    display: '&b&lPRO'
+    description: '&7Not actually'
+    icon: NAME_TAG
+    costDollars: 10000
+    free: false
+  tryhard:
+    display: '&4&lTRYHARD'
+    description: '&7W key warrior'
+    icon: NAME_TAG
+    costDollars: 8000
+    free: false
+  camper:
+    display: '&8&lCAMPER'
+    description: '&7Tunnel meta'
+    icon: NAME_TAG
+    costDollars: 2000
+    free: false
+  rusher:
+    display: '&c&lRUSHER'
+    description: '&7Double jump'
+    icon: NAME_TAG
+    costDollars: 5000
+    free: false
+  strafer:
+    display: '&a&lSTRAFER'
+    description: '&7W tapped'
+    icon: NAME_TAG
+    costDollars: 7000
+    free: false
+  poki:
+    display: '&d&lPOKI'
+    description: '&7Amouranth who?'
+    icon: NAME_TAG
+    costDollars: 10000
+    free: false
+  fastpots:
+    display: '&c&lFastPots'
+    description: '&7Partner'
+    icon: NAME_TAG
+    costDollars: 5000
+    free: false
+  dream:
+    display: '&a&lDREAM'
+    description: '&7Speedrunner'
+    icon: NAME_TAG
+    costDollars: 15000
+    free: false
+  technoblade:
+    display: '&c&lTECHNO'
+    description: '&7Never die'
+    icon: NAME_TAG
+    costDollars: 25000
+    free: false
+  tommy:
+    display: '&e&lTOMMY'
+    description: '&7Big man'
+    icon: NAME_TAG
+    costDollars: 5000
+    free: false
+  ranboo:
+    display: '&0&lRANBOO'
+    description: '&7Memory loss'
+    icon: NAME_TAG
+    costDollars: 3000
+    free: false
+  quackity:
+    display: '&b&lQUACKITY'
+    description: '&7Big Q'
+    icon: NAME_TAG
+    costDollars: 4000
+    free: false
+  duelist:
+    display: '&c&lDUELIST'
+    description: '&7Entry fragger'
+    icon: NAME_TAG
+    costDollars: 10000
+    free: false
+  igl:
+    display: '&6&lIGL'
+    description: '&7In game leader'
+    icon: NAME_TAG
+    costDollars: 15000
+    free: false
+  entry:
+    display: '&4&lENTRY'
+    description: '&7First blood'
+    icon: NAME_TAG
+    costDollars: 8000
+    free: false
+  lurk:
+    display: '&8&lLURK'
+    description: '&7Site bounce'
+    icon: NAME_TAG
+    costDollars: 5000
+    free: false
+  anchor:
+    display: '&b&lANCHOR'
+    description: '&7Site hold'
+    icon: NAME_TAG
+    costDollars: 7000
+    free: false
+  smoker:
+    display: '&9&lSMOKER'
+    description: '&7Utility god'
+    icon: NAME_TAG
+    costDollars: 6000
+    free: false
+  radiant:
+    display: '&e&lRADIANT'
+    description: '&7Rank 1'
+    icon: NAME_TAG
+    costDollars: 50000
+    free: false
+  iron:
+    display: '&7&lIRON'
+    description: '&7Elo hell'
+    icon: NAME_TAG
+    costDollars: 500
+    free: false
+  nitro:
+    display: '&d&lNITRO'
+    description: '&7Boosted'
+    icon: NAME_TAG
+    costDollars: 10000
+    free: false
+  hypesquad:
+    display: '&d&lHYPESQUAD'
+    description: '&7House Bravo'
+    icon: NAME_TAG
+    costDollars: 5000
+    free: false
+  serverbooster:
+    display: '&d&lBOOSTER'
+    description: '&7Server patreon'
+    icon: NAME_TAG
+    costDollars: 25000
+    free: false
+  mod:
+    display: '&a&lDISCORD MOD'
+    description: '&7(not) Staff'
+    icon: NAME_TAG
+    costDollars: 20000
+    free: false
+  helper:
+    display: '&e&lHELPER'
+    description: '&7Ticket slave'
+    icon: NAME_TAG
+    costDollars: 10000
+    free: false
+  vbucks:
+    display: '&a&lVBUCKS'
+    description: '&7Spending'
+    icon: NAME_TAG
+    costDollars: 5000
+    free: false
+  defaultskin:
+    display: '&7&lDEFAULT'
+    description: '&7Jonesy'
+    icon: NAME_TAG
+    costDollars: 1000
+    free: false
+  battlepass:
+    display: '&6&lBATTLEPASS'
+    description: '&7Tier 100'
+    icon: NAME_TAG
+    costDollars: 8000
+    free: false
+  victory:
+    display: '&e&lVICTORY'
+    description: '&7Royale'
+    icon: NAME_TAG
+    costDollars: 15000
+    free: false
+  adoptme:
+    display: '&f&lADOPTED'
+    description: '&7Pet collector'
+    icon: NAME_TAG
+    costDollars: 2000
+    free: false
+  bloxfruit:
+    display: '&b&lBLOXFRUIT'
+    description: '&7Fruit hunter'
+    icon: NAME_TAG
+    costDollars: 3000
+    free: false
+  noobmaster:
+    display: '&7&lNOOBMASTER69'
+    description: '&7Roblox OG'
+    icon: NAME_TAG
+    costDollars: 1000
+    free: false
+  gtx:
+    display: '&a&lGTX'
+    description: '&75090'
+    icon: NAME_TAG
+    costDollars: 10000
+    free: false
+  rtx:
+    display: '&b&lRTX'
+    description: '&74090'
+    icon: NAME_TAG
+    costDollars: 10000
+    free: false
+  i9:
+    display: '&e&lI9'
+    description: '&75900K'
+    icon: NAME_TAG
+    costDollars: 15000
+    free: false
+  ddr5:
+    display: '&9&lDDR5'
+    description: '&76400mhz'
+    icon: NAME_TAG
+    costDollars: 8000
+    free: false
+  mechanical:
+    display: '&6&lMECHKB'
+    description: '&7Clicky switches'
+    icon: NAME_TAG
+    costDollars: 5000
+    free: false
+  wtap:
+    display: '&4&lWTAP'
+    description: '&7Perfect timing'
+    icon: NAME_TAG
+    costDollars: 12000
+    free: false
+  disabler:
+    display: '&8&lDISABLER'
+    description: '&7CB enabled'
+    icon: NAME_TAG
+    costDollars: 10000
+    free: false
+  autoclick:
+    display: '&c&lAUTOCLICK'
+    description: '&725cps'
+    icon: NAME_TAG
+    costDollars: 7000
+    free: false
+  butterfly:
+    display: '&b&lBUTTERFLY'
+    description: '&7Mouse grip'
+    icon: NAME_TAG
+    costDollars: 8000
+    free: false
+  claw:
+    display: '&6&lCLAW'
+    description: '&7Grip god'
+    icon: NAME_TAG
+    costDollars: 6000
+    free: false
+  palm:
+    display: '&8&lPALM'
+    description: '&7Casual grip'
+    icon: NAME_TAG
+    costDollars: 2000
+    free: false
+  developer:
+    display: '&4&lDEVELOPER'
+    description: '&7Code god'
+    icon: NAME_TAG
+    costDollars: 999999
+    free: false
+  ceo:
+    display: '&6&lCEO'
+    description: '&7Big boss'
+    icon: NAME_TAG
+    costDollars: 10000
+    free: false
+  trillionaire:
+    display: '&a&lTRILLIONAIRE'
+    description: '&7Elon who?'
+    icon: NAME_TAG
+    costDollars: 10000
+    free: false

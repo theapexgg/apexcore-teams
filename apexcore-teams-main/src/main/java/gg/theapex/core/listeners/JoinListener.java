@@ -1,0 +1,231 @@
+package gg.theapex.core.listeners;
+
+import gg.theapex.core.ApexCore;
+import gg.theapex.core.data.Clan;
+import gg.theapex.core.data.PlayerData;
+import gg.theapex.core.hooks.NametagHook;
+import gg.theapex.core.utils.ChatUtil;
+import org.bukkit.Bukkit;
+import org.bukkit.entity.Player;
+import org.bukkit.event.EventHandler;
+import org.bukkit.event.EventPriority;
+import org.bukkit.event.Listener;
+import org.bukkit.event.player.AsyncPlayerPreLoginEvent;
+import org.bukkit.event.player.PlayerJoinEvent;
+import org.bukkit.event.player.PlayerQuitEvent;
+
+import java.text.NumberFormat;
+import java.util.Locale;
+import java.util.UUID;
+
+public class JoinListener implements Listener {
+
+    private final ApexCore plugin;
+
+    public JoinListener(ApexCore plugin) {
+        this.plugin = plugin;
+    }
+
+    // ==========================================
+    // PRE-LOGIN — runs on async thread.
+    // MongoDB read happens here, not on main thread.
+    // Kit cooldowns (weekly/daily) are loaded
+    // before the player ever spawns in.
+    // ==========================================
+    @EventHandler(priority = EventPriority.MONITOR)
+    public void onPreLogin(AsyncPlayerPreLoginEvent e) {
+        if (e.getLoginResult() == AsyncPlayerPreLoginEvent.Result.ALLOWED) {
+            plugin.getPlayerDataManager().loadProfile(e.getUniqueId(), e.getName());
+            if (e.getAddress() != null) {
+                String ip = e.getAddress().getHostAddress();
+                if (plugin.getAltManager() != null) {
+                    plugin.getAltManager().recordLogin(e.getUniqueId(), e.getName(), ip);
+                }
+            }
+        }
+    }
+
+    // ==========================================
+    // JOIN — main thread, data already loaded.
+    // ==========================================
+    @EventHandler
+    public void onJoin(PlayerJoinEvent e) {
+        Player p = e.getPlayer();
+        UUID uuid = p.getUniqueId();
+
+        // Fallback: covers offline-mode servers or rare pre-login miss
+        if (plugin.getPlayerDataManager().getData(uuid) == null) {
+            plugin.getPlayerDataManager().loadPlayer(p);
+        }
+
+        if (plugin.getCrateManager() != null
+                && plugin.getCrateManager().useVirtualKeys()
+                && plugin.getPlayerDataManager().consumeFreshPostWipeProfile(uuid)) {
+            plugin.getCrateManager().forfeitPhysicalKeys(p);
+        }
+
+        plugin.getPlayerDataManager().applyPrestigeAttributes(p);
+
+        if (plugin.getNicknameManager() != null) {
+            plugin.getNicknameManager().applyFromStorage(p);
+        }
+
+        // Crash-recovery: if this player's staff-mode inventory backup is
+        // still on disk, it means the server died mid-session and their
+        // real gear never got restored. Restore from the persisted backup
+        // before any other listener can touch their inventory.
+        if (plugin.getStaffManager() != null) {
+            try { plugin.getStaffManager().restoreCrashBackup(p); } catch (Exception ignored) {}
+        }
+
+        // First-login — starter kit + welcome (see hasPlayed + Mongo returning cache).
+        PlayerData data = plugin.getPlayerDataManager().getData(uuid);
+        boolean firstJoin = data != null
+                && !data.hasPlayed()
+                && !plugin.getPlayerDataManager().hasPlayedBefore(uuid);
+
+        if (data != null) {
+            long now = System.currentTimeMillis();
+            long firstPlayed = p.getFirstPlayed();
+            if (data.getFirstJoinAt() <= 0L) {
+                if (firstPlayed > 0L) data.setFirstJoinAt(firstPlayed);
+                else if (firstJoin) data.setFirstJoinAt(now);
+            }
+            data.setLastJoinAt(now);
+        }
+
+        if (firstJoin) {
+            e.setJoinMessage("");
+            data.setHasPlayed(true);
+            // Persist the flag immediately so a crash before quit can't
+            // retrigger the starter kit on the next login.
+            plugin.getPlayerDataManager().saveData(uuid);
+            // Defer one tick so the player is fully spawned before we touch inventory
+            org.bukkit.scheduler.BukkitRunnable firstJoinTask = new org.bukkit.scheduler.BukkitRunnable() {
+                @Override public void run() {
+                    if (p.isOnline()) plugin.getKitManager().giveFirstLoginKit(p);
+                }
+            };
+            firstJoinTask.runTaskLater(plugin, 2L);
+        } else if (data != null) {
+            plugin.getPlayerDataManager().saveData(uuid);
+        }
+
+        // Flush any KoTH/event keys that were queued while this player was offline
+        if (plugin.getEventManager() != null) {
+            plugin.getEventManager().givePendingEventKeys(p);
+        }
+        if (plugin.getCompetitiveQuestManager() != null) {
+            plugin.getCompetitiveQuestManager().applyPendingKothQuestProgress(p);
+        }
+
+        // Weekly / daily kit availability reminder (after profile + cooldowns are loaded)
+        if (plugin.getKitManager() != null) {
+            long delay = plugin.getConfig().getLong("kits.reminder.join-delay-ticks", 40L);
+            org.bukkit.scheduler.BukkitRunnable kitReminderTask = new org.bukkit.scheduler.BukkitRunnable() {
+                @Override public void run() {
+                    if (p.isOnline()) plugin.getKitManager().checkAndNotifyAvailableKits(p, true);
+                }
+            };
+            kitReminderTask.runTaskLater(plugin, delay);
+        }
+
+        // Sidebar — assign immediately so players don't wait for the periodic refresh cycle
+        if (plugin.getBoardTask() != null) {
+            org.bukkit.scheduler.BukkitRunnable boardTask = new org.bukkit.scheduler.BukkitRunnable() {
+                @Override public void run() {
+                    if (p.isOnline()) plugin.getBoardTask().updatePlayer(p);
+                }
+            };
+            boardTask.runTaskLater(plugin, 1L);
+        }
+
+        // Inject NPC visibility packets for this player
+        plugin.getNPCManager().inject(p);
+
+        // Refresh team nametag suffix — deferred so TAB has registered the TabPlayer
+        org.bukkit.scheduler.BukkitRunnable nametagTask = new org.bukkit.scheduler.BukkitRunnable() {
+            @Override public void run() {
+                if (!p.isOnline()) return;
+                Clan clan = plugin.getClanManager() != null
+                        ? plugin.getClanManager().getClanByPlayer(p) : null;
+                NametagHook.update(p, clan);
+            }
+        };
+        nametagTask.runTaskLater(plugin, 5L);
+
+        // Lunar Client (Apollo): re-broadcast every team tag so this viewer —
+        // registered with Apollo only after login — receives existing overrides.
+        // Also re-apply Target glow if an event is mid-flight.
+        org.bukkit.scheduler.BukkitRunnable lunarTask = new org.bukkit.scheduler.BukkitRunnable() {
+            @Override public void run() {
+                if (!p.isOnline()) return;
+                gg.theapex.core.hooks.LunarNametagHook.refreshAll();
+                gg.theapex.core.hooks.LunarTargetHook.refreshCurrent();
+                gg.theapex.core.hooks.LunarStaffHook.refreshAll();
+            }
+        };
+        lunarTask.runTaskLater(plugin, 40L);
+
+        if (firstJoin) {
+            if (plugin.getConfig().getBoolean("messages.first-join-broadcast-enabled", true)) {
+                broadcastFirstJoin(p);
+            }
+            String welcome = plugin.getConfig().getString(
+                    "messages.first-join-welcome", "&eWelcome to APEX, &f%player%");
+            p.sendMessage(ChatUtil.color(welcome.replace("%player%", p.getName())));
+            if (plugin.getConfig().getBoolean("messages.first-join-rules-hint", true)) {
+                p.sendMessage(ChatUtil.color("&7Read the network rules: &e/rules"));
+            }
+        } else {
+            p.sendMessage(ChatUtil.color("&8"));
+            p.sendMessage(ChatUtil.color("&8&l             &6&lThe APEX"));
+            p.sendMessage(ChatUtil.color("&8"));
+            p.sendMessage(ChatUtil.color("&8&l┃    &7Welcome back, &f" + p.getName() + "&7!"));
+            p.sendMessage(ChatUtil.color("&8&l┃    &8» &7Discord: &fdiscord.gg/theapex"));
+            p.sendMessage(ChatUtil.color("&8&l┃    &8» &7Store: &fstore.theapex.gg"));
+            p.sendMessage(ChatUtil.color(""));
+            p.sendMessage(ChatUtil.color("&8"));
+        }
+
+
+    }
+
+    private void broadcastFirstJoin(Player p) {
+        UUID uuid = p.getUniqueId();
+        int joinNum = plugin.getPlayerDataManager().getPendingFirstJoinNumber(uuid);
+        String template = plugin.getConfig().getString(
+                "messages.first-join-broadcast",
+                "&7%player% &7has joined &6APEX &7for the first time! &8(#%number%)");
+        String msg = template.replace("%player%", p.getName());
+        if (joinNum > 0) {
+            msg = msg.replace("%number%", formatJoinNumber(joinNum));
+        } else {
+            msg = msg.replace(" (#%number%)", "").replace(" (#number)", "");
+        }
+        Bukkit.broadcastMessage(ChatUtil.color(msg));
+        plugin.getPlayerDataManager().clearPendingFirstJoinNumber(uuid);
+    }
+
+    private static String formatJoinNumber(int n) {
+        return NumberFormat.getIntegerInstance(Locale.US).format(n);
+    }
+
+    // ==========================================
+    // QUIT — async save + memory unload.
+    // ==========================================
+    @EventHandler
+    public void onQuit(PlayerQuitEvent e) {
+        Player player = e.getPlayer();
+        UUID uuid = player.getUniqueId();
+        PlayerData data = plugin.getPlayerDataManager().getData(uuid);
+        if (data != null) data.setLastSeenAt(System.currentTimeMillis());
+        plugin.getPlayerDataManager().saveInventoryToData(player);
+        if (plugin.getKitManager() != null) {
+            plugin.getKitManager().clearKitReminderState(uuid);
+        }
+        plugin.getPlayerDataManager().unloadData(uuid);
+        plugin.getMessageManager().unload(uuid);
+        plugin.getBackManager().unload(uuid);
+    }
+}

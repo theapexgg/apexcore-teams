@@ -1,0 +1,111 @@
+package gg.theapex.core.managers;
+
+import gg.theapex.core.ApexCore;
+import gg.theapex.core.data.Clan;
+import gg.theapex.core.gui.ClanTopGUI;
+import org.bukkit.Bukkit;
+import org.bukkit.OfflinePlayer;
+import org.bukkit.inventory.ItemStack;
+import org.bukkit.scheduler.BukkitRunnable;
+
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
+import java.util.stream.Collectors;
+
+public class ClanTopCache extends BukkitRunnable {
+    private final ApexCore plugin;
+    private static List<CachedClan> topClans = new ArrayList<>();
+    private static List<CachedClan> topWeeklyClans = new ArrayList<>();
+
+    public ClanTopCache(ApexCore plugin) {
+        this.plugin = plugin;
+    }
+
+    @Override
+    public void run() {
+        if (plugin.getClanManager() == null) return;
+
+        TeamSprintManager sprint = plugin.getTeamSprintManager();
+        if (sprint != null) {
+            for (Clan clan : plugin.getClanManager().getAllClans()) {
+                if (sprint.ensureClanWeekCurrent(clan)) {
+                    plugin.getClanManager().saveClan(clan);
+                }
+            }
+        }
+
+        List<CachedClan> seasonCache = buildTop(
+                plugin.getClanManager().getAllClans().stream()
+                        .sorted(Comparator.comparingDouble(Clan::getPoints).reversed())
+                        .limit(10)
+                        .collect(Collectors.toList()),
+                ClanTopGUI.Mode.SEASON);
+
+        List<CachedClan> weeklyCache = buildTop(
+                plugin.getClanManager().getAllClans().stream()
+                        .sorted(Comparator.comparingDouble(Clan::getWeeklyPoints).reversed())
+                        .limit(10)
+                        .collect(Collectors.toList()),
+                ClanTopGUI.Mode.WEEKLY);
+
+        topClans = seasonCache;
+        topWeeklyClans = weeklyCache;
+
+        if (plugin.getClanTopNPCManager() != null) {
+            plugin.getClanTopNPCManager().scheduleRefresh();
+        }
+    }
+
+    private List<CachedClan> buildTop(List<Clan> sorted, ClanTopGUI.Mode mode) {
+        List<CachedClan> newCache = new ArrayList<>();
+        for (int i = 0; i < sorted.size(); i++) {
+            Clan clan = sorted.get(i);
+            int rank = i + 1;
+            String leaderName = "Unknown";
+            if (clan.getLeader() != null) {
+                OfflinePlayer op = Bukkit.getOfflinePlayer(clan.getLeader());
+                if (op.hasPlayedBefore() || op.isOnline()) {
+                    String name = op.getName();
+                    if (name != null && !name.isEmpty()) leaderName = name;
+                }
+            }
+            ItemStack skull = ClanTopGUI.buildClanSkullItem(clan, leaderName, rank, mode);
+            newCache.add(new CachedClan(clan, leaderName, rank, skull));
+        }
+        return newCache;
+    }
+
+    /** Clears the static podium snapshot after a deliberate clan DB wipe. */
+    public static void clearStaticTop() {
+        topClans = new ArrayList<>();
+        topWeeklyClans = new ArrayList<>();
+    }
+
+    public static List<CachedClan> getTopClans() {
+        return topClans;
+    }
+
+    public static List<CachedClan> getTopWeeklyClans() {
+        return topWeeklyClans;
+    }
+
+    public static List<CachedClan> getTop(ClanTopGUI.Mode mode) {
+        return mode == ClanTopGUI.Mode.WEEKLY ? topWeeklyClans : topClans;
+    }
+
+    public static class CachedClan {
+        public final Clan clan;
+        public final String leaderName;
+        public final int rank;
+        /** Pre-built on async cache tick — opening the GUI only clones this stack. */
+        public final ItemStack skullItem;
+
+        public CachedClan(Clan clan, String leaderName, int rank, ItemStack skullItem) {
+            this.clan = clan;
+            this.leaderName = leaderName;
+            this.rank = rank;
+            this.skullItem = skullItem;
+        }
+    }
+}

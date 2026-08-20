@@ -1,0 +1,322 @@
+package gg.theapex.core.gui;
+
+import gg.theapex.core.managers.ClanTopCache;
+import gg.theapex.core.utils.ChatUtil;
+import gg.theapex.core.utils.ItemBuilder;
+import org.bukkit.Bukkit;
+import org.bukkit.Material;
+import org.bukkit.enchantments.Enchantment;
+import org.bukkit.entity.Player;
+import org.bukkit.inventory.Inventory;
+import org.bukkit.inventory.InventoryHolder;
+import org.bukkit.inventory.ItemFlag;
+import org.bukkit.inventory.ItemStack;
+
+import java.text.DecimalFormat;
+import java.text.DecimalFormatSymbols;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.UUID;
+
+/**
+ * Season 3 team leaderboard — podium layout with Season / Weekly filter.
+ * Title must stay in sync with {@link #TITLE}.
+ */
+public class ClanTopGUI {
+
+    public static final String TITLE = ChatUtil.color("&8&lTHE APEX &8» &6Team Standings");
+
+    public enum Mode {
+        SEASON,
+        WEEKLY
+    }
+
+    private static final DecimalFormat DF_POINTS = new DecimalFormat("#,##0.##", DecimalFormatSymbols.getInstance(Locale.US));
+    private static final DecimalFormat DF_KDR = new DecimalFormat("0.00", DecimalFormatSymbols.getInstance(Locale.US));
+
+    private static final int SLOT_HEADER = 4;
+    private static final int[] PODIUM = {11, 13, 15}; // #2, #1, #3
+    private static final int[] STANDINGS = {28, 29, 30, 31, 32, 33, 34}; // #4–#10
+    private static final int SLOT_INFO = 49;
+    public static final int SLOT_FILTER = 45;
+
+    private static final Map<UUID, Mode> LAST_MODE = new HashMap<>();
+
+    public static void open(Player p) {
+        Mode mode = LAST_MODE.getOrDefault(p.getUniqueId(), Mode.SEASON);
+        open(p, mode);
+    }
+
+    public static void open(Player p, Mode mode) {
+        if (mode == null) mode = Mode.SEASON;
+        LAST_MODE.put(p.getUniqueId(), mode);
+
+        Holder holder = new Holder(mode);
+        Inventory inv = Bukkit.createInventory(holder, 54, TITLE);
+
+        fillFrame(inv);
+        headerItem(inv, mode);
+        infoPanel(inv, mode);
+        filterButton(inv, mode);
+
+        List<ClanTopCache.CachedClan> top = ClanTopCache.getTop(mode);
+
+        int[] podiumRank = {2, 1, 3};
+        for (int i = 0; i < PODIUM.length; i++) {
+            placeCachedSkull(inv, PODIUM[i], top, podiumRank[i], true);
+        }
+        for (int i = 0; i < STANDINGS.length; i++) {
+            placeCachedSkull(inv, STANDINGS[i], top, 4 + i, false);
+        }
+
+        p.openInventory(inv);
+    }
+
+    public static Mode toggleMode(Mode current) {
+        return current == Mode.WEEKLY ? Mode.SEASON : Mode.WEEKLY;
+    }
+
+    private static void fillFrame(Inventory inv) {
+        ItemStack edge = pane((short) 15);
+        ItemStack inner = pane((short) 8);
+
+        for (int i = 0; i < 54; i++) {
+            inv.setItem(i, inner);
+        }
+
+        int[] edges = {
+                0, 1, 2, 3, 5, 6, 7, 8,
+                9, 17,
+                18, 26,
+                27, 35,
+                36, 37, 38, 39, 41, 42, 43, 44,
+                46, 47, 48, 50, 51, 52, 53
+        };
+        for (int s : edges) {
+            inv.setItem(s, edge);
+        }
+    }
+
+    private static ItemStack pane(short data) {
+        return new ItemBuilder(Material.STAINED_GLASS_PANE, 1, data).setName(" ").build();
+    }
+
+    private static void headerItem(Inventory inv, Mode mode) {
+        List<String> lore = new ArrayList<>();
+        lore.add(ChatUtil.color("&8Season 3 standings"));
+        lore.add("");
+        if (mode == Mode.WEEKLY) {
+            lore.add(ChatUtil.color("&7Top teams by &bweekly points&7."));
+            lore.add(ChatUtil.color("&7Resets &fMonday 00:00 CEST&7."));
+        } else {
+            lore.add(ChatUtil.color("&7Top teams by &6season points&7."));
+            lore.add(ChatUtil.color("&7Map ends &fMon Sep 21&7."));
+        }
+        lore.add(ChatUtil.color("&7Skulls show the &fleader&7."));
+        lore.add("");
+        lore.add(ChatUtil.color("&8&m--------------------"));
+
+        String name = mode == Mode.WEEKLY
+                ? "&b&lAPEX &8// &f&lWeekly Sprint &7· &e&lS3"
+                : "&6&lAPEX &8// &f&lTeam Season &7· &e&lIII";
+
+        ItemStack icon = new ItemBuilder(Material.DIAMOND_SWORD)
+                .setName(name)
+                .setLore(lore)
+                .addGlow()
+                .build();
+        inv.setItem(SLOT_HEADER, icon);
+    }
+
+    private static void infoPanel(Inventory inv, Mode mode) {
+        List<String> lore = new ArrayList<>();
+        lore.add(ChatUtil.color("&8&m--------------------"));
+        if (mode == Mode.WEEKLY) {
+            lore.add(ChatUtil.color("&b&lWeekly Sprint &8— &7$150 / Monday:"));
+            lore.add(ChatUtil.color("  &6#1 &8» &f$110"));
+            lore.add(ChatUtil.color("  &e#2 &8» &f$40"));
+            lore.add("");
+            lore.add(ChatUtil.color("&7Total &8» &f$600 &7across 4 weeks"));
+            lore.add(ChatUtil.color("&7Reset &8» &fMon 00:00 CEST"));
+            lore.add(ChatUtil.color("&7Week 1 &8» &fSOTW Aug 21 – Aug 30"));
+        } else {
+            lore.add(ChatUtil.color("&6&lSeason 3 &8— &7Map end ($600):"));
+            lore.add(ChatUtil.color("  &6#1 &8» &f$200 + $150 credit"));
+            lore.add(ChatUtil.color("  &e#2 &8» &f$75 + $100 credit"));
+            lore.add(ChatUtil.color("  &7#3 &8» &f$25 + $50 credit"));
+            lore.add("");
+            lore.add(ChatUtil.color("&7Map ends &8» &fMon Sep 21"));
+            lore.add(ChatUtil.color("&7Season + sprints &8» &f$1,200"));
+        }
+        lore.add("");
+        lore.add(ChatUtil.color("&6Scoring"));
+        lore.add(ChatUtil.color("  &8- &7Kill &8» &a+5"));
+        lore.add(ChatUtil.color("  &8- &7Death &8» &c-5"));
+        lore.add(ChatUtil.color("  &8- &7KoTH cap &8» &a+50"));
+        lore.add(ChatUtil.color("&8&m--------------------"));
+
+        String name = mode == Mode.WEEKLY
+                ? "&b&lWeekly &8· &eRewards"
+                : "&6&lSeason &8· &eRewards";
+
+        ItemStack star = new ItemBuilder(Material.NETHER_STAR)
+                .setName(name)
+                .setLore(lore)
+                .setGlowing(true)
+                .build();
+        inv.setItem(SLOT_INFO, star);
+    }
+
+    private static void filterButton(Inventory inv, Mode mode) {
+        List<String> lore = new ArrayList<>();
+        lore.add(ChatUtil.color("&8&m▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬"));
+        lore.add(ChatUtil.color("&7Click to switch leaderboard."));
+        lore.add("");
+        lore.add(ChatUtil.color((mode == Mode.SEASON ? "&a▶ " : "&8  ") + "&6Season Team Leaderboard"));
+        lore.add(ChatUtil.color("&8    &7Most points this season"));
+        lore.add("");
+        lore.add(ChatUtil.color((mode == Mode.WEEKLY ? "&a▶ " : "&8  ") + "&bWeekly Team Leaderboard"));
+        lore.add(ChatUtil.color("&8    &7Most points this sprint · &f$150/wk"));
+        lore.add(ChatUtil.color("&8&m▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬"));
+
+        ItemStack filter = new ItemBuilder(Material.HOPPER)
+                .setName("&e&lFilter &8» &f" + (mode == Mode.WEEKLY ? "&bWeekly" : "&6Season"))
+                .setLore(lore)
+                .addGlow()
+                .build();
+        inv.setItem(SLOT_FILTER, filter);
+    }
+
+    private static ItemStack emptyPodiumSlot(int rank) {
+        String label = rank == 1 ? "&6&l#1 &8· &7Open" : (rank == 2 ? "&f&l#2 &8· &7Open" : "&6#3 &8· &7Open");
+        short data = (short) (rank == 1 ? 1 : (rank == 2 ? 8 : 12));
+        return new ItemBuilder(Material.STAINED_GLASS_PANE, 1, data)
+                .setName(label)
+                .setLore("&8No team ranked here yet.")
+                .build();
+    }
+
+    private static ItemStack emptyStandingSlot(int rank) {
+        return new ItemBuilder(Material.STAINED_GLASS_PANE, 1, (short) 7)
+                .setName("&8#" + rank + " &7—")
+                .setLore("&8Awaiting standings")
+                .build();
+    }
+
+    private static void placeCachedSkull(Inventory inv, int slot, List<ClanTopCache.CachedClan> top, int rank, boolean podium) {
+        int idx = rank - 1;
+        if (idx >= 0 && idx < top.size()) {
+            ClanTopCache.CachedClan cache = top.get(idx);
+            if (cache.skullItem != null) {
+                inv.setItem(slot, cache.skullItem.clone());
+                return;
+            }
+            inv.setItem(slot, podium ? emptyPodiumSlot(rank) : emptyStandingSlot(rank));
+            return;
+        }
+        inv.setItem(slot, podium ? emptyPodiumSlot(rank) : emptyStandingSlot(rank));
+    }
+
+    /** Built async in {@link ClanTopCache} — avoid calling from main thread in hot paths. */
+    public static ItemStack buildClanSkullItem(ClanTopCache.CachedClan cache, int rank) {
+        return buildClanSkullItem(cache.clan, cache.leaderName, rank, Mode.SEASON);
+    }
+
+    public static ItemStack buildClanSkullItem(gg.theapex.core.data.Clan clan, String leaderName, int rank) {
+        return buildClanSkullItem(clan, leaderName, rank, Mode.SEASON);
+    }
+
+    public static ItemStack buildClanSkullItem(gg.theapex.core.data.Clan clan, String leaderName, int rank, Mode mode) {
+        RankStyle style = RankStyle.forRank(rank, mode);
+
+        String tag = clan.getTag();
+        String tagBracket = (tag != null && !tag.isEmpty())
+                ? " &c[" + tag.toUpperCase(Locale.US) + "]"
+                : "";
+
+        double pts = mode == Mode.WEEKLY ? clan.getWeeklyPoints() : clan.getPoints();
+
+        List<String> lore = new ArrayList<>();
+        lore.add("&8&m▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬");
+        lore.add("&aPlayers: &f" + clan.getMembers().size() + "/" + clan.getMaxMembers());
+        lore.add("");
+        lore.add("&eLeader: &f" + leaderName);
+        lore.add("&eKDR: &f" + DF_KDR.format(clan.getKDR()));
+        lore.add("");
+        if (mode == Mode.WEEKLY) {
+            lore.add("&eWeekly Points: &f" + DF_POINTS.format(pts));
+            lore.add("&eSeason Points: &f" + DF_POINTS.format(clan.getPoints()));
+        } else {
+            lore.add("&ePoints: &f" + DF_POINTS.format(pts));
+            lore.add("&eWeekly: &f" + DF_POINTS.format(clan.getWeeklyPoints()));
+        }
+        lore.add("&aKills: &f" + clan.getKills());
+        lore.add("&cDeaths: &f" + clan.getDeaths());
+        if (style.prizeLine != null) {
+            lore.add("");
+            lore.add(style.prizeLine);
+        }
+        lore.add("&8&m▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬");
+
+        ItemBuilder b = new ItemBuilder(Material.SKULL_ITEM, 1, (short) 3)
+                .setSkullOwner(leaderName)
+                .setName("&6&l" + clan.getName() + tagBracket + " &7(#" + rank + ")")
+                .setLore(lore);
+
+        if (rank <= 3) {
+            b.addEnchant(Enchantment.DURABILITY, 1);
+            b.addItemFlag(ItemFlag.HIDE_ENCHANTS);
+        }
+
+        return b.build();
+    }
+
+    private enum RankStyle {
+        S1("&6&l", "&6&l#1 &8» &f$200 + $150 credit"),
+        S2("&f&l", "&f&l#2 &8» &f$75 + $100 credit"),
+        S3("&c&l", "&c&l#3 &8» &f$25 + $50 credit"),
+        W1("&6&l", "&6&lSprint #1 &8» &f$110"),
+        W2("&f&l", "&f&lSprint #2 &8» &f$40"),
+        OTHER("&7&l", null);
+
+        final String namePrefix;
+        final String prizeLine;
+
+        RankStyle(String namePrefix, String prizeLine) {
+            this.namePrefix = namePrefix;
+            this.prizeLine = prizeLine;
+        }
+
+        static RankStyle forRank(int rank, Mode mode) {
+            if (mode == Mode.WEEKLY) {
+                if (rank == 1) return W1;
+                if (rank == 2) return W2;
+                return OTHER;
+            }
+            if (rank == 1) return S1;
+            if (rank == 2) return S2;
+            if (rank == 3) return S3;
+            return OTHER;
+        }
+    }
+
+    public static final class Holder implements InventoryHolder {
+        private final Mode mode;
+
+        public Holder(Mode mode) {
+            this.mode = mode == null ? Mode.SEASON : mode;
+        }
+
+        public Mode getMode() {
+            return mode;
+        }
+
+        @Override
+        public Inventory getInventory() {
+            return null;
+        }
+    }
+}

@@ -1,0 +1,89 @@
+# Define Punishment Ladders here.
+# The system counts how many times the player has been punished for this category.
+# Tier 1 -> Tier 2 -> Tier 3 -> ... -> Last Tier (repeated)
+
+# Ban ladders (jail/prison) — used by /ban, /acban, anticheat
+ladders:
+  Cheating:
+    - "1d"
+    - "3d"
+    - "7d"
+    - "14d"
+    - "perm"
+  Exploiting:
+    - "3d"
+    - "7d"
+    - "14d"
+    - "perm"
+  Refusing SS:
+    - "7d"
+    - "14d"
+    - "perm"
+  Botting:
+    - "perm"
+  Chargeback:
+    - "perm"
+  Advertising:
+    - "perm"
+  Staff Disrespect:
+    - "6h"
+    - "1d"
+
+# Mute ladders — chat only
+mute-ladders:
+  Toxicity:
+    - "30m"
+    - "6h"
+    - "12h"
+    - "3d"
+  Spamming:
+    - "15m"
+    - "1h"
+    - "6h"
+
+# Quick non-ladder templates
+bans:
+  Manual: "7d"
+mutes:
+  Manual: "1h"
+
+# Karhu / anticheat category aliases
+category-aliases:
+  cheating: Cheating
+  "unfair advantage": Cheating
+
+# Broadcast on issue (not on revoke)
+# Placeholders: %player%, %duration_phrase%, %duration_natural%, %category%, %tier%, %reason%, %issuer%
+announce:
+  enabled: true
+  cheating:
+    - "&6%player% &7has been sent to the mining camp &c%duration_phrase%&7."
+    - "&8(&7Unfair Advantage)"
+  ban:
+    - "&6%player% &7has been sent to the mining camp &c%duration_phrase%&7."
+    - "&7Offence: &f%category%"
+  mute:
+    - "&6%player% &7has been &c&lmuted&c%duration_phrase%&7."
+    - "&7Offence: &f%category%"
+  blacklist:
+    - "&6%player% &7has been &4&lblacklisted&7."
+    - "&7Reason: &f%reason%"
+  kick:
+    - "&6%player% &7was &e&lkicked&7 from the server."
+    - "&7Reason: &f%reason%"
+  warn:
+    - "&6%player% &7received a &e&lwarning&7."
+    - "&7Reason: &f%reason%"
+
+blacklist:
+  kick-message: "&c&lBLACKLISTED\n\n&7You are not allowed on this server."
+
+# Credits required to halve ban time
+jail-scaling:
+  tiers:
+    - {days: 1, credits: 400}
+    - {days: 3, credits: 750}
+    - {days: 7, credits: 1500}
+    - {days: 14, credits: 3000}
+  default-credits: 3500
+  permanent-credits: 25000

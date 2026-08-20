@@ -1,0 +1,310 @@
+package gg.theapex.core.managers;
+
+import gg.theapex.core.ApexCore;
+import gg.theapex.core.enums.ApexEnchant;
+import org.bukkit.Bukkit;
+import org.bukkit.ChatColor;
+import org.bukkit.Location;
+import org.bukkit.Material;
+import org.bukkit.Sound;
+import org.bukkit.configuration.file.FileConfiguration;
+import org.bukkit.configuration.file.YamlConfiguration;
+import org.bukkit.enchantments.Enchantment;
+import org.bukkit.entity.Player;
+import org.bukkit.inventory.Inventory;
+import org.bukkit.inventory.ItemStack;
+import org.bukkit.inventory.meta.EnchantmentStorageMeta;
+import org.bukkit.inventory.meta.ItemMeta;
+
+import java.io.File;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.ThreadLocalRandom;
+
+public class EnchantManager {
+
+    private final ApexCore plugin;
+
+    // --- TABLE LOCATIONS ---
+    private final List<Location> mainTables = new CopyOnWriteArrayList<>();
+    private File tableFile;
+
+    // --- CACHED GUIS ---
+    public static final String TITLE_HELP = ChatColor.translateAlternateColorCodes('&', "&8&lApex Enchantments");
+    public static final String TITLE_ENCHANTER = ChatColor.translateAlternateColorCodes('&', "&8&lEnchanter");
+
+    private Inventory cachedHelpMenu;
+    private Inventory cachedEnchanterMenu;
+
+    public EnchantManager(ApexCore plugin) {
+        this.plugin = plugin;
+        this.tableFile = new File(plugin.getDataFolder(), "enchant_tables.yml");
+        loadTables();
+        buildCachedHelpMenu();
+        buildCachedEnchanterMenu();
+    }
+
+    // =========================================================================
+    // 1. MAIN TABLE MANAGEMENT (ASYNC IO SAFE)
+    // =========================================================================
+
+    public boolean isTableLocation(Location loc) {
+        if (loc == null || loc.getWorld() == null) return false;
+        for (Location stored : mainTables) {
+            if (stored.getWorld() == null) continue;
+            if (stored.getWorld().equals(loc.getWorld()) &&
+                    stored.getBlockX() == loc.getBlockX() &&
+                    stored.getBlockY() == loc.getBlockY() &&
+                    stored.getBlockZ() == loc.getBlockZ()) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    public boolean addTable(Location loc) {
+        if (loc == null || loc.getWorld() == null) return false;
+        if (isTableLocation(loc)) return false;
+        mainTables.add(loc.getBlock().getLocation());
+        saveTablesAsync();
+        return true;
+    }
+
+    public boolean removeTable(Location loc) {
+        if (loc == null || loc.getWorld() == null) return false;
+        boolean removed = mainTables.removeIf(stored ->
+                stored.getWorld() != null
+                        && stored.getWorld().equals(loc.getWorld())
+                        && stored.getBlockX() == loc.getBlockX()
+                        && stored.getBlockY() == loc.getBlockY()
+                        && stored.getBlockZ() == loc.getBlockZ());
+        if (removed) saveTablesAsync();
+        return removed;
+    }
+
+    public List<Location> getTables() {
+        return new ArrayList<>(mainTables);
+    }
+
+    private void loadTables() {
+        mainTables.clear();
+        if (!tableFile.exists()) return;
+        try {
+            FileConfiguration cfg = YamlConfiguration.loadConfiguration(tableFile);
+            List<String> serialized = cfg.getStringList("main_tables");
+            if (serialized == null) return;
+            for (String entry : serialized) {
+                if (entry == null || entry.isEmpty()) continue;
+                String[] parts = entry.split(",");
+                if (parts.length < 4) continue;
+                org.bukkit.World world = Bukkit.getWorld(parts[0]);
+                if (world == null) continue;
+                try {
+                    int x = Integer.parseInt(parts[1].trim());
+                    int y = Integer.parseInt(parts[2].trim());
+                    int z = Integer.parseInt(parts[3].trim());
+                    mainTables.add(new Location(world, x, y, z));
+                } catch (NumberFormatException ignored) { }
+            }
+            plugin.getLogger().info("Loaded " + mainTables.size() + " Enchanter table location(s).");
+        } catch (Exception e) {
+            plugin.getLogger().warning("Failed to load enchant_tables.yml: " + e.getMessage());
+        }
+    }
+
+    private void saveTablesAsync() {
+        final List<Location> snapshot = new ArrayList<>(mainTables);
+        final File file = tableFile;
+        Bukkit.getScheduler().runTaskAsynchronously(plugin, () -> {
+            try {
+                YamlConfiguration asyncConfig = new YamlConfiguration();
+                List<String> serialized = new ArrayList<>(snapshot.size());
+                for (Location loc : snapshot) {
+                    if (loc.getWorld() == null) continue;
+                    serialized.add(loc.getWorld().getName() + "," + loc.getBlockX() + ","
+                            + loc.getBlockY() + "," + loc.getBlockZ());
+                }
+                asyncConfig.set("main_tables", serialized);
+                asyncConfig.save(file);
+            } catch (Exception e) {
+                plugin.getLogger().severe("Failed to async save table locations!");
+                e.printStackTrace();
+            }
+        });
+    }
+
+    // =========================================================================
+    // 2. BOOK GENERATION & LOGIC
+    // =========================================================================
+
+    public void buyBookDirectly(Player p, int tier, double cashCost) {
+        if (plugin.getEconomyManager() == null || !plugin.getEconomyManager().has(p, cashCost)) {
+            p.sendMessage(ChatColor.RED + "You need $" + (int) cashCost + " to purchase this book!");
+            p.playSound(p.getLocation(), Sound.VILLAGER_NO, 1f, 1f);
+            return;
+        }
+        if (p.getInventory().firstEmpty() == -1) {
+            p.sendMessage(ChatColor.RED + "Your inventory is full!");
+            p.playSound(p.getLocation(), Sound.VILLAGER_NO, 1f, 1f);
+            return;
+        }
+
+        plugin.getEconomyManager().withdraw(p, cashCost);
+        p.getInventory().addItem(getCustomBook(tier));
+        p.playSound(p.getLocation(), Sound.LEVEL_UP, 1f, 2f);
+    }
+
+    public ItemStack getCustomBook(int tier) {
+        ApexEnchant enchant = getRandomEnchant(tier);
+        if (enchant == null) return getVanillaBook(tier);
+
+        int level = getWeightedLevel(enchant.getMaxLevel());
+        return createSecureBook(enchant, level);
+    }
+
+    private ApexEnchant getRandomEnchant(int tier) {
+        List<ApexEnchant> candidates = new ArrayList<>();
+        int totalWeight = 0;
+        for (ApexEnchant e : ApexEnchant.values()) {
+            if (e.getRarityTier() != tier) continue;
+            if (e.getWeight() <= 0) continue; // retired / disabled
+            candidates.add(e);
+            totalWeight += e.getWeight();
+        }
+        if (candidates.isEmpty() || totalWeight <= 0) return null;
+
+        int rnd = ThreadLocalRandom.current().nextInt(totalWeight);
+        int current = 0;
+        for (ApexEnchant e : candidates) {
+            current += e.getWeight();
+            if (rnd < current) return e;
+        }
+        return candidates.get(candidates.size() - 1);
+    }
+
+    public ItemStack createSecureBook(ApexEnchant enchant, int level) {
+        ItemStack book = new ItemStack(Material.ENCHANTED_BOOK);
+        ItemMeta meta = book.getItemMeta();
+        String color = enchant.getRarity().getColor();
+        meta.setDisplayName(ChatColor.translateAlternateColorCodes('&', color + enchant.getDisplayName(level)));
+
+        List<String> lore = new ArrayList<>();
+        lore.add(ChatColor.DARK_GRAY + "" + ChatColor.STRIKETHROUGH + "------------------------");
+        for (String line : enchant.getDescriptionLines()) lore.add(ChatColor.GOLD + line);
+        lore.add("");
+        lore.add(ChatColor.YELLOW + "Drag & Drop to Apply!");
+        lore.add(ChatColor.DARK_GRAY + "" + ChatColor.STRIKETHROUGH + "------------------------");
+
+        meta.setLore(lore);
+        book.setItemMeta(meta);
+        return book;
+    }
+
+    private int getWeightedLevel(int max) {
+        if (max <= 1) return 1;
+        int roll = ThreadLocalRandom.current().nextInt(100);
+        if (max == 2) return (roll < 70) ? 1 : 2;
+        if (roll < 60) return 1;
+        if (roll < 90) return 2;
+        return 3;
+    }
+
+    private ItemStack getVanillaBook(int tier) {
+        ItemStack book = new ItemStack(Material.ENCHANTED_BOOK);
+        EnchantmentStorageMeta meta = (EnchantmentStorageMeta) book.getItemMeta();
+        Enchantment[] pool = {Enchantment.DAMAGE_ALL, Enchantment.PROTECTION_ENVIRONMENTAL, Enchantment.DURABILITY};
+        Enchantment sel = pool[ThreadLocalRandom.current().nextInt(pool.length)];
+
+        int level = tier + ThreadLocalRandom.current().nextInt(2);
+        if (level > sel.getMaxLevel()) level = sel.getMaxLevel();
+        if (level < 1) level = 1;
+
+        meta.addStoredEnchant(sel, level, true);
+        book.setItemMeta(meta);
+        return book;
+    }
+
+    // =========================================================================
+    // 3. GUI BUILDERS & MANAGERS
+    // =========================================================================
+
+    private void buildCachedEnchanterMenu() {
+        cachedEnchanterMenu = Bukkit.createInventory(null, 27, TITLE_ENCHANTER);
+        ItemStack border = createItem(Material.STAINED_GLASS_PANE, 15, " ");
+
+        for (int i = 0; i < 27; i++) {
+            if (i < 9 || i > 17 || i % 9 == 0 || i % 9 == 8) {
+                cachedEnchanterMenu.setItem(i, border);
+            }
+        }
+
+        // Tier Items
+        ItemStack common = createItem(Material.BOOK, 0, "&a&lCommon Book", "&7Cost: &a$1,200", "", "&eClick to purchase!");
+        ItemStack rare = createItem(Material.BOOK, 0, "&e&lRare Book", "&7Cost: &e$3,500", "", "&eClick to purchase!");
+        ItemStack leg = createItem(Material.BOOK, 0, "&6&lLegendary Book", "&7Cost: &6$10,000", "", "&eClick to purchase!");
+
+        cachedEnchanterMenu.setItem(11, common);
+        cachedEnchanterMenu.setItem(13, rare);
+        cachedEnchanterMenu.setItem(15, leg);
+    }
+
+    private void buildCachedHelpMenu() {
+        cachedHelpMenu = Bukkit.createInventory(null, 54, TITLE_HELP);
+        ItemStack border = createItem(Material.STAINED_GLASS_PANE, 15, " ");
+
+        for (int i = 0; i < 54; i++) {
+            if (i < 9 || i > 44 || i % 9 == 0 || i % 9 == 8) {
+                cachedHelpMenu.setItem(i, border);
+            }
+        }
+
+        int[] centerSlots = {10,11,12,13,14,15,16, 19,20,21,22,23,24,25, 28,29,30,31,32,33,34};
+        int slotIndex = 0;
+
+        for (ApexEnchant ae : ApexEnchant.values()) {
+            if (slotIndex >= centerSlots.length) break;
+
+            String color = ae.getRarity().getColor();
+            List<String> lore = new ArrayList<>();
+            lore.add("&7" + ae.getRarity().getDisplayName());
+            lore.add("");
+            for (String line : ae.getDescriptionLines()) lore.add("&f" + line);
+            lore.add("");
+            lore.add("&7Max Level: &f" + ae.getMaxLevel());
+            lore.add("&7Applicable: &f" + ae.getTypeDisplayName());
+
+            ItemStack icon = createItem(Material.ENCHANTED_BOOK, 0, color + "&l" + ae.getDisplayName(), lore.toArray(new String[0]));
+            cachedHelpMenu.setItem(centerSlots[slotIndex++], icon);
+        }
+
+        ItemStack back = createItem(Material.ARROW, 0, "&cGo Back");
+        cachedHelpMenu.setItem(49, back);
+    }
+
+    public void openEnchanterGUI(Player p) {
+        // Clone so concurrent viewers don't share click state / item ghosts
+        Inventory clone = Bukkit.createInventory(null, cachedEnchanterMenu.getSize(), TITLE_ENCHANTER);
+        clone.setContents(cachedEnchanterMenu.getContents());
+        p.openInventory(clone);
+    }
+
+    public void openHelpGUI(Player p) {
+        Inventory clone = Bukkit.createInventory(null, cachedHelpMenu.getSize(), TITLE_HELP);
+        clone.setContents(cachedHelpMenu.getContents());
+        p.openInventory(clone);
+    }
+
+    private ItemStack createItem(Material mat, int data, String name, String... lore) {
+        ItemStack item = new ItemStack(mat, 1, (short) data);
+        ItemMeta meta = item.getItemMeta();
+        if (name != null) meta.setDisplayName(ChatColor.translateAlternateColorCodes('&', name));
+        if (lore != null && lore.length > 0) {
+            List<String> l = new ArrayList<>(lore.length);
+            for (String s : lore) l.add(ChatColor.translateAlternateColorCodes('&', s));
+            meta.setLore(l);
+        }
+        item.setItemMeta(meta);
+        return item;
+    }
+}

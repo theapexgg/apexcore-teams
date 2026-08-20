@@ -1,0 +1,961 @@
+package gg.theapex.core.managers;
+
+import com.google.gson.*;
+import com.mongodb.client.model.ReplaceOptions;
+import gg.theapex.core.ApexCore;
+import gg.theapex.core.clans.ClanRole;
+import gg.theapex.core.clans.TeamUpgrade;
+import gg.theapex.core.data.Clan;
+import gg.theapex.core.hooks.LunarNametagHook;
+import gg.theapex.core.hooks.NametagHook;
+import gg.theapex.core.utils.BukkitSerialization;
+import gg.theapex.core.utils.ChatUtil;
+import gg.theapex.core.utils.LogUtil;
+import gg.theapex.core.utils.TitleUtils;
+import org.bson.Document;
+import org.bukkit.Bukkit;
+import org.bukkit.ChatColor;
+import org.bukkit.entity.Player;
+import org.bukkit.inventory.ItemStack;
+import java.lang.reflect.Type;
+import java.util.*;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ThreadLocalRandom;
+import java.util.stream.Collectors;
+
+public class ClanManager {
+    private final ApexCore plugin;
+    private final Gson gson;
+    private final Map<String, Clan> clansById = new ConcurrentHashMap<>();
+    private final Map<String, Clan> clansByName = new ConcurrentHashMap<>();
+    private final Map<UUID, Clan> playerClanCache = new ConcurrentHashMap<>();
+    private final Map<UUID, Set<String>> pendingInvites = new ConcurrentHashMap<>();
+    private List<Clan> topClans = new ArrayList<>();
+    private long lastLeaderboardUpdate = 0;
+
+    private boolean strikeAnnounceEnabled = true;
+    private final List<String> strikeAnnounceLines = new ArrayList<>();
+    private final List<String> strikeDisbandAnnounceLines = new ArrayList<>();
+
+    /** Base roster cap for new teams. Expanded via Team Token roster nodes. */
+    public static final int MAX_MEMBERS = 6;
+    /** Hard ceiling after Expanded Roster II. */
+    public static final int ABSOLUTE_MAX_MEMBERS = 12;
+
+    public ClanManager(ApexCore plugin) {
+        this.plugin = plugin;
+        this.gson = new GsonBuilder().registerTypeHierarchyAdapter(ItemStack.class, new ItemStackAdapter()).create();
+        loadStrikeAnnounceConfig();
+        loadClans();
+    }
+
+    /** Reload strike announce templates from config.yml (e.g. after /reload). */
+    public void loadStrikeAnnounceConfig() {
+        strikeAnnounceEnabled = plugin.getConfig().getBoolean("clans.strikes.announce.enabled", true);
+        strikeAnnounceLines.clear();
+        strikeDisbandAnnounceLines.clear();
+
+        List<String> strike = plugin.getConfig().getStringList("clans.strikes.announce.strike");
+        List<String> disband = plugin.getConfig().getStringList("clans.strikes.announce.disband");
+
+        if (strike != null && !strike.isEmpty()) {
+            strikeAnnounceLines.addAll(strike);
+        } else {
+            strikeAnnounceLines.add("&6%clan% &7has received a &c&lteam strike &7(&e%strikes%/%max%&7).");
+            strikeAnnounceLines.add("&8(&7%reason%&7)");
+            strikeAnnounceLines.add("&7-%penalty_percent%% team points applied.");
+        }
+
+        if (disband != null && !disband.isEmpty()) {
+            strikeDisbandAnnounceLines.addAll(disband);
+        } else {
+            strikeDisbandAnnounceLines.add("&6%clan% &7has been &4&lforce-disbanded &7for reaching &c%max% strikes&7.");
+        }
+    }
+
+    public void loadClans() {
+        CompletableFuture.runAsync(() -> {
+            int loaded = 0;
+            int failed = 0;
+            for (Document doc : plugin.getMongoManager().getClanCollection().find()) {
+                // Per-document quarantine: one malformed clan JSON must NOT abort
+                // the whole load sweep (would make every clan invisible on boot).
+                try {
+                    Clan clan = gson.fromJson(doc.toJson(), Clan.class);
+                    if (clan != null) {
+                        cacheClan(clan);
+                        loaded++;
+                    } else {
+                        failed++;
+                    }
+                } catch (Exception e) {
+                    failed++;
+                    String id = doc.getString("_id");
+                    plugin.getLogger().warning("[ClanManager] Skipping malformed clan doc "
+                            + (id != null ? id : "<no-id>") + ": " + e.getMessage());
+                }
+            }
+            updateLeaderboard();
+            plugin.getLogger().info("[ClanManager] Loaded " + loaded + " clans, "
+                    + failed + " skipped (bad JSON).");
+        });
+    }
+
+    public void cacheClan(Clan clan) {
+        clan.initCollections();
+        if (migrateClanSchema(clan)) {
+            saveClan(clan);
+        }
+        clansById.put(clan.getId(), clan);
+        clansByName.put(clan.getName().toLowerCase(), clan);
+        clan.getMembers().keySet().forEach(uuid -> {
+            playerClanCache.put(uuid, clan);
+            // Cache name for any currently online member so /team info works immediately
+            Player p = Bukkit.getPlayer(uuid);
+            if (p != null) clan.cacheMemberName(uuid, p.getName());
+        });
+    }
+
+    /**
+     * Incremental clan schema migrations. Never decreases roster/vault; bank
+     * over-cap balances are grandfathered by granting free Bank Storage nodes.
+     *
+     * @return true if the clan document was mutated and should be persisted
+     */
+    public boolean migrateClanSchema(Clan clan) {
+        if (clan == null) return false;
+        if (clan.getSchemaVersion() >= Clan.CURRENT_SCHEMA_VERSION) return false;
+
+        boolean changed = false;
+        int from = clan.getSchemaVersion();
+
+        if (clan.getSchemaVersion() < 1) {
+            int priorMax = clan.getMaxMembers();
+            int priorVault = clan.getVaultLevel();
+
+            if (priorMax >= 8) clan.setUpgradeLevel(TeamUpgrade.EXPANDED_ROSTER_I, 1);
+            if (priorMax >= 10) clan.setUpgradeLevel(TeamUpgrade.EXPANDED_ROSTER_II, 1);
+
+            int migratedCap = priorMax;
+            if (clan.hasUpgrade(TeamUpgrade.EXPANDED_ROSTER_II)) {
+                migratedCap = Math.max(migratedCap, ABSOLUTE_MAX_MEMBERS);
+            } else if (clan.hasUpgrade(TeamUpgrade.EXPANDED_ROSTER_I)) {
+                migratedCap = Math.max(migratedCap, 8);
+            } else {
+                migratedCap = Math.max(migratedCap, MAX_MEMBERS);
+            }
+            clan.setMaxMembers(migratedCap);
+
+            if (priorVault >= 2) clan.setUpgradeLevel(TeamUpgrade.VAULT_EXPANSION_I, 1);
+            if (priorVault >= 3) clan.setUpgradeLevel(TeamUpgrade.VAULT_EXPANSION_II, 1);
+            if (priorVault >= 4) clan.setUpgradeLevel(TeamUpgrade.VAULT_EXPANSION_III, 1);
+            clan.setVaultLevel(Math.max(1, priorVault));
+
+            clan.setSchemaVersion(1);
+            changed = true;
+        }
+
+        if (clan.getSchemaVersion() < 2) {
+            // Grandfather bank balance: grant free storage tiers so nobody is stuck over-cap.
+            double bal = clan.getBalance();
+            if (bal > getConfiguredBankCapacity(TeamUpgrade.BANK_STORAGE_II)) {
+                clan.setUpgradeLevel(TeamUpgrade.BANK_STORAGE_I, 1);
+                clan.setUpgradeLevel(TeamUpgrade.BANK_STORAGE_II, 1);
+                clan.setUpgradeLevel(TeamUpgrade.BANK_STORAGE_III, 1);
+            } else if (bal > getConfiguredBankCapacity(TeamUpgrade.BANK_STORAGE_I)) {
+                clan.setUpgradeLevel(TeamUpgrade.BANK_STORAGE_I, 1);
+                clan.setUpgradeLevel(TeamUpgrade.BANK_STORAGE_II, 1);
+            } else if (bal > getConfiguredBankCapacity(null)) {
+                clan.setUpgradeLevel(TeamUpgrade.BANK_STORAGE_I, 1);
+            }
+            // teamPermissions defaults fill via initCollections if empty.
+            clan.setSchemaVersion(2);
+            changed = true;
+        }
+
+        if (clan.getSchemaVersion() < 3) {
+            clan.collapseRecruitRanks();
+            clan.setSchemaVersion(3);
+            changed = true;
+        }
+
+        if (changed) {
+            plugin.getLogger().info("[ClanManager] Migrated team '" + clan.getName()
+                    + "' schema v" + from + "→" + clan.getSchemaVersion()
+                    + " (bankCap=$" + getBankCapacity(clan) + ").");
+        }
+        return changed;
+    }
+
+    /** Free base bank cap, or the highest owned Bank Storage tier. */
+    public int getBankCapacity(Clan clan) {
+        if (clan == null) return getConfiguredBankCapacity(null);
+        if (clan.hasUpgrade(TeamUpgrade.BANK_STORAGE_III)) {
+            return getConfiguredBankCapacity(TeamUpgrade.BANK_STORAGE_III);
+        }
+        if (clan.hasUpgrade(TeamUpgrade.BANK_STORAGE_II)) {
+            return getConfiguredBankCapacity(TeamUpgrade.BANK_STORAGE_II);
+        }
+        if (clan.hasUpgrade(TeamUpgrade.BANK_STORAGE_I)) {
+            return getConfiguredBankCapacity(TeamUpgrade.BANK_STORAGE_I);
+        }
+        return getConfiguredBankCapacity(null);
+    }
+
+    /**
+     * @param tier null = free base; otherwise that Bank Storage node's capacity
+     */
+    public int getConfiguredBankCapacity(TeamUpgrade tier) {
+        if (tier == TeamUpgrade.BANK_STORAGE_III) {
+            return Math.max(1, plugin.getConfig().getInt("team-upgrades.bank.capacity.bank-storage-iii", 150_000));
+        }
+        if (tier == TeamUpgrade.BANK_STORAGE_II) {
+            return Math.max(1, plugin.getConfig().getInt("team-upgrades.bank.capacity.bank-storage-ii", 75_000));
+        }
+        if (tier == TeamUpgrade.BANK_STORAGE_I) {
+            return Math.max(1, plugin.getConfig().getInt("team-upgrades.bank.capacity.bank-storage-i", 35_000));
+        }
+        return Math.max(1, plugin.getConfig().getInt("team-upgrades.bank.base-capacity", 15_000));
+    }
+
+    /** Remaining deposit room before the bank is full. */
+    public double getBankDepositRoom(Clan clan) {
+        if (clan == null) return 0;
+        return Math.max(0.0, getBankCapacity(clan) - clan.getBalance());
+    }
+
+    /** Config cost for a Team Upgrade node (defaults match the V1 tree). */
+    public int getUpgradeCost(TeamUpgrade upgrade) {
+        if (upgrade == null) return Integer.MAX_VALUE;
+        int fallback;
+        switch (upgrade) {
+            case OUTPOST_ALARM:       fallback = 150; break;
+            case GARRISON:            fallback = 250; break;
+            case ENTRENCHMENT:        fallback = 400; break;
+            case OUTPOST_RECOVERY:    fallback = 550; break;
+            case EXPANDED_ROSTER_I:   fallback = 125; break;
+            case VAULT_EXPANSION_I:   fallback = 175; break;
+            case BANK_STORAGE_I:      fallback = 100; break;
+            case EXPANDED_ROSTER_II:  fallback = 325; break;
+            case VAULT_EXPANSION_II:  fallback = 250; break;
+            case BANK_STORAGE_II:     fallback = 175; break;
+            case VAULT_EXPANSION_III: fallback = 325; break;
+            case BANK_STORAGE_III:    fallback = 250; break;
+            default:                  fallback = 0; break;
+        }
+        return Math.max(0, plugin.getConfig().getInt(
+                "team-upgrades.costs." + upgrade.getConfigKey(), fallback));
+    }
+
+    /**
+     * Spends Team Tokens to unlock the next level of an upgrade.
+     *
+     * @return null on success, otherwise a player-facing error reason
+     */
+    public String purchaseUpgrade(Player buyer, Clan clan, TeamUpgrade upgrade) {
+        if (buyer == null || clan == null || upgrade == null) return "Invalid upgrade.";
+        if (clan.getUpgradeLevel(upgrade) >= upgrade.getMaxLevel()) {
+            return "That upgrade is already maxed.";
+        }
+
+        TeamUpgrade prereq = upgrade.getPrerequisite();
+        if (prereq != null && !clan.hasUpgrade(prereq)) {
+            return "Requires " + prereq.getDisplayName() + " first.";
+        }
+
+        int cost = getUpgradeCost(upgrade);
+        TeamTokenManager tokens = plugin.getTeamTokenManager();
+        if (tokens == null) return "Team Tokens are unavailable.";
+        if (!tokens.canAfford(clan, cost)) {
+            return "Need " + cost + " Team Tokens (have " + clan.getTeamTokens() + ").";
+        }
+        if (!tokens.spend(clan, cost, "upgrade-" + upgrade.getConfigKey(),
+                buyer.getName(), upgrade.getDisplayName())) {
+            return "Need " + cost + " Team Tokens (have " + clan.getTeamTokens() + ").";
+        }
+
+        int nextLevel = clan.getUpgradeLevel(upgrade) + 1;
+        clan.setUpgradeLevel(upgrade, nextLevel);
+        applyUpgradeEffect(clan, upgrade);
+        saveClan(clan);
+
+        if (plugin.getAccoladeManager() != null) {
+            plugin.getAccoladeManager().onUpgradePurchased(clan, upgrade);
+        }
+        return null;
+    }
+
+    /** Applies the mechanical effect of owning an upgrade (idempotent). */
+    public void applyUpgradeEffect(Clan clan, TeamUpgrade upgrade) {
+        if (clan == null || upgrade == null) return;
+        switch (upgrade) {
+            case EXPANDED_ROSTER_I:
+                clan.setMaxMembers(Math.max(clan.getMaxMembers(), 8));
+                break;
+            case EXPANDED_ROSTER_II:
+                clan.setMaxMembers(Math.max(clan.getMaxMembers(), ABSOLUTE_MAX_MEMBERS));
+                break;
+            case VAULT_EXPANSION_I:
+                clan.setVaultLevel(Math.max(clan.getVaultLevel(), 2));
+                break;
+            case VAULT_EXPANSION_II:
+                clan.setVaultLevel(Math.max(clan.getVaultLevel(), 3));
+                break;
+            case VAULT_EXPANSION_III:
+                clan.setVaultLevel(Math.max(clan.getVaultLevel(), 4));
+                break;
+            case BANK_STORAGE_I:
+            case BANK_STORAGE_II:
+            case BANK_STORAGE_III:
+                // Capacity is derived live from owned bank-storage nodes.
+                break;
+            default:
+                // Outpost nodes are checked live via clan.hasUpgrade(...).
+                break;
+        }
+    }
+
+    public void saveClan(Clan clan) {
+        if (plugin.isMongoWritesSuspended()) return;
+        if (clan == null) return;
+        clan.saveVaultState();
+        clan.touchPublicUpdatedAt();
+        Document doc = Document.parse(gson.toJson(clan));
+        doc.put("_id", clan.getId().toString());
+        doc.put("nameLower", clan.getName() != null ? clan.getName().toLowerCase(Locale.ROOT) : "");
+        doc.put("tagLower", clan.getTag().toLowerCase(Locale.ROOT));
+        CompletableFuture.runAsync(() -> plugin.getMongoManager().getClanCollection().replaceOne(new Document("_id", clan.getId().toString()), doc, new ReplaceOptions().upsert(true)));
+    }
+
+    public void saveAll() { clansById.values().forEach(this::saveClan); }
+
+    /** Clears cached clans after a deliberate Mongo wipe (no save). */
+    public void clearAllCachesForSeasonReset() {
+        clansById.clear();
+        clansByName.clear();
+        playerClanCache.clear();
+        pendingInvites.clear();
+        topClans.clear();
+        lastLeaderboardUpdate = 0L;
+    }
+
+    /**
+     * After season wipe + Mongo leader-only insert: hydrate caches so leaders
+     * keep their team shell without captains/members.
+     */
+    public void loadSeededClansAfterSeasonReset(List<Document> seeds) {
+        if (seeds == null || seeds.isEmpty()) return;
+        int loaded = 0;
+        for (Document doc : seeds) {
+            if (doc == null) continue;
+            try {
+                Clan clan = gson.fromJson(doc.toJson(), Clan.class);
+                if (clan == null) continue;
+                cacheClan(clan);
+                loaded++;
+            } catch (Exception e) {
+                String id = doc.getString("_id");
+                plugin.getLogger().warning("[ClanManager] Failed seeding clan "
+                        + (id != null ? id : "<no-id>") + ": " + e.getMessage());
+            }
+        }
+        updateLeaderboard();
+        plugin.getLogger().info("[ClanManager] Re-seeded " + loaded + " leader-only clans for new season.");
+    }
+
+    /**
+     * Snapshot every live clan as a leader-only Mongo doc (stats zeroed, members cut).
+     * Call before wipe so teams carry into the next season.
+     */
+    public List<Document> snapshotLeaderOnlyClanDocuments() {
+        List<Document> out = new ArrayList<Document>();
+        for (Clan clan : clansById.values()) {
+            if (clan == null || clan.getLeader() == null) continue;
+            try {
+                Document doc = Document.parse(gson.toJson(clan));
+                doc.put("_id", clan.getId());
+                doc.put("id", clan.getId());
+                Document members = new Document();
+                members.put(clan.getLeader().toString(), "LEADER");
+                doc.put("members", members);
+                doc.put("leader", clan.getLeader().toString());
+                doc.put("kills", 0);
+                doc.put("deaths", 0);
+                doc.put("points", 0.0d);
+                doc.put("weeklyPoints", 0.0d);
+                doc.put("weeklyPointsEpochMs", 0L);
+                doc.put("kothWins", 0);
+                doc.put("balance", 0.0d);
+                doc.put("strikes", 0);
+                doc.put("logs", new ArrayList<String>());
+                doc.put("pointHistory", new ArrayList<String>());
+                doc.put("strikeRecords", new ArrayList<String>());
+                doc.put("pendingRewards", new ArrayList<String>());
+                doc.put("activeMissions", new ArrayList<Object>());
+                doc.put("vaultBase64", null);
+                doc.put("vaultLevel", 1);
+                Document nameCache = new Document();
+                String leaderName = clan.getCachedMemberName(clan.getLeader());
+                if (leaderName == null || leaderName.isEmpty()) {
+                    Player online = Bukkit.getPlayer(clan.getLeader());
+                    if (online != null) leaderName = online.getName();
+                }
+                if (leaderName != null && !leaderName.isEmpty()) {
+                    nameCache.put(clan.getLeader().toString(), leaderName);
+                }
+                doc.put("memberNameCache", nameCache);
+                out.add(doc);
+            } catch (Exception e) {
+                plugin.getLogger().warning("[ClanManager] Leader-seed snapshot failed for "
+                        + clan.getName() + ": " + e.getMessage());
+            }
+        }
+        return out;
+    }
+
+    public Clan createClan(Player owner, String name) {
+        if (clansByName.containsKey(name.toLowerCase())) return null;
+        Clan clan = new Clan(name, owner.getUniqueId());
+        cacheClan(clan);
+        saveClan(clan);
+        NametagHook.update(owner, clan);
+        LunarNametagHook.updateClanTeam(owner);
+        return clan;
+    }
+
+    public void disbandClan(Clan clan) {
+        if (clan == null) return;
+
+        // ── 1. Pay back the team bank balance to the leader (or first online member) ──
+        double balance = clan.getBalance();
+        if (balance > 0) {
+            UUID payoutUuid = clan.getLeader();
+            Player payoutPlayer = payoutUuid != null ? Bukkit.getPlayer(payoutUuid) : null;
+            if (payoutPlayer != null) {
+                plugin.getEconomyManager().deposit(payoutPlayer, balance);
+                payoutPlayer.sendMessage(ChatColor.GOLD + "You received " + ChatColor.GREEN + "$" + String.format("%,.2f", balance)
+                        + ChatColor.GOLD + " from your disbanded team bank.");
+            } else if (payoutUuid != null) {
+                // Offline leader — pay the Vault OfflinePlayer account.
+                plugin.getEconomyManager().deposit(Bukkit.getOfflinePlayer(payoutUuid), balance);
+            }
+            // Zero out so a reload of the cached object doesn't "remember" it.
+            clan.withdraw(balance, "disband-payout");
+        }
+
+        // ── 2. Dump vault items to onlinemembers / pending rewards queue ──
+        try {
+            org.bukkit.inventory.Inventory vault = clan.getVault();
+            List<Player> online = clan.getOnlineMembers();
+            int dropIdx = 0;
+            for (org.bukkit.inventory.ItemStack item : vault.getContents()) {
+                if (item == null || item.getType() == org.bukkit.Material.AIR) continue;
+                if (!online.isEmpty()) {
+                    Player target = online.get(dropIdx++ % online.size());
+                    Map<Integer, org.bukkit.inventory.ItemStack> leftover = target.getInventory().addItem(item);
+                    for (org.bukkit.inventory.ItemStack left : leftover.values()) {
+                        target.getWorld().dropItemNaturally(target.getLocation(), left);
+                    }
+                } else {
+                    // No one online — queue as pending reward so members get it on next login.
+                    clan.addPendingReward(item);
+                }
+            }
+            vault.clear();
+        } catch (Exception e) {
+            plugin.getLogger().warning("[ClanManager] Vault dump failed on disband for "
+                    + clan.getName() + ": " + e.getMessage());
+        }
+
+        // ── 3. Release any outposts owned by this clan ────────────────────
+        if (plugin.getOutpostManager() != null) {
+            plugin.getOutpostManager().handleClanDisband(clan);
+        }
+
+        // ── 4. Remove from caches ──────────────────────────────────────────
+        clansById.remove(clan.getId());
+        clansByName.remove(clan.getName().toLowerCase());
+        clan.getMembers().keySet().forEach(uuid -> {
+            playerClanCache.remove(uuid);
+            Player p = Bukkit.getPlayer(uuid);
+            if (p != null) {
+                NametagHook.update(p, (Clan) null);
+                LunarNametagHook.resetClanTeam(p);
+            }
+        });
+
+        // ── 5. Finally delete the Mongo doc ────────────────────────────────
+        CompletableFuture.runAsync(() -> plugin.getMongoManager().getClanCollection().deleteOne(new Document("_id", clan.getId().toString())));
+    }
+
+    public void updateLeaderboard() {
+        this.topClans = clansById.values().stream().sorted(Comparator.comparingDouble(Clan::getPoints).reversed()).limit(10).collect(Collectors.toList());
+        lastLeaderboardUpdate = System.currentTimeMillis();
+    }
+
+    public List<Clan> getTopClans() {
+        if (System.currentTimeMillis() - lastLeaderboardUpdate > 120000) updateLeaderboard();
+        return topClans;
+    }
+
+    public Collection<Clan> getAllClans() { return clansById.values(); }
+    public Clan getClanByPlayer(UUID uuid) { return playerClanCache.get(uuid); }
+    public Clan getClanByPlayer(Player p) { return getClanByPlayer(p.getUniqueId()); }
+    public Clan getClanByName(String name) { return clansByName.get(name.toLowerCase()); }
+    public Clan getClanById(UUID id) {
+        if (id == null) return null;
+        return clansById.get(id.toString()); // ← was missing .toString()
+    }
+    // WRONG — clansById IS keyed by id string, no loop needed
+    public Clan getClanById(String id) {
+        if (id == null) return null;
+        return clansById.get(id); // O(1) direct lookup
+    }
+
+
+    /** Costs $5,000 from team bank. Returns false if already unlocked or insufficient funds. */
+    public static final int NAMETAG_COLOR_COST = 5_000;
+    /** Ordered list of colour codes available for purchase / cycling. */
+    private static final String[] NAMETAG_COLOR_CYCLE = {"6", "c", "a", "b", "d", "e", "9", "f"};
+
+    public boolean purchaseNametagColor(Player p, Clan clan) {
+        if (clan.getNametagColorCode() != null) {
+            // Already purchased — cycle to next colour free
+            String current = clan.getNametagColorCode();
+            int idx = 0;
+            for (int i = 0; i < NAMETAG_COLOR_CYCLE.length; i++) {
+                if (NAMETAG_COLOR_CYCLE[i].equals(current)) { idx = i; break; }
+            }
+            String next = NAMETAG_COLOR_CYCLE[(idx + 1) % NAMETAG_COLOR_CYCLE.length];
+            clan.setNametagColorCode(next);
+            saveClan(clan);
+            refreshClanTAB(clan);
+            return true;
+        }
+        if (clan.getBalance() < NAMETAG_COLOR_COST) return false;
+        clan.withdraw(NAMETAG_COLOR_COST, p.getName() + " [nametag color]");
+        clan.setNametagColorCode(NAMETAG_COLOR_CYCLE[0]); // default: gold
+        saveClan(clan);
+        refreshClanTAB(clan);
+        return true;
+    }
+
+    private void refreshClanTAB(Clan clan) {
+        for (UUID memberId : clan.getMembers().keySet()) {
+            Player online = Bukkit.getPlayer(memberId);
+            if (online != null) {
+                NametagHook.update(online, clan);
+            }
+        }
+    }
+
+    /**
+     * Refreshes nametags for all online clan members to all viewers.
+     * Mirrors FFA's pattern of refreshing every viewer × every member
+     * on clan join/leave/disband/rename events.
+     */
+    private void refreshClanNametags(Clan clan) {
+        if (clan == null) return;
+        for (Player member : clan.getOnlineMembers()) {
+            NametagHook.update(member, clan);
+        }
+    }
+
+    public boolean renameClan(Clan clan, String newName) {
+        if (clansByName.containsKey(newName.toLowerCase())) return false;
+        clansByName.remove(clan.getName().toLowerCase());
+        clan.setName(newName);
+        clansByName.put(newName.toLowerCase(), clan);
+        saveClan(clan);
+        refreshClanNametags(clan);
+        return true;
+    }
+
+    public void transferLeadership(Clan clan, UUID newLeaderUUID) {
+        UUID oldLeader = clan.getLeader();
+        clan.getMembers().put(oldLeader, ClanRole.CAPTAIN);
+        clan.getMembers().put(newLeaderUUID, ClanRole.LEADER);
+        clan.setLeader(newLeaderUUID);
+        saveClan(clan);
+    }
+
+    public void awardKothWin(Clan clan) {
+        clan.addKothWin();
+        modifyCompetitivePoints(clan, 50, false, "koth-win", "system", "legacy koth win bonus");
+    }
+
+    public int getStrikeMax() {
+        return Math.max(1, plugin.getConfig().getInt("clans.strikes.max", 3));
+    }
+
+    public int getStrikeDisbandAt() {
+        return Math.max(1, plugin.getConfig().getInt("clans.strikes.disband-at", getStrikeMax()));
+    }
+
+    public int getStrikePenaltyPercent(int strikeNumber) {
+        if (strikeNumber <= 0) return 0;
+        List<Integer> penalties = plugin.getConfig().getIntegerList("clans.strikes.penalties");
+        if (penalties == null || penalties.isEmpty()) {
+            if (strikeNumber == 1) return 10;
+            if (strikeNumber == 2) return 20;
+            return 0;
+        }
+        int idx = strikeNumber - 1;
+        if (idx < penalties.size()) return Math.max(0, penalties.get(idx));
+        return Math.max(0, penalties.get(penalties.size() - 1));
+    }
+
+    /** Deducts configured % of current team points for this strike tier. Returns amount removed. */
+    public double applyStrikePointPenalty(Clan clan, int strikeNumber) {
+        if (clan == null || strikeNumber <= 0) return 0;
+        int percent = getStrikePenaltyPercent(strikeNumber);
+        if (percent <= 0) return 0;
+        double currentPoints = clan.getPoints();
+        if (currentPoints <= 0) return 0;
+        double penalty = currentPoints * (percent / 100.0);
+        modifyCompetitivePoints(clan, -penalty, false, "strike-penalty", "system",
+                "strike " + strikeNumber + " (-" + percent + "%)");
+        return penalty;
+    }
+
+    /** Result of {@link #issueStrike(Player, Clan, String)} for staff feedback. */
+    public static final class StrikeIssueResult {
+        private final int currentStrikes;
+        private final int strikeMax;
+        private final boolean disbanded;
+        private final double penalty;
+        private final int penaltyPercent;
+
+        public StrikeIssueResult(int currentStrikes, int strikeMax, boolean disbanded,
+                                 double penalty, int penaltyPercent) {
+            this.currentStrikes = currentStrikes;
+            this.strikeMax = strikeMax;
+            this.disbanded = disbanded;
+            this.penalty = penalty;
+            this.penaltyPercent = penaltyPercent;
+        }
+
+        public int getCurrentStrikes() { return currentStrikes; }
+        public int getStrikeMax() { return strikeMax; }
+        public boolean isDisbanded() { return disbanded; }
+        public double getPenalty() { return penalty; }
+        public int getPenaltyPercent() { return penaltyPercent; }
+    }
+
+    /**
+     * Issues a team strike: public announce, member follow-up, point penalty or force-disband.
+     */
+    public StrikeIssueResult issueStrike(Player staff, Clan clan, String reason) {
+        clan.addStrike(reason, staff.getName());
+        int currentStrikes = clan.getStrikes();
+        int strikeMax = getStrikeMax();
+        int disbandAt = getStrikeDisbandAt();
+
+        LogUtil.logAdminAction(staff.getName(), "clan strike", clan.getName() + " (" + reason + ")");
+
+        if (currentStrikes >= disbandAt) {
+            broadcastStrikeAnnounce(clan, reason, currentStrikes, strikeMax, staff.getName(), 0, 0);
+            notifyMembersOfStrike(clan, reason, currentStrikes, strikeMax, disbandAt, staff.getName());
+            broadcastStrikeDisband(clan, disbandAt);
+            disbandClan(clan);
+            return new StrikeIssueResult(currentStrikes, strikeMax, true, 0, 0);
+        }
+
+        int penaltyPercent = getStrikePenaltyPercent(currentStrikes);
+        double penalty = applyStrikePointPenalty(clan, currentStrikes);
+        broadcastStrikeAnnounce(clan, reason, currentStrikes, strikeMax, staff.getName(), penalty, penaltyPercent);
+        notifyMembersOfStrike(clan, reason, currentStrikes, strikeMax, disbandAt, staff.getName());
+        saveClan(clan);
+        return new StrikeIssueResult(currentStrikes, strikeMax, false, penalty, penaltyPercent);
+    }
+
+    private void notifyMembersOfStrike(Clan clan, String reason, int currentStrikes, int strikeMax,
+                                       int disbandAt, String staffName) {
+        for (Player member : clan.getOnlineMembers()) {
+            member.sendMessage(ChatColor.DARK_RED + "" + ChatColor.BOLD + "⚠ CLAN STRIKE RECEIVED ⚠");
+            member.sendMessage(ChatColor.RED + "Your team has received a strike from " + staffName + ".");
+            member.sendMessage(ChatColor.RED + "Reason: " + ChatColor.GRAY + reason);
+            member.sendMessage(ChatColor.RED + "Current Strikes: " + ChatColor.YELLOW + currentStrikes + "/" + strikeMax);
+            if (currentStrikes >= disbandAt) {
+                member.sendMessage(ChatColor.DARK_RED + "" + ChatColor.BOLD + "YOUR CLAN IS BEING DISBANDED.");
+            }
+            member.playSound(member.getLocation(), org.bukkit.Sound.WITHER_DEATH, 1f, 1f);
+        }
+    }
+
+    private void broadcastStrikeAnnounce(Clan clan, String reason, int strikes, int max, String issuer,
+                                         double penalty, int penaltyPercent) {
+        if (!strikeAnnounceEnabled || strikeAnnounceLines.isEmpty()) return;
+
+        for (String line : strikeAnnounceLines) {
+            if (line == null) continue;
+            if (line.trim().isEmpty() || line.trim().equals(" ")) {
+                Bukkit.broadcastMessage("");
+                continue;
+            }
+            if (penalty <= 0 && penaltyPercent <= 0
+                    && (line.contains("%penalty%") || line.contains("%penalty_percent%"))) {
+                continue;
+            }
+            String msg = line
+                    .replace("%clan%", clan.getName())
+                    .replace("%reason%", reason)
+                    .replace("%strikes%", String.valueOf(strikes))
+                    .replace("%max%", String.valueOf(max))
+                    .replace("%issuer%", issuer != null ? issuer : "")
+                    .replace("%penalty%", String.format("%.0f", penalty))
+                    .replace("%penalty_percent%", String.valueOf(penaltyPercent));
+            Bukkit.broadcastMessage(ChatUtil.color(msg));
+        }
+    }
+
+    private void broadcastStrikeDisband(Clan clan, int max) {
+        if (!strikeAnnounceEnabled || strikeDisbandAnnounceLines.isEmpty()) return;
+
+        for (String line : strikeDisbandAnnounceLines) {
+            if (line == null) continue;
+            if (line.trim().isEmpty() || line.trim().equals(" ")) {
+                Bukkit.broadcastMessage("");
+                continue;
+            }
+            String msg = line
+                    .replace("%clan%", clan.getName())
+                    .replace("%max%", String.valueOf(max));
+            Bukkit.broadcastMessage(ChatUtil.color(msg));
+        }
+    }
+
+    public void invitePlayer(UUID uuid, Clan clan) { pendingInvites.computeIfAbsent(uuid, k -> new HashSet<>()).add(clan.getId()); }
+    public boolean hasInvite(UUID uuid, Clan clan) { return pendingInvites.containsKey(uuid) && pendingInvites.get(uuid).contains(clan.getId()); }
+    public void joinClan(Player p, Clan clan) {
+        clan.addMember(p.getUniqueId());
+        clan.cacheMemberName(p.getUniqueId(), p.getName());
+        playerClanCache.put(p.getUniqueId(), clan);
+        saveClan(clan);
+        refreshClanNametags(clan);
+        LunarNametagHook.updateClanTeam(p);
+        for (Player member : clan.getOnlineMembers()) {
+            LunarNametagHook.updateClanTeam(member);
+        }
+    }
+    public void leaveClan(Player p, Clan clan) {
+        clan.removeMember(p.getUniqueId());
+        playerClanCache.remove(p.getUniqueId());
+        saveClan(clan);
+        NametagHook.update(p, (Clan) null);
+        LunarNametagHook.resetClanTeam(p);
+        refreshClanNametags(clan);
+        for (Player member : clan.getOnlineMembers()) {
+            LunarNametagHook.updateClanTeam(member);
+        }
+    }
+    public void kickMember(UUID uuid, Clan clan) {
+        clan.removeMember(uuid);
+        playerClanCache.remove(uuid);
+        saveClan(clan);
+        Player p = Bukkit.getPlayer(uuid);
+        if (p != null) {
+            NametagHook.update(p, (Clan) null);
+            LunarNametagHook.resetClanTeam(p);
+        }
+        refreshClanNametags(clan);
+        for (Player member : clan.getOnlineMembers()) {
+            LunarNametagHook.updateClanTeam(member);
+        }
+    }
+    public int getPointHistoryLimit() {
+        return Math.max(50, plugin.getConfig().getInt("clan-points.history-limit", 200));
+    }
+
+    /**
+     * Single audited entry point for all clan competitive point changes.
+     * @return amount actually applied after outpost multiplier
+     */
+    public double modifyCompetitivePoints(Clan clan, double baseAmount, boolean applyMultiplier,
+                                          String source, String playerName, String detail) {
+        if (clan == null || baseAmount == 0) return 0;
+        double finalPoints = baseAmount;
+        if (applyMultiplier && plugin.getOutpostManager() != null) {
+            double boost = plugin.getOutpostManager().getPointsBoost(clan);
+            if (boost > 0) finalPoints *= (1.0 + boost / 100.0);
+        }
+        double before = clan.getPoints();
+        double after = before + finalPoints;
+        if (after < 0) {
+            finalPoints = -before;
+            after = 0;
+        }
+        clan.setPoints(after);
+
+        // Mirror the applied delta onto the current weekly sprint score.
+        TeamSprintManager sprint = plugin.getTeamSprintManager();
+        if (sprint != null) {
+            sprint.ensureClanWeekCurrent(clan);
+            if (sprint.isSprintActive() && finalPoints != 0) {
+                double weeklyAfter = clan.getWeeklyPoints() + finalPoints;
+                if (weeklyAfter < 0) weeklyAfter = 0;
+                clan.setWeeklyPoints(weeklyAfter);
+            }
+        }
+
+        clan.addPointHistoryEntry(source, baseAmount, finalPoints, playerName, detail, getPointHistoryLimit());
+        LogUtil.logClanPoints(clan.getName(), source, baseAmount, finalPoints, playerName, detail);
+        saveClan(clan);
+        updateLeaderboard();
+        return finalPoints;
+    }
+
+    /** @deprecated Use {@link #modifyCompetitivePoints} with source metadata. */
+    @Deprecated
+    public double addCompetitivePoints(Clan clan, double points, boolean applyMultiplier) {
+        return modifyCompetitivePoints(clan, points, applyMultiplier, "legacy", "system", "");
+    }
+
+    /** Reads {@code clan-points.<key>} from config (e.g. {@code fishing-catch}). */
+    public double getConfiguredClanPoints(String configKey) {
+        return plugin.getConfig().getDouble("clan-points." + configKey, 0);
+    }
+
+    /**
+     * Awards team points to the player's clan from config. Returns amount actually applied (after outpost boost).
+     */
+    public double awardClanPoints(Player player, String configKey, boolean applyMultiplier) {
+        return awardClanPoints(player, getConfiguredClanPoints(configKey), applyMultiplier, false, configKey);
+    }
+
+    /**
+     * Rolls {@code clan-points-chance.<key>} (default 1.0); on success awards {@code clan-points.<key>}.
+     */
+    public double maybeAwardClanPoints(Player player, String configKey, boolean applyMultiplier) {
+        double chance = plugin.getConfig().getDouble("clan-points-chance." + configKey, 1.0);
+        if (chance <= 0 || ThreadLocalRandom.current().nextDouble() >= chance) return 0;
+        return awardClanPoints(player, configKey, applyMultiplier);
+    }
+
+    public double awardClanPoints(Player player, double amount, boolean applyMultiplier, boolean notifyPlayer) {
+        return awardClanPoints(player, amount, applyMultiplier, notifyPlayer, "manual");
+    }
+
+    public double awardClanPoints(Player player, double amount, boolean applyMultiplier, boolean notifyPlayer, String source) {
+        if (player == null || amount <= 0) return 0;
+        Clan clan = getClanByPlayer(player);
+        if (clan == null) return 0;
+        double applied = modifyCompetitivePoints(clan, amount, applyMultiplier, source, player.getName(), "");
+        if (notifyPlayer && applied > 0) {
+            TitleUtils.sendActionBar(player, ChatUtil.color("&6+" + formatClanPoints(applied) + " Team Points"));
+        }
+        return applied;
+    }
+
+    /**
+     * Admin bank balance edits with audit logging.
+     * @param action add, remove, or set
+     */
+    public void modifyBankBalance(Clan clan, String action, double amount, String staffName) {
+        if (clan == null || action == null) return;
+        String lower = action.toLowerCase();
+        if ("set".equals(lower)) {
+            clan.adminSetBalance(amount, staffName);
+        } else if ("add".equals(lower)) {
+            clan.adminModifyBalance(amount, "add", staffName);
+        } else if ("remove".equals(lower)) {
+            clan.adminModifyBalance(-amount, "remove", staffName);
+        } else {
+            return;
+        }
+        saveClan(clan);
+    }
+
+    /** Totals applied team points grouped by source key. */
+    public Map<String, Double> summarizePointHistory(Clan clan) {
+        Map<String, Double> totals = new LinkedHashMap<>();
+        if (clan == null || clan.getPointHistory() == null) return totals;
+        for (String entry : clan.getPointHistory()) {
+            String[] parts = Clan.parsePointHistoryEntry(entry);
+            if (parts == null || parts.length < 4) continue;
+            String source = parts[1];
+            try {
+                double applied = Double.parseDouble(parts[3]);
+                totals.put(source, totals.getOrDefault(source, 0.0) + applied);
+            } catch (NumberFormatException ignored) {}
+        }
+        return totals;
+    }
+
+    /** Paginated point history entries, newest first. */
+    public List<String> getPointHistoryPage(Clan clan, int page, int pageSize, String sourceFilter) {
+        List<String> all = new ArrayList<>();
+        if (clan == null || clan.getPointHistory() == null) return all;
+        for (int i = clan.getPointHistory().size() - 1; i >= 0; i--) {
+            String entry = clan.getPointHistory().get(i);
+            if (sourceFilter != null && !sourceFilter.isEmpty()) {
+                String[] parts = Clan.parsePointHistoryEntry(entry);
+                if (parts == null || !sourceFilter.equalsIgnoreCase(parts[1])) continue;
+            }
+            all.add(entry);
+        }
+        int from = Math.max(0, (page - 1) * pageSize);
+        if (from >= all.size()) return Collections.emptyList();
+        int to = Math.min(all.size(), from + pageSize);
+        return all.subList(from, to);
+    }
+
+    public int getPointHistoryPageCount(Clan clan, int pageSize, String sourceFilter) {
+        List<String> all = getPointHistoryPage(clan, 1, Integer.MAX_VALUE, sourceFilter);
+        if (all.isEmpty()) return 1;
+        return (all.size() + pageSize - 1) / pageSize;
+    }
+
+    public List<Clan> getAllClansSortedByPoints() {
+        List<Clan> sorted = new ArrayList<>(clansById.values());
+        sorted.sort((a, b) -> Double.compare(b.getPoints(), a.getPoints()));
+        return sorted;
+    }
+
+    public static String formatPointHistoryLine(String entry) {
+        String[] parts = Clan.parsePointHistoryEntry(entry);
+        if (parts == null) return ChatColor.GRAY + entry;
+        long epoch;
+        try {
+            epoch = Long.parseLong(parts[0]);
+        } catch (NumberFormatException e) {
+            epoch = 0;
+        }
+        String time = new java.text.SimpleDateFormat("MM/dd HH:mm").format(new Date(epoch));
+        String source = parts[1];
+        String applied = parts[3];
+        String player = parts.length > 4 ? parts[4] : "system";
+        String detail = parts.length > 5 ? parts[5] : "";
+        ChatColor amtColor = applied.startsWith("-") ? ChatColor.RED : ChatColor.GOLD;
+        String line = ChatColor.DARK_GRAY + "[" + time + "] "
+                + ChatColor.YELLOW + source + " "
+                + amtColor + applied + " CP"
+                + ChatColor.GRAY + " (" + player + ")";
+        if (detail != null && !detail.isEmpty()) {
+            line += ChatColor.DARK_GRAY + " — " + detail;
+        }
+        return line;
+    }
+
+    public static String formatClanPoints(double points) {
+        if (Math.abs(points - Math.rint(points)) < 0.001) {
+            return String.valueOf((long) Math.rint(points));
+        }
+        String s = String.format("%.1f", points);
+        return s.endsWith(".0") ? s.substring(0, s.length() - 2) : s;
+    }
+    public void clearInvites(UUID uuid) {
+        pendingInvites.remove(uuid);
+    }
+
+    private static class ItemStackAdapter implements JsonSerializer<ItemStack>, JsonDeserializer<ItemStack> {
+        @Override public JsonElement serialize(ItemStack src, Type typeOfSrc, JsonSerializationContext context) {
+            return new JsonPrimitive(BukkitSerialization.toBase64(new ItemStack[]{src}));
+        }
+        @Override public ItemStack deserialize(JsonElement json, Type typeOfT, JsonDeserializationContext context) throws JsonParseException {
+            ItemStack[] items = BukkitSerialization.itemStackArrayFromBase64(json.getAsString());
+            return (items != null && items.length > 0) ? items[0] : null;
+        }
+    }
+}

@@ -1,0 +1,2606 @@
+package gg.theapex.core.managers;
+
+import com.sk89q.worldguard.bukkit.WorldGuardPlugin;
+import com.sk89q.worldguard.protection.ApplicableRegionSet;
+import com.sk89q.worldguard.protection.managers.RegionManager;
+import com.sk89q.worldguard.protection.regions.ProtectedRegion;
+import gg.theapex.core.ApexCore;
+import gg.theapex.core.clans.ClanRole;
+import gg.theapex.core.clans.TeamUpgrade;
+import gg.theapex.core.data.Clan;
+import gg.theapex.core.data.Outpost;
+import gg.theapex.core.data.Outpost.*;
+import gg.theapex.core.utils.ApexTheme;
+import gg.theapex.core.utils.ChatUtil;
+import gg.theapex.core.utils.TitleUtils;
+import org.bukkit.*;
+import org.bukkit.configuration.ConfigurationSection;
+import org.bukkit.configuration.file.YamlConfiguration;
+import org.bukkit.entity.Player;
+import org.bukkit.inventory.ItemStack;
+import org.bukkit.inventory.meta.ItemMeta;
+import org.bukkit.plugin.Plugin;
+import org.bukkit.scheduler.BukkitRunnable;
+import org.bukkit.scheduler.BukkitTask;
+
+import java.io.File;
+import java.io.IOException;
+import java.util.*;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ThreadLocalRandom;
+import java.util.Locale;
+
+public class OutpostManager {
+
+    /** Retired outpost config ids — never loaded or shown in /outpost menu. */
+    private static final Set<String> DEPRECATED_OUTPOST_IDS = Collections.unmodifiableSet(
+            new HashSet<>(Collections.singletonList("vault")));
+
+    private final ApexCore plugin;
+    private static OutpostManager instance;
+
+    private final Map<String, Outpost> outposts = new LinkedHashMap<>();
+    private final Map<String, Outpost> outpostsByRegionIdLower = new HashMap<>();
+
+    // Runtime caches
+    private final Map<String, Clan> controllerCache = new ConcurrentHashMap<>();
+    private final Map<String, Clan> capperCache = new ConcurrentHashMap<>();
+
+    // Reward task tracking
+    private final Map<String, Map<OutpostRewardType, BukkitRunnable>> rewardTasks = new ConcurrentHashMap<>();
+    private final Map<String, Map<OutpostRewardType, Long>> nextRewardTimes = new ConcurrentHashMap<>();
+    /** Random-interval rewards (Drip / Mint / etc.): self-rescheduling delayed tasks. */
+    private final Map<String, Map<OutpostRewardType, VariableRewardJob>> variableRewardJobs = new ConcurrentHashMap<>();
+
+    /**
+     * Next clan-points drip amount already rolled for holo / UI (e.g. "12 Team Points in …").
+     * Key = config outpost id (e.g. {@code shrine}, {@code drip}).
+     */
+    private final Map<String, Double> nextClanPointsDripPreview = new ConcurrentHashMap<>();
+
+    /** One 5-minute warning per scheduled payout ({@code outpostId:rewardType:cycleAtMs}). */
+    private final Map<String, Long> rewardUpcomingWarnSentForCycle = new ConcurrentHashMap<>();
+
+    public static final String PREFIX = ChatUtil.channel("APEX");
+
+    // Post-capture lock
+    private final Map<String, Long> outpostLocks = new HashMap<>();
+
+    // Contested decay: tracks last time players were present, and tick accumulator for -1% per 2 min
+    private final Map<String, Long> lastContestTime = new ConcurrentHashMap<>();
+    private final Map<String, Long> capturedAtTime = new ConcurrentHashMap<>();
+
+    // Contested broadcast throttle: prevents spam — max once per 30s per outpost
+    private final Map<String, Long> lastContestedBroadcastTime = new ConcurrentHashMap<>();
+
+    /** Outpost Alarm throttle: per-site cooldown so step-in/out cannot spam alerts. */
+    private final Map<String, Long> lastAlarmTime = new ConcurrentHashMap<>();
+
+    /**
+     * Last clan that held a now-neutral site — drives Outpost Recovery.
+     * Runtime only; wiped with the process (map reset clears clan docs anyway).
+     */
+    private final Map<String, Clan> lastHolderCache = new ConcurrentHashMap<>();
+
+    /** Solo players in an outpost WG region: occasional capture hint (no progress without a team). */
+    private final Map<UUID, Long> soloOutpostHintThrottle = new ConcurrentHashMap<>();
+
+    /** Throttle post-capture lock action bars: key {@code outpostId:playerUuid}. */
+    private final Map<String, Long> lockActionbarThrottle = new ConcurrentHashMap<>();
+
+    // Domination tracking: clans that have already received a domination broadcast this session
+    private final Set<String> dominationAlerted = Collections.newSetFromMap(new ConcurrentHashMap<>());
+
+    // Buff tracking
+    private BukkitRunnable buffTask;
+    private final Set<UUID> buffedPlayers = Collections.newSetFromMap(new ConcurrentHashMap<>());
+
+    private BukkitRunnable tickTask;
+    private WorldGuardPlugin wg;
+
+    private static final String STATE_FILE = "outposts_state.yml";
+    private File outpostStateFile;
+    private YamlConfiguration outpostState;
+
+    public OutpostManager(ApexCore plugin) {
+        this.plugin = plugin;
+        instance = this;
+        setupWorldGuard();
+        loadOutpostStateFile();
+        loadOutpostsFromConfig();
+        migrateOwnersToStateFile();
+        rebuildRegionIndex();
+        startTickTask();
+        startBuffTask();
+    }
+
+    private void setupWorldGuard() {
+        Plugin wgPlugin = Bukkit.getPluginManager().getPlugin("WorldGuard");
+        if (wgPlugin instanceof WorldGuardPlugin) this.wg = (WorldGuardPlugin) wgPlugin;
+    }
+
+    public static OutpostManager getInstance() { return instance; }
+
+    public void shutdown() {
+        if (tickTask != null) tickTask.cancel();
+        if (buffTask != null) buffTask.cancel();
+        cancelAllRewardTasks();
+        saveOutposts();
+    }
+
+    /**
+     * Reloads outposts from {@code config.yml} after {@link ApexCore#reloadConfig()} (or disk reload).
+     * Clears runtime capture state, locks, and reward timers; reapplies owners from config.
+     */
+    public synchronized void reloadFromConfig() {
+        cancelAllRewardTasks();
+        outposts.clear();
+        outpostsByRegionIdLower.clear();
+        controllerCache.clear();
+        capperCache.clear();
+        lastContestTime.clear();
+        lastContestedBroadcastTime.clear();
+        outpostLocks.clear();
+        dominationAlerted.clear();
+        lockActionbarThrottle.clear();
+        soloOutpostHintThrottle.clear();
+        rewardUpcomingWarnSentForCycle.clear();
+        lastAlarmTime.clear();
+        lastHolderCache.clear();
+        loadOutpostStateFile();
+        loadOutpostsFromConfig();
+        rebuildRegionIndex();
+    }
+
+    /**
+     * Full ownership + capture wipe for map/season reset.
+     * Keeps center coordinates in {@code outposts_state.yml}; clears all owners to None.
+     */
+    public synchronized void clearAllForSeasonReset() {
+        cancelAllRewardTasks();
+
+        for (Outpost outpost : outposts.values()) {
+            outpost.setController(null);
+            outpost.setCapper(null);
+            outpost.resetCap();
+            String path = outpost.getId().toLowerCase(Locale.ROOT);
+            if (outpostState != null) {
+                outpostState.set(path + ".owner", "None");
+            }
+        }
+
+        controllerCache.clear();
+        capperCache.clear();
+        lastContestTime.clear();
+        lastContestedBroadcastTime.clear();
+        outpostLocks.clear();
+        dominationAlerted.clear();
+        lockActionbarThrottle.clear();
+        soloOutpostHintThrottle.clear();
+        rewardUpcomingWarnSentForCycle.clear();
+        lastAlarmTime.clear();
+        lastHolderCache.clear();
+        capturedAtTime.clear();
+
+        saveOutpostStateFile();
+        plugin.getLogger().info("[OutpostManager] Cleared all outpost owners for season reset.");
+    }
+
+    // =========================================================================
+    // TICK ENGINE
+    // =========================================================================
+
+    private void startTickTask() {
+        if (tickTask != null) tickTask.cancel();
+        tickTask = new BukkitRunnable() {
+            @Override public void run() { tickAllOutposts(); }
+        };
+        tickTask.runTaskTimer(plugin, 20L, 20L);
+    }
+
+    private void tickAllOutposts() {
+        if (wg == null || outpostsByRegionIdLower.isEmpty()) return;
+
+        Map<World, RegionManager> rmByWorld = new HashMap<>();
+        final Map<UUID, Clan> clanLookup = new HashMap<>();
+        final Map<Outpost, Map<UUID, List<Player>>> playersByClanByOutpost = new HashMap<>();
+
+        for (Player p : Bukkit.getOnlinePlayers()) {
+            Clan clan = plugin.getClanManager().getClanByPlayer(p);
+            if (clan == null) continue;
+            UUID clanId = safeClanUuid(clan);
+            if (clanId == null) continue;
+
+            clanLookup.put(clanId, clan);
+
+            World w = p.getWorld();
+            RegionManager rm = rmByWorld.computeIfAbsent(w, world -> {
+                try { return wg.getRegionManager(world); } catch (Exception e) { return null; }
+            });
+            if (rm == null) continue;
+
+            ApplicableRegionSet set;
+            try {
+                set = rm.getApplicableRegions(p.getLocation());
+            } catch (Throwable t) {
+                continue;
+            }
+
+            for (ProtectedRegion r : set) {
+                if (r == null) continue;
+                Outpost op = outpostsByRegionIdLower.get(r.getId().toLowerCase());
+                if (op == null) continue;
+                playersByClanByOutpost
+                        .computeIfAbsent(op, k -> new HashMap<>())
+                        .computeIfAbsent(clanId, k -> new ArrayList<>())
+                        .add(p);
+            }
+        }
+
+        for (Outpost outpost : outposts.values()) {
+            tickOutpost(outpost, playersByClanByOutpost.get(outpost), clanLookup);
+        }
+
+        tickUpcomingRewardWarnings();
+        tickSoloOutpostHints();
+    }
+
+    private void tickSoloOutpostHints() {
+        if (wg == null || outpostsByRegionIdLower.isEmpty()) return;
+        long now = System.currentTimeMillis();
+        long interval = plugin.getConfig().getLong("outposts.solo-hint-interval-ms", 10_000L);
+        if (interval < 2_000L) interval = 2_000L;
+        for (Player p : Bukkit.getOnlinePlayers()) {
+            if (plugin.getClanManager().getClanByPlayer(p) != null) continue;
+            Outpost op = findOutpostCovering(p);
+            if (op == null) continue;
+            long last = soloOutpostHintThrottle.getOrDefault(p.getUniqueId(), 0L);
+            if (now - last < interval) continue;
+            soloOutpostHintThrottle.put(p.getUniqueId(), now);
+            TitleUtils.sendActionBar(p, ChatUtil.color("&eJoin a team to capture &f" + op.getDisplayName()));
+        }
+    }
+
+    private Outpost findOutpostCovering(Player p) {
+        try {
+            RegionManager rm = wg.getRegionManager(p.getWorld());
+            if (rm == null) return null;
+            ApplicableRegionSet set = rm.getApplicableRegions(p.getLocation());
+            for (ProtectedRegion r : set) {
+                if (r == null) continue;
+                Outpost op = outpostsByRegionIdLower.get(r.getId().toLowerCase());
+                if (op != null) return op;
+            }
+        } catch (Throwable ignored) { }
+        return null;
+    }
+
+    /** Action bar for clans standing in a post-capture locked zone (defenders vs attackers). */
+    private void tickPostCaptureLockFeedback(Outpost outpost, long lockUntil, Map<UUID, List<Player>> byClan) {
+        if (byClan == null || byClan.isEmpty()) return;
+        UUID ownerId = outpost.getController();
+        long remainSec = Math.max(0L, (lockUntil - System.currentTimeMillis()) / 1000L);
+        String timeStr = formatLockCountdown(remainSec);
+        long now = System.currentTimeMillis();
+        long throttleMs = plugin.getConfig().getLong("outposts.lock-actionbar-interval-ms", 4000L);
+        if (throttleMs < 1500L) throttleMs = 1500L;
+
+        for (Map.Entry<UUID, List<Player>> e : byClan.entrySet()) {
+            boolean isOwner = ownerId != null && ownerId.equals(e.getKey());
+            for (Player pl : e.getValue()) {
+                String tKey = outpost.getId() + ":" + pl.getUniqueId();
+                Long last = lockActionbarThrottle.get(tKey);
+                if (last != null && now - last < throttleMs) continue;
+                lockActionbarThrottle.put(tKey, now);
+                TitleUtils.sendActionBar(pl, ApexTheme.barOutpostLock(outpost.getDisplayName(), isOwner, timeStr));
+            }
+        }
+    }
+
+    private static String formatLockCountdown(long totalSeconds) {
+        if (totalSeconds <= 0L) return "0s";
+        long h = totalSeconds / 3600L;
+        long m = (totalSeconds % 3600L) / 60L;
+        long s = totalSeconds % 60L;
+        if (h > 0L) return h + "h " + m + "m";
+        if (m > 0L) return m + "m " + s + "s";
+        return s + "s";
+    }
+
+    private List<String> contestingClanNames(Map<UUID, List<Player>> byClan, Map<UUID, Clan> clanLookup) {
+        List<String> names = new ArrayList<>();
+        for (UUID clanId : byClan.keySet()) {
+            Clan clan = clanLookup.get(clanId);
+            if (clan == null) clan = plugin.getClanManager().getClanById(clanId);
+            names.add(clan != null ? clan.getName() : "Unknown");
+        }
+        Collections.sort(names, String.CASE_INSENSITIVE_ORDER);
+        return names;
+    }
+
+    /** Short action-bar verb for the player's role at this site. */
+    private static String resolveOutpostActionVerb(boolean owned, boolean friendly, boolean zoneContested) {
+        if (zoneContested) {
+            if (friendly) {
+                return owned ? "Defending" : "Capturing";
+            }
+            return owned ? "Contesting" : "Fighting for";
+        }
+        if (friendly) {
+            return owned ? "Securing" : "Capturing";
+        }
+        return owned ? "Attacking" : "Capturing";
+    }
+
+    /** Global contested broadcast body (KitPvP-style). */
+    private String formatContestedBroadcast(Outpost outpost, Map<UUID, List<Player>> byClan, Map<UUID, Clan> clanLookup) {
+        List<String> names = contestingClanNames(byClan, clanLookup);
+        String site = outpost.getDisplayName();
+        if (names.size() >= 2) {
+            return "&6" + names.get(0) + " &7vs &6" + names.get(1)
+                    + (names.size() > 2 ? " &7(+&f" + (names.size() - 2) + "&7)" : "")
+                    + " &7at &f" + site + "&7.";
+        }
+        if (names.size() == 1) {
+            return "&6" + names.get(0) + " &7is fighting at &f" + site + "&7.";
+        }
+        return "&f" + site + " &7is under attack.";
+    }
+
+    private void tickOutpost(Outpost outpost, Map<UUID, List<Player>> byClan, Map<UUID, Clan> clanLookup) {
+        Long lockUntil = outpostLocks.get(outpost.getId());
+        long nowMs = System.currentTimeMillis();
+        if (lockUntil != null && nowMs < lockUntil) {
+            tickPostCaptureLockFeedback(outpost, lockUntil, byClan);
+            return;
+        }
+        if (lockUntil != null) {
+            outpostLocks.remove(outpost.getId());
+        }
+
+        if (byClan == null || byClan.isEmpty()) {
+            tickPassive(outpost);
+            return;
+        }
+
+        // Any players present: refresh contest timestamp to reset idle neutralize window.
+        lastContestTime.put(outpost.getId(), System.currentTimeMillis());
+
+        // Contested broadcast: 2+ different clans in zone — throttled to once per 30s
+        if (byClan.size() >= 2) {
+            long now = System.currentTimeMillis();
+            long contestedCooldown = plugin.getConfig().getLong("outposts.contested-broadcast-cooldown-ms", 30_000L);
+            if (contestedCooldown < 5_000L) contestedCooldown = 5_000L;
+            long lastAlert = lastContestedBroadcastTime.getOrDefault(outpost.getId(), 0L);
+            if (now - lastAlert > contestedCooldown) {
+                lastContestedBroadcastTime.put(outpost.getId(), now);
+                ApexTheme.announce(
+                        "&6&lOutpost Contested",
+                        "&f" + outpost.getDisplayName() + " &7is being contested by &f" + byClan.size() + " teams&7."
+                );
+            }
+        }
+
+        UUID controllerId = outpost.getController();
+
+        // Backfill controller cache
+        if (controllerId != null && !controllerCache.containsKey(outpost.getId())) {
+            Clan onlineControllerMember = clanLookup.get(controllerId);
+            if (onlineControllerMember != null) {
+                controllerCache.put(outpost.getId(), onlineControllerMember);
+            }
+        }
+
+        // Elect capper
+        if (controllerId == null && outpost.getCapper() == null) {
+            UUID leadingId = null;
+            int leadingCount = 0;
+            for (Map.Entry<UUID, List<Player>> e : byClan.entrySet()) {
+                if (e.getValue().size() > leadingCount) {
+                    leadingCount = e.getValue().size();
+                    leadingId = e.getKey();
+                }
+            }
+            if (leadingId != null) {
+                Clan leadingClan = clanLookup.get(leadingId);
+                if (leadingClan != null) {
+                    outpost.setCapper(leadingId);
+                    capperCache.put(outpost.getId(), leadingClan);
+                }
+            }
+        }
+
+        // Count strengths and push action bars
+        int friendlyStrength = 0;
+        int enemyStrength = 0;
+        UUID capperId = outpost.getCapper();
+        int pct = outpost.getPercentage();
+        boolean zoneContested = byClan.size() >= 2;
+        String siteName = outpost.getDisplayName();
+
+        for (Map.Entry<UUID, List<Player>> entry : byClan.entrySet()) {
+            UUID clanId = entry.getKey();
+            List<Player> players = entry.getValue();
+
+            boolean isFriendly = (controllerId != null)
+                    ? clanId.equals(controllerId)
+                    : clanId.equals(capperId);
+
+            String verb = resolveOutpostActionVerb(controllerId != null, isFriendly, zoneContested);
+            String bar = ApexTheme.barOutpost(siteName, verb, pct);
+
+            if (isFriendly) {
+                friendlyStrength += players.size();
+            } else {
+                enemyStrength += players.size();
+            }
+            for (Player p : players) TitleUtils.sendActionBar(p, bar);
+        }
+
+        // Outpost Alarm: owning team is alerted when enemies begin pushing the bar.
+        if (controllerId != null && enemyStrength > friendlyStrength) {
+            Clan owning = controllerCache.get(outpost.getId());
+            if (owning == null && plugin.getClanManager() != null) {
+                owning = plugin.getClanManager().getClanById(controllerId);
+            }
+            maybeFireOutpostAlarm(outpost, owning);
+        }
+
+        // Apply cap logic
+        if (controllerId != null) {
+            Clan owning = controllerCache.get(outpost.getId());
+            if (owning == null && plugin.getClanManager() != null) {
+                owning = plugin.getClanManager().getClanById(controllerId);
+            }
+            // Entrenchment: enemies need a +2 body advantage (not +1) to push the bar down.
+            int pushThreshold = 1;
+            if (owning != null && owning.hasUpgrade(TeamUpgrade.ENTRENCHMENT)) {
+                pushThreshold = Math.max(1, plugin.getConfig().getInt(
+                        "team-upgrades.entrenchment.body-advantage", 2));
+            }
+
+            if (enemyStrength >= friendlyStrength + pushThreshold) {
+                outpost.decrementCap();
+                if (outpost.getCapTimer() <= 0) {
+                    neutralizeOutpost(outpost);
+                }
+            } else if (friendlyStrength > enemyStrength) {
+                outpost.incrementCap();
+            }
+        } else {
+            if (friendlyStrength > enemyStrength && capperId != null) {
+                outpost.incrementCap();
+                if (outpost.isCaptured()) {
+                    Clan winner = capperCache.get(outpost.getId());
+                    if (winner == null) {
+                        winner = clanLookup.get(capperId);
+                    }
+                    if (winner != null) {
+                        handleCapture(outpost, winner);
+                    } else {
+                        plugin.getLogger().warning("[OutpostManager] Capture on '" + outpost.getId()
+                                + "' aborted: capper clan " + capperId + " has no online members. Resetting.");
+                        outpost.resetCap();
+                        capperCache.remove(outpost.getId());
+                    }
+                }
+            } else if (enemyStrength > friendlyStrength) {
+                outpost.decrementCap();
+                if (outpost.getCapTimer() <= 0) {
+                    outpost.setCapTimer(0);
+                    outpost.setCapper(null);
+                    capperCache.remove(outpost.getId());
+                }
+            }
+        }
+    }
+
+    private void tickPassive(Outpost outpost) {
+        if (outpost.getController() != null) {
+            Long lastContest = lastContestTime.get(outpost.getId());
+            long now = System.currentTimeMillis();
+            if ("drip".equalsIgnoreCase(outpost.getId())) {
+                int maxHoldMin = (int) plugin.getConfig().getLong("outposts.drip.max-hold-minutes", 60L);
+                if (maxHoldMin < 1) maxHoldMin = 60;
+                long maxHoldMs = maxHoldMin * 60_000L;
+                long heldFor = now - capturedAtTime.getOrDefault(outpost.getId(), now);
+                if (heldFor >= maxHoldMs) {
+                    neutralizeOutpost(outpost);
+                    Bukkit.broadcastMessage(ChatUtil.color("&f" + outpost.getDisplayName()
+                            + " &7was auto-neutralized after a &e" + maxHoldMin + " minute &7hold."));
+                    return;
+                }
+                // Drip only drops from the hold timer above — not the global idle-neutralize rule.
+                outpost.incrementCap();
+                return;
+            }
+
+            // Full idle neutralize: if no player has been in the zone for idle-neutralize-ms, drop the site.
+            // Garrison extends the idle window for the owning team (default 2h → 3h).
+            long idleMs = plugin.getConfig().getLong("outposts.idle-neutralize-ms", 7200000L);
+            Clan owning = controllerCache.get(outpost.getId());
+            if (owning != null && owning.hasUpgrade(TeamUpgrade.GARRISON)) {
+                idleMs = plugin.getConfig().getLong(
+                        "team-upgrades.garrison.idle-neutralize-ms", 10_800_000L);
+            }
+            if (lastContest != null && now - lastContest >= idleMs) {
+                neutralizeOutpost(outpost);
+                Bukkit.broadcastMessage(ChatUtil.color("&f" + outpost.getDisplayName()
+                        + " &7has gone &eneutral &7due to inactivity."));
+                return;
+            }
+
+            // Within the active window: restore cap toward 100% (no partial decay).
+            // Untouched for teams with no upgrades — free ~2.2%/s restore stays as-is.
+            outpost.incrementCap();
+        } else {
+            // Outpost Recovery: a neutral, unclaimed, uncontested site the team last
+            // held recovers toward 50%, then stops. Cannot self-recapture via this path.
+            Clan lastHolder = lastHolderCache.get(outpost.getId());
+            if (lastHolder != null
+                    && lastHolder.hasUpgrade(TeamUpgrade.OUTPOST_RECOVERY)
+                    && outpost.getCapper() == null
+                    && plugin.getClanManager() != null
+                    && plugin.getClanManager().getClanById(lastHolder.getId()) != null) {
+                int recoverPct = Math.max(1, Math.min(99, plugin.getConfig().getInt(
+                        "team-upgrades.outpost-recovery.target-percent", 50)));
+                int targetTimer = (int) Math.floor(outpost.getMaxCapTime() * (recoverPct / 100.0));
+                if (outpost.getCapTimer() < targetTimer) {
+                    outpost.incrementCap();
+                    if (outpost.getCapTimer() > targetTimer) {
+                        outpost.setCapTimer(targetTimer);
+                    }
+                }
+                return;
+            }
+
+            // No controller: uncapped progress drains toward 0 when no one is present.
+            if (outpost.getCapTimer() > 0) {
+                outpost.decrementCap();
+                if (outpost.getCapTimer() <= 0) {
+                    outpost.setCapTimer(0);
+                    outpost.setCapper(null);
+                    capperCache.remove(outpost.getId());
+                }
+            }
+        }
+    }
+
+    private void maybeFireOutpostAlarm(Outpost outpost, Clan owning) {
+        if (outpost == null || owning == null) return;
+        if (!owning.hasUpgrade(TeamUpgrade.OUTPOST_ALARM)) return;
+
+        long cooldown = plugin.getConfig().getLong(
+                "team-upgrades.outpost-alarm.cooldown-ms", 60_000L);
+        if (cooldown < 5_000L) cooldown = 5_000L;
+        long now = System.currentTimeMillis();
+        long last = lastAlarmTime.getOrDefault(outpost.getId(), 0L);
+        if (now - last < cooldown) return;
+        lastAlarmTime.put(outpost.getId(), now);
+
+        boolean officersOnly = plugin.getConfig().getBoolean(
+                "team-upgrades.outpost-alarm.officers-only", false);
+        String msg = ChatUtil.color("&c&l⚠ &7Outpost Alarm: &f" + outpost.getDisplayName()
+                + " &7is under attack!");
+        for (Player member : owning.getOnlineMembers()) {
+            if (officersOnly) {
+                ClanRole role = owning.getRole(member.getUniqueId());
+                if (role == null || !role.isAtLeast(ClanRole.CAPTAIN)) continue;
+            }
+            member.sendMessage(msg);
+            TitleUtils.sendActionBar(member, msg);
+        }
+    }
+
+    // =========================================================================
+    // CAPTURE / NEUTRALIZE
+    // =========================================================================
+
+    private void handleCapture(Outpost outpost, Clan clan) {
+        UUID clanId = safeClanUuid(clan);
+        if (clanId == null) {
+            plugin.getLogger().warning("[OutpostManager] handleCapture: invalid clan UUID for '"
+                    + outpost.getId() + "'. Resetting.");
+            outpost.resetCap();
+            capperCache.remove(outpost.getId());
+            return;
+        }
+
+        outpost.setController(clanId);
+        capturedAtTime.put(outpost.getId(), System.currentTimeMillis());
+        outpost.setCapper(null);
+        outpost.setCapTimer(outpost.getMaxCapTime());
+        controllerCache.put(outpost.getId(), clan);
+        lastHolderCache.put(outpost.getId(), clan);
+        capperCache.remove(outpost.getId());
+
+        if (plugin.getAccoladeManager() != null) {
+            plugin.getAccoladeManager().onOutpostCaptured(clan);
+        }
+
+        // Schedule rewards first so REWARD_AWARE lock can read next payout times.
+        startRewardTasks(outpost);
+
+        long globalLock = plugin.getConfig().getLong("outposts.lock-duration-ms", 15L * 60L * 1000L);
+        long intendedLockMs = outpost.resolvePostCaptureLockMs(globalLock);
+        long appliedLockMs = resolveAppliedPostCaptureLockMs(outpost, intendedLockMs);
+        if (appliedLockMs > 0L) {
+            outpostLocks.put(outpost.getId(), System.currentTimeMillis() + appliedLockMs);
+        } else {
+            outpostLocks.remove(outpost.getId());
+        }
+
+        // Capture counts as activity — reset idle neutralize window.
+        lastContestTime.put(outpost.getId(), System.currentTimeMillis());
+
+        saveOutpostsDeferred();
+
+        List<String> captureBody = new ArrayList<>();
+        captureBody.add("&6" + clan.getName() + " &ehas captured &f" + outpost.getDisplayName() + "&e.");
+        if (appliedLockMs > 0L) {
+            captureBody.add("&7Locked for &f" + formatLockCountdown(appliedLockMs / 1000L) + "&7.");
+        } else {
+            captureBody.add("&7Open for immediate contest.");
+        }
+        ApexTheme.announce("&aOutpost Captured", captureBody.toArray(new String[0]));
+
+        for (Player p : clan.getOnlineMembers()) {
+            p.playSound(p.getLocation(), Sound.LEVEL_UP, 1f, 1.2f);
+        }
+
+        int progressionXp = plugin.getConfig().getInt("progression-xp.outpost-capture", 120);
+        for (Player member : clan.getOnlineMembers()) {
+            plugin.getPlayerDataManager().addProgressionXp(member, progressionXp);
+        }
+
+        // Domination check: clan now controls 3+ outposts simultaneously
+        int ownedCount = 0;
+        for (Outpost op : outposts.values()) {
+            Clan owner = controllerCache.get(op.getId());
+            if (owner != null && owner.getId().equals(clan.getId())) ownedCount++;
+        }
+        if (ownedCount >= 3 && !dominationAlerted.contains(clan.getId())) {
+            dominationAlerted.add(clan.getId());
+            ApexTheme.announce(
+                    "&eOutpost Dominance",
+                    "&6" + clan.getName() + " &7controls &f" + ownedCount + " outposts&7."
+            );
+        }
+    }
+
+    private long resolveAppliedPostCaptureLockMs(Outpost outpost, long intendedLockMs) {
+        switch (outpost.getPostCaptureLockMode()) {
+            case NONE:
+                return 0L;
+            case REWARD_AWARE:
+                long threshold = outpost.getLockSkipRewardWithinMs() >= 0L
+                        ? outpost.getLockSkipRewardWithinMs()
+                        : plugin.getConfig().getLong("outposts.reward-lock-skip-within-ms", 900000L);
+                long minNext = getMinMillisUntilNextReward(outpost.getId());
+                if (minNext == Long.MAX_VALUE) {
+                    return intendedLockMs;
+                }
+                long delta = minNext - System.currentTimeMillis();
+                if (delta < threshold) {
+                    return 0L;
+                }
+                return intendedLockMs;
+            default:
+                return intendedLockMs;
+        }
+    }
+
+    private long getMinMillisUntilNextReward(String outpostId) {
+        Map<OutpostRewardType, Long> times = nextRewardTimes.get(outpostId);
+        if (times == null || times.isEmpty()) {
+            return Long.MAX_VALUE;
+        }
+        long min = Long.MAX_VALUE;
+        for (Long t : times.values()) {
+            if (t != null && t < min) {
+                min = t;
+            }
+        }
+        return min;
+    }
+
+    private void neutralizeOutpost(Outpost outpost) {
+        Clan previousOwner = controllerCache.get(outpost.getId());
+        if (previousOwner != null) {
+            lastHolderCache.put(outpost.getId(), previousOwner);
+        }
+
+        outpost.setController(null);
+        outpost.resetCap();
+        controllerCache.remove(outpost.getId());
+        capturedAtTime.remove(outpost.getId());
+        capperCache.remove(outpost.getId());
+
+        // If previous owner no longer holds 3+ outposts, clear their domination alert
+        if (previousOwner != null) {
+            int remainingOwned = 0;
+            for (Outpost op : outposts.values()) {
+                Clan owner = controllerCache.get(op.getId());
+                if (owner != null && owner.getId().equals(previousOwner.getId())) remainingOwned++;
+            }
+            if (remainingOwned < 3) dominationAlerted.remove(previousOwner.getId());
+        }
+
+        // Clear idle timer for this outpost.
+        lastContestTime.remove(outpost.getId());
+
+        saveOutpostsDeferred();
+
+        if (previousOwner != null) {
+            ApexTheme.announce(
+                    "&cOutpost Neutralized",
+                    "&f" + outpost.getDisplayName() + " &7has been neutralized from &6" + previousOwner.getName() + "&7."
+            );
+        } else {
+            ApexTheme.announce(
+                    "&cOutpost Neutralized",
+                    "&f" + outpost.getDisplayName() + " &7has been neutralized."
+            );
+        }
+
+        // Stop reward tasks
+        stopRewardTasks(outpost.getId());
+    }
+
+    private double rollClanPointsDripAmount(RewardConfig config) {
+        if (config == null) return 0.0;
+        double minAmt = config.getDouble("amount-min", -1.0);
+        double maxAmt = config.getDouble("amount-max", -1.0);
+        if (minAmt >= 0.0 && maxAmt >= minAmt) {
+            int lo = (int) Math.floor(minAmt);
+            int hi = (int) Math.ceil(maxAmt);
+            if (hi < lo) {
+                int t = lo;
+                lo = hi;
+                hi = t;
+            }
+            return ThreadLocalRandom.current().nextInt(lo, hi + 1);
+        }
+        return config.getDouble("amount", 1.0);
+    }
+
+    /** Pre-rolls the amount shown on holos until the payout fires (then {@link #triggerReward} advances it). */
+    private void primeClanPointsDripPreviewIfNeeded(String outpostId, RewardConfig config) {
+        if (config == null || outpostId == null) return;
+        if (nextClanPointsDripPreview.containsKey(outpostId)) return;
+        nextClanPointsDripPreview.put(outpostId, rollClanPointsDripAmount(config));
+    }
+
+    private static String rewardWarnCycleKey(String outpostId, OutpostRewardType type, long cycleAtMs) {
+        return outpostId + ":" + type.name() + ":" + cycleAtMs;
+    }
+
+    private void tickUpcomingRewardWarnings() {
+        long warnMs = plugin.getConfig().getLong("outposts.reward-upcoming-warn-ms", 300_000L);
+        if (warnMs < 60_000L) warnMs = 60_000L;
+        long now = System.currentTimeMillis();
+
+        for (Map.Entry<String, Map<OutpostRewardType, Long>> entry : nextRewardTimes.entrySet()) {
+            String outpostId = entry.getKey();
+            Outpost op = getOutpost(outpostId);
+            if (op == null || op.getController() == null) continue;
+
+            Clan owner = controllerCache.get(outpostId);
+            if (owner == null) continue;
+
+            Map<OutpostRewardType, Long> times = entry.getValue();
+            if (times == null) continue;
+
+            for (Map.Entry<OutpostRewardType, Long> te : times.entrySet()) {
+                Long at = te.getValue();
+                if (at == null) continue;
+
+                long diff = at - now;
+                if (diff <= 0L) {
+                    rewardUpcomingWarnSentForCycle.remove(rewardWarnCycleKey(outpostId, te.getKey(), at));
+                    continue;
+                }
+                if (diff > warnMs) continue;
+
+                String cycleKey = rewardWarnCycleKey(outpostId, te.getKey(), at);
+                if (rewardUpcomingWarnSentForCycle.containsKey(cycleKey)) continue;
+                rewardUpcomingWarnSentForCycle.put(cycleKey, now);
+
+                String detail = formatUpcomingRewardDetail(op, te.getKey());
+                long minsLeft = Math.max(1L, (diff + 59_999L) / 60_000L);
+                if ("drip".equalsIgnoreCase(outpostId) && te.getKey() == OutpostRewardType.CLAN_POINTS_DRIP) {
+                    broadcastDripDropUpcoming(op, owner, detail, minsLeft);
+                } else {
+                    broadcastToClan(owner,
+                            ApexTheme.prefix("&eUpcoming reward"),
+                            ChatUtil.color("&e" + detail + " &7@ &f" + op.getDisplayName()
+                                    + " &7in &e" + minsLeft + "m&7."),
+                            Sound.NOTE_PLING);
+                }
+            }
+        }
+    }
+
+    /** Server-wide heads-up when The Drip clan-points payout is ~5 minutes away. */
+    private void broadcastDripDropUpcoming(Outpost op, Clan owner, String rewardDetail, long minsLeft) {
+        ApexTheme.announce(
+                "&d&lDrip Outpost",
+                "&f" + op.getDisplayName() + " &7drops " + rewardDetail + " &7in &e" + minsLeft + "m&7.",
+                "&7Held by &6" + owner.getName() + "&7."
+        );
+        for (Player p : Bukkit.getOnlinePlayers()) {
+            p.playSound(p.getLocation(), Sound.NOTE_PLING, 0.85f, 1.35f);
+        }
+    }
+
+    private String formatUpcomingRewardDetail(Outpost outpost, OutpostRewardType type) {
+        RewardConfig cfg = outpost.getReward(type);
+        switch (type) {
+            case CLAN_POINTS_DRIP: {
+                if (cfg != null) {
+                    primeClanPointsDripPreviewIfNeeded(outpost.getId(), cfg);
+                }
+                double pts = nextClanPointsDripPreview.getOrDefault(outpost.getId(),
+                        cfg != null ? rollClanPointsDripAmount(cfg) : 0.0);
+                String amt = Math.abs(pts - Math.rint(pts)) < 0.001
+                        ? String.valueOf((int) Math.rint(pts))
+                        : String.valueOf(pts);
+                return "&f" + amt + " &7team points";
+            }
+            case MONEY_PERIODIC: {
+                int amount = cfg != null ? cfg.getInt("amount", 0) : 0;
+                return "&a$" + String.format("%,d", amount);
+            }
+            case LOOT_DROP:
+                return "&7a loot bundle";
+            case CRATE_KEYS:
+                return "&7crate keys";
+            default:
+                return "&7a reward";
+        }
+    }
+
+    // =========================================================================
+    // REWARD SYSTEM
+    // =========================================================================
+
+    private void startRewardTasks(Outpost outpost) {
+        stopRewardTasks(outpost.getId()); // Clear existing
+
+        Map<OutpostRewardType, BukkitRunnable> tasks = new HashMap<>();
+        Map<OutpostRewardType, Long> nextTimes = new HashMap<>();
+
+        for (Map.Entry<OutpostRewardType, RewardConfig> entry : outpost.getRewards().entrySet()) {
+            OutpostRewardType type = entry.getKey();
+            RewardConfig config = entry.getValue();
+
+            if (usesVariableInterval(config)) {
+                VariableRewardJob job = new VariableRewardJob(outpost.getId(), outpost, type, config);
+                Map<OutpostRewardType, VariableRewardJob> vm = variableRewardJobs.computeIfAbsent(
+                        outpost.getId(), k -> new ConcurrentHashMap<>());
+                VariableRewardJob prev = vm.put(type, job);
+                if (prev != null) prev.cancel();
+                long firstTicks = computeFirstDelayTicks(config);
+                nextTimes.put(type, System.currentTimeMillis() + firstTicks * 50L);
+                job.start(firstTicks);
+                if (type == OutpostRewardType.CLAN_POINTS_DRIP) {
+                    primeClanPointsDripPreviewIfNeeded(outpost.getId(), config);
+                }
+                continue;
+            }
+
+            long intervalTicks = config.getIntervalTicks();
+
+            // Support first-interval: separate initial delay before first reward
+            Object firstIntervalRaw = config.get("first-interval");
+            long firstIntervalTicks = (firstIntervalRaw instanceof Number)
+                    ? ((Number) firstIntervalRaw).longValue() * 20L
+                    : intervalTicks;
+
+            nextTimes.put(type, System.currentTimeMillis() + (firstIntervalTicks * 50L));
+
+            BukkitRunnable task = new BukkitRunnable() {
+                @Override
+                public void run() {
+                    if (outpost.getController() == null) {
+                        this.cancel();
+                        return;
+                    }
+                    triggerReward(outpost, type, config);
+                    nextTimes.put(type, System.currentTimeMillis() + (intervalTicks * 50L));
+                }
+            };
+            task.runTaskTimer(plugin, firstIntervalTicks, intervalTicks);
+            tasks.put(type, task);
+            if (type == OutpostRewardType.CLAN_POINTS_DRIP) {
+                primeClanPointsDripPreviewIfNeeded(outpost.getId(), config);
+            }
+        }
+
+        rewardTasks.put(outpost.getId(), tasks);
+        nextRewardTimes.put(outpost.getId(), nextTimes);
+    }
+
+    private void stopRewardTasks(String outpostId) {
+        stopVariableRewardJobs(outpostId);
+        Map<OutpostRewardType, BukkitRunnable> tasks = rewardTasks.remove(outpostId);
+        if (tasks != null) {
+            tasks.values().forEach(BukkitRunnable::cancel);
+        }
+        nextRewardTimes.remove(outpostId);
+        nextClanPointsDripPreview.remove(outpostId);
+        rewardUpcomingWarnSentForCycle.keySet().removeIf(k -> k.startsWith(outpostId + ":"));
+    }
+
+    private void cancelAllRewardTasks() {
+        cancelVariableRewardJobsAll();
+        for (Map<OutpostRewardType, BukkitRunnable> tasks : rewardTasks.values()) {
+            tasks.values().forEach(BukkitRunnable::cancel);
+        }
+        rewardTasks.clear();
+        nextRewardTimes.clear();
+        nextClanPointsDripPreview.clear();
+        rewardUpcomingWarnSentForCycle.clear();
+    }
+
+    private void stopVariableRewardJobs(String outpostId) {
+        Map<OutpostRewardType, VariableRewardJob> m = variableRewardJobs.remove(outpostId);
+        if (m != null) {
+            for (VariableRewardJob j : m.values()) j.cancel();
+        }
+    }
+
+    private void cancelVariableRewardJobsAll() {
+        for (Map<OutpostRewardType, VariableRewardJob> m : variableRewardJobs.values()) {
+            for (VariableRewardJob j : m.values()) j.cancel();
+        }
+        variableRewardJobs.clear();
+    }
+
+    private boolean usesVariableInterval(RewardConfig c) {
+        return c.get("interval-min-seconds") instanceof Number && c.get("interval-max-seconds") instanceof Number;
+    }
+
+    private int randomIntervalSeconds(RewardConfig c) {
+        int lo = c.getInt("interval-min-seconds", 60);
+        int hi = c.getInt("interval-max-seconds", 120);
+        if (hi < lo) {
+            int t = lo;
+            lo = hi;
+            hi = t;
+        }
+        return ThreadLocalRandom.current().nextInt(lo, hi + 1);
+    }
+
+    /** First run delay in ticks (20 = 1s). */
+    private long computeFirstDelayTicks(RewardConfig config) {
+        Object first = config.get("first-interval");
+        if (first instanceof Number) {
+            return Math.max(1L, ((Number) first).longValue() * 20L);
+        }
+        if (usesVariableInterval(config)) {
+            return Math.max(20L, randomIntervalSeconds(config) * 20L);
+        }
+        return Math.max(20L, config.getIntervalTicks());
+    }
+
+    /**
+     * Chained {@code runTaskLater} for rewards whose interval is random each cycle (e.g. Drip 9–18 min).
+     */
+    private final class VariableRewardJob {
+        private final String outpostId;
+        private final Outpost outpostRef;
+        private final OutpostRewardType rewardType;
+        private final RewardConfig rewardConfig;
+        private volatile boolean cancelled;
+        private BukkitTask pending;
+
+        VariableRewardJob(String outpostId, Outpost outpostRef, OutpostRewardType rewardType, RewardConfig rewardConfig) {
+            this.outpostId = outpostId;
+            this.outpostRef = outpostRef;
+            this.rewardType = rewardType;
+            this.rewardConfig = rewardConfig;
+        }
+
+        void start(long firstDelayTicks) {
+            cancelled = false;
+            enqueue(Math.max(1L, firstDelayTicks));
+        }
+
+        private void enqueue(long delayTicks) {
+            if (cancelled) return;
+            if (pending != null) {
+                pending.cancel();
+                pending = null;
+            }
+            pending = Bukkit.getScheduler().runTaskLater(plugin, () -> {
+                pending = null;
+                if (cancelled) return;
+                if (outpostRef.getController() == null) return;
+                triggerReward(outpostRef, rewardType, rewardConfig);
+                int nextSec = randomIntervalSeconds(rewardConfig);
+                Map<OutpostRewardType, Long> nt = nextRewardTimes.get(outpostId);
+                if (nt != null) {
+                    nt.put(rewardType, System.currentTimeMillis() + nextSec * 1000L);
+                }
+                enqueue(nextSec * 20L);
+            }, delayTicks);
+        }
+
+        void cancel() {
+            cancelled = true;
+            if (pending != null) {
+                pending.cancel();
+                pending = null;
+            }
+        }
+    }
+
+    private void triggerReward(Outpost outpost, OutpostRewardType type, RewardConfig config) {
+        Clan owner = controllerCache.get(outpost.getId());
+        if (owner == null) return;
+
+        // Defensive: if the team no longer exists (disbanded after outpost was captured),
+        // neutralize now and abort so stale rewards are never paid out.
+        if (plugin.getClanManager().getClanById(owner.getId()) == null) {
+            neutralizeOutpost(outpost);
+            return;
+        }
+
+        switch (type) {
+            case MONEY_PERIODIC:
+                int amount = config.getInt("amount", 1000);
+                owner.deposit(amount, "Outpost [" + outpost.getDisplayName() + "]");
+                plugin.getClanManager().saveClan(owner);
+                broadcastToClan(owner,
+                        ChatUtil.color("&eOutpost payout"),
+                        ChatUtil.color("&a$" + String.format("%,d", amount) + " &7sent to your team bank from &f"
+                                + outpost.getDisplayName() + "&7."),
+                        Sound.ORB_PICKUP);
+                break;
+
+            case CRATE_KEYS:
+                if (config.getBoolean("use-weighted-keys", false)) {
+                    deliverWeightedCrateKeys(outpost, owner, config);
+                } else {
+                    int keyAmount = config.getInt("amount", 1);
+                    List<String> cratePool = config.getStringList("crates");
+                    String selectedCrate;
+                    if (!cratePool.isEmpty()) {
+                        selectedCrate = cratePool.get(ThreadLocalRandom.current().nextInt(cratePool.size()));
+                    } else {
+                        selectedCrate = config.getString("crate", "vote");
+                    }
+                    List<ItemStack> keys = new ArrayList<>();
+                    final String crateTypeFinal = selectedCrate;
+                    for (int i = 0; i < keyAmount; i++) {
+                        try {
+                            keys.add(plugin.getCrateManager().getCrate(crateTypeFinal).getKeyItem().clone());
+                        } catch (Exception e) {
+                            plugin.getLogger().warning("[Outpost] Failed to get crate key: " + crateTypeFinal);
+                        }
+                    }
+                    if (!keys.isEmpty()) {
+                        depositToVault(owner, keys);
+                        broadcastToClan(owner,
+                                ChatUtil.color("&eOutpost reward"),
+                                ChatUtil.color("&e" + keyAmount + "x " + crateTypeFinal.toUpperCase()
+                                        + " Key" + (keyAmount > 1 ? "s" : "") + " &7sent to your team vault."),
+                                Sound.LEVEL_UP);
+                    }
+                }
+                break;
+
+
+            case LOOT_DROP:
+                List<ItemStack> loot = generateLoot(config);
+                if (!loot.isEmpty()) {
+                    depositToVault(owner, loot);
+                    broadcastToClan(owner,
+                            ChatUtil.color("&eOutpost reward"),
+                            ChatUtil.color("&7Loot from &f" + outpost.getDisplayName() + " &7sent to your team vault."),
+                            Sound.LEVEL_UP);
+                }
+                break;
+
+            case CLAN_POINTS_DRIP: {
+                Double preview = nextClanPointsDripPreview.remove(outpost.getId());
+                double points = preview != null ? preview : rollClanPointsDripAmount(config);
+                plugin.getClanManager().modifyCompetitivePoints(owner, points, true,
+                        "outpost-drip", "system", outpost.getId());
+                // Roll the *following* payout so holos show "12 Team Points in 7m …" until it fires
+                nextClanPointsDripPreview.put(outpost.getId(), rollClanPointsDripAmount(config));
+                break;
+            }
+        }
+    }
+
+    private void deliverWeightedCrateKeys(Outpost outpost, Clan owner, RewardConfig config) {
+        int baseKeys = config.getInt("base-keys", 2);
+        double bonusThird = config.getDouble("bonus-third-chance", 0.15);
+        int totalKeys = baseKeys + (ThreadLocalRandom.current().nextDouble() < bonusThird ? 1 : 0);
+
+        Object poolRaw = config.get("weighted-pool");
+        List<?> poolList = poolRaw instanceof List ? (List<?>) poolRaw : Collections.emptyList();
+
+        List<ItemStack> keys = new ArrayList<>();
+        Map<String, Integer> counts = new LinkedHashMap<>();
+        String fallbackCrate = config.getString("crate", "vote");
+        Set<String> baseSelection = new HashSet<>();
+
+        for (int i = 0; i < totalKeys; i++) {
+            String crate = pickWeightedCrateFromPool(poolList);
+            // For the guaranteed base keys, prefer distinct crate types when possible.
+            if (i < baseKeys && crate != null && !crate.isEmpty()) {
+                int guard = 0;
+                while (baseSelection.contains(crate.toLowerCase(Locale.ROOT)) && guard++ < 10) {
+                    String reroll = pickWeightedCrateFromPool(poolList);
+                    if (reroll == null || reroll.isEmpty()) break;
+                    crate = reroll;
+                }
+            }
+            if (crate == null || crate.isEmpty()) {
+                crate = fallbackCrate;
+            }
+            if (i < baseKeys) {
+                baseSelection.add(crate.toLowerCase(Locale.ROOT));
+            }
+            try {
+                keys.add(plugin.getCrateManager().getCrate(crate.toLowerCase(Locale.ROOT)).getKeyItem().clone());
+                counts.merge(crate.toLowerCase(Locale.ROOT), 1, Integer::sum);
+            } catch (Exception e) {
+                plugin.getLogger().warning("[Outpost] weighted key crate not found: " + crate);
+            }
+        }
+
+        if (keys.isEmpty()) {
+            return;
+        }
+        depositToVault(owner, keys);
+        StringBuilder summary = new StringBuilder();
+        for (Map.Entry<String, Integer> e : counts.entrySet()) {
+            if (summary.length() > 0) summary.append(ChatColor.GRAY).append(", ");
+            summary.append(ChatColor.YELLOW).append(e.getValue()).append("x ")
+                    .append(ChatColor.GOLD).append(e.getKey().toUpperCase(Locale.ROOT));
+        }
+        broadcastToClan(owner,
+                ChatUtil.color("&eOutpost reward"),
+                ChatUtil.color("&7Keys sent to your team vault."),
+                Sound.LEVEL_UP);
+    }
+
+    private String pickWeightedCrateFromPool(List<?> poolList) {
+        if (poolList == null || poolList.isEmpty()) {
+            return null;
+        }
+        List<String> crates = new ArrayList<>();
+        List<Double> weights = new ArrayList<>();
+        double totalW = 0.0;
+        for (Object o : poolList) {
+            if (!(o instanceof Map)) continue;
+            Map<?, ?> m = (Map<?, ?>) o;
+            Object c = m.get("crate");
+            Object w = m.get("weight");
+            if (c == null) continue;
+            double wt = w instanceof Number ? ((Number) w).doubleValue() : 1.0;
+            if (wt <= 0.0) continue;
+            crates.add(String.valueOf(c).trim());
+            weights.add(wt);
+            totalW += wt;
+        }
+        if (crates.isEmpty()) return null;
+        double r = ThreadLocalRandom.current().nextDouble() * totalW;
+        double acc = 0.0;
+        for (int i = 0; i < crates.size(); i++) {
+            acc += weights.get(i);
+            if (r <= acc) {
+                return crates.get(i);
+            }
+        }
+        return crates.get(crates.size() - 1);
+    }
+
+    private List<ItemStack> generateLoot(RewardConfig config) {
+        List<ItemStack> items = new ArrayList<>();
+        ThreadLocalRandom r = ThreadLocalRandom.current();
+        List<String> lootTable = config.getStringList("items");
+
+        if (lootTable.isEmpty()) {
+            items.add(new ItemStack(Material.DIAMOND, 1 + r.nextInt(4)));
+            items.add(new ItemStack(Material.GOLDEN_APPLE, r.nextInt(1, 3)));
+            return items;
+        }
+
+        int picks = config.getInt("picks", 4); // How many items to pull per drop
+
+        // Shuffle and pick N random items from the table
+        List<String> shuffled = new ArrayList<>(lootTable);
+        Collections.shuffle(shuffled);
+
+        for (int i = 0; i < Math.min(picks, shuffled.size()); i++) {
+            LootDropEntry entry = parseLootDropEntry(shuffled.get(i));
+            if (entry == null) continue;
+            int amount = entry.minAmount + r.nextInt(entry.maxAmount - entry.minAmount + 1);
+            ItemStack stack = new ItemStack(entry.material, amount);
+            applyOutpostLootLore(stack, entry.rarity);
+            items.add(stack);
+        }
+
+        return items;
+    }
+
+    private LootDropEntry parseLootDropEntry(String raw) {
+        if (raw == null || raw.trim().isEmpty()) return null;
+        String[] parts = raw.trim().split(":");
+        int offset = 0;
+        String rarity = "COMMON";
+        if (parts.length >= 4 && isLootRarity(parts[0])) {
+            rarity = parts[0].toUpperCase(Locale.ROOT);
+            offset = 1;
+        }
+        try {
+            Material material = Material.valueOf(parts[offset].toUpperCase(Locale.ROOT));
+            int min = 1;
+            int max = 1;
+            if (parts.length > offset + 2) {
+                min = Math.max(1, Integer.parseInt(parts[offset + 1]));
+                max = Math.max(min, Integer.parseInt(parts[offset + 2]));
+            } else if (parts.length > offset + 1) {
+                min = Math.max(1, Integer.parseInt(parts[offset + 1]));
+                max = min;
+            }
+            return new LootDropEntry(rarity, material, min, max);
+        } catch (Exception ignored) {
+            plugin.getLogger().warning("[Outpost] Invalid loot drop entry: " + raw);
+            return null;
+        }
+    }
+
+    private boolean isLootRarity(String value) {
+        if (value == null) return false;
+        String upper = value.toUpperCase(Locale.ROOT);
+        return upper.equals("COMMON") || upper.equals("RARE") || upper.equals("LEGENDARY") || upper.equals("EPIC");
+    }
+
+    private void applyOutpostLootLore(ItemStack stack, String rarity) {
+        if (stack == null || stack.getType() == Material.AIR) return;
+        ItemMeta meta = stack.getItemMeta();
+        if (meta == null) return;
+        List<String> lore = meta.hasLore() ? new ArrayList<String>(meta.getLore()) : new ArrayList<String>();
+        if (!lore.isEmpty()) lore.add("");
+        lore.add(ChatUtil.color("&8Outpost Reward"));
+        lore.add(ChatUtil.color("&7Rarity: " + rarityColor(rarity) + rarity.toUpperCase(Locale.ROOT)));
+        meta.setLore(lore);
+        stack.setItemMeta(meta);
+    }
+
+    private String rarityColor(String rarity) {
+        if (rarity == null) return "&7";
+        if (rarity.equalsIgnoreCase("LEGENDARY")) return "&6";
+        if (rarity.equalsIgnoreCase("EPIC")) return "&5";
+        if (rarity.equalsIgnoreCase("RARE")) return "&b";
+        return "&7";
+    }
+
+    private static final class LootDropEntry {
+        private final String rarity;
+        private final Material material;
+        private final int minAmount;
+        private final int maxAmount;
+
+        private LootDropEntry(String rarity, Material material, int minAmount, int maxAmount) {
+            this.rarity = rarity == null ? "COMMON" : rarity;
+            this.material = material;
+            this.minAmount = minAmount;
+            this.maxAmount = maxAmount;
+        }
+    }
+
+
+    // =========================================================================
+    // BUFF SYSTEM
+    // =========================================================================
+
+    private void startBuffTask() {
+        if (buffTask != null) buffTask.cancel();
+        buffTask = new BukkitRunnable() {
+            @Override
+            public void run() {
+                applyBuffsToAllPlayers();
+            }
+        };
+        buffTask.runTaskTimer(plugin, 20L, 60L); // Every 3 seconds
+    }
+
+    private void applyBuffsToAllPlayers() {
+        Set<UUID> currentlyBuffed = new HashSet<>();
+
+        for (Player p : Bukkit.getOnlinePlayers()) {
+            Clan clan = plugin.getClanManager().getClanByPlayer(p);
+            if (clan == null) continue;
+
+            boolean hasAnyBuff = false;
+
+            for (Outpost outpost : outposts.values()) {
+                if (outpost.getBuffs().isEmpty()) continue;
+
+                Clan owner = getOutpostOwner(outpost.getId());
+                if (owner == null || !owner.getId().equals(clan.getId())) continue;
+
+                // Apply all buffs from this outpost
+                for (BuffConfig buff : outpost.getBuffs().values()) {
+                    applyBuff(p, buff);
+                }
+                hasAnyBuff = true;
+            }
+
+            if (hasAnyBuff) {
+                currentlyBuffed.add(p.getUniqueId());
+                if (!buffedPlayers.contains(p.getUniqueId())) {
+                    // First time getting buff
+                    buffedPlayers.add(p.getUniqueId());
+                }
+            }
+        }
+
+        // Remove players no longer buffed
+        buffedPlayers.retainAll(currentlyBuffed);
+    }
+
+    private void applyBuff(Player p, BuffConfig buff) {
+        switch (buff.getType()) {
+            case SPEED:
+            case STRENGTH:
+            case RESISTANCE:
+            case REGENERATION:
+            case FIRE_RESISTANCE:
+            case ABSORPTION:
+                // APEX outpost design uses explicit stat modifiers only (no potion-effect buffs).
+                break;
+        }
+    }
+
+    // Public buff getters for combat integration
+    public double getDamageBoost(Player p) {
+        Clan clan = plugin.getClanManager().getClanByPlayer(p);
+        if (clan == null) return 0.0;
+
+        double boost = 0.0;
+        for (Outpost outpost : outposts.values()) {
+            Clan owner = getOutpostOwner(outpost.getId());
+            if (owner != null && owner.getId().equals(clan.getId())) {
+                BuffConfig buff = outpost.getBuff(OutpostBuffType.DAMAGE_BOOST);
+                if (buff != null) {
+                    boost += buff.getDouble("percent", 0.0);
+                }
+            }
+        }
+        double cap = plugin.getConfig().getDouble("combat-balance.outpost-max-damage-boost-percent", 4.0D);
+        return Math.min(boost, Math.max(0.0D, cap));
+    }
+
+    public double getDamageReduction(Player p) {
+        Clan clan = plugin.getClanManager().getClanByPlayer(p);
+        if (clan == null) return 0.0;
+
+        double reduction = 0.0;
+        for (Outpost outpost : outposts.values()) {
+            Clan owner = getOutpostOwner(outpost.getId());
+            if (owner != null && owner.getId().equals(clan.getId())) {
+                BuffConfig buff = outpost.getBuff(OutpostBuffType.DAMAGE_REDUCTION);
+                if (buff != null) {
+                    reduction += buff.getDouble("percent", 0.0);
+                }
+            }
+        }
+        double cap = plugin.getConfig().getDouble("combat-balance.outpost-max-damage-reduction-percent", 8.0D);
+        return Math.min(reduction, Math.max(0.0D, cap));
+    }
+
+    /**
+     * Outpost {@code DAMAGE_BOOST} / {@code DAMAGE_REDUCTION} must not apply during
+     * scheduled minigames ({@link gg.theapex.core.managers.EventManager}) or tournament matches.
+     */
+    public boolean shouldApplyCombatBuffs(Player attacker, Player victim) {
+        if (isInNeutralizedCombatContext(attacker)) return false;
+        if (victim != null && isInNeutralizedCombatContext(victim)) return false;
+        return true;
+    }
+
+    private boolean isInNeutralizedCombatContext(Player p) {
+        if (p == null) return false;
+        if (plugin.getEventManager() != null
+                && plugin.getEventManager().isEventRunning()
+                && plugin.getEventManager().isPlayerInEvent(p)) {
+            return true;
+        }
+        return plugin.getTournamentManager() != null
+                && plugin.getTournamentManager().shouldNeutralizeCombat(p);
+    }
+
+    public double getCoinBoost(Player p) {
+        Clan clan = plugin.getClanManager().getClanByPlayer(p);
+        if (clan == null) return 0.0;
+
+        double boost = 0.0;
+        for (Outpost outpost : outposts.values()) {
+            Clan owner = getOutpostOwner(outpost.getId());
+            if (owner != null && owner.getId().equals(clan.getId())) {
+                BuffConfig buff = outpost.getBuff(OutpostBuffType.COIN_BOOST);
+                if (buff != null) {
+                    boost += buff.getDouble("percent", 0.0);
+                }
+            }
+        }
+        return boost;
+    }
+
+    public double getPointsBoost(Clan clan) {
+        if (clan == null) return 0.0;
+
+        double boost = 0.0;
+        for (Outpost outpost : outposts.values()) {
+            Clan owner = getOutpostOwner(outpost.getId());
+            if (owner != null && owner.getId().equals(clan.getId())) {
+                BuffConfig buff = outpost.getBuff(OutpostBuffType.POINTS_BOOST);
+                if (buff != null) boost += buff.getDouble("percent", 0.0);
+            }
+        }
+        return boost;
+    }
+
+    /**
+     * Called by {@link ClanManager#disbandClan} before the team is removed from caches.
+     * Neutralizes every outpost the team currently controls so rewards stop immediately.
+     */
+    public void handleClanDisband(Clan clan) {
+        if (clan == null) return;
+        for (Outpost outpost : new ArrayList<>(outposts.values())) {
+            Clan owner = controllerCache.get(outpost.getId());
+            if (owner != null && owner.getId().equals(clan.getId())) {
+                neutralizeOutpost(outpost);
+            }
+        }
+    }
+
+    /** Returns true if this clan currently holds 3 or more outposts. */
+    public boolean isDominating(Clan clan) {
+        if (clan == null) return false;
+        int count = 0;
+        for (Outpost outpost : outposts.values()) {
+            Clan owner = getOutpostOwner(outpost.getId());
+            if (owner != null && owner.getId().equals(clan.getId())) count++;
+        }
+        return count >= 3;
+    }
+
+    // =========================================================================
+    // CONFIG LOADING
+    // =========================================================================
+
+    private void loadOutpostsFromConfig() {
+        purgeDeprecatedOutpostConfig();
+
+        ConfigurationSection sec = plugin.getConfig().getConfigurationSection("outposts");
+        if (sec == null) {
+            plugin.getLogger().warning("[OutpostManager] No outposts configuration found!");
+            createDefaultConfig();
+            return;
+        }
+
+        for (String key : sec.getKeys(false)) {
+            ConfigurationSection opSec = sec.getConfigurationSection(key);
+            if (opSec == null) continue;
+            if (isDeprecatedOutpostId(key)) continue;
+
+            String displayName = opSec.getString("name", key);
+            int capTime = opSec.getInt("capture-time", 60);
+
+            Outpost outpost = new Outpost(key, displayName, capTime);
+            outpost.setRegionName(opSec.getString("region"));
+            Location center = resolveCenterLocation(key, opSec);
+            if (center != null) {
+                outpost.setCenterEffectLocation(center);
+            }
+            outpost.setHidden(opSec.getBoolean("hidden", false));
+            if (opSec.contains("lock-duration-ms")) {
+                outpost.setLockDurationMsOverride(opSec.getLong("lock-duration-ms"));
+            } else {
+                outpost.setLockDurationMsOverride(-1L);
+            }
+            outpost.setPostCaptureLockMode(Outpost.PostCaptureLockMode.fromConfig(opSec.getString("post-capture-lock-mode")));
+            if (opSec.contains("lock-skip-if-reward-within-ms")) {
+                outpost.setLockSkipRewardWithinMs(opSec.getLong("lock-skip-if-reward-within-ms"));
+            } else {
+                outpost.setLockSkipRewardWithinMs(-1L);
+            }
+
+            // Load rewards
+            ConfigurationSection rewardsSec = opSec.getConfigurationSection("rewards");
+            if (rewardsSec != null) {
+                for (String rewardKey : rewardsSec.getKeys(false)) {
+                    try {
+                        OutpostRewardType type = OutpostRewardType.valueOf(rewardKey.toUpperCase());
+                        ConfigurationSection rewardCfg = rewardsSec.getConfigurationSection(rewardKey);
+                        if (rewardCfg != null) {
+                            long interval = rewardCfg.getLong("interval", 60);
+                            if (rewardCfg.contains("interval-min-seconds") && rewardCfg.contains("interval-max-seconds")) {
+                                long lo = rewardCfg.getLong("interval-min-seconds");
+                                long hi = rewardCfg.getLong("interval-max-seconds");
+                                interval = Math.max(1L, Math.round((lo + hi) / 2.0));
+                            }
+                            RewardConfig config = new RewardConfig(type, interval);
+
+                            // Load all properties
+                            for (String prop : rewardCfg.getKeys(false)) {
+                                if (!prop.equals("interval")) {
+                                    config.set(prop, rewardCfg.get(prop));
+                                }
+                            }
+                            outpost.addReward(type, config);
+                        }
+                    } catch (IllegalArgumentException e) {
+                        plugin.getLogger().warning("[OutpostManager] Invalid reward type: " + rewardKey);
+                    }
+                }
+            }
+
+            // Load buffs
+            ConfigurationSection buffsSec = opSec.getConfigurationSection("buffs");
+            if (buffsSec != null) {
+                for (String buffKey : buffsSec.getKeys(false)) {
+                    try {
+                        OutpostBuffType type = OutpostBuffType.valueOf(buffKey.toUpperCase());
+                        if (isPotionStyleOutpostBuff(type)) {
+                            plugin.getLogger().warning("[OutpostManager] Ignoring potion-style outpost buff '"
+                                    + buffKey + "' on '" + key + "'. Use stat buffs only.");
+                            continue;
+                        }
+                        ConfigurationSection buffCfg = buffsSec.getConfigurationSection(buffKey);
+                        if (buffCfg != null) {
+                            BuffConfig config = new BuffConfig(type);
+
+                            // Load all properties
+                            for (String prop : buffCfg.getKeys(false)) {
+                                config.set(prop, buffCfg.get(prop));
+                            }
+                            outpost.addBuff(type, config);
+                        }
+                    } catch (IllegalArgumentException e) {
+                        plugin.getLogger().warning("[OutpostManager] Invalid buff type: " + buffKey);
+                    }
+                }
+            }
+
+            // Load controller — state file first, then config.yml fallback
+            String ownerStr = resolveOwnerString(key, opSec.getString("owner"));
+            applyOwnerToOutpost(outpost, ownerStr);
+
+            outposts.put(key, outpost);
+        }
+
+        plugin.getLogger().info("[OutpostManager] Loaded " + outposts.size() + " outposts");
+    }
+
+    private void loadOutpostStateFile() {
+        outpostStateFile = new File(plugin.getDataFolder(), STATE_FILE);
+        if (!outpostStateFile.exists()) {
+            try {
+                outpostStateFile.getParentFile().mkdirs();
+                outpostStateFile.createNewFile();
+            } catch (IOException e) {
+                plugin.getLogger().warning("[OutpostManager] Could not create " + STATE_FILE + ": " + e.getMessage());
+            }
+        }
+        outpostState = YamlConfiguration.loadConfiguration(outpostStateFile);
+    }
+
+    /**
+     * One-time migration: copy legacy {@code outposts.*.owner} from config.yml into {@link #STATE_FILE}.
+     */
+    private void migrateOwnersToStateFile() {
+        boolean dirty = false;
+        ConfigurationSection sec = plugin.getConfig().getConfigurationSection("outposts");
+        if (sec == null) return;
+
+        for (String key : sec.getKeys(false)) {
+            if (isDeprecatedOutpostId(key)) continue;
+            String statePath = key.toLowerCase(Locale.ROOT);
+            if (outpostState.contains(statePath + ".owner")) continue;
+
+            String configOwner = sec.getConfigurationSection(key) != null
+                    ? sec.getConfigurationSection(key).getString("owner") : null;
+            if (configOwner == null || configOwner.isEmpty()) continue;
+
+            outpostState.set(statePath + ".owner", configOwner);
+            dirty = true;
+        }
+
+        if (dirty) {
+            saveOutpostStateFile();
+            plugin.getLogger().info("[OutpostManager] Migrated outpost owner(s) from config.yml to " + STATE_FILE + ".");
+        }
+    }
+
+    private String resolveOwnerString(String outpostId, String configOwner) {
+        String id = outpostId.toLowerCase(Locale.ROOT);
+        if (outpostState.contains(id + ".owner")) {
+            return outpostState.getString(id + ".owner");
+        }
+        return configOwner;
+    }
+
+    private Location resolveCenterLocation(String outpostId, ConfigurationSection opSec) {
+        String id = outpostId.toLowerCase(Locale.ROOT);
+        if (outpostState.contains(id + ".center.world")) {
+            World world = Bukkit.getWorld(outpostState.getString(id + ".center.world"));
+            if (world != null) {
+                return new Location(
+                        world,
+                        outpostState.getDouble(id + ".center.x"),
+                        outpostState.getDouble(id + ".center.y"),
+                        outpostState.getDouble(id + ".center.z"));
+            }
+        }
+        if (opSec != null && opSec.contains("center.world")) {
+            World world = Bukkit.getWorld(opSec.getString("center.world"));
+            if (world != null) {
+                return new Location(
+                        world,
+                        opSec.getDouble("center.x"),
+                        opSec.getDouble("center.y"),
+                        opSec.getDouble("center.z"));
+            }
+        }
+        return null;
+    }
+
+    private void applyOwnerToOutpost(Outpost outpost, String ownerStr) {
+        if (ownerStr == null || ownerStr.equalsIgnoreCase("None") || ownerStr.isEmpty()) {
+            outpost.setController(null);
+            outpost.setCapTimer(0);
+            return;
+        }
+
+        try {
+            UUID ownerId = UUID.fromString(ownerStr);
+            Clan owner = plugin.getClanManager().getClanById(ownerId);
+            if (owner != null) {
+                String clanIdStr = owner.getId();
+                UUID resolvedId;
+                try {
+                    resolvedId = UUID.fromString(clanIdStr);
+                } catch (IllegalArgumentException e) {
+                    plugin.getLogger().severe("[OutpostManager] Clan " + ownerId
+                            + " has CORRUPTED ID. Clearing owner.");
+                    outpost.setController(null);
+                    outpost.setCapTimer(0);
+                    return;
+                }
+
+                if (!resolvedId.equals(ownerId)) {
+                    plugin.getLogger().severe("[OutpostManager] Clan UUID mismatch! Clearing owner.");
+                    outpost.setController(null);
+                    outpost.setCapTimer(0);
+                } else {
+                    outpost.setController(ownerId);
+                    outpost.setCapTimer(outpost.getMaxCapTime());
+                    controllerCache.put(outpost.getId(), owner);
+                    startRewardTasks(outpost);
+                }
+            } else {
+                plugin.getLogger().warning("[OutpostManager] Clan " + ownerId
+                        + " owns '" + outpost.getId() + "' but no longer exists! Clearing owner.");
+                outpost.setController(null);
+                outpost.setCapTimer(0);
+            }
+        } catch (IllegalArgumentException e) {
+            plugin.getLogger().warning("[OutpostManager] Invalid owner UUID for '"
+                    + outpost.getId() + "': " + ownerStr);
+        }
+    }
+
+    private void createDefaultConfig() {
+        // This will be filled by config template
+        plugin.getLogger().info("[OutpostManager] Creating default outpost configuration...");
+    }
+
+    /** Removes legacy {@code outposts.vault} (and similar) blocks from disk config. */
+    private void purgeDeprecatedOutpostConfig() {
+        boolean dirty = false;
+        for (String id : DEPRECATED_OUTPOST_IDS) {
+            if (plugin.getConfig().isConfigurationSection("outposts." + id)) {
+                plugin.getConfig().set("outposts." + id, null);
+                dirty = true;
+            }
+        }
+        if (dirty) {
+            plugin.saveConfig();
+            plugin.getLogger().info("[OutpostManager] Removed deprecated outpost section(s) from config.yml.");
+        }
+    }
+
+    public static boolean isDeprecatedOutpostId(String id) {
+        return id != null && DEPRECATED_OUTPOST_IDS.contains(id.trim().toLowerCase(Locale.ROOT));
+    }
+
+    /** Player-facing GUI / list — excludes hidden and retired sites. */
+    public boolean isMenuVisibleOutpost(Outpost op) {
+        return op != null && !op.isHidden() && !isDeprecatedOutpostId(op.getId());
+    }
+
+    public List<Outpost> getMenuOutposts() {
+        List<Outpost> list = new ArrayList<>();
+        for (Outpost op : outposts.values()) {
+            if (isMenuVisibleOutpost(op)) list.add(op);
+        }
+        return list;
+    }
+
+    // =========================================================================
+    // SAVE
+    // =========================================================================
+
+    public void saveOutposts() {
+        for (Outpost op : outposts.values()) {
+            String path = op.getId().toLowerCase(Locale.ROOT);
+            outpostState.set(path + ".owner",
+                    op.getController() != null ? op.getController().toString() : "None");
+            Location center = op.getCenterEffectLocation();
+            if (center != null && center.getWorld() != null) {
+                outpostState.set(path + ".center.world", center.getWorld().getName());
+                outpostState.set(path + ".center.x", center.getX());
+                outpostState.set(path + ".center.y", center.getY());
+                outpostState.set(path + ".center.z", center.getZ());
+            } else {
+                outpostState.set(path + ".center", null);
+            }
+        }
+        saveOutpostStateFile();
+    }
+
+    private void saveOutpostStateFile() {
+        if (outpostState == null || outpostStateFile == null) return;
+        try {
+            outpostState.save(outpostStateFile);
+        } catch (IOException e) {
+            plugin.getLogger().severe("[OutpostManager] Failed to save " + STATE_FILE + ": " + e.getMessage());
+        }
+    }
+
+    private void saveOutpostsDeferred() {
+        Bukkit.getScheduler().runTaskLater(plugin, this::saveOutposts, 1L);
+    }
+
+    private void rebuildRegionIndex() {
+        outpostsByRegionIdLower.clear();
+        for (Outpost op : outposts.values()) {
+            String rn = op.getRegionName();
+            if (rn != null && !rn.isEmpty()) outpostsByRegionIdLower.put(rn.toLowerCase(), op);
+        }
+    }
+
+    // =========================================================================
+    // HELPERS
+    // =========================================================================
+
+    // ── DecentHolograms / spawn boards (short, no duplicate outpost names) ─────
+
+    /** %apex_outpost_holo_status_<id>% — e.g. {@code &8┃ &7Held by &6Clan} */
+    public String getHoloStatusLine(String rawId) {
+        String id = resolveOutpostIdKey(rawId);
+        Outpost op = getOutpost(id);
+        if (op == null) return holoRow(ChatColor.GRAY + "Unknown");
+
+        Clan owner = getOutpostOwner(id);
+        if (owner != null) {
+            return holoRow(ChatColor.GRAY + "Held by " + ChatColor.GOLD + owner.getName());
+        }
+        int pct = op.getPercentage();
+        if (pct > 0) {
+            return holoRow(ChatColor.YELLOW + "Contested " + ChatColor.GRAY + "· " + ChatColor.WHITE + pct + "%");
+        }
+        return holoRow(ChatColor.GRAY + "Neutral " + ChatColor.DARK_GRAY + "· " + ChatColor.GRAY + "Open");
+    }
+
+    /** %apex_outpost_holo_lock_<id>% — active post-capture lock countdown, or blank when unlocked. */
+    public String getHoloLockLine(String rawId) {
+        String id = resolveOutpostIdKey(rawId);
+        Long lockUntil = outpostLocks.get(id);
+        if (lockUntil == null) return " ";
+
+        long remainSec = Math.max(0L, (lockUntil - System.currentTimeMillis()) / 1000L);
+        if (remainSec <= 0L) return " ";
+
+        return holoRow(ChatColor.RED + "Locked"
+                + ChatColor.GRAY + " · "
+                + ChatColor.YELLOW + formatLockCountdown(remainSec));
+    }
+
+    /** %apex_outpost_holo_perks_<id>% — static passive buffs from config (all configured buffs). */
+    public String getHoloPerksLine(String rawId) {
+        String id = resolveOutpostIdKey(rawId);
+        Outpost op = getOutpost(id);
+        if (op == null) return " ";
+
+        Map<OutpostBuffType, BuffConfig> buffs = op.getBuffs();
+        if (buffs.isEmpty()) return " ";
+
+        List<String> parts = new ArrayList<>();
+        for (Map.Entry<OutpostBuffType, BuffConfig> entry : buffs.entrySet()) {
+            parts.add(formatBuffHoloShort(entry.getKey(), entry.getValue()));
+        }
+        return holoRow(String.join(ChatColor.DARK_GRAY + " · " + ChatColor.GRAY, parts));
+    }
+
+    /** %apex_outpost_holo_reward_<id>_<type>% — e.g. {@code &8┃ &6Combat Supplies &7drops in &e34m 2s} */
+    public String getHoloRewardLine(String rawId, OutpostRewardType type) {
+        String id = resolveOutpostIdKey(rawId);
+        Outpost op = getOutpost(id);
+        if (op == null) return holoRow(ChatColor.GRAY + "—");
+
+        if (type == null) {
+            type = findEarliestRewardType(id);
+            if (type == null) return holoRow(ChatColor.GRAY + "—");
+        }
+
+        RewardConfig cfg = op.getReward(type);
+        String subject = formatHoloRewardSubject(type, cfg);
+        String time = getNextRewardTimeCompact(id, type);
+
+        if (type == OutpostRewardType.MONEY_PERIODIC && "N/A".equals(time)) {
+            return holoRow(subject);
+        }
+        return holoRow(subject + holoDropsInSuffix(time));
+    }
+
+    /** %apex_outpost_holo_points_<id>% — e.g. {@code &8┃ &f12 &7team points drops in &e34m 2s} */
+    public String getHoloClanPointsLine(String rawId) {
+        String id = resolveOutpostIdKey(rawId);
+        Outpost op = getOutpost(id);
+        if (op == null || op.getReward(OutpostRewardType.CLAN_POINTS_DRIP) == null) {
+            return holoRow(ChatColor.GRAY + "—");
+        }
+
+        String amt = getClanPointsDripNextAmountColored(id);
+        String time = getNextRewardTimeCompact(id, OutpostRewardType.CLAN_POINTS_DRIP);
+        return holoRow(amt + ChatColor.GRAY + " team points" + holoDropsInSuffix(time));
+    }
+
+    /** %apex_outpost_holo_buff_<id>% — buff-only or hybrid outposts (e.g. Shrine) */
+    public String getHoloBuffLine(String rawId) {
+        String id = resolveOutpostIdKey(rawId);
+        Outpost op = getOutpost(id);
+        if (op == null) return holoRow(ChatColor.GRAY + "—");
+
+        Clan owner = getOutpostOwner(id);
+        if (owner == null) {
+            int pct = op.getPercentage();
+            if (pct > 0) {
+                return holoRow(ChatColor.YELLOW + "Capturing… " + ChatColor.WHITE + pct + "%");
+            }
+            return holoRow(ChatColor.GRAY + "Capture for team buffs");
+        }
+
+        List<String> parts = new ArrayList<>();
+        for (Map.Entry<OutpostBuffType, BuffConfig> entry : op.getBuffs().entrySet()) {
+            parts.add(formatBuffHoloShort(entry.getKey(), entry.getValue()));
+            if (parts.size() >= 2) break;
+        }
+        if (parts.isEmpty()) {
+            return holoRow(ChatColor.GRAY + "Team buffs active");
+        }
+        return holoRow(String.join(ChatColor.DARK_GRAY + " · " + ChatColor.GRAY, parts));
+    }
+
+    private OutpostRewardType findEarliestRewardType(String id) {
+        Map<OutpostRewardType, Long> times = nextRewardTimes.get(resolveOutpostIdKey(id));
+        if (times == null || times.isEmpty()) return null;
+        OutpostRewardType best = null;
+        long minAt = Long.MAX_VALUE;
+        for (Map.Entry<OutpostRewardType, Long> e : times.entrySet()) {
+            if (e.getValue() != null && e.getValue() < minAt) {
+                minAt = e.getValue();
+                best = e.getKey();
+            }
+        }
+        return best;
+    }
+
+    private static String holoRow(String body) {
+        return ChatColor.DARK_GRAY + "┃ " + body;
+    }
+
+    private static String holoDropsInSuffix(String time) {
+        return ChatColor.GRAY + " drops in " + holoCountdownColored(time);
+    }
+
+    private static String holoCountdownColored(String time) {
+        if (time == null || time.isEmpty() || "N/A".equals(time)) {
+            return ChatColor.GRAY + "—";
+        }
+        return ChatColor.YELLOW + time;
+    }
+
+    private String formatHoloRewardSubject(OutpostRewardType type, RewardConfig cfg) {
+        switch (type) {
+            case LOOT_DROP:
+                return ChatColor.GOLD + "Combat Supplies";
+            case MONEY_PERIODIC: {
+                int amount = cfg != null ? cfg.getInt("amount", 1000) : 1000;
+                return ChatColor.GREEN + "$" + String.format(Locale.US, "%,d", amount);
+            }
+            case CRATE_KEYS:
+                return ChatColor.YELLOW + formatCrateKeyHoloLabel(cfg);
+            default:
+                return ChatColor.GRAY + "Reward";
+        }
+    }
+
+    private String formatCrateKeyHoloLabel(RewardConfig cfg) {
+        if (cfg == null) return "Keys";
+        if (cfg.getBoolean("use-weighted-keys", false)) {
+            return formatCrateDisplayName(resolvePrimaryWeightedCrateId(cfg)) + " Keys";
+        }
+        List<String> cratePool = cfg.getStringList("crates");
+        String crate = !cratePool.isEmpty()
+                ? cratePool.get(0)
+                : cfg.getString("crate", "vote");
+        int amount = cfg.getInt("amount", 1);
+        String name = formatCrateDisplayName(crate);
+        if (amount > 1) {
+            return amount + "x " + name + " Keys";
+        }
+        return name + " Keys";
+    }
+
+    private String resolvePrimaryWeightedCrateId(RewardConfig cfg) {
+        Object poolRaw = cfg.get("weighted-pool");
+        if (!(poolRaw instanceof List)) {
+            return cfg.getString("crate", "vote");
+        }
+        List<?> pool = (List<?>) poolRaw;
+        String best = null;
+        int bestWeight = -1;
+        for (Object entry : pool) {
+            if (!(entry instanceof Map)) continue;
+            Map<?, ?> map = (Map<?, ?>) entry;
+            Object crateObj = map.get("crate");
+            Object weightObj = map.get("weight");
+            if (!(crateObj instanceof String)) continue;
+            int weight = weightObj instanceof Number ? ((Number) weightObj).intValue() : 0;
+            if (weight > bestWeight) {
+                bestWeight = weight;
+                best = (String) crateObj;
+            }
+        }
+        return best != null ? best : cfg.getString("crate", "vote");
+    }
+
+    private String formatCrateDisplayName(String crateId) {
+        if (crateId == null || crateId.isEmpty()) return "Crate";
+        try {
+            String display = plugin.getCrateManager().getCrate(crateId.toLowerCase(Locale.ROOT)).getDisplayName();
+            return ChatColor.stripColor(ChatUtil.color(display));
+        } catch (Exception ignored) {
+            return crateId.substring(0, 1).toUpperCase(Locale.ROOT) + crateId.substring(1).toLowerCase(Locale.ROOT);
+        }
+    }
+
+    private static String formatBuffHoloShort(OutpostBuffType type, BuffConfig buff) {
+        switch (type) {
+            case SPEED:
+                return ChatColor.AQUA + "Speed " + toRoman(buff.getInt("level", 1));
+            case STRENGTH:
+                return ChatColor.RED + "Strength " + toRoman(buff.getInt("level", 1));
+            case RESISTANCE:
+                return ChatColor.BLUE + "Res " + toRoman(buff.getInt("level", 1));
+            case REGENERATION:
+                return ChatColor.LIGHT_PURPLE + "Regen " + toRoman(buff.getInt("level", 1));
+            case COIN_BOOST:
+                return ChatColor.GOLD + "+" + (int) buff.getDouble("percent", 0) + "% Coins";
+            case POINTS_BOOST:
+                return ChatColor.YELLOW + "+" + (int) buff.getDouble("percent", 0) + "% Team Pts";
+            case XP_BOOST:
+                return ChatColor.AQUA + "+" + (int) buff.getDouble("percent", 0) + "% XP";
+            case NO_HUNGER:
+                return ChatColor.GREEN + "No Hunger";
+            case DAMAGE_BOOST:
+                return ChatColor.RED + "+" + (int) buff.getDouble("percent", 0) + "% Damage";
+            case DAMAGE_REDUCTION:
+                return ChatColor.BLUE + "+" + (int) buff.getDouble("percent", 0) + "% DR";
+            default:
+                return ChatColor.GRAY + type.name();
+        }
+    }
+
+    // For %outpost_line_<id>% (tab / sidebar — includes outpost name)
+    public String getOutpostLine(String id) {
+        Outpost op = getOutpost(id);
+        if (op == null) return ChatColor.DARK_GRAY + "·";
+
+        Clan owner = getOutpostOwner(id);
+        if (owner != null) {
+            return ChatColor.GRAY + op.getDisplayName()
+                    + ChatColor.DARK_GRAY + " · " + ChatColor.GOLD + owner.getName();
+        }
+        int pct = op.getPercentage();
+        if (pct > 0) {
+            return ChatColor.YELLOW + op.getDisplayName()
+                    + ChatColor.DARK_GRAY + " · " + ChatColor.YELLOW + pct + "%";
+        }
+        return ChatColor.DARK_GRAY + op.getDisplayName()
+                + ChatColor.DARK_GRAY + " · " + ChatColor.GRAY + "Neutral";
+    }
+
+    // For %outpost_status_<id>%
+    public String getStatus(String id) {
+        Outpost op = getOutpost(id);
+        if (op == null) return "Unknown";
+
+        Clan owner = getOutpostOwner(id);
+        if (owner != null) return ChatColor.GREEN + "Secured";
+
+        int pct = op.getPercentage();
+        if (pct > 0) return ChatColor.YELLOW + "Contested " + pct + "%";
+        return ChatColor.GRAY + "Neutral";
+    }
+
+    // For %outpost_progress_<id>%
+    public int getPercentage(Outpost op) {
+        return op == null ? 0 : op.getPercentage();
+    }
+
+    // For %arsenal_next%, %mint_next%, %forge_next%
+    public String getTimeUntilDrop() {
+        return getNextRewardTimeCompact("arsenal", OutpostRewardType.LOOT_DROP);
+    }
+
+    public String getTimeUntilMintDrop() {
+        return getNextRewardTimeCompact("mint", OutpostRewardType.MONEY_PERIODIC);
+    }
+
+    public String getTimeUntilForgeDrop() {
+        return getNextRewardTimeCompact("forge", OutpostRewardType.CRATE_KEYS);
+    }
+
+    /**
+     * Outpost shown on sidebar while capping / defending — only when the player is
+     * physically inside that outpost's WG capture region (not merely because their clan
+     * holds global capper state after they teleported away).
+     */
+    public Outpost getPlayerCappingOutpost(Player p) {
+        Outpost standingIn = findOutpostCovering(p);
+        if (standingIn == null) return null;
+
+        Clan clan = plugin.getClanManager().getClanByPlayer(p);
+        if (clan == null) return null;
+        UUID clanId = safeClanUuid(clan);
+        if (clanId == null) return null;
+
+        if (standingIn.getController() == null && clanId.equals(standingIn.getCapper())) {
+            return standingIn;
+        }
+        if (clanId.equals(standingIn.getController()) && standingIn.getPercentage() < 100) {
+            return standingIn;
+        }
+        return null;
+    }
+
+    private UUID safeClanUuid(Clan clan) {
+        if (clan == null) return null;
+        String id = clan.getId();
+        if (id == null) return null;
+        try { return UUID.fromString(id); } catch (IllegalArgumentException ignored) { return null; }
+    }
+
+    private void depositToVault(Clan clan, List<ItemStack> items) {
+        if (items.isEmpty()) return;
+        List<ItemStack> leftovers = clan.depositItems(items);
+        for (ItemStack item : leftovers) clan.addPendingReward(item);
+        plugin.getClanManager().saveClan(clan);
+    }
+
+    private void broadcastToClan(Clan clan, String line1, String line2, Sound sound) {
+        for (Player p : clan.getOnlineMembers()) {
+            p.sendMessage("");
+            p.sendMessage(line1);
+            p.sendMessage(line2);
+            p.sendMessage("");
+            p.playSound(p.getLocation(), sound, 1f, 1f);
+        }
+    }
+
+    private String formatBuff(BuffConfig buff) {
+        switch (buff.getType()) {
+            case DAMAGE_BOOST:
+                return ChatColor.RED + "+" + buff.getDouble("percent", 0) + "% Damage";
+            case DAMAGE_REDUCTION:
+                return ChatColor.BLUE + "-" + buff.getDouble("percent", 0) + "% Damage Taken";
+            case SPEED:
+                return ChatColor.AQUA + "Speed " + toRoman(buff.getInt("level", 1));
+            case STRENGTH:
+                return ChatColor.RED + "Strength " + toRoman(buff.getInt("level", 1));
+            case RESISTANCE:
+                return ChatColor.BLUE + "Resistance " + toRoman(buff.getInt("level", 1));
+            case REGENERATION:
+                return ChatColor.LIGHT_PURPLE + "Regeneration " + toRoman(buff.getInt("level", 1));
+            case COIN_BOOST:
+                return ChatColor.GOLD + "+" + buff.getDouble("percent", 0) + "% Coin Drops";
+            case POINTS_BOOST:
+                return ChatColor.YELLOW + "+" + buff.getDouble("percent", 0) + "% Team Points";
+            case XP_BOOST:
+                return ChatColor.AQUA + "+" + buff.getDouble("percent", 0) + "% Vanilla XP";
+            case NO_HUNGER:
+                return ChatColor.GREEN + "No Hunger Loss";
+            default:
+                return ChatColor.GRAY + buff.getType().name();
+        }
+    }
+
+    private String formatReward(RewardConfig reward) {
+        switch (reward.getType()) {
+            case MONEY_PERIODIC:
+                return ChatColor.GREEN + "$" + reward.getInt("amount", 1000) + " every " + reward.getIntervalSeconds() + "s";
+            case CRATE_KEYS:
+                if (reward.getBoolean("use-weighted-keys", false)) {
+                    return ChatColor.YELLOW + "Weighted keys (" + reward.getInt("base-keys", 2) + "+"
+                            + String.format("%.0f", reward.getDouble("bonus-third-chance", 0) * 100.0)
+                            + "%) / " + reward.getIntervalSeconds() + "s";
+                }
+                return ChatColor.YELLOW + "" + reward.getInt("amount", 1) + "x " + reward.getString("crate", "vote").toUpperCase() + " Keys every " + reward.getIntervalSeconds() + "s";
+            case LOOT_DROP:
+                return ChatColor.GOLD + "Supply Drops every " + reward.getIntervalSeconds() + "s";
+            case CLAN_POINTS_DRIP:
+                return ChatColor.AQUA + "+" + reward.getDouble("amount", 1.0) + " Points every " + reward.getIntervalSeconds() + "s";
+            default:
+                return ChatColor.GRAY + reward.getType().name();
+        }
+    }
+
+    private static String toRoman(int num) {
+        switch (num) {
+            case 1: return "I";
+            case 2: return "II";
+            case 3: return "III";
+            case 4: return "IV";
+            case 5: return "V";
+            default: return String.valueOf(num);
+        }
+    }
+
+    // =========================================================================
+    // PUBLIC API
+    // =========================================================================
+
+    /**
+     * Multiplier applied to vanilla XP gains ({@link org.bukkit.event.player.PlayerExpChangeEvent}).
+     * {@code 1.0} = unchanged; {@code percent: 50} on XP_BOOST buff → {@code 1.5}.
+     */
+    public double getVanillaXpMultiplier(Player p) {
+        if (p == null) return 1.0;
+        Clan clan = plugin.getClanManager().getClanByPlayer(p);
+        if (clan == null) return 1.0;
+        double pct = 0.0;
+        for (Outpost outpost : outposts.values()) {
+            Clan owner = getOutpostOwner(outpost.getId());
+            if (owner != null && owner.getId().equals(clan.getId())) {
+                BuffConfig buff = outpost.getBuff(OutpostBuffType.XP_BOOST);
+                if (buff != null) {
+                    pct += buff.getDouble("percent", 0.0);
+                }
+            }
+        }
+        return Math.max(1.0, 1.0 + (pct / 100.0));
+    }
+
+    /** True when the player's clan holds an outpost with the {@link OutpostBuffType#NO_HUNGER} buff. */
+    public boolean hasNoHungerBuff(Player p) {
+        if (p == null) return false;
+        Clan clan = plugin.getClanManager().getClanByPlayer(p);
+        if (clan == null) return false;
+        for (Outpost outpost : outposts.values()) {
+            Clan owner = getOutpostOwner(outpost.getId());
+            if (owner != null && owner.getId().equals(clan.getId()) && outpost.hasBuff(OutpostBuffType.NO_HUNGER)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    public Outpost getOutpost(String id) {
+        return id == null ? null : outposts.get(id.toLowerCase());
+    }
+
+    /**
+     * Resolves by id first, then by display name (color/spacing-insensitive).
+     */
+    public Outpost resolveOutpost(String input) {
+        if (input == null || input.trim().isEmpty()) return null;
+        Outpost byId = getOutpost(input);
+        if (byId != null) return byId;
+
+        String normalizedInput = normalizeOutpostLookupInput(input);
+        for (Outpost outpost : outposts.values()) {
+            String normalizedName = normalizeOutpostLookupInput(ChatColor.stripColor(outpost.getDisplayName()));
+            if (normalizedInput.equals(normalizedName)) return outpost;
+        }
+        for (Outpost outpost : outposts.values()) {
+            String normalizedName = normalizeOutpostLookupInput(ChatColor.stripColor(outpost.getDisplayName()));
+            if (normalizedName.contains(normalizedInput)) return outpost;
+        }
+        return null;
+    }
+
+    public Collection<Outpost> getAllOutposts() {
+        return new ArrayList<>(outposts.values());
+    }
+
+    public Clan getOutpostOwner(String outpostId) {
+        return controllerCache.get(outpostId.toLowerCase());
+    }
+
+    public void setOutpostRegion(String id, String regionName, Location center) {
+        Outpost op = outposts.get(id.toLowerCase());
+        if (op != null) {
+            op.setRegionName(regionName);
+            op.setCenterEffectLocation(center);
+            String configPath = "outposts." + op.getId().toLowerCase(Locale.ROOT);
+            plugin.getConfig().set(configPath + ".region", regionName);
+            plugin.saveConfig();
+            saveOutposts();
+            rebuildRegionIndex();
+        }
+    }
+
+    public void forceNeutralize(String id) {
+        Outpost op = outposts.get(id.toLowerCase());
+        if (op != null && op.getController() != null) {
+            neutralizeOutpost(op);
+        }
+    }
+
+    /** GUI / item lore: random interval range like {@code 9m–18m (random)}. */
+    public String describeRewardCadence(RewardConfig r) {
+        if (r == null) return "";
+        if (usesVariableInterval(r)) {
+            int lo = r.getInt("interval-min-seconds", 0);
+            int hi = r.getInt("interval-max-seconds", 0);
+            return "&7every &f" + formatSecRangeShort(lo, hi) + " &8(&7random&8)";
+        }
+        return "&7every &f" + formatSecondsShort((int) r.getIntervalSeconds());
+    }
+
+    /** Post-capture lock rules for the territory GUI (matches config behaviour). */
+    public List<String> describePostCaptureLockForGui(Outpost op) {
+        List<String> lines = new ArrayList<>();
+        if (op == null) return lines;
+        long skipMs = op.getLockSkipRewardWithinMs() >= 0L
+                ? op.getLockSkipRewardWithinMs()
+                : plugin.getConfig().getLong("outposts.reward-lock-skip-within-ms", 900000L);
+        int skipMin = (int) Math.max(1L, skipMs / 60000L);
+        switch (op.getPostCaptureLockMode()) {
+            case NONE:
+                lines.add("&7Lock: &aNone &8· &7Always contestable");
+                break;
+            case REWARD_AWARE:
+                lines.add("&7Lock: &eSkipped &7if next payout is within");
+                lines.add("&f" + skipMin + " minutes &7— otherwise timed lock applies");
+                break;
+            case NORMAL:
+            default:
+                long lockMs = op.resolvePostCaptureLockMs(
+                        plugin.getConfig().getLong("outposts.lock-duration-ms", 900000L));
+                int lockMin = (int) Math.max(1L, lockMs / 60000L);
+                lines.add("&7Lock: &f~" + lockMin + "m &7after capture, then &aopen");
+                lines.add("&7         &8· &7Anyone can flip the cap again");
+                break;
+        }
+        lines.add("&7Capture: &fTeams only &8· &7Solo players cannot progress");
+        return lines;
+    }
+
+    private static String formatSecondsShort(int sec) {
+        if (sec <= 0) return "0s";
+        if (sec % 3600 == 0 && sec >= 3600) return (sec / 3600) + "h";
+        if (sec % 60 == 0 && sec >= 60) return (sec / 60) + "m";
+        if (sec >= 3600) return (sec / 3600) + "h " + ((sec % 3600) / 60) + "m";
+        if (sec >= 60) return (sec / 60) + "m " + (sec % 60) + "s";
+        return sec + "s";
+    }
+
+    private static String formatSecRangeShort(int loSec, int hiSec) {
+        if (hiSec < loSec) {
+            int t = loSec;
+            loSec = hiSec;
+            hiSec = t;
+        }
+        return formatSecondsShort(loSec) + "–" + formatSecondsShort(hiSec);
+    }
+
+    private boolean isPotionStyleOutpostBuff(OutpostBuffType type) {
+        if (type == null) return false;
+        switch (type) {
+            case SPEED:
+            case STRENGTH:
+            case RESISTANCE:
+            case REGENERATION:
+            case FIRE_RESISTANCE:
+            case ABSORPTION:
+                return true;
+            default:
+                return false;
+        }
+    }
+
+    /** Stat/economy buffs editable in the admin GUI (excludes legacy potion-style buffs). */
+    public boolean isEditableBuffType(OutpostBuffType type) {
+        return type != null && !isPotionStyleOutpostBuff(type);
+    }
+
+    /**
+     * Writes {@code outposts.<id>.buffs} from the in-memory outpost, replacing the whole section.
+     */
+    public void saveOutpostBuffs(String outpostId) {
+        Outpost op = getOutpost(outpostId);
+        if (op == null) return;
+
+        String id = op.getId().toLowerCase(Locale.ROOT);
+        String path = "outposts." + id + ".buffs";
+        plugin.getConfig().set(path, null);
+
+        Map<OutpostBuffType, BuffConfig> buffs = op.getBuffs();
+        for (Map.Entry<OutpostBuffType, BuffConfig> entry : buffs.entrySet()) {
+            if (isPotionStyleOutpostBuff(entry.getKey())) continue;
+            String buffKey = entry.getKey().name().toLowerCase(Locale.ROOT);
+            BuffConfig buff = entry.getValue();
+            String buffPath = path + "." + buffKey;
+            for (String prop : buff.getPropertyKeys()) {
+                plugin.getConfig().set(buffPath + "." + prop, buff.get(prop));
+            }
+        }
+
+        plugin.saveConfig();
+    }
+
+    public void removeOutpostBuff(String outpostId, OutpostBuffType type, boolean persist) {
+        Outpost op = getOutpost(outpostId);
+        if (op == null || type == null) return;
+        op.removeBuff(type);
+        if (persist) {
+            saveOutpostBuffs(outpostId);
+        }
+    }
+
+    public static Map<OutpostBuffType, BuffConfig> copyBuffMap(Map<OutpostBuffType, BuffConfig> source) {
+        Map<OutpostBuffType, BuffConfig> copy = new LinkedHashMap<>();
+        if (source == null) return copy;
+        for (Map.Entry<OutpostBuffType, BuffConfig> entry : source.entrySet()) {
+            if (entry.getValue() != null) {
+                copy.put(entry.getKey(), entry.getValue().copy());
+            }
+        }
+        return copy;
+    }
+
+    public void applyBuffDraft(String outpostId, Map<OutpostBuffType, BuffConfig> draft) {
+        Outpost op = getOutpost(outpostId);
+        if (op == null) return;
+        for (OutpostBuffType type : new ArrayList<>(op.getBuffs().keySet())) {
+            op.removeBuff(type);
+        }
+        if (draft != null) {
+            for (Map.Entry<OutpostBuffType, BuffConfig> entry : draft.entrySet()) {
+                if (entry.getValue() != null) {
+                    op.addBuff(entry.getKey(), entry.getValue().copy());
+                }
+            }
+        }
+    }
+
+    // For scoreboard/GUI
+    public String getNextRewardTime(String outpostId, OutpostRewardType type) {
+        String id = resolveOutpostIdKey(outpostId);
+        Map<OutpostRewardType, Long> times = nextRewardTimes.get(id);
+        if (times == null) return "N/A";
+        Long time = times.get(type);
+        if (time == null) return "N/A";
+
+        long diff = time - System.currentTimeMillis();
+        if (diff <= 0) return "Imminent";
+
+        long seconds = diff / 1000;
+        if (seconds >= 60) {
+            return (seconds / 60) + "m " + (seconds % 60) + "s";
+        }
+        return seconds + "s";
+    }
+
+    /**
+     * Normalizes hologram / PlaceholderAPI outpost id fragments (lowercase trim).
+     * Config keys under {@code outposts:} are the source of truth (e.g. {@code shrine}, {@code drip}).
+     */
+    public String resolveOutpostIdKey(String raw) {
+        if (raw == null || raw.isEmpty()) return "";
+        return raw.trim().toLowerCase(Locale.ROOT);
+    }
+
+    /** Earliest upcoming reward for this site — compact (e.g. {@code 2m 59s}). */
+    public String getShortestNextRewardCompact(String rawId) {
+        String id = resolveOutpostIdKey(rawId);
+        Map<OutpostRewardType, Long> times = nextRewardTimes.get(id);
+        if (times == null || times.isEmpty()) return "N/A";
+        long minAt = Long.MAX_VALUE;
+        for (Long t : times.values()) {
+            if (t != null && t < minAt) minAt = t;
+        }
+        if (minAt == Long.MAX_VALUE) return "N/A";
+        return formatMillisUntilRewardCompact(minAt);
+    }
+
+    /** Next payout for one reward type — compact (e.g. {@code 2h 15m}). */
+    public String getNextRewardTimeCompact(String rawId, OutpostRewardType type) {
+        String id = resolveOutpostIdKey(rawId);
+        Map<OutpostRewardType, Long> times = nextRewardTimes.get(id);
+        if (times == null) return "N/A";
+        Long at = times.get(type);
+        if (at == null) return "N/A";
+        return formatMillisUntilRewardCompact(at);
+    }
+
+    /**
+     * Parses {@code mint_money}, {@code arsenal_loot}, etc. for typed holo placeholders.
+     * Returns {@code null} when {@code rest} has no recognized reward suffix.
+     */
+    public TypedOutpostNextRequest parseTypedOutpostNextRequest(String rest) {
+        if (rest == null || rest.isEmpty()) return null;
+
+        String[][] suffixes = {
+                {"money_periodic", "MONEY_PERIODIC"},
+                {"clan_points_drip", "CLAN_POINTS_DRIP"},
+                {"crate_keys", "CRATE_KEYS"},
+                {"loot_drop", "LOOT_DROP"},
+                {"money", "MONEY_PERIODIC"},
+                {"points", "CLAN_POINTS_DRIP"},
+                {"keys", "CRATE_KEYS"},
+                {"loot", "LOOT_DROP"},
+        };
+
+        String lower = rest.toLowerCase(Locale.ROOT);
+        for (String[] entry : suffixes) {
+            String suffix = entry[0];
+            String needle = "_" + suffix;
+            if (!lower.endsWith(needle) || rest.length() <= needle.length()) continue;
+
+            OutpostRewardType type;
+            try {
+                type = OutpostRewardType.valueOf(entry[1]);
+            } catch (IllegalArgumentException ignored) {
+                continue;
+            }
+
+            String id = rest.substring(0, rest.length() - needle.length());
+            if (id.isEmpty()) continue;
+            return new TypedOutpostNextRequest(resolveOutpostIdKey(id), type);
+        }
+        return null;
+    }
+
+    public static final class TypedOutpostNextRequest {
+        public final String outpostId;
+        public final OutpostRewardType rewardType;
+
+        public TypedOutpostNextRequest(String outpostId, OutpostRewardType rewardType) {
+            this.outpostId = outpostId;
+            this.rewardType = rewardType;
+        }
+    }
+
+    private String formatMillisUntilRewardCompact(long atMillis) {
+        long diff = atMillis - System.currentTimeMillis();
+        if (diff <= 0) return "Soon";
+        long seconds = diff / 1000;
+        if (seconds >= 3600) return (seconds / 3600) + "h " + ((seconds % 3600) / 60) + "m";
+        if (seconds >= 60) return (seconds / 60) + "m " + (seconds % 60) + "s";
+        return seconds + "s";
+    }
+
+    /**
+     * DecentHolograms-style countdown with split colors, e.g.
+     * {@code &f2 &7minutes and &f59 &7seconds}.
+     */
+    public String getNextRewardCountdownVerboseColored(String rawId) {
+        return getNextRewardCountdownVerboseColored(rawId, null);
+    }
+
+  /** Verbose countdown; when {@code type} is set, only that reward timer is used. */
+    public String getNextRewardCountdownVerboseColored(String rawId, OutpostRewardType type) {
+        String id = resolveOutpostIdKey(rawId);
+        Map<OutpostRewardType, Long> times = nextRewardTimes.get(id);
+        if (times == null || times.isEmpty()) return "&7starting…";
+
+        long minAt;
+        if (type != null) {
+            Long at = times.get(type);
+            if (at == null) return "&7starting…";
+            minAt = at;
+        } else {
+            minAt = Long.MAX_VALUE;
+            for (Long t : times.values()) {
+                if (t != null && t < minAt) minAt = t;
+            }
+            if (minAt == Long.MAX_VALUE) return "&7starting…";
+        }
+
+        long diff = minAt - System.currentTimeMillis();
+        if (diff <= 0) return "&f0 &7seconds";
+        long sec = diff / 1000;
+        long h = sec / 3600;
+        long m = (sec % 3600) / 60;
+        long s = sec % 60;
+        if (h > 0) {
+            String hm = "&f" + h + " &7hour" + (h == 1 ? "" : "s");
+            if (m > 0) hm += " &f" + m + " &7minute" + (m == 1 ? "" : "s");
+            return hm + " &7and &f" + s + " &7second" + (s == 1 ? "" : "s");
+        }
+        if (m > 0) {
+            return "&f" + m + " &7minute" + (m == 1 ? "" : "s") + " and &f" + s + " &7second" + (s == 1 ? "" : "s");
+        }
+        return "&f" + s + " &7second" + (s == 1 ? "" : "s");
+    }
+
+    /**
+     * Next clan-points drip amount already rolled for this cycle (holo line: "12 Team Points in …").
+     * Example return: {@code &f12} — no leading plus. When no clan holds the site yet (no payout timer),
+     * returns the configured min–max range instead of a fake roll.
+     */
+    public String getClanPointsDripNextAmountColored(String rawId) {
+        String id = resolveOutpostIdKey(rawId);
+        Outpost op = getOutpost(id);
+        if (op == null) return "&7?";
+        RewardConfig cfg = op.getReward(OutpostRewardType.CLAN_POINTS_DRIP);
+        if (cfg == null) return "&7—";
+        Map<OutpostRewardType, Long> times = nextRewardTimes.get(id);
+        if (times == null || times.isEmpty()) {
+            double minAmt = cfg.getDouble("amount-min", -1.0);
+            double maxAmt = cfg.getDouble("amount-max", -1.0);
+            if (minAmt >= 0.0 && maxAmt >= minAmt) {
+                int lo = (int) Math.floor(minAmt);
+                int hi = (int) Math.ceil(maxAmt);
+                return "&7" + lo + "–" + hi;
+            }
+            return "&7—";
+        }
+        primeClanPointsDripPreviewIfNeeded(id, cfg);
+        double v = nextClanPointsDripPreview.getOrDefault(id, rollClanPointsDripAmount(cfg));
+        if (Math.abs(v - Math.rint(v)) < 0.001) return "&f" + (int) Math.rint(v);
+        return "&f" + v;
+    }
+
+    /** Legacy PAPI id {@code outpost_points_range_*}; now returns the next rolled value, not the config range. */
+    public String getClanPointsDripRangeColored(String rawId) {
+        return getClanPointsDripNextAmountColored(rawId);
+    }
+
+    /** Legacy one-liner — same wording as {@link #getHoloClanPointsLine(String)}. */
+    public String getClanPointsDripHologramLine(String rawId) {
+        return getHoloClanPointsLine(rawId);
+    }
+
+    /**
+     * Generic non-reward holo line for buff-only outposts (e.g. Fountain).
+     */
+    public String getBuffControlHologramLine(String rawId) {
+        String id = resolveOutpostIdKey(rawId);
+        Outpost op = getOutpost(id);
+        if (op == null) return "&7—";
+        Clan owner = getOutpostOwner(id);
+        if (owner == null) return "&7Capture to activate team buffs";
+        return "&f" + owner.getName() + " &7has active team buffs";
+    }
+
+    private String normalizeOutpostLookupInput(String raw) {
+        if (raw == null) return "";
+        return raw.toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9]", "");
+    }
+}

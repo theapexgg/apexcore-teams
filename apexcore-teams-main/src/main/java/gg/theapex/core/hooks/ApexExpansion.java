@@ -1,0 +1,1089 @@
+package gg.theapex.core.hooks;
+
+import gg.theapex.core.ApexCore;
+import gg.theapex.core.data.Clan;
+import gg.theapex.core.data.Outpost;
+import gg.theapex.core.data.Outpost.OutpostRewardType;
+import gg.theapex.core.data.PlayerData;
+import gg.theapex.core.data.Punishment;
+import gg.theapex.core.envoy.ApexEnvoy;
+import gg.theapex.core.events.KothEvent;
+import gg.theapex.core.hardpoint.HardpointEvent;
+import gg.theapex.core.managers.EventManager;
+import gg.theapex.core.managers.KothManager;
+import gg.theapex.core.managers.KothHill;
+import gg.theapex.core.managers.OutpostManager;
+import gg.theapex.core.managers.StatsManager;
+import gg.theapex.core.quests.CompetitiveQuest;
+import gg.theapex.core.quests.Quest;
+import me.clip.placeholderapi.expansion.PlaceholderExpansion;
+import org.bukkit.Bukkit;
+import org.bukkit.ChatColor;
+import org.bukkit.OfflinePlayer;
+import org.bukkit.entity.Player;
+
+import java.text.DecimalFormat;
+import java.time.LocalDate;
+import java.time.format.DateTimeFormatter;
+import java.time.format.DateTimeParseException;
+import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.Collections;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.ToIntFunction;
+
+public class ApexExpansion extends PlaceholderExpansion {
+
+    private final ApexCore plugin;
+    private final DecimalFormat df    = new DecimalFormat("#,###");
+    private final DecimalFormat dfKdr = new DecimalFormat("0.00");
+    private static final int MAX_SANE_TOP_KILLS = 10_000;
+    private static final int MAX_SANE_TOP_STREAK = 10_000;
+
+    // Per-category top-list cache. Cleared every 5 seconds on next top_ request, and when
+    // {@link gg.theapex.core.managers.LeaderboardManager} finishes a Mongo sync.
+    private final Map<String, List<?>> topCache = new ConcurrentHashMap<>();
+    private volatile long lastCacheClear = 0L;
+
+    /** Called from {@link gg.theapex.core.ApexCore#invalidateApexLeaderboardPlaceholders()} after leaderboard sync. */
+    public void invalidateLeaderboardTopCache() {
+        topCache.clear();
+        lastCacheClear = 0L;
+    }
+
+    /** TAB / scoreboard: sorted event ladder lines, rebuilt at most once per second. */
+    private volatile List<String> eventsLadderCache = Collections.emptyList();
+    private volatile long eventsLadderCacheAtMs = 0L;
+
+    public ApexExpansion(ApexCore plugin) {
+        this.plugin = plugin;
+    }
+
+    @Override public boolean persist()       { return true; }
+    @Override public boolean canRegister()   { return true; }
+    @Override public String  getIdentifier() { return "apex"; }
+    @Override public String  getAuthor()     { return "ApexDev"; }
+    @Override public String  getVersion()    { return "1.5-PROD"; }
+
+    // -------------------------------------------------------------------------
+    @Override
+    public String onPlaceholderRequest(Player player, String params) {
+        if (params == null) return null;
+        params = params.trim();
+        String lowerParams = params.toLowerCase();
+
+        // TTL cache flush — only triggered by top_ requests
+        if (lowerParams.startsWith("top_")) {
+            long now = System.currentTimeMillis();
+            if (now - lastCacheClear > 5000L) {
+                topCache.clear();
+                lastCacheClear = now;
+            }
+        }
+
+        // ------------------------------------------------------------------ //
+        //  jail_credits                                                        //
+        // ------------------------------------------------------------------ //
+        if (params.equalsIgnoreCase("jail_credits")) {
+            if (player == null) return "0/0";
+            int mined    = plugin.getJailManager().getBlocksMined(player.getUniqueId());
+            int required = plugin.getJailManager().getRequiredCredits(player.getUniqueId());
+            return mined + "/" + required;
+        }
+
+        if (params.equalsIgnoreCase("jail_credits_left")) {
+            if (player == null) return "0";
+            int mined    = plugin.getJailManager().getBlocksMined(player.getUniqueId());
+            int required = plugin.getJailManager().getRequiredCredits(player.getUniqueId());
+            return String.valueOf(Math.max(0, required - mined));
+        }
+
+        if (params.equalsIgnoreCase("jail_time_left")) {
+            if (player == null) return "0s";
+            Punishment active = plugin.getPunishmentManager()
+                    .getActivePunishment(player.getUniqueId(), Punishment.Type.BAN);
+            if (active == null) return "Expired";
+            if (active.getExpiry() == -1L) return "Permanent";
+            long ms = active.getExpiry() - System.currentTimeMillis();
+            return ms > 0 ? plugin.getJailManager().formatDuration(ms) : "Expired";
+        }
+
+        if (params.equalsIgnoreCase("jail_jailed")) {
+            if (player == null) return "false";
+            return String.valueOf(plugin.getJailManager().isJailed(player));
+        }
+
+        // Purchasable Jail Credits balance (store currency to buy off a sentence)
+        if (params.equalsIgnoreCase("jail_credits_balance")
+                || params.equalsIgnoreCase("jailcredits")) {
+            if (player == null) return "0";
+            return String.valueOf(plugin.getPlayerDataManager().getJailCredits(player.getUniqueId()));
+        }
+
+        // ------------------------------------------------------------------ //
+        //  season / map end countdown                                          //
+        //  %apex_season_days_left%  %apex_map_days_left%  %apex_season_end_date% //
+        // ------------------------------------------------------------------ //
+        if (params.equalsIgnoreCase("season_days_left")
+                || params.equalsIgnoreCase("map_days_left")
+                || params.equalsIgnoreCase("days_until_season_end")
+                || params.equalsIgnoreCase("days_until_map_end")) {
+            return String.valueOf(getSeasonDaysLeft());
+        }
+
+        if (params.equalsIgnoreCase("season_end_date")
+                || params.equalsIgnoreCase("map_end_date")) {
+            return getSeasonEndDateLabel();
+        }
+
+        if (params.equalsIgnoreCase("season_ended")
+                || params.equalsIgnoreCase("map_ended")) {
+            return String.valueOf(getSeasonDaysLeft() <= 0);
+        }
+
+
+        // ------------------------------------------------------------------ //
+        //  clan_*                                                              //
+        // ------------------------------------------------------------------ //
+        if (params.startsWith("clan_")) {
+            if (player == null) return "";
+            Clan clan = safeGetClan(player);
+            if (clan == null) return "";
+            String sub = params.substring(5).toLowerCase();
+            switch (sub) {
+                case "name":
+                case "tag":         return clan.getName();
+                case "points":      return df.format(clan.getPoints());
+                case "kills":       return String.valueOf(clan.getKills());
+                case "kdr":         return dfKdr.format(clan.getKDR());
+                case "members":     return String.valueOf(clan.getMembers().size());
+                case "max_members": return "8";
+                default:            return null;
+            }
+        }
+
+// ------------------------------------------------------------------ //
+//  snow_koth_* / end_koth_* (per-hill holograms)                       //
+// ------------------------------------------------------------------ //
+        if (params.equalsIgnoreCase("snow_koth_progress_bar")) {
+            return kothProgressBarForHill(KothHill.SNOW);
+        }
+        if (params.equalsIgnoreCase("end_koth_progress_bar")) {
+            return kothProgressBarForHill(KothHill.END);
+        }
+        if (params.equalsIgnoreCase("snow_koth_next")) {
+            return ChatColor.translateAlternateColorCodes('&',
+                    plugin.getKothManager().getNextEventFormatted(KothEvent.KothType.STANDARD, KothHill.SNOW));
+        }
+        if (params.equalsIgnoreCase("end_koth_next")) {
+            return ChatColor.translateAlternateColorCodes('&',
+                    plugin.getKothManager().getNextEventFormatted(KothEvent.KothType.STANDARD, KothHill.END));
+        }
+        if (params.equalsIgnoreCase("dinosaur_koth_progress_bar")) {
+            return kothProgressBarForHill(KothHill.DINOSAUR);
+        }
+        if (params.equalsIgnoreCase("dinosaur_koth_next")) {
+            return ChatColor.translateAlternateColorCodes('&',
+                    plugin.getKothManager().getNextEventFormatted(KothEvent.KothType.STANDARD, KothHill.DINOSAUR));
+        }
+
+// ------------------------------------------------------------------ //
+//  koth_*                                                              //
+// ------------------------------------------------------------------ //
+        if (params.startsWith("koth_")) {
+            if (params.equalsIgnoreCase("koth_progress_bar")) {
+                return kothProgressBarForHill(null);
+            }
+
+            if (params.equalsIgnoreCase("koth_next")) {
+                // FIX: reads from scheduler instead of hardcoded string
+                return ChatColor.translateAlternateColorCodes('&',
+                        plugin.getKothManager().getNextEventFormatted(KothEvent.KothType.STANDARD));
+            }
+
+            if (params.equalsIgnoreCase("conquest_next")) {
+                return ChatColor.translateAlternateColorCodes('&',
+                        plugin.getKothManager().getNextEventFormatted(KothEvent.KothType.CONQUEST));
+            }
+
+            if (params.equalsIgnoreCase("citadel_next")) {
+                return ChatColor.translateAlternateColorCodes('&',
+                        plugin.getKothManager().getNextEventFormatted(KothEvent.KothType.CITADEL));
+            }
+
+            if (params.equalsIgnoreCase("conquest_progress_bar")) {
+                try {
+                    KothManager km = plugin.getKothManager();
+                    if (km == null || !km.isRunning()) return "&8[&7::::::::::::::::::::&8]";
+                    KothEvent koth = km.getActiveKoth();
+                    if (koth == null || koth.getType() != KothEvent.KothType.CONQUEST)
+                        return "&8[&7::::::::::::::::::::&8]";
+                    int maxTime = Math.max(koth.getMaxTime(), 60);
+                    int remaining = koth.getConquestTimeRemaining();
+                    int elapsed = Math.max(0, maxTime - remaining);
+                    return ChatColor.translateAlternateColorCodes('&', "&8[" + buildBar(elapsed, maxTime) + "&8]");
+                } catch (Exception e) {
+                    return "&8[&7::::::::::::::::::::&8]";
+                }
+            }
+
+            if (params.equalsIgnoreCase("citadel_progress_bar")) {
+                try {
+                    KothManager km = plugin.getKothManager();
+                    if (km == null || !km.isRunning()) return "&8[&7::::::::::::::::::::&8]";
+                    KothEvent koth = km.getActiveKoth();
+                    if (koth == null || koth.getType() != KothEvent.KothType.CITADEL)
+                        return "&8[&7::::::::::::::::::::&8]";
+                    int maxTime = Math.max(koth.getCitadelWinSeconds(), 60);
+                    String controller = koth.getCitadelControllerKey();
+                    int progress = 0;
+                    if (controller != null) {
+                        Integer p = koth.getCitadelProgress().get(controller);
+                        if (p != null) progress = p;
+                    }
+                    return ChatColor.translateAlternateColorCodes('&', "&8[" + buildBar(progress, maxTime) + "&8]");
+                } catch (Exception e) {
+                    return "&8[&7::::::::::::::::::::&8]";
+                }
+            }
+
+        }
+
+        // ------------------------------------------------------------------ //
+        //  hardpoint_*  (zone holos: %apex_hardpoint_zone_status_hp_ice%, etc.) //
+        // ------------------------------------------------------------------ //
+        if (lowerParams.startsWith("hardpoint_")) {
+            if (params.equalsIgnoreCase("hardpoint_next")) {
+                if (plugin.getHardpointManager() == null) return "&7Disabled";
+                if (plugin.getHardpointManager().isActive()) return "&aACTIVE NOW";
+                return formatEtaFromSeconds(getNextScheduleSeconds(plugin.getHardpointManager().getScheduledTimes()));
+            }
+
+            if (plugin.getHardpointManager() == null) {
+                if (params.equalsIgnoreCase("hardpoint_active")) return "&cfalse";
+                if (params.equalsIgnoreCase("hardpoint_name")) return "&7None";
+                if (params.equalsIgnoreCase("hardpoint_state")) return "&7Inactive";
+                if (params.equalsIgnoreCase("hardpoint_controller")) return "&7None";
+                if (params.equalsIgnoreCase("hardpoint_event_time")) return "0:00";
+                if (params.equalsIgnoreCase("hardpoint_zone_time")) return "0:00";
+                if (lowerParams.startsWith("hardpoint_zone_")) return "&7Disabled";
+                return "&7Disabled";
+            }
+
+            HardpointEvent hp = plugin.getHardpointManager().getActiveEvent();
+            boolean active = hp != null && hp.isActive();
+
+            if (params.equalsIgnoreCase("hardpoint_active")) {
+                return active ? "&atrue" : "&cfalse";
+            }
+            if (params.equalsIgnoreCase("hardpoint_name")) {
+                return active && hp != null ? "&6" + hp.getActiveZoneDisplayName() : "&7None";
+            }
+            if (params.equalsIgnoreCase("hardpoint_state")) {
+                if (!active || hp == null) return "&7Inactive";
+                if (hp.isContested()) return "&cContested";
+                if (!hp.getControllingClanName().isEmpty()) return "&aControlled";
+                return "&eOpen";
+            }
+            if (params.equalsIgnoreCase("hardpoint_controller")) {
+                if (!active || hp == null) return "&7None";
+                String clanName = hp.getControllingClanName();
+                return clanName.isEmpty() ? "&7None" : "&6" + clanName;
+            }
+            if (params.equalsIgnoreCase("hardpoint_event_time")) {
+                return active && hp != null ? formatClockMmSs(hp.getEventTimeRemainingSeconds()) : "0:00";
+            }
+            if (params.equalsIgnoreCase("hardpoint_zone_time")) {
+                return active && hp != null ? formatClockMmSs(hp.getZoneTimeRemainingSeconds()) : "0:00";
+            }
+            if (params.equalsIgnoreCase("hardpoint_zone_id")) {
+                return active && hp != null ? hp.getActiveZoneId() : "none";
+            }
+
+            if (lowerParams.startsWith("hardpoint_zone_name_")) {
+                String zoneId = normalizeHardpointZoneKey(lowerParams.substring("hardpoint_zone_name_".length()));
+                return plugin.getHardpointManager().getZoneDisplayName(zoneId);
+            }
+            if (lowerParams.startsWith("hardpoint_zone_active_")) {
+                String zoneId = normalizeHardpointZoneKey(lowerParams.substring("hardpoint_zone_active_".length()));
+                return active && hp != null && hp.isZoneActive(zoneId) ? "&atrue" : "&cfalse";
+            }
+            if (lowerParams.startsWith("hardpoint_zone_status_")) {
+                String zoneId = normalizeHardpointZoneKey(lowerParams.substring("hardpoint_zone_status_".length()));
+                String label = plugin.getHardpointManager().getZoneDisplayName(zoneId);
+                if (active && hp != null && hp.isZoneActive(zoneId)) {
+                    return "&a" + label + " &8- &aACTIVE";
+                }
+                return "&7" + label + " &8- &7Inactive";
+            }
+            if (lowerParams.startsWith("hardpoint_zone_time_")) {
+                String zoneId = normalizeHardpointZoneKey(lowerParams.substring("hardpoint_zone_time_".length()));
+                if (active && hp != null && hp.isZoneActive(zoneId)) {
+                    return formatClockMmSs(hp.getZoneTimeRemainingSeconds());
+                }
+                return "0:00";
+            }
+        }
+
+        // ------------------------------------------------------------------ //
+        //  repair_*  (anvil holos — pairs with &7Next fix: &l%apex_repair_status%) //
+        // ------------------------------------------------------------------ //
+        if (params.equalsIgnoreCase("repair_free_left")) {
+            if (player == null || plugin.getRepairManager() == null) return "0";
+            return String.valueOf(plugin.getRepairManager().getRemainingFreeRepairs(player));
+        }
+        if (params.equalsIgnoreCase("repair_free_total")) {
+            if (player == null || plugin.getRepairManager() == null) return "0";
+            return String.valueOf(plugin.getRepairManager().getMaxFreeRepairs(player));
+        }
+        if (params.equalsIgnoreCase("repair_next_cost")) {
+            if (player == null || plugin.getRepairManager() == null) return "0";
+            return String.valueOf(plugin.getRepairManager().getRepairCost(player));
+        }
+        if (params.equalsIgnoreCase("repair_status")) {
+            return formatRepairStatus(player);
+        }
+        if (params.equalsIgnoreCase("repair_line")) {
+            return "&7Next fix: &l" + formatRepairStatus(player);
+        }
+
+        // ------------------------------------------------------------------ //
+        //  events_upcoming_<n>  — TAB ladder: next server events by time        //
+        //  events_next_name / events_next_eta — first row only                 //
+        // ------------------------------------------------------------------ //
+        if (lowerParams.startsWith("events_upcoming_")) {
+            try {
+                int rank = Integer.parseInt(lowerParams.substring("events_upcoming_".length()));
+                List<String> ladder = getCachedEventsLadderLines();
+                if (rank < 1 || rank > ladder.size()) return "";
+                return ChatColor.translateAlternateColorCodes('&', ladder.get(rank - 1));
+            } catch (NumberFormatException e) {
+                return "";
+            }
+        }
+        if (params.equalsIgnoreCase("events_next_name")) {
+            List<String> ladder = getCachedEventsLadderLines();
+            if (ladder.isEmpty()) return "";
+            String line = ChatColor.stripColor(ChatColor.translateAlternateColorCodes('&', ladder.get(0)));
+            // Strip legacy "Next up:" prefix if present, then take text before · / »
+            int idx = line.indexOf("Next up:");
+            if (idx >= 0) line = line.substring(idx + "Next up:".length()).trim();
+            int dot = line.indexOf('·');
+            if (dot > 0) line = line.substring(0, dot).trim();
+            int chev = line.indexOf('»');
+            if (chev > 0) line = line.substring(0, chev).trim();
+            return line;
+        }
+        if (params.equalsIgnoreCase("events_next_eta")) {
+            List<String> ladder = getCachedEventsLadderLines();
+            if (ladder.isEmpty()) return "";
+            String line = ChatColor.stripColor(ChatColor.translateAlternateColorCodes('&', ladder.get(0)));
+            int dot = line.indexOf('·');
+            if (dot >= 0) return line.substring(dot + 1).trim();
+            int chev = line.indexOf('»');
+            if (chev < 0) return "";
+            return line.substring(chev + 1).trim();
+        }
+
+        // ------------------------------------------------------------------ //
+        //  boss_next                                                           //
+        // ------------------------------------------------------------------ //
+        if (params.equalsIgnoreCase("boss_next")) {
+            if (plugin.getBossManager() == null) return "Not scheduled";
+            if (plugin.getBossManager().isActive()) return "&4ACTIVE NOW";
+            long sec = plugin.getBossManager().getNextScheduleSeconds();
+            if (sec < 0) return "Not scheduled";
+            return formatEtaFromSeconds(sec);
+        }
+
+        // ------------------------------------------------------------------ //
+        //  target_*                                                            //
+        // ------------------------------------------------------------------ //
+        if (params.startsWith("target_")) {
+            if (plugin.getTargetEventManager() == null) return "";
+            if (params.equalsIgnoreCase("target_name")) {
+                return plugin.getTargetEventManager().getCurrentTargetName();
+            }
+            if (params.equalsIgnoreCase("target_bounty")) {
+                if (!plugin.getTargetEventManager().isActive()) return "0";
+                return String.format("%,d", plugin.getTargetEventManager().getCurrentBounty());
+            }
+        }
+
+        // ------------------------------------------------------------------ //
+        //  outpost_*                                                           //
+        // ------------------------------------------------------------------ //
+        if (params.startsWith("outpost_")) {
+            if (plugin.getOutpostManager() == null) return "Error";
+            OutpostManager om = plugin.getOutpostManager();
+
+            if (params.startsWith("outpost_line_")) {
+                String id = om.resolveOutpostIdKey(params.substring(13));
+                Outpost op = om.getOutpost(id);
+                if (op == null) return "Error";
+                return om.getOutpostLine(id);
+            }
+
+            if (params.startsWith("outpost_status_")) {
+                String id = om.resolveOutpostIdKey(params.substring(15));
+                return om.getStatus(id);
+            }
+
+            if (params.startsWith("outpost_owner_")) {
+                String outpostId = om.resolveOutpostIdKey(params.substring(14));
+                Clan owner = om.getOutpostOwner(outpostId);
+                if (owner == null) return "&aUncontrolled";
+                return "&fControlled by " + owner.getName();
+            }
+
+            if (params.startsWith("outpost_progress_")) {
+                String outpostId = om.resolveOutpostIdKey(params.substring(17));
+                Outpost op = om.getOutpost(outpostId);
+                if (op == null) return "None";
+                return om.getPercentage(op) + "%";
+            }
+
+            // Earliest next reward (any type) — compact or verbose for holograms
+            if (params.startsWith("outpost_next_verbose_")) {
+                return om.getNextRewardCountdownVerboseColored(params.substring(21));
+            }
+            if (params.startsWith("outpost_next_")) {
+                return om.getShortestNextRewardCompact(params.substring(13));
+            }
+
+            if (params.startsWith("outpost_points_next_")) {
+                return om.getClanPointsDripNextAmountColored(params.substring(20));
+            }
+
+            if (params.startsWith("outpost_points_range_")) {
+                return om.getClanPointsDripNextAmountColored(params.substring(21));
+            }
+
+            // DecentHolograms arena boards — %apex_outpost_holo_*%
+            if (params.startsWith("outpost_holo_status_")) {
+                return om.getHoloStatusLine(params.substring(20));
+            }
+            if (params.startsWith("outpost_holo_lock_")) {
+                return om.getHoloLockLine(params.substring(18));
+            }
+            if (params.startsWith("outpost_holo_perks_")) {
+                return om.getHoloPerksLine(params.substring(19));
+            }
+            if (params.startsWith("outpost_holo_reward_")) {
+                String rest = params.substring(20);
+                OutpostManager.TypedOutpostNextRequest req = om.parseTypedOutpostNextRequest(rest);
+                if (req == null) return om.getHoloRewardLine(rest, null);
+                return om.getHoloRewardLine(req.outpostId, req.rewardType);
+            }
+            if (params.startsWith("outpost_holo_points_")) {
+                return om.getHoloClanPointsLine(params.substring(20));
+            }
+            if (params.startsWith("outpost_holo_buff_")) {
+                return om.getHoloBuffLine(params.substring(18));
+            }
+
+            // One-line Drip / shrine holo (random points + random interval aware)
+            if (params.equalsIgnoreCase("outpost_drip_line")) {
+                return om.getClanPointsDripHologramLine("drip");
+            }
+            if (params.equalsIgnoreCase("outpost_shrine_line")) {
+                return om.getClanPointsDripHologramLine("shrine");
+            }
+        }
+
+
+        // ------------------------------------------------------------------ //
+        //  timer singletons                                                    //
+        // ------------------------------------------------------------------ //
+        if (params.equalsIgnoreCase("arsenal_next")) {
+            return plugin.getOutpostManager() != null ? plugin.getOutpostManager().getTimeUntilDrop() : "Error";
+        }
+        if (params.equalsIgnoreCase("mint_next")) {
+            return plugin.getOutpostManager() != null ? plugin.getOutpostManager().getTimeUntilMintDrop() : "Error";
+        }
+        if (params.equalsIgnoreCase("forge_next")) {
+            return plugin.getOutpostManager() != null ? plugin.getOutpostManager().getTimeUntilForgeDrop() : "Error";
+        }
+
+        // ------------------------------------------------------------------ //
+        //  quest_daily_name_<n>  — muted gray; strikethrough when finished    //
+        // ------------------------------------------------------------------ //
+        if (params.startsWith("quest_daily_name_")) {
+            if (player == null) return "";
+            try {
+                int index = Integer.parseInt(params.split("_")[3]) - 1;
+                if (plugin.getCompetitiveQuestManager() == null) return "&8·";
+                List<CompetitiveQuest> quests = plugin.getCompetitiveQuestManager().getDisplayQuests(player);
+                if (index < 0 || index >= quests.size()) return "&8·";
+                CompetitiveQuest q = quests.get(index);
+                String label = ChatColor.stripColor(ChatColor.translateAlternateColorCodes('&', q.getName()));
+                if (q.isCompleted()) {
+                    return "&8&m" + label;
+                }
+                // Compact progress so the TAB line stays useful without going yellow.
+                return "&7" + label + " &8" + q.getProgress() + "&8/&7" + q.getTarget();
+            } catch (Exception e) { return "&8·"; }
+        }
+
+        //  quest_daily_bar_<n>     — compact meter for scoreboard / quest-addon UIs
+        //  quest_daily_progress_<n> — e.g. &f12&8/&710
+        // ------------------------------------------------------------------ //
+        if (params.startsWith("quest_daily_bar_")) {
+            if (player == null) return "";
+            try {
+                int idx = Integer.parseInt(params.substring(16)) - 1;
+                if (plugin.getCompetitiveQuestManager() == null) return "&8----";
+                List<CompetitiveQuest> quests = plugin.getCompetitiveQuestManager().getDisplayQuests(player);
+                if (idx < 0 || idx >= quests.size()) return "&8----";
+                return quests.get(idx).getProgressBarCompact();
+            } catch (Exception e) {
+                return "&8----";
+            }
+        }
+        if (params.startsWith("quest_daily_progress_")) {
+            if (player == null) return "";
+            try {
+                int idx = Integer.parseInt(params.substring(21)) - 1;
+                if (plugin.getCompetitiveQuestManager() == null) return "&7-";
+                List<CompetitiveQuest> quests = plugin.getCompetitiveQuestManager().getDisplayQuests(player);
+                if (idx < 0 || idx >= quests.size()) return "&7-";
+                CompetitiveQuest q = quests.get(idx);
+                return "&f" + q.getProgress() + "&8/&7" + q.getTarget();
+            } catch (Exception e) {
+                return "&7-";
+            }
+        }
+
+        //  quest_daily_reward_<n> — e.g. $2,500 | 150 Pass XP | 8x XP Bottle
+        // ------------------------------------------------------------------ //
+        if (params.startsWith("quest_daily_reward_")) {
+            if (player == null) return "";
+            try {
+                int idx = Integer.parseInt(params.substring(19)) - 1;
+                if (plugin.getCompetitiveQuestManager() == null) return "&7---";
+                List<CompetitiveQuest> quests = plugin.getCompetitiveQuestManager().getDisplayQuests(player);
+                if (idx < 0 || idx >= quests.size()) return "&7---";
+                CompetitiveQuest q = quests.get(idx);
+                double mult = plugin.getCompetitiveQuestManager().getStreakMultiplier(player);
+                return q.getRewardSummary(mult);
+            } catch (Exception e) {
+                return "&7---";
+            }
+        }
+
+        // ------------------------------------------------------------------ //
+        //  quest_clan_name_<n>                                                //
+        // ------------------------------------------------------------------ //
+        if (params.startsWith("quest_clan_name_")) {
+            if (player == null) return "";
+            try {
+                int index = Integer.parseInt(params.split("_")[3]) - 1;
+                Clan clan = safeGetClan(player);
+                if (clan == null) return "&cNo Team";
+                if (clan.getActiveMissions().isEmpty()) plugin.getQuestManager().generateClanMissions(clan);
+                List<Quest> quests = clan.getActiveMissions();
+                if (index < 0 || index >= quests.size()) return "&7---";
+                Quest q = quests.get(index);
+                return q.isCompleted() ? "&a&m" + q.getType().getName() : "&f" + q.getType().getName();
+            } catch (Exception e) { return "&7---"; }
+        }
+
+        // ------------------------------------------------------------------ //
+        //  quest_daily / quest_clan                                           //
+        // ------------------------------------------------------------------ //
+        if (params.equalsIgnoreCase("quest_daily")) {
+            return player == null ? "0" : String.valueOf(safeQuestCount(player, "daily"));
+        }
+        if (params.equalsIgnoreCase("quest_clan")) {
+            return player == null ? "0" : String.valueOf(safeQuestCount(player, "clan"));
+        }
+
+        // ------------------------------------------------------------------ //
+        //  stats_* — viewing player's stats (for holograms / DeluxeMenus, etc.) //
+        //  %apex_stats_kills% %apex_stats_best_streak% %apex_stats_current_streak% %apex_stats_assists%
+        // ------------------------------------------------------------------ //
+        if (params.equalsIgnoreCase("stats_kills")) {
+            if (player == null) return "0";
+            PlayerData d = safeGetData(player.getUniqueId());
+            return d == null ? "0" : String.valueOf(d.getKills());
+        }
+        if (params.equalsIgnoreCase("stats_best_streak")) {
+            if (player == null) return "0";
+            PlayerData d = safeGetData(player.getUniqueId());
+            return d == null ? "0" : String.valueOf(d.getBestStreak());
+        }
+        if (params.equalsIgnoreCase("stats_current_streak")) {
+            if (player == null) return "0";
+            PlayerData d = safeGetData(player.getUniqueId());
+            return d == null ? "0" : String.valueOf(d.getCurrentStreak());
+        }
+        if (params.equalsIgnoreCase("stats_assists")) {
+            if (player == null) return "0";
+            PlayerData d = safeGetData(player.getUniqueId());
+            return d == null ? "0" : String.valueOf(d.getAssists());
+        }
+
+        // ------------------------------------------------------------------ //
+        //  top_<category>_<type>_<rank>  — GLOBAL leaderboard rows           //
+        //  e.g. %apex_top_kills_value_1% = #1 player's kills (not your kills) //
+        //  For kills/kdr/streak/target, online players use live memory (same  //
+        //  as scoreboard); offline rows use LeaderboardManager (Mongo,       //
+        //  published on the main thread after each async sync).              //
+        //  Holo tip: do not put raw digits before %apex_top_*_value_*% or you //
+        //  will concatenate (e.g. '1234' + '25' -> '123425'). Use spaces or   //
+        //  separate lines. Use %apex_stats_kills% for the viewer's own kills.   //
+        // ------------------------------------------------------------------ //
+        if (lowerParams.startsWith("top_")) {
+            // Supports categories with underscores by parsing from the tail:
+            // top_<category...>_<type>_<rank>
+            String[] args = lowerParams.split("_");
+            if (args.length < 4) return "---";
+
+            String type = args[args.length - 2].toLowerCase();
+            int rank;
+            try {
+                rank = Integer.parseInt(args[args.length - 1]);
+            } catch (NumberFormatException e) { return "---"; }
+
+            StringBuilder categoryBuilder = new StringBuilder();
+            for (int i = 1; i < args.length - 2; i++) {
+                if (i > 1) categoryBuilder.append('_');
+                categoryBuilder.append(args[i].toLowerCase());
+            }
+            String category = categoryBuilder.toString();
+
+            List<?> list = getCachedTopList(category);
+            list = sanitizeTopPlayerRows(category, list);
+            if (list == null || rank < 1 || rank > list.size()) {
+                return type.equals("name") ? "No Data" : "0";
+            }
+
+            Object entry = list.get(rank - 1);
+
+            if (type.equals("name")) {
+                if (entry instanceof Clan) return ((Clan) entry).getName();
+                if (entry instanceof PlayerData) {
+                    PlayerData row = (PlayerData) entry;
+                    PlayerData live = safeGetData(row.getUuid());
+                    return resolveName(live != null ? live : row);
+                }
+                if (entry instanceof StatsManager.TopStatEntry) return ((StatsManager.TopStatEntry) entry).getName();
+                return "---";
+            }
+
+            if (type.equals("value")) {
+                if (entry instanceof Clan) {
+                    Clan clan = (Clan) entry;
+                    switch (category) {
+                        case "clan_kills":
+                        case "clankills":
+                            return String.valueOf(clan.getKills());
+                        case "clan_kothwins":
+                        case "clankothwins":
+                            return String.valueOf(clan.getKothWins());
+                        default:
+                            return df.format(clan.getPoints());
+                    }
+                }
+                if (entry instanceof PlayerData) {
+                    PlayerData row = (PlayerData) entry;
+                    // Leaderboard list is built from Mongo snapshots (refreshed ~5m). Online players
+                    // also have live rows in PlayerDataManager — use those so holos match scoreboard / reality.
+                    PlayerData ref = safeGetData(row.getUuid());
+                    if (ref == null) ref = row;
+                    switch (category) {
+                        case "kills":
+                            return topNumericPlaceholder(
+                                    pickSaneStat(row, ref, PlayerData::getKills, MAX_SANE_TOP_KILLS),
+                                    MAX_SANE_TOP_KILLS);
+                        case "kdr":
+                            return ChatColor.RESET + dfKdr.format(ref.getKDR()) + ChatColor.RESET;
+                        case "streak":
+                            return topNumericPlaceholder(
+                                    pickSaneStat(row, ref, PlayerData::getBestStreak, MAX_SANE_TOP_STREAK),
+                                    MAX_SANE_TOP_STREAK);
+                        case "target":
+                            return topNumericPlaceholder(
+                                    pickSaneStat(row, ref, PlayerData::getTargetKills, MAX_SANE_TOP_KILLS),
+                                    MAX_SANE_TOP_KILLS);
+                        default:
+                            return ChatColor.RESET + "0" + ChatColor.RESET;
+                    }
+                }
+                if (entry instanceof StatsManager.TopStatEntry) {
+                    return String.valueOf(((StatsManager.TopStatEntry) entry).getValue());
+                }
+                return "0";
+            }
+        }
+
+        return null;
+    }
+
+    // -------------------------------------------------------------------------
+    //  Internal helpers
+    // -------------------------------------------------------------------------
+
+    private List<?> getCachedTopList(String category) {
+        // Player PvP boards: always read the current LeaderboardManager snapshot (no 5s PAPI stickiness).
+        if ("kills".equals(category) || "kdr".equals(category) || "streak".equals(category) || "target".equals(category)) {
+            return fetchTopList(category);
+        }
+        if (!topCache.containsKey(category)) {
+            List<?> fresh = fetchTopList(category);
+            topCache.put(category, fresh);
+        }
+        return topCache.get(category);
+    }
+
+    private List<?> fetchTopList(String category) {
+        try {
+            switch (category) {
+                case "clan":
+                    return plugin.getClanManager() != null
+                            ? plugin.getClanManager().getTopClans()
+                            : Collections.emptyList();
+                case "clan_kills":
+                case "clankills":
+                    if (plugin.getClanManager() == null) return Collections.emptyList();
+                    return new ArrayList<>(plugin.getClanManager().getAllClans()).stream()
+                            .sorted(Comparator.comparingInt(Clan::getKills).reversed())
+                            .limit(10)
+                            .collect(java.util.stream.Collectors.toList());
+                case "clan_kothwins":
+                case "clankothwins":
+                    if (plugin.getClanManager() == null) return Collections.emptyList();
+                    return new ArrayList<>(plugin.getClanManager().getAllClans()).stream()
+                            .sorted(Comparator.comparingInt(Clan::getKothWins).reversed())
+                            .limit(10)
+                            .collect(java.util.stream.Collectors.toList());
+                case "silverfish":
+                case "silverfish_kills":
+                case "silvermite":
+                case "silvermite_kills":
+                    return plugin.getStatsManager() != null
+                            ? plugin.getStatsManager().getTopStats("silverfish_kills", 10)
+                            : Collections.emptyList();
+                case "fish":
+                case "fish_caught":
+                case "fishing":
+                case "fishing_catches":
+                case "catches":
+                    return plugin.getStatsManager() != null
+                            ? plugin.getStatsManager().getTopStats("fish_caught", 10)
+                            : Collections.emptyList();
+                default:
+                    if (plugin.getLeaderboardManager() == null) return Collections.emptyList();
+                    switch (category) {
+                        case "kills":  return plugin.getLeaderboardManager().getTopKills();
+                        case "kdr":    return plugin.getLeaderboardManager().getTopKDR();
+                        case "streak": return plugin.getLeaderboardManager().getTopStreak();
+                        case "target": return plugin.getLeaderboardManager().getTopTargetKills();
+                        default:       return Collections.emptyList();
+                    }
+            }
+        } catch (Exception e) {
+            return Collections.emptyList();
+        }
+    }
+
+    /**
+     * Defensive filter for corrupted historical rows (e.g. impossible kill/streak values).
+     * Keeps placeholder output sane even if a bad row slips into leaderboard cache.
+     */
+    private List<?> sanitizeTopPlayerRows(String category, List<?> list) {
+        if (list == null || list.isEmpty()) return list;
+        if (!"kills".equals(category) && !"streak".equals(category)) return list;
+        List<Object> clean = new ArrayList<>(list.size());
+        for (Object entry : list) {
+            if (!(entry instanceof PlayerData)) {
+                clean.add(entry);
+                continue;
+            }
+            PlayerData row = (PlayerData) entry;
+            int value = "kills".equals(category) ? row.getKills() : row.getBestStreak();
+            int max = "kills".equals(category) ? MAX_SANE_TOP_KILLS : MAX_SANE_TOP_STREAK;
+            if (value >= 0 && value <= max) clean.add(row);
+        }
+        return clean;
+    }
+
+    /** Plain digits + reset wrapper; values above {@code max} become 0 (corrupt / shared-DB drift). */
+    private static String topNumericPlaceholder(int raw, int max) {
+        int v = raw;
+        if (v < 0) v = 0;
+        if (v > max) v = 0;
+        return ChatColor.RESET + String.valueOf(v) + ChatColor.RESET;
+    }
+
+    /**
+     * If live {@link PlayerData} in RAM is absurd but the leaderboard snapshot row is sane, trust the snapshot.
+     * Happens when dev+prod share Mongo and one JVM holds a corrupted in-memory copy.
+     */
+    private static int pickSaneStat(PlayerData row, PlayerData ref, ToIntFunction<PlayerData> getter, int max) {
+        int live = getter.applyAsInt(ref);
+        int snap = getter.applyAsInt(row);
+        if (live > max && snap <= max) return snap;
+        if (live > max) return 0;
+        return live;
+    }
+
+    private String resolveName(PlayerData data) {
+        if (data.getName() != null && !data.getName().isEmpty()
+                && !data.getName().equalsIgnoreCase("null")) {
+            return data.getName();
+        }
+        if (data.getUuid() == null) return "Unknown";
+        // Bukkit cache lookup — fast when loaded, slow only on first server start
+        OfflinePlayer op = Bukkit.getOfflinePlayer(data.getUuid());
+        return op.getName() != null ? op.getName() : "Unknown";
+    }
+
+    private PlayerData safeGetData(UUID uuid) {
+        try {
+            return plugin.getPlayerDataManager() != null
+                    ? plugin.getPlayerDataManager().getData(uuid) : null;
+        } catch (Exception e) { return null; }
+    }
+
+    private Clan safeGetClan(Player p) {
+        try {
+            return plugin.getClanManager() != null
+                    ? plugin.getClanManager().getClanByPlayer(p) : null;
+        } catch (Exception e) { return null; }
+    }
+
+    private int safeQuestCount(Player p, String type) {
+        try {
+            return plugin.getQuestManager() != null
+                    ? plugin.getQuestManager().getAvailableCount(p, type) : 0;
+        } catch (Exception e) { return 0; }
+    }
+
+    private String emptyKothBar() {
+        return ChatColor.translateAlternateColorCodes('&', "&8[&7::::::::::::::::::::&8]");
+    }
+
+    private static final DateTimeFormatter SEASON_END_DATE_FMT = DateTimeFormatter.ISO_LOCAL_DATE;
+
+    /** Calendar days until {@code season.map-end-date}; 0 once the end date is reached or passed. */
+    private int getSeasonDaysLeft() {
+        LocalDate end = resolveSeasonEndDate();
+        if (end == null) return 0;
+        long days = ChronoUnit.DAYS.between(LocalDate.now(), end);
+        return (int) Math.max(0L, days);
+    }
+
+    private String getSeasonEndDateLabel() {
+        String label = plugin.getConfig().getString("season.map-end-label", "").trim();
+        if (!label.isEmpty()) return label;
+        LocalDate end = resolveSeasonEndDate();
+        return end != null ? end.format(SEASON_END_DATE_FMT) : "Unknown";
+    }
+
+    private LocalDate resolveSeasonEndDate() {
+        String raw = plugin.getConfig().getString("season.map-end-date", "").trim();
+        if (raw.isEmpty()) return null;
+        try {
+            return LocalDate.parse(raw, SEASON_END_DATE_FMT);
+        } catch (DateTimeParseException ignored) {
+            return null;
+        }
+    }
+
+    /**
+     * Capture streak bar for a standard KoTH hill. {@code hillFilter == null} accepts any active standard KoTH.
+     */
+    private String kothProgressBarForHill(KothHill hillFilter) {
+        try {
+            KothManager km = plugin.getKothManager();
+            if (km == null || !km.isRunning()) return emptyKothBar();
+            KothEvent koth = km.getActiveKoth();
+            if (koth == null || koth.getType() != KothEvent.KothType.STANDARD) return emptyKothBar();
+            if (hillFilter != null && koth.getHill() != hillFilter) return emptyKothBar();
+            int maxTime = Math.max(koth.getMaxTime(), 300);
+            int timeHeld = koth.getCurrentCapperTotalSeconds();
+            if (timeHeld <= 0) timeHeld = koth.getLeadingHoldSeconds();
+            return ChatColor.translateAlternateColorCodes('&', "&8[" + buildBar(timeHeld, maxTime) + "&8]");
+        } catch (Exception e) {
+            return emptyKothBar();
+        }
+    }
+
+    private String buildBar(int current, int max) {
+        if (max <= 0) max = 1;
+        int filled = Math.max(0, Math.min(20, (int) ((double) current / max * 20)));
+        StringBuilder sb = new StringBuilder("&a");
+        for (int i = 0; i < filled; i++)       sb.append(":");
+        sb.append("&7");
+        for (int i = filled; i < 20; i++)      sb.append(":");
+        return sb.toString();
+    }
+
+    /**
+     * Seconds until the next HH:mm in {@code schedule} (server local day wrap), or {@link Long#MAX_VALUE}.
+     */
+    private long getNextScheduleSeconds(List<String> schedule) {
+        if (schedule == null || schedule.isEmpty()) return Long.MAX_VALUE;
+
+        try {
+            java.time.LocalTime now = java.time.LocalTime.now();
+            long minDiff = Long.MAX_VALUE;
+
+            for (String timeStr : schedule) {
+                String[] parts = timeStr.split(":");
+                if (parts.length != 2) continue;
+                int hour = Integer.parseInt(parts[0].trim());
+                int min  = Integer.parseInt(parts[1].trim());
+                java.time.LocalTime scheduledTime = java.time.LocalTime.of(hour, min);
+
+                long diff = java.time.Duration.between(now, scheduledTime).getSeconds();
+                if (diff < 0) diff += 24 * 60 * 60;
+
+                minDiff = Math.min(minDiff, diff);
+            }
+
+            return minDiff == Long.MAX_VALUE ? Long.MAX_VALUE : minDiff;
+        } catch (Exception e) {
+            return Long.MAX_VALUE;
+        }
+    }
+
+    /**
+     * Calculates time until next scheduled event from a list of HH:mm times.
+     * Returns formatted string like "2h 15m" or "45m" or "5m".
+     */
+    private String getNextScheduledTime(List<String> schedule) {
+        long sec = getNextScheduleSeconds(schedule);
+        return formatEtaFromSeconds(sec);
+    }
+
+    private String formatEtaFromSeconds(long sec) {
+        if (sec == Long.MAX_VALUE) return "&7Not scheduled";
+        long hours   = sec / 3600;
+        long minutes = (sec % 3600) / 60;
+        if (hours > 0) return "&e" + hours + "h " + minutes + "m";
+        if (minutes > 0) return "&e" + minutes + "m";
+        return "&e<1m";
+    }
+
+    private String normalizeHardpointZoneKey(String raw) {
+        if (raw == null) return "";
+        return raw.trim().toLowerCase();
+    }
+
+    private String formatClockMmSs(int seconds) {
+        int safe = Math.max(0, seconds);
+        int min = safe / 60;
+        int sec = safe % 60;
+        return String.format("%d:%02d", min, sec);
+    }
+
+    /** Short value for holos: {@code &a&lFREE &8(&f3&8/&f6&7)} or {@code &6&l$450}. */
+    private String formatRepairStatus(Player player) {
+        if (player == null || plugin.getRepairManager() == null) return "&6&l$0";
+        int freeLeft = plugin.getRepairManager().getRemainingFreeRepairs(player);
+        int freeTotal = plugin.getRepairManager().getMaxFreeRepairs(player);
+        if (freeLeft > 0) {
+            return "&a&lFREE &8(&f" + freeLeft + "&8/&f" + freeTotal + "&7)";
+        }
+        return "&6&l$" + df.format(plugin.getRepairManager().getRepairCost(player));
+    }
+
+    private String formatEtaColoredForLadder(long sec) {
+        if (sec <= 0L) return "&a&lLIVE";
+        if (sec == Long.MAX_VALUE) return "&8—";
+        long hours   = sec / 3600;
+        long minutes = (sec % 3600) / 60;
+        if (hours > 0) return "&6" + hours + "h&7" + minutes + "m";
+        if (minutes > 0) return "&6" + minutes + "m";
+        return "&6<1m";
+    }
+
+    private List<String> getCachedEventsLadderLines() {
+        long now = System.currentTimeMillis();
+        if (!eventsLadderCache.isEmpty() && now - eventsLadderCacheAtMs < 1000L) {
+            return eventsLadderCache;
+        }
+        List<String> built = buildEventsLadderLines();
+        eventsLadderCache = built;
+        eventsLadderCacheAtMs = now;
+        return built;
+    }
+
+    private List<String> buildEventsLadderLines() {
+        List<UpcomingEventRow> rows = new ArrayList<>();
+
+        KothManager km = plugin.getKothManager();
+        if (km != null) {
+            rows.add(new UpcomingEventRow(0, "KoTH", km.getSecondsUntilNext(KothEvent.KothType.STANDARD)));
+        }
+
+        ApexEnvoy envoy = plugin.getEnvoyManager();
+        if (envoy != null) {
+            rows.add(new UpcomingEventRow(1, "Supply Drops", envoy.getSecondsUntilNextSupplyDropStart()));
+        }
+
+        if (plugin.getHardpointManager() != null) {
+            long hpSec = plugin.getHardpointManager().isActive()
+                    ? 0L
+                    : getNextScheduleSeconds(plugin.getHardpointManager().getScheduledTimes());
+            rows.add(new UpcomingEventRow(2, "Hardpoint", hpSec));
+        }
+
+        if (km != null) {
+            rows.add(new UpcomingEventRow(3, "Citadel", km.getSecondsUntilNext(KothEvent.KothType.CITADEL)));
+        }
+
+        if (plugin.getBossManager() != null) {
+            long bSec = plugin.getBossManager().isActive()
+                    ? 0L
+                    : plugin.getBossManager().getNextScheduleSeconds();
+            if (bSec >= 0L) {
+                rows.add(new UpcomingEventRow(4, "Boss", bSec));
+            }
+        }
+
+        EventManager em = plugin.getEventManager();
+        if (em != null) {
+            long ms = em.getMillisUntilNextAutoMiniGame();
+            long sec = ms == Long.MAX_VALUE ? Long.MAX_VALUE : (ms == 0L ? 0L : Math.max(0L, ms / 1000L));
+            rows.add(new UpcomingEventRow(5, em.getScheduledMinigameDisplayName(), sec));
+        }
+
+        Collections.sort(rows);
+
+        List<String> lines = new ArrayList<>(rows.size());
+        for (int i = 0; i < rows.size(); i++) {
+            UpcomingEventRow r = rows.get(i);
+            if (i == 0) {
+                lines.add("&f" + r.label + " &8· " + formatEtaColoredForLadder(r.secondsUntil));
+            } else {
+                lines.add("&7" + r.label + " &8· " + formatEtaColoredForLadder(r.secondsUntil));
+            }
+        }
+        return lines;
+    }
+
+    private static final class UpcomingEventRow implements Comparable<UpcomingEventRow> {
+        private final int tieBreak;
+        private final String label;
+        private final long secondsUntil;
+
+        private UpcomingEventRow(int tieBreak, String label, long secondsUntil) {
+            this.tieBreak = tieBreak;
+            this.label = label;
+            this.secondsUntil = secondsUntil;
+        }
+
+        @Override
+        public int compareTo(UpcomingEventRow o) {
+            int c = Long.compare(this.secondsUntil, o.secondsUntil);
+            return c != 0 ? c : Integer.compare(this.tieBreak, o.tieBreak);
+        }
+    }
+}

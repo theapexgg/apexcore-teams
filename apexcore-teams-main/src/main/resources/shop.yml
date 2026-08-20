@@ -1,0 +1,300 @@
+# ApexCore item shop
+#
+# Page 1: combat staples (diamond set + sword ≈ $750; God Apple power sink).
+# Page 2: mid-tier vanilla enchant books (I–III / Infinity) — skip XP farm with bal.
+# Prot/Sharp V and P5U5 stay gated outside the shop.
+
+shop:
+  enabled: true
+  page1-title: '&8Item Shop'
+  page2-title: '&8Enchant Shop'
+  black-market-rotate-hours: 3
+  page2-builtin-black-market: false
+  black-market-prices:
+    custom-common: 850.0
+    custom-rare: 2200.0
+    custom-legendary: 5500.0
+    mystery-common: 750.0
+    mystery-rare: 2000.0
+    mystery-legendary: 4000.0
+    koth-starter: 60000.0
+    stattrak-module: 5500.0
+    vault-unlocker: 100000.0
+    rename-token: 1000.0
+    mobcoin-booster: 40500.0
+  page1-items:
+  - slot: 10
+    price: 10.0
+    material: GOLDEN_APPLE
+    amount: 1
+    data: 0
+  - slot: 11
+    price: 480.0
+    material: ENDER_PEARL
+    amount: 4
+    data: 0
+  - slot: 12
+    price: 1890.0
+    material: ENDER_PEARL
+    amount: 16
+    data: 0
+  - slot: 13
+    price: 70.0
+    material: FISHING_ROD
+    amount: 1
+    data: 0
+    display-name: '&6Fishing Rod'
+    hide-attributes: true
+  - slot: 14
+    price: 10.0
+    material: ARROW
+    amount: 32
+    data: 0
+  - slot: 15
+    price: 35.0
+    material: BOW
+    amount: 1
+    data: 0
+    display-name: '&fBow'
+    hide-attributes: true
+  - slot: 16
+    price: 70.0
+    type: potion
+    potion-type: FIRE_RESISTANCE
+    potion-level: 1
+    extended: true
+    display-name: '&6Fire Resistance (8:00)'
+  - slot: 19
+    price: 10.0
+    type: potion
+    potion-type: SPEED
+    potion-level: 2
+    display-name: '&bSpeed II Potion'
+  - slot: 20
+    price: 10.0
+    type: splash_potion
+    potion-type: INSTANT_HEAL
+    potion-level: 2
+    display-name: '&cInstant Health II'
+  - slot: 21
+    price: 270.0
+    type: splash_potion
+    potion-type: SLOWNESS
+    potion-level: 1
+    display-name: '&7Slowness Potion'
+  - slot: 22
+    price: 950.0
+    type: potion
+    potion-type: STRENGTH
+    potion-level: 1
+    extended: true
+    display-name: '&cStrength I (8:00)'
+  - slot: 23
+    price: 320.0
+    material: POTION
+    amount: 1
+    data: 0
+    display-name: '&bSpeed II (8:00)'
+  - slot: 24
+    price: 420.0
+    material: POTION
+    amount: 1
+    data: 0
+    display-name: '&cStrength I Potion'
+  - slot: 25
+    price: 240.0
+    material: POTION
+    amount: 1
+    data: 0
+    display-name: '&eJump Boost Potion'
+  - slot: 28
+    price: 480.0
+    material: EXP_BOTTLE
+    amount: 64
+    data: 0
+  - slot: 29
+    price: 50.0
+    material: IRON_HELMET
+    amount: 1
+    data: 0
+    display-name: '&fIron Helmet'
+    hide-attributes: true
+  - slot: 30
+    price: 65.0
+    material: IRON_CHESTPLATE
+    amount: 1
+    data: 0
+    display-name: '&fIron Chestplate'
+    hide-attributes: true
+  - slot: 31
+    price: 50.0
+    material: IRON_LEGGINGS
+    amount: 1
+    data: 0
+    display-name: '&fIron Leggings'
+    hide-attributes: true
+  - slot: 32
+    price: 60.0
+    material: IRON_BOOTS
+    amount: 1
+    data: 0
+    display-name: '&fIron Boots'
+    hide-attributes: true
+  - slot: 33
+    price: 140.0
+    material: DIAMOND_HELMET
+    amount: 1
+    data: 0
+    display-name: '&bDiamond Helmet'
+    hide-attributes: true
+  - slot: 34
+    price: 180.0
+    material: DIAMOND_CHESTPLATE
+    amount: 1
+    data: 0
+    display-name: '&bDiamond Chestplate'
+    hide-attributes: true
+  - slot: 37
+    price: 180.0
+    material: DIAMOND_LEGGINGS
+    amount: 1
+    data: 0
+    display-name: '&bDiamond Leggings'
+    hide-attributes: true
+  - slot: 38
+    price: 120.0
+    material: DIAMOND_BOOTS
+    amount: 1
+    data: 0
+    display-name: '&bDiamond Boots'
+    hide-attributes: true
+  - slot: 39
+    price: 130.0
+    material: DIAMOND_SWORD
+    amount: 1
+    data: 0
+    display-name: '&bDiamond Sword'
+    hide-attributes: true
+  - slot: 40
+    price: 1800.0
+    material: GOLDEN_APPLE
+    amount: 1
+    data: 1
+  - slot: 41
+    price: 10.0
+    material: COOKED_BEEF
+    amount: 32
+    data: 0
+    display-name: '&fSteak Stack x32'
+
+  # Mid-tier vanilla books — convenience sink (no Prot/Sharp IV–V).
+  page2-items:
+  # Protection I–III
+  - slot: 10
+    price: 100.0
+    type: enchanted_book
+    display-name: '&bProtection I Book'
+    enchantments:
+      PROTECTION: 1
+  - slot: 11
+    price: 250.0
+    type: enchanted_book
+    display-name: '&bProtection II Book'
+    enchantments:
+      PROTECTION: 2
+  - slot: 12
+    price: 550.0
+    type: enchanted_book
+    display-name: '&bProtection III Book'
+    enchantments:
+      PROTECTION: 3
+  # Sharpness I–III
+  - slot: 13
+    price: 100.0
+    type: enchanted_book
+    display-name: '&cSharpness I Book'
+    enchantments:
+      SHARPNESS: 1
+  - slot: 14
+    price: 250.0
+    type: enchanted_book
+    display-name: '&cSharpness II Book'
+    enchantments:
+      SHARPNESS: 2
+  - slot: 15
+    price: 550.0
+    type: enchanted_book
+    display-name: '&cSharpness III Book'
+    enchantments:
+      SHARPNESS: 3
+  # Unbreaking I–III
+  - slot: 19
+    price: 80.0
+    type: enchanted_book
+    display-name: '&eUnbreaking I Book'
+    enchantments:
+      UNBREAKING: 1
+  - slot: 20
+    price: 200.0
+    type: enchanted_book
+    display-name: '&eUnbreaking II Book'
+    enchantments:
+      UNBREAKING: 2
+  - slot: 21
+    price: 450.0
+    type: enchanted_book
+    display-name: '&eUnbreaking III Book'
+    enchantments:
+      UNBREAKING: 3
+  # Fire Aspect I–II
+  - slot: 22
+    price: 150.0
+    type: enchanted_book
+    display-name: '&6Fire Aspect I Book'
+    enchantments:
+      FIRE_ASPECT: 1
+  - slot: 23
+    price: 350.0
+    type: enchanted_book
+    display-name: '&6Fire Aspect II Book'
+    enchantments:
+      FIRE_ASPECT: 2
+  # Knockback I–II
+  - slot: 24
+    price: 120.0
+    type: enchanted_book
+    display-name: '&7Knockback I Book'
+    enchantments:
+      KNOCKBACK: 1
+  - slot: 25
+    price: 280.0
+    type: enchanted_book
+    display-name: '&7Knockback II Book'
+    enchantments:
+      KNOCKBACK: 2
+  # Power I–III
+  - slot: 28
+    price: 100.0
+    type: enchanted_book
+    display-name: '&aPower I Book'
+    enchantments:
+      POWER: 1
+  - slot: 29
+    price: 250.0
+    type: enchanted_book
+    display-name: '&aPower II Book'
+    enchantments:
+      POWER: 2
+  - slot: 30
+    price: 550.0
+    type: enchanted_book
+    display-name: '&aPower III Book'
+    enchantments:
+      POWER: 3
+  # Infinity
+  - slot: 31
+    price: 1000.0
+    type: enchanted_book
+    display-name: '&dInfinity Book'
+    enchantments:
+      INFINITY: 1

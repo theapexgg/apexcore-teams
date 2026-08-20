@@ -1,0 +1,80 @@
+# Apex KitPvP item filter — only items that exist in combat (kits, shop, death drops).
+# Keys: MATERIAL or MATERIAL:data (GOLDEN_APPLE:1 = notch apple)
+#
+# Not listed: blocks (unused in KitPvP), chainmail, mob junk, shop filler (cobble/TNT/bard sugar).
+
+categories:
+  combat:
+    display: "&c&lCombat"
+    icon: DIAMOND_SWORD
+    items:
+      - DIAMOND_SWORD
+      - IRON_SWORD
+      - BOW
+      - ARROW
+      - FISHING_ROD
+      - WEB
+  armor:
+    display: "&b&lArmor"
+    icon: DIAMOND_CHESTPLATE
+    items:
+      - DIAMOND_HELMET
+      - DIAMOND_CHESTPLATE
+      - DIAMOND_LEGGINGS
+      - DIAMOND_BOOTS
+      - IRON_HELMET
+      - IRON_CHESTPLATE
+      - IRON_LEGGINGS
+      - IRON_BOOTS
+  consumables:
+    display: "&6&lConsumables"
+    icon: GOLDEN_APPLE
+    items:
+      - GOLDEN_APPLE:0
+      - GOLDEN_APPLE:1
+      - ENDER_PEARL
+      - COOKED_BEEF
+      - POTION
+      - EXP_BOTTLE
+  misc:
+    display: "&e&lKeys"
+    icon: TRIPWIRE_HOOK
+    items:
+      - TRIPWIRE_HOOK
+
+presets:
+  no_death_loot:
+    name: "&c&lNo Death Loot"
+    description: "&7Victim armor, food, pearls, heads"
+    items:
+      - DIAMOND_HELMET
+      - DIAMOND_CHESTPLATE
+      - DIAMOND_LEGGINGS
+      - DIAMOND_BOOTS
+      - IRON_HELMET
+      - IRON_CHESTPLATE
+      - IRON_LEGGINGS
+      - IRON_BOOTS
+      - COOKED_BEEF
+      - ENDER_PEARL
+      - EXP_BOTTLE
+      - SKULL_ITEM
+      - DIAMOND_SWORD
+      - IRON_SWORD
+      - BOW
+      - ARROW
+  debuff:
+    name: "&5&lDebuff"
+    description: "&7Cobwebs and fishing rods"
+    items:
+      - WEB
+      - FISHING_ROD
+  no_keys:
+    name: "&6&lNo Keys"
+    description: "&7Crate keys on the ground"
+    items:
+      - TRIPWIRE_HOOK
+  clear_all:
+    name: "&a&lClear All"
+    description: "&7Remove all filtered items"
+    clear: true

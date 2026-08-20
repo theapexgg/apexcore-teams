@@ -1,0 +1,19 @@
+# KitPvP kits — loaded on startup from plugins/ApexCore/kits.yml
+#
+# First startup: defaults are seeded automatically from built-in templates.
+# seed-version: bumped in JAR when managed loadouts change; plugin migrates live file.
+# Edit in-game: /kit admin  (or /kit editor)
+# Reload:       /kit reload
+#
+# Ladder (seed-version 3+):
+#   247 / daily = Iron only
+#   weekly = diamond allowed, max Protection II Unbreaking II
+#   monthly kits removed
+#
+# Each kit entry supports:
+#   display-name, description, icon (Material name), cooldown-seconds,
+#   permission (empty = everyone), level-req, menu-visible,
+#   contents + armor (Base64 ItemStack arrays)
+
+seed-version: 0
+kits: {}

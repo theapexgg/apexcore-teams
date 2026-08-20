@@ -1,0 +1,233 @@
+package gg.theapex.core.boss;
+
+import gg.theapex.core.ApexCore;
+import gg.theapex.core.clans.Accolade;
+import gg.theapex.core.data.Clan;
+import gg.theapex.core.utils.ApexTheme;
+import gg.theapex.core.utils.ChatUtil;
+import gg.theapex.core.utils.LogUtil;
+import org.bukkit.Bukkit;
+import org.bukkit.entity.Player;
+
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Comparator;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+
+/**
+ * End-of-fight payouts: team TP/Tokens + individual keys/caches. Kill only.
+ */
+public class BossRewardService {
+
+    private static final String[] TEAM_RANKS = {"first", "second", "third", "fourth", "fifth"};
+    private static final String[] TOKEN_KEYS = {
+            "boss-team-first", "boss-team-second", "boss-team-third", "boss-team-fourth", "boss-team-fifth"
+    };
+
+    private final ApexCore plugin;
+
+    public BossRewardService(ApexCore plugin) {
+        this.plugin = plugin;
+    }
+
+    public void payout(BossDefinition def, BossDamageTracker tracker, String endReason) {
+        if (def == null || tracker == null) return;
+
+        double mult = def.getRarity().teamMultiplier;
+        double totalEligible = tracker.totalEligibleDamage();
+
+        List<Map.Entry<String, Double>> teams = sortTeams(tracker);
+        List<BossDamageTracker.PlayerDamage> players = tracker.sortedEligibleByDamage();
+
+        StringBuilder staffDump = new StringBuilder();
+        staffDump.append("Boss=").append(def.getId())
+                .append(" rarity=").append(def.getRarity().configKey)
+                .append(" end=").append(endReason)
+                .append(" eligiblePlayers=").append(players.size())
+                .append(" teams=").append(teams.size());
+
+        // ── Team placements ────────────────────────────────────────────────
+        List<String> teamLines = new ArrayList<String>();
+        for (int i = 0; i < teams.size() && i < 5; i++) {
+            Map.Entry<String, Double> e = teams.get(i);
+            double pct = totalEligible > 0 ? (e.getValue() / totalEligible) * 100.0 : 0;
+            double minPct = getTeamMinPercent(def, TEAM_RANKS[i]);
+            if (pct + 0.0001 < minPct) continue;
+
+            Clan clan = findClan(e.getKey());
+            if (clan == null) continue;
+
+            int tp = scale(getTeamPoints(def, TEAM_RANKS[i]), mult);
+            int tokens = scale(getTeamTokens(def, TEAM_RANKS[i]), mult);
+
+            if (tp > 0 && plugin.getClanManager() != null) {
+                plugin.getClanManager().modifyCompetitivePoints(
+                        clan, tp, true, "boss-" + def.getId() + "-team-" + (i + 1), "system",
+                        def.getPlainName() + " #" + (i + 1));
+            }
+            if (tokens > 0 && plugin.getTeamTokenManager() != null) {
+                int fromConfig = plugin.getTeamTokenManager().getConfiguredTokens(TOKEN_KEYS[i]);
+                int award = fromConfig > 0 ? scale(fromConfig, mult) : tokens;
+                plugin.getTeamTokenManager().award(clan, award, TOKEN_KEYS[i], "system",
+                        def.getPlainName() + " #" + (i + 1));
+            }
+
+            teamLines.add("&8| &e#" + (i + 1) + " &f" + clan.getName()
+                    + " &8(&7" + String.format("%.1f", pct) + "%&8)"
+                    + (tp > 0 ? " &a+" + tp + " TP" : "")
+                    + (tokens > 0 ? " &b+" + tokens + " Tokens" : ""));
+            staffDump.append(" | TEAM#").append(i + 1).append("=").append(clan.getName())
+                    .append(" pct=").append(String.format("%.1f", pct))
+                    .append(" tp=").append(tp).append(" tok=").append(tokens);
+        }
+
+        // ── Individual placements ──────────────────────────────────────────
+        List<String> indivLines = new ArrayList<String>();
+        for (int i = 0; i < players.size(); i++) {
+            BossDamageTracker.PlayerDamage pd = players.get(i);
+            double pctOfMax = (pd.damage / Math.max(1.0, def.getHealth())) * 100.0;
+            Player online = Bukkit.getPlayer(pd.uuid);
+
+            if (i == 0 && pctOfMax >= getIndivMinPercent("first")) {
+                if (online != null && plugin.getCrateManager() != null) {
+                    plugin.getCrateManager().giveKey(online, "boss-premium", 1);
+                    online.sendMessage(ChatUtil.color("&8| &6&l#1 Damage &8» &ePremium Boss Key + Trophy"));
+                }
+                Clan clan = plugin.getClanManager() != null
+                        ? plugin.getClanManager().getClanByPlayer(pd.uuid) : null;
+                if (clan != null && plugin.getAccoladeManager() != null) {
+                    plugin.getAccoladeManager().award(clan, Accolade.BOSS_TROPHY);
+                }
+                indivLines.add("&8| &6#1 &f" + BossDamageTracker.playerName(pd.uuid)
+                        + " &8(&7" + String.format("%.1f", pctOfMax) + "% HP&8)");
+            } else if (i == 1 && pctOfMax >= getIndivMinPercent("second")) {
+                if (online != null && plugin.getCrateManager() != null) {
+                    plugin.getCrateManager().giveKey(online, "boss", 1);
+                    online.sendMessage(ChatUtil.color("&8| &e#2 Damage &8» &6Boss Key"));
+                }
+                indivLines.add("&8| &e#2 &f" + BossDamageTracker.playerName(pd.uuid)
+                        + " &8(&7" + String.format("%.1f", pctOfMax) + "% HP&8)");
+            } else if (i == 2 && pctOfMax >= getIndivMinPercent("third")) {
+                if (online != null && plugin.getCrateManager() != null) {
+                    plugin.getCrateManager().giveKey(online, "boss", 1);
+                    online.sendMessage(ChatUtil.color("&8| &c#3 Damage &8» &6Boss Key"));
+                }
+                indivLines.add("&8| &c#3 &f" + BossDamageTracker.playerName(pd.uuid)
+                        + " &8(&7" + String.format("%.1f", pctOfMax) + "% HP&8)");
+            }
+
+            // Apex: top 3 already get keys; still give cache to all eligible
+            if (online != null && online.isOnline()) {
+                BossCacheLootTable.roll(plugin, online, def.getRarity());
+                // Apex guaranteed key already handled for top 3; for non-top Apex eligible, nudge boss key chance via cache
+            }
+
+            staffDump.append(" | P#").append(i + 1).append("=")
+                    .append(BossDamageTracker.playerName(pd.uuid))
+                    .append(" dmg=").append(String.format("%.0f", pd.damage))
+                    .append(" active=").append(pd.activeSeconds).append("s");
+        }
+
+        // Soft same-IP signal for staff
+        softLogSameIp(players, staffDump);
+
+        String[] body = buildAnnounceBody(teamLines, indivLines);
+        ApexTheme.announce(def.getRarity().colorTag + "&l" + def.getPlainName() + " &8| &aDefeated", body);
+
+        LogUtil.logAdminAction("system", "BOSS_PAYOUT", staffDump.toString());
+        plugin.getLogger().info("[Boss] " + staffDump);
+    }
+
+    private String[] buildAnnounceBody(List<String> teams, List<String> indiv) {
+        List<String> lines = new ArrayList<String>();
+        lines.add("&8| &7Top Teams");
+        if (teams.isEmpty()) {
+            lines.add("&8| &7(none eligible)");
+        } else {
+            lines.addAll(teams);
+        }
+        lines.add("&8| &7Top Damage");
+        if (indiv.isEmpty()) {
+            lines.add("&8| &7(none eligible)");
+        } else {
+            lines.addAll(indiv);
+        }
+        lines.add("&8| &7Rewards delivered personally &8— &7no ground loot.");
+        return lines.toArray(new String[lines.size()]);
+    }
+
+    private void softLogSameIp(List<BossDamageTracker.PlayerDamage> players, StringBuilder dump) {
+        if (plugin.getAltManager() == null) return;
+        Map<String, List<String>> byIp = new LinkedHashMap<String, List<String>>();
+        for (BossDamageTracker.PlayerDamage pd : players) {
+            Player p = Bukkit.getPlayer(pd.uuid);
+            if (p == null || p.getAddress() == null || p.getAddress().getAddress() == null) continue;
+            String ip = p.getAddress().getAddress().getHostAddress();
+            List<String> names = byIp.get(ip);
+            if (names == null) {
+                names = new ArrayList<String>();
+                byIp.put(ip, names);
+            }
+            names.add(p.getName());
+        }
+        for (Map.Entry<String, List<String>> e : byIp.entrySet()) {
+            if (e.getValue().size() < 2) continue;
+            dump.append(" | SAME_IP=").append(e.getKey()).append(e.getValue());
+            LogUtil.logAdminAction("system", "BOSS_SAME_IP", e.getKey() + " " + e.getValue());
+        }
+    }
+
+    private List<Map.Entry<String, Double>> sortTeams(BossDamageTracker tracker) {
+        Map<String, Double> raw = tracker.eligibleTeamDamage(new BossDamageTracker.ClanResolver() {
+            @Override public String resolveClanId(UUID playerId) {
+                if (plugin.getClanManager() == null) return null;
+                Clan c = plugin.getClanManager().getClanByPlayer(playerId);
+                return c != null ? c.getId() : null;
+            }
+        });
+        List<Map.Entry<String, Double>> list = new ArrayList<Map.Entry<String, Double>>(raw.entrySet());
+        Collections.sort(list, new Comparator<Map.Entry<String, Double>>() {
+            @Override public int compare(Map.Entry<String, Double> a, Map.Entry<String, Double> b) {
+                return Double.compare(b.getValue(), a.getValue());
+            }
+        });
+        return list;
+    }
+
+    private Clan findClan(String id) {
+        if (plugin.getClanManager() == null || id == null) return null;
+        for (Clan c : plugin.getClanManager().getAllClans()) {
+            if (id.equals(c.getId())) return c;
+        }
+        return null;
+    }
+
+    private int getTeamPoints(BossDefinition def, String rank) {
+        if (!def.isUseGlobalRewards() && def.getTeamPointsOverride().containsKey(rank)) {
+            return Math.max(0, def.getTeamPointsOverride().get(rank));
+        }
+        return Math.max(0, plugin.getConfig().getInt("boss.team-rewards." + rank + ".clan-points", 0));
+    }
+
+    private int getTeamTokens(BossDefinition def, String rank) {
+        if (!def.isUseGlobalRewards() && def.getTeamTokensOverride().containsKey(rank)) {
+            return Math.max(0, def.getTeamTokensOverride().get(rank));
+        }
+        return Math.max(0, plugin.getConfig().getInt("boss.team-rewards." + rank + ".team-tokens", 0));
+    }
+
+    private double getTeamMinPercent(BossDefinition def, String rank) {
+        return plugin.getConfig().getDouble("boss.team-rewards." + rank + ".min-percent", 3.0);
+    }
+
+    private double getIndivMinPercent(String rank) {
+        return plugin.getConfig().getDouble("boss.individual-rewards." + rank + ".min-percent", 1.0);
+    }
+
+    private static int scale(int base, double mult) {
+        return (int) Math.round(base * mult);
+    }
+}

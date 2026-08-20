@@ -1,0 +1,744 @@
+name: ApexCore
+version: 1.0
+main: gg.theapex.core.ApexCore
+author: Felix
+api-version: 1.8
+load: POSTWORLD
+depend: [Vault, Apollo-Bukkit]
+softdepend: [WorldGuard, PlaceholderAPI, NetworkCore, TAB]
+
+commands:
+  apexpass:
+    description: Main command for the Apex Battle Pass
+    usage: /<command> [claim|info|buy]
+    aliases: [pass, ap, battlepass]
+
+  shop:
+    description: Opens the shop GUI
+    usage: /<command> [reload|editor]
+    aliases: [market]
+
+  mobcoins:
+    description: View and manage MobCoins
+    usage: /<command> [shop|baltop|give|globalbooster|personalbooster]
+    aliases: [mc]
+
+  mobshop:
+    description: Opens the MobCoin shop
+    usage: /<command>
+
+  staffmode:
+    description: Toggle staff mode
+    aliases: [ sm ]
+    permission: apex.staff.mode
+  vanish:
+    description: Toggle vanish
+    permission: apex.staff.vanish
+  freeze:
+    description: Freeze a player
+    permission: apex.staff.freeze
+  unfreeze:
+    description: Unfreeze a player
+    permission: apex.staff.freeze
+
+  pet:
+    description: Pet management
+    usage: /pet <upgrade|info|give|clearcooldown|fixheld>
+
+
+  cooldownbypass:
+    description: Toggle pet and egap cooldown bypass for staff
+    usage: /cooldownbypass <egap|pets|all|status> [player] [on|off]
+    aliases: [cdbypass, cbypass]
+    permission: apex.cooldownbypass.admin
+
+  cooldown:
+    description: View your active item and combat cooldowns
+    usage: /cooldown
+    aliases: [cooldowns, cd]
+
+  setupgrade:
+    description: Upgrade equipped special set
+    usage: /setupgrade
+
+  upgrade:
+    description: Opens the universal APEX upgrade menu
+    usage: /upgrade
+    aliases: [upgrades]
+
+  boss:
+    description: Boss events hub and admin tools
+    usage: /boss [edit|spawn|stop|setlocation|reload|list|status] [id]
+    aliases: [warboss, bossevent]
+
+  bosscrate:
+    description: Open or preview the Boss Crate
+    usage: /bosscrate
+    aliases: [bosskey]
+
+  hardpoint:
+    description: Hardpoint rotating zone event management
+    usage: /hardpoint [start|stop|status|reload|info]
+    aliases: [hp, hardpointevent]
+
+  keyall:
+    description: Distribute a crate key to all online players
+    permission: apex.admin.keyall
+    usage: /keyall <crate> [amount]
+
+  daily:
+    description: Claim daily rewards
+    usage: /<command>
+    permission: apex.daily
+    permission-message: "No permission!"
+
+  reclaim:
+    description: Claim your one-time ranked Starter Keys Pack for this map
+    usage: /reclaim
+
+  playtime:
+    description: View playtime rewards
+    usage: /<command>
+    permission: apex.playtime
+    permission-message: "No permission!"
+
+  afk:
+    description: Teleport to the AFK pool
+    usage: /afk [rewards]
+
+  rewards:
+    description: Opens rewards GUI
+    usage: /<command>
+    permission: apex.rewards
+    permission-message: "No permission!"
+
+  report:
+    description: Report a player
+    usage: /report <player> <type> [reason]
+    aliases: [ reports ]
+
+  lottery:
+    description: Opens the lottery GUI
+    usage: /lottery
+    aliases: [lotto]
+
+  fishingcontest:
+    aliases: [fc]
+
+  silverfishcontest:
+    description: Manage silverfish kill contest
+    aliases: [sfc]
+
+  gorlock:
+    description: Boss info
+
+  spawn:
+    description: Teleport to spawn (5s cooldown)
+    usage: /spawn
+    aliases: [home, hub]
+    permission: apex.spawn
+
+  setspawn:
+    description: Set spawn location (admin only)
+    usage: /setspawn
+    permission: apex.admin.setspawn
+
+  warp:
+    description: Teleport to warp (5s cooldown)
+    usage: /warp
+    permission: apex.warp.use
+    permission-message: "&cYou don't have permission to use warps."
+
+  setwarp:
+    description: Set new warp
+    usage: /setwarp
+    permission: apex.admin
+
+  trade:
+    description: Trade with another player
+    usage: /trade <player>
+
+
+  tournament:
+    description: Manage tournaments
+    aliases: [t, tourney]
+
+  clanwar:
+    description: Team War Series — bracket-style 5v5/10v10 team tournaments
+    usage: /<command> [register|bracket|standings|status|open|seed|win|end]
+    aliases: [cw, clanwars, teamwar, teamwars]
+
+  tag:
+    description: Manage player tags
+    usage: /<command> [list|set|remove]
+    aliases: [tags]
+
+  nightvision:
+    description: Toggle permanent night vision
+    usage: /<command>
+    aliases: [nv, vision]
+
+  chat:
+    description: Chat controls
+    usage: /chat <lock|unlock|clear>
+    permission: apex.staff.chat
+
+  chatcolor:
+    description: Open chat color selector
+    usage: /chatcolor
+    aliases: [ccolor, cchat]
+
+  nick:
+    description: Set a custom nickname
+    usage: /<command> <name|off>
+    aliases: [nickname]
+
+  kit:
+    description: Access kits and loadouts
+    usage: /<command> [kitId|admin|editor|reload|give]
+    aliases: [kits]
+
+  duel:
+    description: Challenge players to 1v1 duels
+    usage: /<command> <player>
+    aliases: [duels, 1v1]
+
+  sellfish:
+    description: NPC/console sell hook for fish
+    usage: /<command>
+
+  giveflare:
+    description: Admin command to give Supply Signal Flares
+    usage: /<command> <player> <amount>
+    permission: apex.admin
+
+  quests:
+    description: View your Daily Quests and Team Missions
+    usage: /<command>
+    aliases: [quest, missions]
+
+  invsee:
+    description: Inspect inventory
+    usage: /invsee <player>
+    permission: apex.staff
+
+  endersee:
+    description: Inspect ender chest
+    usage: /endersee <player>
+    permission: apex.admin.endersee
+
+  bounty:
+    description: Manage player bounties
+    usage: /<command> <set|view> <player> <amount>
+    aliases: [bounties, headhunt]
+
+  ah:
+    description: Auction House command
+    usage: /<command>
+    aliases: [auction, auctions]
+
+  coinflip:
+    description: Open coinflip menu
+    usage: /<command> [amount heads|tails | item <create|join|cancel>]
+    aliases: [cf]
+
+  rps:
+    description: Open Rock Paper Scissors menu
+    usage: /<command>
+    aliases: [rockpaperscissors]
+
+  team:
+    description: Apex Teams main command
+    usage: /<command>
+    aliases: [clan, c, f]
+
+  forcetarget:
+    description: Force start a target event (Admin)
+    usage: /<command>
+    permission: apex.admin
+
+  starmerchant:
+    description: NPC/console sell hook for grind stars
+    usage: /starmerchant
+
+  emeraldmerchant:
+    description: NPC/console sell hook for grind emeralds
+    usage: /emeraldmerchant
+
+  event:
+    description: Mini game management system
+    usage: /<command>
+    aliases: [minigame, mg]
+
+  koth:
+    description: KoTH management
+    usage: /<command>
+
+  kotl:
+    description: King of the Ladder event command
+    usage: /kotl [start|stop|setspawn|setregion]
+    permission: apex.admin
+
+  outpost:
+    description: View live outpost status
+    usage: /<command>
+    aliases: [outposts]
+
+  setoutpost:
+    description: Set the location of an outpost (Admin)
+    usage: /<command> <id>
+    permission: apex.admin
+
+  parkour:
+    description: Parkour minigame command
+    usage: /<command>
+
+  stats:
+    description: View player statistics and leaderboards
+    usage: /<command> [player|top]
+    aliases: [s, stat]
+
+  namemc:
+    description: Verify NameMC like for reward
+    usage: /<command>
+
+  store:
+    description: Web store link
+    usage: /store
+    aliases: [buy]
+
+  discord:
+    description: Shows Discord invite / complete Discord verify
+    usage: /discord [code]
+
+  website:
+    description: Confirm website account registration
+    usage: /website <code>
+
+  ndt:
+    description: Shows no-damage-ticks (hit delay) debug values
+    usage: /<command>
+    permission: apex.admin
+
+  combatdebug:
+    description: Toggle PvP damage breakdown or death drop debug (staff)
+    usage: /<command> [death]
+    permission: apex.admin
+
+  trash:
+    description: Open a disposal bin to delete unwanted items
+    usage: /<command>
+
+  ac:
+    description: View your Apex Coins balance and awarded prizes
+    usage: /<command>
+    aliases: [apexcoins, gc, payout]
+    permission-message: ''
+
+  giftcard:
+    description: View or manage Tebex store-credit gift cards
+    usage: /<command> [create|giveitem|void|view|help]
+    aliases: [giftcards, credit, storecredit]
+    permission-message: ''
+
+  help:
+    description: Server Guide and Wiki
+    usage: /<command>
+    aliases: [guide, wiki, info]
+
+  rules:
+    description: Network rules and policies
+    usage: /<command> [section]
+    aliases: [networkrules, serverrules]
+
+  sets:
+    description: Browse legendary armor sets and synergy weapons
+    usage: /<command>
+    aliases: [setlist, setbonus]
+
+  vote:
+    description: Server Voting
+    usage: /<command>
+    aliases: [v, voting]
+
+  weekendrewards:
+    description: Toggle weekend double vote/event rewards
+    usage: "/<command> [vote|event] [on|off|toggle|status]"
+    permission: apex.admin
+    aliases: [weekendboost, wkndrewards]
+
+  envoy:
+    description: Envoy admin
+    permission: apex.envoy.admin
+    aliases: [apexenvoy]
+
+  supply:
+    description: Supply cache admin editor
+    usage: "/<command> [admin|reload|preview]"
+    permission: apex.admin
+    aliases: [supplycache, supplyadmin]
+
+  baltop:
+    description: Paginated top balances (10 per page, up to 100)
+    usage: "/<command> [page|next|prev]"
+    permission: apexcore.baltop
+    aliases: [ balancetop ]
+
+  pv:
+    description: "Open your player vault"
+    usage: "/pv [1-6]"
+    aliases: [vaults, pvault]
+    permission: apexvaults.use
+
+  ec:
+    description: Open your Ender Chest
+    usage: /ec
+    aliases: [echest, enderchest]
+
+  fix:
+    description: Repair the item in your hand
+    usage: /<command> [all]
+
+  crate:
+    description: Admin command for crates
+    usage: /<command> key <player> <type> <amount>
+    permission: apex.admin
+
+  giveitem:
+    description: Admin command to spawn special items
+    usage: /<command> <type> [player]
+    permission: apex.admin
+    aliases: [apexitem, specialitem]
+
+  enchants:
+    description: View list of custom enchants
+    usage: /<command>
+    aliases: [ce, enchantlist, elist]
+
+  ce:
+    description: View list of custom enchants
+    usage: /<command>
+    aliases: [customenchant, apexenchant]
+
+  ct:
+    description: Show combat tag time.
+  combattag:
+    description: Show combat tag time.
+
+  jail:
+    description: Jail a player
+    permission: apex.staff
+  unjail:
+    description: Unjail a player
+    permission: apex.staff
+  setjaillocation:
+    description: Set the jail location
+    permission: apex.staff
+  rollback:
+    description: Player and server data rollback tools
+    usage: /rollback <player|snapshot|restore|restoretime|server|logs>
+    aliases: [playerrollback, rb]
+    permission: apex.staff
+  staffchat:
+    description: Toggle staff chat
+    aliases: [sc]
+    permission: apex.staff
+  punish:
+    description: Open punishment menu for a player
+    usage: /punish <player>
+    permission: apex.staff
+  alts:
+    description: View IP history and linked accounts for a player
+    usage: /alts <player> | audit <player>
+    permission: apex.staff
+  ban:
+    description: Ban a player
+    usage: /ban <player> <reason>
+    permission: apex.staff
+  mute:
+    description: Mute a player
+    usage: /mute <player> <reason>
+    permission: apex.staff
+  kick:
+    description: Kick a player
+    usage: /kick <player> <reason>
+    permission: apex.staff
+  unban:
+    description: Unban a player
+    usage: /unban <player>
+    permission: apex.staff
+  unmute:
+    description: Unmute a player
+    usage: /unmute <player>
+    permission: apex.staff
+  history:
+    description: View player punishment history
+    usage: /history <player>
+    permission: apex.staff
+  staffhistory:
+    description: View staff punishment history
+    usage: /staffhistory <player>
+    permission: apex.admin
+  warn:
+    description: Warn a player
+    usage: /warn <player> [reason]
+    permission: apex.staff
+  acban:
+    description: Anticheat ladder ban (console/Karhu)
+    usage: /acban <player> [category]
+    permission: apex.punish.ac
+  punishments:
+    description: List and manage active punishments
+    usage: /punishments [BAN|MUTE|BLACKLIST|KICK|WARN]
+    aliases: [banlist, punishlist]
+    permission: apex.staff
+  blacklist:
+    description: Blacklist a player (login deny)
+    usage: /blacklist <player> [reason]
+    permission: apex.staff
+  unblacklist:
+    description: Remove a blacklist
+    usage: /unblacklist <player> [-f]
+    permission: apex.staff
+  migratepunishments:
+    description: Import local punishments.json into NetworkCore
+    usage: /migratepunishments
+    permission: apex.admin.migratepunishments
+  ipreport:
+    description: Scan online players for known linked accounts (alts)
+    usage: /ipreport
+    permission: apex.staff
+  jailcredits:
+    description: View balance or redeem your sentence with Jail Credits
+    usage: /jailcredits [redeem <amount|all>|give|take|set|balance <player> <amount>]
+    aliases: [jc, jailcredit, credits]
+
+  apexlog:
+    description: View the recent command history of a player
+    usage: /apexlog <player>
+    permission: apex.admin
+
+  stafflogs:
+    description: Browse unified staff audit logs in-game
+    usage: /stafflogs [recent|player|type] [page]
+    aliases: [logs]
+    permission: apex.staff
+
+  player:
+    description: Admin player management (set levels, balance, stats, pending gifts/AH bin)
+    usage: /player <target> <action> [args]
+    permission: apex.admin
+
+  gift:
+    description: Open menu to place items and send a gift to a player
+    usage: /gift <player>
+
+  gifts:
+    description: Open your gift inbox
+    usage: /gifts
+
+  npc:
+    description: Manage NPC with this command
+    usage: /npc
+    permission: apex.admin
+
+  msg:
+    description: Send a private message to a player
+    usage: /msg <player> <message>
+    aliases: [tell, pm, w, m]
+
+  r:
+    description: Reply to your last private message
+    usage: /r <message>
+    aliases: [reply]
+
+  ignore:
+    description: Toggle ignoring a player's messages
+    usage: /ignore <player>
+
+  spy:
+    description: Toggle social spy — see all private messages
+    usage: /spy
+    permission: apex.staff
+
+  pay:
+    description: Pay coins to another player
+    usage: /pay <player> <amount>
+
+  balance:
+    description: Check your or another player's balance
+    usage: /balance [player]
+    aliases: [ bal, money ]
+
+  back:
+    description: Teleport to your previous location
+    usage: /back
+    permission: apex.admin
+    permission-message: "&cYou don't have permission to use /back."
+
+  # ── Essentials-style admin shortcuts (Vault/ApexEconomy era) ──────────────
+  gamemode:
+    description: Change gamemode
+    usage: /gamemode <0|1|2|3|s|c|a|sp> [player]
+    aliases: [gm]
+    permission: apex.admin
+  gmc:
+    description: Creative mode
+    usage: /gmc [player]
+    permission: apex.admin
+  gms:
+    description: Survival mode
+    usage: /gms [player]
+    permission: apex.admin
+  gma:
+    description: Adventure mode
+    usage: /gma [player]
+    permission: apex.admin
+  gmsp:
+    description: Spectator mode
+    usage: /gmsp [player]
+    aliases: [gmspec]
+    permission: apex.admin
+
+  tp:
+    description: Admin teleport
+    usage: /tp <player> | /tp <player> <player> | /tp <x> <y> <z>
+    aliases: [teleport]
+    permission: apex.admin
+  tphere:
+    description: Teleport a player to you
+    usage: /tphere <player>
+    aliases: [s, tpohere]
+    permission: apex.admin
+  tpall:
+    description: Teleport all players to you or a target
+    usage: /tpall [player]
+    permission: apex.admin
+  tppos:
+    description: Teleport to coordinates
+    usage: /tppos <x> <y> <z> [player] [world]
+    permission: apex.admin
+
+  give:
+    description: Give vanilla items to a player
+    usage: /give <player> <item> [amount] [data]
+    permission: apex.admin
+  i:
+    description: Give yourself an item
+    usage: /i <item> [amount] [data]
+    aliases: [item]
+    permission: apex.admin
+
+  heal:
+    description: Heal a player
+    usage: /heal [player]
+    permission: apex.admin
+  feed:
+    description: Restore hunger
+    usage: /feed [player]
+    aliases: [eat]
+    permission: apex.admin
+  fly:
+    description: Toggle flight
+    usage: /fly [on|off|player]
+    permission: apex.admin
+  speed:
+    description: Set walk/fly speed (1-10)
+    usage: /speed <1-10> [player]
+    permission: apex.admin
+  flyspeed:
+    description: Set fly speed (1-10)
+    usage: /flyspeed <1-10> [player]
+    permission: apex.admin
+  walkspeed:
+    description: Set walk speed (1-10)
+    usage: /walkspeed <1-10> [player]
+    permission: apex.admin
+  clear:
+    description: Clear inventory
+    usage: /clear [player]
+    aliases: [ci, clearinventory]
+    permission: apex.admin
+  more:
+    description: Fill held item to a full stack
+    usage: /more
+    permission: apex.admin
+
+  cc:
+    description: Toggle or send a Team Chat message
+    usage: /cc [message]
+    aliases: [clanchat, teamchat, tc]
+
+  portal:
+    description: Admin — manage WorldGuard-region portals
+    usage: /portal <list|create|delete|enter|dest|spawn|msg|sound|effect|tp|reload>
+    permission: apex.admin
+
+  apexcore:
+    description: ApexCore administration (manage config + season finale GUIs)
+    usage: /apexcore <manage|seasonend|seasonreset>
+    permission: apex.admin
+
+  economyimport:
+    description: Import Essentials userdata balances into ApexEconomy
+    usage: /economyimport <essentials-userdata-folder>
+    permission: apex.admin.economyimport
+
+# Default player access — without these, /daily /playtime /rewards show "No permission!"
+  clearlag:
+    description: ApexCore clear lag tools
+    usage: /clearlag [now|reload]
+    permission: apex.admin.clearlag
+
+permissions:
+  apex.reclaim:
+    description: Allows access to /reclaim through rank-specific permissions
+    default: false
+  apex.rank.vanguard:
+    description: Vanguard rank reclaim permission
+    default: false
+  apex.rank.serpent:
+    description: Serpent rank reclaim permission
+    default: false
+  apex.rank.apex:
+    description: APEX rank reclaim permission
+    default: false
+  apex.jailcredits.admin:
+    description: Allows staff/store commands to give, take, set, and view Jail Credits
+    default: op
+  apex.giftcard.admin:
+    description: Create, void, and inspect Tebex store-credit gift cards
+    default: op
+  apex.admin.economyimport:
+    description: Import Essentials userdata balances into ApexEconomy
+    default: op
+  apex.admin.migratepunishments:
+    description: Import local punishments.json into NetworkCore
+    default: op
+  apex.boss.admin:
+    description: Spawn/stop bosses and open /boss edit module editor
+    default: op
+  apex.daily:
+    description: Open daily rewards
+    default: true
+  apex.playtime:
+    description: Open playtime rewards
+    default: true
+  apex.rewards:
+    description: Open rewards menu (daily GUI)
+    default: true
+  apex.cooldownbypass.admin:
+    description: Allows staff to toggle cooldown bypass with /cooldownbypass
+    default: op
+  apex.cooldownbypass.egap:
+    description: Always bypasses enchanted golden apple cooldown
+    default: false
+  apex.cooldownbypass.pets:
+    description: Always bypasses pet cooldowns
+    default: false
+  apex.cooldownbypass.all:
+    description: Always bypasses pet and enchanted golden apple cooldowns
+    default: false
+  apex.killfarm.bypass:
+    description: Bypass kill anti-farm checks (stats, streaks, rewards)
+    default: op

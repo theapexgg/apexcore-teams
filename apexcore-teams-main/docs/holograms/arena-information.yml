@@ -1,0 +1,87 @@
+# DecentHolograms — Spawn outposts board (same layout as arena-outposts.yml)
+# Copy to: plugins/DecentHolograms/holograms/arena-information.yml
+# Requires PlaceholderAPI + ApexCore (%apex_*%)
+#
+# Layout per outpost: Title → Status → Lock (when active) → Perks → Reward line(s) → Divider
+location: world:1996.500:98.550:2018.500
+enabled: true
+display-range: 48
+update-range: 48
+update-interval: 250
+facing: 0.0
+down-origin: false
+pages:
+- lines:
+  - content: '&8&m        &r &6&lOUTPOSTS &8&m        '
+    height: 0.55
+
+  - content: '&c&lArsenal &8[&7Silverfish&8]'
+    height: 0.25
+  - content: '%apex_outpost_holo_status_arsenal%'
+    height: 0.22
+  - content: '%apex_outpost_holo_lock_arsenal%'
+    height: 0.18
+  - content: '%apex_outpost_holo_perks_arsenal%'
+    height: 0.20
+  - content: '%apex_outpost_holo_reward_arsenal_loot%'
+    height: 0.34
+  - content: '&8&m                              '
+    height: 0.18
+
+  - content: '&a&lThe Mint &8[&eSE&8]'
+    height: 0.25
+  - content: '%apex_outpost_holo_status_mint%'
+    height: 0.22
+  - content: '%apex_outpost_holo_lock_mint%'
+    height: 0.18
+  - content: '%apex_outpost_holo_perks_mint%'
+    height: 0.20
+  - content: '%apex_outpost_holo_reward_mint_money%'
+    height: 0.30
+  - content: '%apex_outpost_holo_points_mint%'
+    height: 0.30
+  - content: '&8&m                              '
+    height: 0.18
+
+  - content: '&e&lThe Forge &8[&eNE&8]'
+    height: 0.25
+  - content: '%apex_outpost_holo_status_forge%'
+    height: 0.22
+  - content: '%apex_outpost_holo_lock_forge%'
+    height: 0.18
+  - content: '%apex_outpost_holo_perks_forge%'
+    height: 0.20
+  - content: '%apex_outpost_holo_reward_forge_keys%'
+    height: 0.34
+  - content: '&8&m                              '
+    height: 0.18
+
+  - content: '&d&lThe Drip &8[&eW&8]'
+    height: 0.25
+  - content: '%apex_outpost_holo_status_drip%'
+    height: 0.22
+  - content: '%apex_outpost_holo_lock_drip%'
+    height: 0.18
+  - content: '%apex_outpost_holo_perks_drip%'
+    height: 0.20
+  - content: '%apex_outpost_holo_points_drip%'
+    height: 0.30
+  - content: '%apex_outpost_holo_reward_drip_money%'
+    height: 0.30
+  - content: '&8&m                              '
+    height: 0.18
+
+  - content: '&b&lThe Shrine &8[&eNW&8]'
+    height: 0.25
+  - content: '%apex_outpost_holo_status_shrine%'
+    height: 0.22
+  - content: '%apex_outpost_holo_lock_shrine%'
+    height: 0.18
+  - content: '%apex_outpost_holo_perks_shrine%'
+    height: 0.20
+  - content: '%apex_outpost_holo_points_shrine%'
+    height: 0.34
+  - content: '&8&m                              '
+    height: 0.18
+
+  actions: {}

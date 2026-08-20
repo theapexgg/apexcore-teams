@@ -1,0 +1,291 @@
+package gg.theapex.core.events;
+
+import com.sk89q.worldedit.BlockVector;
+import com.sk89q.worldguard.bukkit.WGBukkit;
+import com.sk89q.worldguard.protection.regions.ProtectedRegion;
+import gg.theapex.core.ApexCore;
+import gg.theapex.core.managers.EventManager;
+import gg.theapex.core.utils.TitleUtils;
+import org.bukkit.*;
+import org.bukkit.block.Block;
+import org.bukkit.entity.Player;
+import org.bukkit.entity.Snowball;
+import org.bukkit.event.EventHandler;
+import org.bukkit.event.EventPriority;
+import org.bukkit.event.HandlerList;
+import org.bukkit.event.Listener;
+import org.bukkit.event.block.BlockBreakEvent;
+import org.bukkit.event.entity.EntityDamageEvent;
+import org.bukkit.event.entity.ProjectileHitEvent;
+import org.bukkit.event.player.PlayerMoveEvent;
+import org.bukkit.event.player.PlayerQuitEvent;
+import org.bukkit.inventory.ItemStack;
+import org.bukkit.scheduler.BukkitRunnable;
+import org.bukkit.scheduler.BukkitTask;
+
+import java.util.*;
+import java.util.concurrent.ThreadLocalRandom;
+
+public class SpleefEvent extends GameEvent implements Listener {
+
+    private final List<UUID> alivePlayers = new ArrayList<>();
+    private final List<Location> spawnPoints = new ArrayList<>();
+    private final Location specSpawn;
+    private final String regionName;
+    private final World world;
+
+    private boolean gracePeriod = true;
+    private boolean ended = false;
+    private BukkitTask heartbeatTask;
+
+    public SpleefEvent(ApexCore plugin, EventManager manager, String mapName) {
+        super(plugin, manager);
+        this.mapName = mapName;
+        for (int i = 1; i <= 4; i++) {
+            Location loc = manager.getLocation("spleef", mapName, "L" + i);
+            if (loc != null) spawnPoints.add(loc);
+        }
+        this.specSpawn  = manager.getLocation("spleef", mapName, "spectator");
+        this.regionName = plugin.getConfig().getString(
+                "events.spleef.regions." + mapName.toLowerCase(), "spleef_" + mapName.toLowerCase());
+        this.world = spawnPoints.isEmpty() ? Bukkit.getWorlds().get(0) : spawnPoints.get(0).getWorld();
+    }
+
+    @Override public String getName() { return "Spleef"; }
+
+    @Override
+    public void onStart() {
+        Set<UUID> lobbyPlayers = manager.getPlayers();
+        if (lobbyPlayers.size() < 2) {
+            plugin.getLogger().warning("[Spleef] Setup error for map '" + mapName + "': not enough players.");
+            manager.endEvent("Setup error.");
+            return;
+        }
+        if (spawnPoints.isEmpty()) {
+            plugin.getLogger().warning("[Spleef] Setup error for map '" + mapName + "': missing L1-L4 spawn locations.");
+            manager.endEvent("Setup error.");
+            return;
+        }
+        if (specSpawn == null) {
+            plugin.getLogger().warning("[Spleef] Setup warning for map '" + mapName + "': missing spectator location.");
+        }
+        if (getRegion() == null) {
+            plugin.getLogger().warning("[Spleef] Setup error for map '" + mapName + "': missing WorldGuard region '" + regionName + "'.");
+            manager.endEvent("Setup error.");
+            return;
+        }
+        if (!fillFloor(Material.SNOW_BLOCK)) {
+            plugin.getLogger().warning("[Spleef] Setup error for map '" + mapName + "': could not reset arena floor.");
+            manager.endEvent("Setup error.");
+            return;
+        }
+        Bukkit.getPluginManager().registerEvents(this, plugin);
+        alivePlayers.clear();
+        alivePlayers.addAll(lobbyPlayers);
+        gracePeriod = true;
+        ended = false;
+
+        for (UUID uuid : lobbyPlayers) {
+            Player p = Bukkit.getPlayer(uuid);
+            if (p == null) continue;
+            p.setGameMode(GameMode.SURVIVAL);
+            p.setHealth(20);
+            giveSpleefKit(p);
+            p.teleport(spawnPoints.get(ThreadLocalRandom.current().nextInt(spawnPoints.size())));
+        }
+
+        new BukkitRunnable() {
+            int count = 10;
+            @Override public void run() {
+                if (!manager.isEventRunning() || ended) { cancel(); return; }
+                if (count <= 0) {
+                    gracePeriod = false;
+                    manager.broadcast("&b&lSPLEEF STARTED!");
+                    cancel();
+                    return;
+                }
+                String color = (count <= 3) ? "&c" : "&e";
+                // Use TitleUtils — consistent with rest of codebase
+                for (UUID uuid : manager.getPlayers()) {
+                    Player pl = Bukkit.getPlayer(uuid);
+                    if (pl != null) TitleUtils.sendTitle(pl, color + "&l" + count, "&7Get Ready...", 2, 18, 4);
+                }
+                count--;
+            }
+        }.runTaskTimer(plugin, 0L, 20L);
+
+        this.heartbeatTask = Bukkit.getScheduler().runTaskTimer(plugin, this::checkWin, 20L, 20L);
+    }
+
+    @Override
+    public void onStop() {
+        ended = true;
+        HandlerList.unregisterAll(this);
+        if (heartbeatTask != null) heartbeatTask.cancel();
+        fillFloor(Material.SNOW_BLOCK);
+        alivePlayers.clear();
+    }
+
+    @EventHandler
+    public void onBlockBreak(BlockBreakEvent e) {
+        if (!alivePlayers.contains(e.getPlayer().getUniqueId()) || gracePeriod) {
+            e.setCancelled(true);
+            return;
+        }
+        e.setCancelled(true);
+        breakSnowBlock(e.getPlayer(), e.getBlock());
+    }
+
+    @EventHandler
+    public void onProjectileHit(ProjectileHitEvent e) {
+        if (!(e.getEntity() instanceof Snowball)) return;
+        Snowball snowball = (Snowball) e.getEntity();
+        if (!(snowball.getShooter() instanceof Player)) return;
+        Player shooter = (Player) snowball.getShooter();
+        if (!alivePlayers.contains(shooter.getUniqueId()) || gracePeriod) return;
+        // 1.8.9 ProjectileHitEvent has no getHitBlock() — use impact location
+        org.bukkit.Location loc = snowball.getLocation();
+        Block b = loc.getBlock();
+        if (b.getType() == Material.AIR) {
+            b = loc.subtract(0, 1, 0).getBlock();
+        }
+        if (b.getType() != Material.AIR) breakSnowBlock(shooter, b);
+    }
+
+    @EventHandler
+    public void onMove(PlayerMoveEvent e) {
+        if (!alivePlayers.contains(e.getPlayer().getUniqueId())) return;
+        ProtectedRegion reg = getRegion();
+        if (reg != null && e.getPlayer().getLocation().getY() < getFloorY(reg) - 2) {
+            eliminate(e.getPlayer(), "fell");
+        }
+    }
+
+    @EventHandler
+    public void onDamage(EntityDamageEvent e) {
+        if (!(e.getEntity() instanceof Player)) return;
+        if (alivePlayers.contains(e.getEntity().getUniqueId())) {
+            e.setCancelled(true);
+        }
+    }
+
+    @EventHandler
+    public void onQuit(PlayerQuitEvent e) {
+        if (alivePlayers.contains(e.getPlayer().getUniqueId())) {
+            eliminate(e.getPlayer(), "disconnected");
+        }
+    }
+
+    /**
+     * Eliminates a player from the match.
+     * Calls manager.leaveEvent() which in turn calls onPlayerQuit() below.
+     * The guard in onPlayerQuit() prevents a double-remove.
+     */
+    private void eliminate(Player p, String reason) {
+        if (!alivePlayers.contains(p.getUniqueId())) return;
+        alivePlayers.remove(p.getUniqueId());
+        plugin.getStatsManager().addStat(p.getUniqueId(), "spleef_deaths", 1);
+        manager.broadcast("&b" + p.getName() + " &7eliminated! (" + reason + ")");
+        manager.leaveEvent(p); // this triggers onPlayerQuit() below — guard prevents re-entry
+        checkWin();
+    }
+
+    private boolean checkWin() {
+        if (ended || !manager.isEventRunning()) return false;
+        if (alivePlayers.size() <= 1) {
+            if (alivePlayers.isEmpty()) {
+                endGame("Draw");
+            } else {
+                Player w = Bukkit.getPlayer(alivePlayers.get(0));
+                if (w != null) {
+                    plugin.getStatsManager().addStat(w.getUniqueId(), "wins", 1);
+                    plugin.getStatsManager().addStat(w.getUniqueId(), "spleef_wins", 1);
+                    EventManager.MinigameWinReward reward = manager.giveToken(w, 1);
+                    manager.announceMinigameWinner(
+                            "&b&l" + w.getName() + " &e&lWINS SPLEEF!",
+                            "&7Last player standing on the ice.",
+                            1, reward);
+                }
+                endGame(w != null ? w.getName() + " Wins!" : "Ended");
+            }
+            return true;
+        }
+        return false;
+    }
+
+    private void endGame(String msg) {
+        if (ended) return;
+        ended = true;
+        if (heartbeatTask != null) heartbeatTask.cancel();
+        Bukkit.getScheduler().runTask(plugin, () -> manager.endEvent(msg));
+    }
+
+    /**
+     * FIX: fills only the floor Y layer (min Y of region), NOT the entire 3D region volume.
+     * Previously iterated all Y levels, overwriting walls, ceiling, and air with SNOW_BLOCK.
+     */
+    private boolean fillFloor(Material mat) {
+        ProtectedRegion reg = getRegion();
+        if (reg == null) return false;
+        BlockVector min = reg.getMinimumPoint();
+        BlockVector max = reg.getMaximumPoint();
+        int floorY = getFloorY(reg);
+        for (int x = min.getBlockX(); x <= max.getBlockX(); x++) {
+            for (int z = min.getBlockZ(); z <= max.getBlockZ(); z++) {
+                world.getBlockAt(x, floorY, z).setType(mat);
+            }
+        }
+        return true;
+    }
+
+    private int getFloorY(ProtectedRegion reg) {
+        return plugin.getConfig().getInt("events.spleef.floor-y." + mapName.toLowerCase(),
+                reg.getMinimumPoint().getBlockY());
+    }
+
+    private ProtectedRegion getRegion() {
+        if (world == null || WGBukkit.getRegionManager(world) == null) return null;
+        return WGBukkit.getRegionManager(world).getRegion(regionName);
+    }
+
+    private boolean isInRegion(Location loc) {
+        ProtectedRegion r = getRegion();
+        return r != null && r.contains(loc.getBlockX(), loc.getBlockY(), loc.getBlockZ());
+    }
+
+    private void breakSnowBlock(Player player, Block b) {
+        if (b.getType() == Material.SNOW_BLOCK && isInRegion(b.getLocation())) {
+            b.setType(Material.AIR);
+            player.getInventory().addItem(new ItemStack(Material.SNOW_BALL));
+        }
+    }
+
+    private void giveSpleefKit(Player p) {
+        p.getInventory().clear();
+        p.getInventory().setItem(0, new ItemStack(Material.DIAMOND_SPADE));
+    }
+
+    // ── GameEvent Overrides ───────────────────────────────────────────────────
+
+    @Override
+    public void onPlayerJoin(Player p) {
+        p.setGameMode(GameMode.SPECTATOR);
+        if (specSpawn != null) p.teleport(specSpawn);
+    }
+
+    @Override
+    public void onPlayerQuit(Player p) {
+        // Called by EventManager.leaveEvent() after eliminate() has already removed
+        // the player from alivePlayers — the contains() guard prevents re-entry.
+        // We do NOT call eliminate() again here to avoid the loop.
+        if (alivePlayers.contains(p.getUniqueId())) {
+            alivePlayers.remove(p.getUniqueId());
+            if (!gracePeriod) checkWin();
+        }
+    }
+
+    @Override
+    public void onPlayerDeath(Player p) {
+        eliminate(p, "died");
+    }
+}
