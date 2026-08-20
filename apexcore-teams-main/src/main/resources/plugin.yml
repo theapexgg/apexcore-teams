@@ -4,7 +4,7 @@ main: gg.theapex.core.ApexCore
 author: Felix
 api-version: 1.8
 load: POSTWORLD
-depend: [Vault, Apollo-Bukkit]
+depend: [Vault, Apollo-Bukkit, WorldEdit]
 softdepend: [WorldGuard, PlaceholderAPI, NetworkCore, TAB]
 
 commands:
@@ -105,6 +105,12 @@ commands:
   afk:
     description: Teleport to the AFK pool
     usage: /afk [rewards]
+
+  afkpool:
+    description: Configure WorldEdit AFK Pool regions and rewards
+    usage: /afkpool <claim|remove|list|edit|reload>
+    aliases: [afkpooladmin]
+    permission: apex.afkpool.admin
 
   rewards:
     description: Opens rewards GUI
@@ -741,4 +747,8 @@ permissions:
     default: false
   apex.killfarm.bypass:
     description: Bypass kill anti-farm checks (stats, streaks, rewards)
+    default: op
+
+  apex.afkpool.admin:
+    description: Claim AFK Pool regions and edit their rewards
     default: op

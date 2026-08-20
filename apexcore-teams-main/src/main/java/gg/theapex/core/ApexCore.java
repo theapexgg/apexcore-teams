@@ -715,6 +715,7 @@ public class ApexCore extends JavaPlugin {
         reg("playtime", new RetentionCommand(this));
         reg("rewards", new RetentionCommand(this));
         reg("afk", new AfkCommand(this));
+        reg("afkpool", new AFKPoolCommand(this));
         reg("apexpass", new ApexPassCommand(this));
         reg("shop", new ShopCommand(this));
         reg("ec", enderChestCommand);
