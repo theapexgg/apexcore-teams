@@ -18,7 +18,13 @@ public enum TeamChallengeType {
     UNIQUE_CONTRIBUTORS,
 
     /** Peak concurrent online members during the week (eligible floor still applies). */
-    MEMBERS_ONLINE;
+    MEMBERS_ONLINE,
+
+    /** Team fish catches (any rarity). Progress not wired yet — see KillMoneyBoosterManager remaining list. */
+    FISH_CATCHES,
+
+    /** Rare or better fish landed as a team. Progress not wired yet. */
+    RARE_FISH;
 
     public static TeamChallengeType fromString(String raw) {
         if (raw == null) return null;

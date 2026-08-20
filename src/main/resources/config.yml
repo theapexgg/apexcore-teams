@@ -126,8 +126,8 @@ crates:
 
 mobcoins:
   booster-item-seconds: 600
-  global-earn-multiplier: 0.75
-  daily-earn-cap: 150
+  global-earn-multiplier: 0.5
+  daily-earn-cap: 60
   pvp-kill-reward: 1
   death-penalty: 1
   playtime-hourly-reward: 1
@@ -156,6 +156,10 @@ clan-points:
   minigame-win: 200
   target-event-win: 150
   fishing-catch: 0.1
+  fishing-rare: 5
+  fishing-super-rare: 15
+  fishing-legendary: 40
+  pvp-kill: 1
   # Baseline silvermite kills: 0 (safe PvE must not pad Top Team). Contest placements still pay.
   silvermite-kill: 0
   kotl-win: 200
@@ -199,6 +203,7 @@ team-tokens:
     citadel-third: 25
     # Awarded once per team per event, even for team minigames with many winners.
     event-win: 50
+    target-win: 25
     # Hardpoint placement (team scoreboard) — separate from hardpoint.rewards.*.tokens (MobCoins).
     hardpoint-first: 30
     hardpoint-second: 15
@@ -303,9 +308,21 @@ team-challenges:
     contributors-3:
       type: UNIQUE_CONTRIBUTORS
       name: Squad Work
-      description: 3 unique members each score a kill.
+      description: Three roster members each score an eligible kill.
       target: 3
       tokens: 45
+    fish-40:
+      type: FISH_CATCHES
+      name: Haul
+      description: Catch 40 fish as a team.
+      target: 40
+      tokens: 40
+    fish-rare-8:
+      type: RARE_FISH
+      name: Deep Water
+      description: Land 8 rare or better fish as a team.
+      target: 8
+      tokens: 55
     contributors-5:
       type: UNIQUE_CONTRIBUTORS
       name: Full Bench
@@ -673,7 +690,7 @@ combat-balance:
   offense-set-insulation-effectiveness: 0.5
   max-total-custom-dr-percent: 10
   dr-set-max-weapon-bonus-percent: 3
-  outpost-max-damage-boost-percent: 4
+  outpost-max-damage-boost-percent: 5
   outpost-max-damage-reduction-percent: 8
   set-bonuses:
     level-bonus-percent-per-level: 0.5

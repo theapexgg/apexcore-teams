@@ -476,6 +476,11 @@ public class KillListener implements Listener {
             if (coinBoost > 0) reward *= (1.0 + coinBoost / 100.0);
         }
 
+        if (plugin.getKillMoneyBoosterManager() != null
+                && plugin.getKillMoneyBoosterManager().isActive(killer)) {
+            reward *= 2.0;
+        }
+
         if (plugin.getEconomyManager() != null) plugin.getEconomyManager().deposit(killer, reward);
 
         if (plugin.getClanManager() != null) {
@@ -484,7 +489,9 @@ public class KillListener implements Listener {
                 Clan vClan = plugin.getClanManager().getClanByPlayer(victim);
                 if (vClan == null || vClan != kClan) {
                     kClan.addKill();
-                    plugin.getClanManager().modifyCompetitivePoints(kClan, 5.0, true,
+                    double killPts = plugin.getClanManager().getConfiguredClanPoints("pvp-kill");
+                    if (killPts <= 0) killPts = 1.0;
+                    plugin.getClanManager().modifyCompetitivePoints(kClan, killPts, true,
                             "pvp-kill", killer.getName(), "KitPvP kill");
                     plugin.getClanManager().saveClan(kClan);
                 }
@@ -596,8 +603,11 @@ public class KillListener implements Listener {
             }
         }
 
-        // BARBOSSA set bonus: double coin reward
-        if (applyEconomyBonuses && plugin.getSetBonusManager() != null && plugin.getEconomyManager() != null) {
+        // BARBOSSA set bonus: double coin reward (does not stack with the 2x kill-money booster)
+        boolean boosterActive = plugin.getKillMoneyBoosterManager() != null
+                && plugin.getKillMoneyBoosterManager().isActive(killer);
+        if (applyEconomyBonuses && !boosterActive && plugin.getSetBonusManager() != null
+                && plugin.getEconomyManager() != null) {
             SetBonus set = plugin.getSetBonusManager().getActiveSet(killer);
             if (set == SetBonus.BARBOSSA) {
                 plugin.getEconomyManager().deposit(killer, baseReward);

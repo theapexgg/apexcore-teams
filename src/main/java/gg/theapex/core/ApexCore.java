@@ -155,6 +155,7 @@ public class ApexCore extends JavaPlugin {
     private ParkourManager parkourManager;
     private GrindingMobManager grindingMobManager;
     private MobCoinManager mobCoinManager;
+    private KillMoneyBoosterManager killMoneyBoosterManager;
     private gg.theapex.core.managers.BossManager bossManager;
     private gg.theapex.core.managers.HardpointManager hardpointManager;
     private ChatFilterManager chatFilterManager;
@@ -402,6 +403,7 @@ public class ApexCore extends JavaPlugin {
         this.supplySignalManager = new SupplySignalManager(this);
         this.grindingMobManager = new GrindingMobManager(this);
         this.mobCoinManager = new MobCoinManager(this);
+        this.killMoneyBoosterManager = new KillMoneyBoosterManager(this);
         this.bossManager = new gg.theapex.core.managers.BossManager(this);
         this.hardpointManager = new gg.theapex.core.managers.HardpointManager(this);
         this.chatGameManager = new ChatGameManager(this);
@@ -1094,6 +1096,7 @@ public class ApexCore extends JavaPlugin {
     public ShowcaseManager getShowcaseManager() { return showcaseManager; }
     public GrindingMobManager getGrindingMobManager() { return grindingMobManager; }
     public MobCoinManager getMobCoinManager() { return mobCoinManager; }
+    public KillMoneyBoosterManager getKillMoneyBoosterManager() { return killMoneyBoosterManager; }
     public gg.theapex.core.managers.BossManager getBossManager() { return bossManager; }
     public gg.theapex.core.managers.HardpointManager getHardpointManager() { return hardpointManager; }
     public ChatFilterManager getChatFilterManager() { return chatFilterManager; }
