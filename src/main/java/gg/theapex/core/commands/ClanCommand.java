@@ -10,6 +10,7 @@ import gg.theapex.core.gui.ClanUpgradeGUI;
 import gg.theapex.core.gui.TeamPermissionsGUI;
 import gg.theapex.core.managers.ClanManager;
 import gg.theapex.core.managers.TeamTokenManager;
+import gg.theapex.core.utils.ChatUtil;
 import gg.theapex.core.utils.LogUtil;
 import net.md_5.bungee.api.chat.ClickEvent;
 import net.md_5.bungee.api.chat.ComponentBuilder;
@@ -1091,69 +1092,88 @@ public class ClanCommand implements CommandExecutor {
 
 
     private void sendHelp(Player p) {
-        p.sendMessage(LINE);
-        p.sendMessage("         " + PRIMARY + ChatColor.BOLD + "CLAN COMMANDS");
         p.sendMessage("");
+        p.sendMessage(ChatUtil.channel("TEAM") + ChatColor.YELLOW + "Commands"
+                + ChatColor.DARK_GRAY + "  ·  " + TEXT + "hover for info, click to fill");
 
-        // General Commands
-        sendJsonHover(p, "/team create <name>", "Register your roster and become the Team Leader.");
-        sendJsonHover(p, "/team info [name]", "View leader, rank, upgrades, and roster.");
-        sendJsonHover(p, "/team top", "Open the Team Leaderboards GUI.");
-        sendJsonHover(p, "/team chat <msg>", "Send a private message to team members.");
+        sendHelpRow(p, "Look",
+                helpChip("create", "/team create <name>", "/team create ", "Start a team. You become Leader.", false),
+                helpChip("info", "/team info [name]", "/team info ", "Leader, rank, upgrades, roster.", false),
+                helpChip("top", "/team top", "/team top", "Season standings.", true),
+                helpChip("chat", "/team chat <msg>", "/team chat ", "Message your roster.", false));
 
-        // Progression & Economy
-        sendJsonHover(p, "/team bank", "View balance, capacity, and transaction history.");
-        sendJsonHover(p, "/team deposit <amount>", "Deposit money into the team bank.");
-        sendJsonHover(p, "/team withdraw <amount>", "Withdraw money from the team bank.");
-        sendJsonHover(p, "/team vault", "Open the shared Team Vault (upgradable).");
-        sendJsonHover(p, "/team upgrades", "Open the Team Upgrade Tree.");
-        sendJsonHover(p, "/team tokens", "View your Team Token balance and audit trail.");
-        sendJsonHover(p, "/team challenges", "View and claim weekly Team Challenges.");
-        sendJsonHover(p, "/team accolades", "View team accolades earned this map.");
-        sendJsonHover(p, "/team perms", "Edit rank permissions (Leader only).");
+        sendHelpRow(p, "Bank",
+                helpChip("bank", "/team bank", "/team bank", "Balance, cap, and history.", true),
+                helpChip("deposit", "/team deposit <amount>", "/team deposit ", "Put gold in the team bank.", false),
+                helpChip("withdraw", "/team withdraw <amount>", "/team withdraw ", "Take gold from the team bank.", false),
+                helpChip("vault", "/team vault", "/team vault", "Shared Team Vault.", true));
 
-        // Management Commands
-        sendJsonHover(p, "/team invite <player>", "Invite a player (requires Invite perm).");
-        sendJsonHover(p, "/team join <team>", "Accept a pending team invitation.");
-        sendJsonHover(p, "/team kick <player>", "Kick a member (requires Kick perm).");
-        sendJsonHover(p, "/team leave", "Leave your current team.");
-        sendJsonHover(p, "/team promote <player>", "Promote a member to Captain (Leader only).");
-        sendJsonHover(p, "/team demote <player>", "Demote a Captain to Member (Leader only).");
-        sendJsonHover(p, "/team ff", "Toggle Friendly Fire for your team (Leader only).");
-        sendJsonHover(p, "/team disband", "Permanently delete your team (Leader only).");
+        sendHelpRow(p, "Progress",
+                helpChip("upgrades", "/team upgrades", "/team upgrades", "Spend Team Tokens on upgrades.", true),
+                helpChip("tokens", "/team tokens", "/team tokens", "Token balance and log.", true),
+                helpChip("challenges", "/team challenges", "/team challenges", "Weekly team challenges.", true),
+                helpChip("accolades", "/team accolades", "/team accolades", "Accolades this map.", true));
+
+        sendHelpRow(p, "Roster",
+                helpChip("invite", "/team invite <player>", "/team invite ", "Invite a player (Invite perm).", false),
+                helpChip("join", "/team join <team>", "/team join ", "Accept a pending invite.", false),
+                helpChip("kick", "/team kick <player>", "/team kick ", "Kick a member (Kick perm).", false),
+                helpChip("leave", "/team leave", "/team leave", "Leave your team.", true));
+
+        sendHelpRow(p, "Lead",
+                helpChip("perms", "/team perms", "/team perms", "Rank permissions. Leader only.", true),
+                helpChip("promote", "/team promote <player>", "/team promote ", "Member to Captain. Leader only.", false),
+                helpChip("demote", "/team demote <player>", "/team demote ", "Captain to Member. Leader only.", false),
+                helpChip("ff", "/team ff", "/team ff", "Toggle friendly fire. Leader only.", true),
+                helpChip("disband", "/team disband", "/team disband", "Delete the team. Leader only.", true));
 
         if (p.hasPermission("apex.admin")) {
-            p.sendMessage("");
-            sendJsonHover(p, "/team admin", "Open the Admin Control Panel for teams.");
+            sendHelpRow(p, "Staff",
+                    helpChip("admin", "/team admin", "/team admin", "Admin control panel.", true));
         }
-
-        p.sendMessage(LINE);
+        p.sendMessage("");
     }
 
-    private void sendJsonHover(Player p, String usage, String desc) {
-        String formattedUsage = ACCENT + usage;
-        TextComponent msg = new TextComponent("  " + formattedUsage);
+    private static HelpChip helpChip(String label, String usage, String fill, String desc, boolean run) {
+        HelpChip chip = new HelpChip();
+        chip.label = label;
+        chip.usage = usage;
+        chip.fill = fill;
+        chip.desc = desc;
+        chip.run = run;
+        return chip;
+    }
 
-        String[] split = usage.split(" ");
-        String baseCmd = split.length > 1 ? split[0] + " " + split[1] : usage;
-        msg.setClickEvent(new ClickEvent(ClickEvent.Action.SUGGEST_COMMAND, baseCmd + " "));
+    private void sendHelpRow(Player p, String category, HelpChip... chips) {
+        TextComponent row = new TextComponent("  " + ChatColor.DARK_GRAY + category + "  ");
+        for (int i = 0; i < chips.length; i++) {
+            if (i > 0) {
+                row.addExtra(new TextComponent(ChatColor.DARK_GRAY + " · "));
+            }
+            HelpChip chip = chips[i];
+            TextComponent link = new TextComponent(ACCENT + chip.label);
+            ComponentBuilder hover = new ComponentBuilder(ChatColor.YELLOW + chip.usage)
+                    .append("\n")
+                    .append(ChatColor.GRAY + chip.desc)
+                    .append("\n\n")
+                    .append(ChatColor.DARK_GRAY + (chip.run ? "Click to run." : "Click to fill."));
+            link.setHoverEvent(new HoverEvent(HoverEvent.Action.SHOW_TEXT, hover.create()));
+            if (chip.run) {
+                link.setClickEvent(new ClickEvent(ClickEvent.Action.RUN_COMMAND, chip.fill));
+            } else {
+                link.setClickEvent(new ClickEvent(ClickEvent.Action.SUGGEST_COMMAND, chip.fill));
+            }
+            row.addExtra(link);
+        }
+        p.spigot().sendMessage(row);
+    }
 
-        // v1_8 API: must provide an initial string
-        ComponentBuilder hoverBuilder = new ComponentBuilder(ChatColor.GOLD + "" + ChatColor.BOLD + "COMMAND INFO")
-                .append("\n")
-                .append(ChatColor.GRAY + desc)
-                .append("\n\n")
-                .append(ChatColor.YELLOW + "Click to auto-fill command.");
-
-        msg.setHoverEvent(new HoverEvent(HoverEvent.Action.SHOW_TEXT, hoverBuilder.create()));
-
-        TextComponent separator = new TextComponent(ChatColor.DARK_GRAY + " ┃ ");
-        TextComponent description = new TextComponent(TEXT + desc);
-
-        msg.addExtra(separator);
-        msg.addExtra(description);
-
-        p.spigot().sendMessage(msg);
+    private static final class HelpChip {
+        String label;
+        String usage;
+        String fill;
+        String desc;
+        boolean run;
     }
 
 

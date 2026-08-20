@@ -15,6 +15,7 @@ Player- and staff-facing notes for shipped changes. Newest first.
 ### Changed
 - `/team admin inspect` Point History / Breakdown GUIs show **current CP**, entry count, and **net from history** so staff can tell when pre-audit or season balance is outside the trail.
 - **Team Top podium NPCs** show the ranked team name in the header (`#1 - TeamName`) instead of rank only.
+- `/team` help is a short hover/click command list instead of a full-chat dump.
 
 ## 2026-08-12 — Season 3 Citadel
 
