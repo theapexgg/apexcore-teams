@@ -4,6 +4,110 @@ Player- and staff-facing notes for shipped changes. Newest first.
 
 **Process:** update this file before every push / PR that ships gameplay or visible behaviour. See the Cursor rule `changelogs-on-push` (to be added under `.cursor/rules/`) — always include a Changelog section in the PR body.
 
+---
+
+## Season 3 Release — ApexCore Teams (2026-08-20)
+
+Ship checklist: `docs/S3_RELEASE_TEST.md`
+
+### Highlights (players)
+
+- **Citadel** weekend hold event + full warzone rotation retune (KoTH, Hardpoint, Target, Bloodbath, Supply, locked airdrop)
+- **Team Tokens** earn/spend loop, weekly challenges, outpost payouts, and KoTH #2/#3 placement rewards
+- **Rank `/tpa`** (10s warmup, combat-safe) · **MobShop** progression rework · **Pet CD** retune (Lion retired)
+- Warzone announces use premium `CHANNEL » status` blocks with full labels (**Coordinates**, **Standings**, **Team Points**)
+
+### Added
+
+- **Citadel** — weekend hold event (milestones, contested pause, bleed, 90m cap) + hub/setup/rewards
+- **Boss Events** — contested team bosses, module editor, boss crates, trophy accolade
+- **Bloodbath** — 10m warzone damage event (alternates with Target; top-3 cash / TP / tokens)
+- **Locked airdrop** — hourly announce + coords, 5m global lock, supply holograms
+- **Rank `/tpa`** + `/tpaccept` / `/tpdeny` (no `/tpahere`)
+- **Kill-money booster** consumable (`/giveitem kill_money_booster`)
+- KoTH **#2 / #3 payouts** + tokens on Snow, End, and Dino
+- Rare fish **guaranteed TP** + weekly **FISH_CATCHES / RARE_FISH** challenge progress
+- **`ApexTypography` / `GuiTypography`** — shared chat + GUI copy rules
+
+### Changed
+
+- KoTH hills **Sat-only** · Hardpoint **#1** pays **$2,500 / 400 TP**
+- Target survive + bounty claim both pay **150 TP + target-win tokens**
+- Outposts S3 retune (Arsenal / Forge / Shrine / Mint / Drip); Drip +75 TP on cap, +8 TP / 2m ticker
+- **MobShop** — unenchanted diamond, Prot/Unb books, XP (no finished P3+ / synergy weapons)
+- **Pet CDs** retuned; **Lion retired**
+- **No Punch/KB velocity** on KoTH / outpost / Citadel cap regions
+- Kit ladder: iron free/daily/247; diamond weekly max **P2U2**; monthly kits removed
+- Warzone + supply announces: premium informative copy (`Now Live`, objectives, rewards preview)
+- **`/spawn`** no longer aliases **`/hub`** (network hub stays NetworkCore)
+
+### Fixed
+
+- Team **point/token history** append-only (no 30-day auto-wipe on write)
+- Team **vault items** persist across restart
+- Admin **force-kick leader** blocked (transfer leadership first)
+- Clan saves flush on shutdown; inspect GUIs show CP + history net
+
+### Deploy (staff)
+
+| Artifact | Notes |
+|----------|--------|
+| **ApexCore Teams** | This repo — config.yml changes (KoTH schedule, outposts, bloodbath, locked-airdrop, hardpoint rewards) |
+| **NetworkCore** | Deploy with hub/lobby transfer fix (`/hub` resolves `hub` ↔ `lobby` server ids) |
+| **Mongo** | Live — no wipe required for this drop |
+| **Post-deploy** | Run `docs/S3_RELEASE_TEST.md` smoke on staging Teams realm first |
+
+---
+
+## 2026-08-20 — Premium warzone event copy
+
+### Changed
+- **KoTH** — `Now Live` blocks include objective, capture time, location, **Coordinates**, and rewards preview
+- **Conquest / Citadel** — full-word metadata (no `Caps`, `Win at`, or `Coords`); clearer rules and **Standings** on end
+- **Hardpoint** — richer live/upcoming copy; results use **points** and **Most valuable player**
+- **Target** — survive/claim outcomes use structured `Complete` blocks with bounty lines
+- **Bloodbath / Supply** — fuller objective copy; supply signals show **Coordinates** and seconds spelled out
+- **GUIs** — Warp, KoTH setup, and Outpost use **Coordinates** label
+
+## 2026-08-20 — Warzone event announcement typography
+
+### Changed
+- **KoTH / Conquest / Citadel** — unified `CHANNEL » status` titles, `·` metadata in body lines, placement rows
+- **Hardpoint** — live/upcoming/results broadcasts aligned; reward summaries use `·` not `|`
+- **Target** — start + mid-event lines use `TARGET »` channel helpers
+- **Bloodbath** — start, 1m warn, and results use red `BLOODBATH »` block format
+- **Supply caches / signals** — `SUPPLY »` channel for envoy drops, warnings, signal call-ins, and landings
+
+## 2026-08-20 — Typography / UI consistency
+
+### Added
+- **`ApexTypography`** — chat/action-bar tokens (`»` channel, `·` metadata, `|` action bars only)
+- **`GuiTypography`** — ASCII-safe GUI lore helpers (`> Label · Value`, shared dividers)
+
+### Changed
+- **Target** start broadcast uses indented `ApexTheme.announce` (no more centered spam)
+- **Target / Bloodbath** action bars and chat lines follow separator rules
+- **Leaderboard**, **Clan Top**, **Stats**, **MobShop** GUIs aligned to shared lore typography
+
+## 2026-08-20 — Season 3 competitive pass (finish)
+
+### Added
+- **KoTH #2/#3 payouts** on Snow, End, and Dino with team tokens on all placements
+- **Bloodbath** warzone damage event (10m, alternates with Target, top-3 payouts)
+- **Locked airdrop** scheduler (90s announce + coords, 5m global lock, supply holograms)
+- **Rank `/tpa`** with 10s stand-still warmup (`/tpaccept`, `/tpdeny`; no `/tpahere`)
+- **Kill-money booster** consumable (`/giveitem kill_money_booster`)
+- Guaranteed **rare fish team points** + weekly **FISH_CATCHES / RARE_FISH** challenge progress
+
+### Changed
+- KoTH hills **Sat-only**; Hardpoint #1 pays **$2500 / 400 TP**
+- **Target** survive + bounty claim both award **150 TP + target-win tokens**; cancel still pays nothing
+- **Outposts S3 retune**: Arsenal/Forge/Shrine/Mint/Drip rewards; Drip +75 TP on cap, +8 TP / 2m team ticker, ~2m neutral warn
+- **MobShop** sells unenchanted diamond, Prot/Unb books, and XP — no finished P3+ / synergy weapons
+- **Pet CDs** retuned; **Lion retired** (activate/give blocked)
+- **No Punch/KB velocity** on KoTH/outpost/Citadel cap regions
+- Supply **1m/end** broadcasts use full `ApexTheme.announce` blocks
+
 ## 2026-08-20 — Team point history & Teams data fixes
 
 ### Fixed

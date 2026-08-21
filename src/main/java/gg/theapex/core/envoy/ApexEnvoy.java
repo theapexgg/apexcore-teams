@@ -190,7 +190,7 @@ public class ApexEnvoy implements Listener, CommandExecutor {
 
         if (remaining <= 0) {
             Bukkit.getScheduler().runTaskLater(plugin, () -> {
-                ApexTheme.announce("&6&lSupply Caches", "&7All caches claimed");
+                ApexTheme.announceSupplyClaimedAll();
                 envoyRunning.set(false);
             }, 20L);
         }
@@ -386,39 +386,32 @@ public class ApexEnvoy implements Listener, CommandExecutor {
 
     private void broadcastEnvoyStart(int count) {
         int minutes = Math.max(1, envoySettings().getDurationSeconds() / 60);
-        ApexTheme.announce(
-                "&6&lSupply Caches",
-                "&f" + count + " &7landing in &cWarzone",
-                "&7Expire in &f" + minutes + " minutes"
-        );
+        ApexTheme.announceSupplyCaches(count, minutes);
 
         for (Player p : Bukkit.getOnlinePlayers())
             p.playSound(p.getLocation(), Sound.ENDERDRAGON_GROWL, 0.7f, 0.8f);
     }
 
     private void scheduleCountdownWarnings() {
-        // 3 min warning
         scheduledTasks.add(new BukkitRunnable() {
             @Override public void run() {
                 if (envoyRunning.get())
-                    ApexTheme.line("&6&lSupply &8» &73 minutes left");
+                    ApexTheme.announceSupplyWarn(3);
             }
         }.runTaskLater(plugin, (durationMs() - 180_000L) / 50L));
 
-        // 1 min warning
-        scheduledTasks.add(new BukkitRunnable() {
-            @Override public void run() {
-                if (envoyRunning.get())
-                    ApexTheme.line("&6&lSupply &8» &71 minute left");
-            }
-        }.runTaskLater(plugin, (durationMs() - 60_000L) / 50L));
-
-        // Expiry
         scheduledTasks.add(new BukkitRunnable() {
             @Override public void run() {
                 if (envoyRunning.get()) {
-                    ApexTheme.line("&6&lSupply &8» &7ended &8| &f" + activeChestKeys.size()
-                            + " &7left");
+                    ApexTheme.announceSupplyWarn(1);
+                }
+            }
+        }.runTaskLater(plugin, (durationMs() - 60_000L) / 50L));
+
+        scheduledTasks.add(new BukkitRunnable() {
+            @Override public void run() {
+                if (envoyRunning.get()) {
+                    ApexTheme.announceSupplyEnd("&f" + activeChestKeys.size() + " &7unclaimed");
                     cleanupChests();
                     envoyRunning.set(false);
                 }

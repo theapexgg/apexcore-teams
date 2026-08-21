@@ -438,6 +438,10 @@ public class ItemManager implements Listener {
         return Math.max(1, plugin.getConfig().getInt("mobcoins.booster-item-seconds", 600));
     }
 
+    public int getKillMoneyBoosterItemSeconds() {
+        return Math.max(1, plugin.getConfig().getInt("kill-money-booster.item-seconds", 600));
+    }
+
     public ItemStack createMobcoinBooster() {
         int seconds = getMobcoinBoosterItemSeconds();
         ItemStack item = new ItemStack(Material.GOLD_NUGGET);
@@ -486,6 +490,53 @@ public class ItemManager implements Listener {
         } catch (Exception ignored) {
         }
         return getMobcoinBoosterItemSeconds();
+    }
+
+    public ItemStack createKillMoneyBooster() {
+        int seconds = getKillMoneyBoosterItemSeconds();
+        ItemStack item = new ItemStack(Material.EMERALD);
+        ItemMeta meta = item.getItemMeta();
+        meta.setDisplayName(ChatColor.translateAlternateColorCodes('&', "&a&lKill Money Booster"));
+        List<String> lore = new ArrayList<String>();
+        lore.add(ChatColor.translateAlternateColorCodes('&', "&8&m─────────────────"));
+        lore.add(ChatColor.translateAlternateColorCodes('&', "  &7Doubles kill-money payouts"));
+        lore.add(ChatColor.translateAlternateColorCodes('&', "  &7while active &8(&ex2.0&8)"));
+        lore.add(ChatColor.translateAlternateColorCodes('&', "  &7Caps with Barbossa set"));
+        lore.add(ChatColor.translateAlternateColorCodes('&', "  &7Duration: &e" + formatBoosterDuration(seconds)));
+        lore.add(ChatColor.translateAlternateColorCodes('&', "&8&m─────────────────"));
+        lore.add(ChatColor.translateAlternateColorCodes('&', "  &eRight-click to activate"));
+        meta.setLore(lore);
+        meta.addEnchant(org.bukkit.enchantments.Enchantment.DURABILITY, 1, true);
+        meta.addItemFlags(org.bukkit.inventory.ItemFlag.HIDE_ENCHANTS);
+        item.setItemMeta(meta);
+        NBTItem nbt = new NBTItem(item);
+        nbt.setString("apex_item_type", "kill_money_booster");
+        nbt.setInteger("apex_kill_money_booster_seconds", seconds);
+        return nbt.getItem();
+    }
+
+    public boolean isKillMoneyBooster(ItemStack item) {
+        if (item == null || item.getType() != Material.EMERALD || !item.hasItemMeta()) {
+            return false;
+        }
+        try {
+            NBTItem nbt = new NBTItem(item);
+            return "kill_money_booster".equalsIgnoreCase(nbt.getString("apex_item_type"));
+        } catch (Exception ignored) {
+        }
+        return false;
+    }
+
+    public int getKillMoneyBoosterSeconds(ItemStack item) {
+        if (item == null) return getKillMoneyBoosterItemSeconds();
+        try {
+            NBTItem nbt = new NBTItem(item);
+            if (nbt.hasKey("apex_kill_money_booster_seconds")) {
+                return Math.max(1, nbt.getInteger("apex_kill_money_booster_seconds"));
+            }
+        } catch (Exception ignored) {
+        }
+        return getKillMoneyBoosterItemSeconds();
     }
 
     private static String formatBoosterDuration(int seconds) {
@@ -1404,6 +1455,22 @@ public class ItemManager implements Listener {
             consumeItem(p, hand);
             plugin.getMobCoinManager().extendPersonalBooster(p, seconds);
             p.playSound(p.getLocation(), Sound.LEVEL_UP, 1f, 1.5f);
+            return;
+        }
+
+        // Kill-money Booster
+        if (isKillMoneyBooster(hand)) {
+            e.setCancelled(true);
+            if (plugin.getKillMoneyBoosterManager() == null) {
+                p.sendMessage(ChatColor.RED + "Kill-money boosters are unavailable right now.");
+                return;
+            }
+            int seconds = getKillMoneyBoosterSeconds(hand);
+            consumeItem(p, hand);
+            plugin.getKillMoneyBoosterManager().activate(p, seconds);
+            p.sendMessage(ChatColor.GREEN + "Kill-money booster active for "
+                    + formatBoosterDuration(seconds) + "!");
+            p.playSound(p.getLocation(), Sound.LEVEL_UP, 1f, 1.35f);
             return;
         }
 

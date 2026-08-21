@@ -370,7 +370,7 @@ public class OutpostGUI {
     private String formatCoordinatesLine(String outpostId) {
         ConfigurationSection coords = plugin.getConfig().getConfigurationSection("outposts." + outpostId + ".coords");
         if (coords == null) {
-            return c("&8┃ &7Coords: &cNot set");
+            return c("&8┃ &7Coordinates: &cNot set");
         }
 
         String x = valueOrDefault(coords.get("x"), "SET_X");
@@ -380,7 +380,7 @@ public class OutpostGUI {
                 || y.startsWith("SET_")
                 || z.startsWith("SET_");
 
-        return c("&8┃ &7Coords: " + (hasPlaceholder ? "&c" : "&a") + x + ", " + y + ", " + z);
+        return c("&8┃ &7Coordinates: " + (hasPlaceholder ? "&c" : "&a") + x + ", " + y + ", " + z);
     }
 
     private String valueOrDefault(Object raw, String fallback) {

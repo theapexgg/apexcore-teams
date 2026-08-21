@@ -124,13 +124,13 @@ public enum PetType {
 
         switch (this) {
 
-            case LION:    return level == 1 ? 120 : (level == 2 ? 130 : 140);
+            case LION:    return 120;
 
-            case RHINO:   return level == 1 ? 135 : (level == 2 ? 125 : 115);
+            case RHINO:   return 300;
 
-            case CHEETAH: return level == 1 ? 105 : (level == 2 ? 100 : 100);
+            case CHEETAH: return 180;
 
-            case CAGE:    return level == 1 ? 150 : (level == 2 ? 165 : 180);
+            case CAGE:    return level == 1 ? 150 : (level == 2 ? 165 : 270);
 
             default:      return 120;
 

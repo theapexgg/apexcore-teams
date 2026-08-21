@@ -100,6 +100,7 @@ public class AdminItemGUI implements Listener {
         registerItem(AdminCategory.UTILITIES, plugin.getItemManager().getRenameToken(), "rename");
         registerItem(AdminCategory.UTILITIES, plugin.getItemManager().createPrivateVaultUnlocker(), "vault_unlocker");
         registerItem(AdminCategory.UTILITIES, plugin.getItemManager().createMobcoinBooster(), "mobcoin_booster");
+        registerItem(AdminCategory.UTILITIES, plugin.getItemManager().createKillMoneyBooster(), "kill_money_booster");
         registerMoneyPouchItems();
         registerItem(AdminCategory.UTILITIES, plugin.getItemManager().createBankNote(10000), "banknote_10k");
         registerItem(AdminCategory.UTILITIES, plugin.getItemManager().createXPBottle(5000), "xpbottle_5k");

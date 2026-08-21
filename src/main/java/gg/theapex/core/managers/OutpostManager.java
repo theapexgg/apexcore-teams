@@ -91,6 +91,10 @@ public class OutpostManager {
     // Domination tracking: clans that have already received a domination broadcast this session
     private final Set<String> dominationAlerted = Collections.newSetFromMap(new ConcurrentHashMap<>());
 
+    /** Drip hold auto-neutral warning (~2m before max hold). */
+    private final Map<String, Boolean> dripNeutralWarnSent = new ConcurrentHashMap<String, Boolean>();
+    private BukkitTask dripTeamTickerTask;
+
     // Buff tracking
     private BukkitRunnable buffTask;
     private final Set<UUID> buffedPlayers = Collections.newSetFromMap(new ConcurrentHashMap<>());
@@ -504,10 +508,24 @@ public class OutpostManager {
                 if (maxHoldMin < 1) maxHoldMin = 60;
                 long maxHoldMs = maxHoldMin * 60_000L;
                 long heldFor = now - capturedAtTime.getOrDefault(outpost.getId(), now);
+                long warnMs = Math.max(60_000L, maxHoldMs - (2L * 60_000L));
+                if (heldFor >= warnMs && !Boolean.TRUE.equals(dripNeutralWarnSent.get(outpost.getId()))) {
+                    dripNeutralWarnSent.put(outpost.getId(), true);
+                    Clan holder = controllerCache.get(outpost.getId());
+                    ApexTheme.announce(
+                            "&d&lDrip Outpost",
+                            "&f" + outpost.getDisplayName() + " &7auto-neutralizes in &e~2 minutes&7.",
+                            holder != null ? "&7Held by &6" + holder.getName() + "&7." : null
+                    );
+                }
                 if (heldFor >= maxHoldMs) {
                     neutralizeOutpost(outpost);
-                    Bukkit.broadcastMessage(ChatUtil.color("&f" + outpost.getDisplayName()
-                            + " &7was auto-neutralized after a &e" + maxHoldMin + " minute &7hold."));
+                    dripNeutralWarnSent.remove(outpost.getId());
+                    ApexTheme.announce(
+                            "&d&lDrip Outpost",
+                            "&f" + outpost.getDisplayName() + " &7was auto-neutralized after &e"
+                                    + maxHoldMin + " minutes&7."
+                    );
                     return;
                 }
                 // Drip only drops from the hold timer above — not the global idle-neutralize rule.
@@ -635,17 +653,33 @@ public class OutpostManager {
 
         saveOutpostsDeferred();
 
-        List<String> captureBody = new ArrayList<>();
+        List<String> captureBody = new ArrayList<String>();
         captureBody.add("&6" + clan.getName() + " &ehas captured &f" + outpost.getDisplayName() + "&e.");
         if (appliedLockMs > 0L) {
             captureBody.add("&7Locked for &f" + formatLockCountdown(appliedLockMs / 1000L) + "&7.");
         } else {
             captureBody.add("&7Open for immediate contest.");
         }
-        ApexTheme.announce("&aOutpost Captured", captureBody.toArray(new String[0]));
 
         for (Player p : clan.getOnlineMembers()) {
             p.playSound(p.getLocation(), Sound.LEVEL_UP, 1f, 1.2f);
+        }
+
+        if ("drip".equalsIgnoreCase(outpost.getId())) {
+            dripNeutralWarnSent.remove(outpost.getId());
+            double captureTp = plugin.getConfig().getDouble("outposts.drip.capture-team-points", 75.0);
+            if (captureTp > 0) {
+                plugin.getClanManager().modifyCompetitivePoints(clan, captureTp, true,
+                        "drip-capture", clan.getName(), "Drip outpost capture");
+            }
+            ensureDripTeamTicker();
+            ApexTheme.announce(
+                    "&d&lDrip Outpost",
+                    "&6" + clan.getName() + " &7captured &f" + outpost.getDisplayName() + "&7.",
+                    "&7+" + (int) captureTp + " team points on capture."
+            );
+        } else {
+            ApexTheme.announce("&aOutpost Captured", captureBody.toArray(new String[0]));
         }
 
         int progressionXp = plugin.getConfig().getInt("progression-xp.outpost-capture", 120);
@@ -666,6 +700,31 @@ public class OutpostManager {
                     "&6" + clan.getName() + " &7controls &f" + ownedCount + " outposts&7."
             );
         }
+    }
+
+    /** +8 TP / 2min team chat while The Drip is held. */
+    private void ensureDripTeamTicker() {
+        if (dripTeamTickerTask != null) return;
+        dripTeamTickerTask = new BukkitRunnable() {
+            @Override
+            public void run() {
+                Outpost drip = outposts.get("drip");
+                if (drip == null || drip.getController() == null) {
+                    cancel();
+                    dripTeamTickerTask = null;
+                    return;
+                }
+                Clan owner = controllerCache.get("drip");
+                if (owner == null) return;
+                double dripTp = plugin.getConfig().getDouble("outposts.drip.periodic-team-points", 8.0);
+                if (dripTp > 0) {
+                    plugin.getClanManager().modifyCompetitivePoints(owner, dripTp, false,
+                            "drip-ticker", "system", "Drip hold ticker");
+                    owner.broadcast(ChatUtil.color("&d&lDrip &8» &7Your team earned &6+" + (int) dripTp
+                            + " &7team points &8(&7hold ticker&8)."));
+                }
+            }
+        }.runTaskTimer(plugin, 2400L, 2400L);
     }
 
     private long resolveAppliedPostCaptureLockMs(Outpost outpost, long intendedLockMs) {

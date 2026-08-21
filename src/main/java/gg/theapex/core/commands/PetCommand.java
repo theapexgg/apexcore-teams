@@ -112,6 +112,10 @@ public class PetCommand implements CommandExecutor {
             if (target == null) { sender.sendMessage(ChatUtil.color("&cPlayer not found.")); return true; }
             try {
                 PetType type  = PetType.valueOf(args[2].toUpperCase());
+                if (type == PetType.LION) {
+                    sender.sendMessage(ChatUtil.color("&cLion pets were retired in Season 3."));
+                    return true;
+                }
                 int level     = Integer.parseInt(args[3]);
                 if (level < 1 || level > 3) throw new IllegalArgumentException();
                 ItemStack pet = plugin.getPetManager().createPetItem(type, level);

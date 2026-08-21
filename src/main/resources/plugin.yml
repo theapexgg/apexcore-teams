@@ -135,8 +135,21 @@ commands:
   spawn:
     description: Teleport to spawn (5s cooldown)
     usage: /spawn
-    aliases: [home, hub]
+    aliases: [home]
     permission: apex.spawn
+
+  tpa:
+    description: Request teleport to another player (rank)
+    usage: /tpa <player>
+    permission: apex.tpa
+
+  tpaccept:
+    description: Accept a pending /tpa request
+    usage: /tpaccept
+
+  tpdeny:
+    description: Deny a pending /tpa request
+    usage: /tpdeny
 
   setspawn:
     description: Set spawn location (admin only)

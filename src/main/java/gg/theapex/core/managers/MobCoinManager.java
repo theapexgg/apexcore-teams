@@ -5,6 +5,7 @@ import com.mongodb.client.MongoCursor;
 import com.mongodb.client.model.Sorts;
 import gg.theapex.core.ApexCore;
 import gg.theapex.core.sets.SetBonus;
+import gg.theapex.core.utils.ApexTypography;
 import gg.theapex.core.utils.ChatUtil;
 import org.bson.Document;
 import org.bukkit.Bukkit;
@@ -32,7 +33,7 @@ import java.util.concurrent.ThreadLocalRandom;
 public class MobCoinManager implements Listener {
 
     // ─── Constants ────────────────────────────────────────────────────────────
-    private static final String TITLE        = ChatUtil.color("&6&lAPEX &8» &eMobShop");
+    private static final String TITLE = ApexTypography.channelLine("MOBSHOP", "&eMobShop");
     private static final String TAB_ARMOR   = "armor";
     private static final String TAB_WEAPONS = "weapons";
     private static final String TAB_UTIL    = "util";
@@ -657,57 +658,40 @@ public class MobCoinManager implements Listener {
         ItemManager items = plugin.getItemManager();
 
         // ═══════════════════════════════════════════════════════════════════
-        //  TAB 1: ARMOR  (starter P3U3 + Blackbeard P4U3 grind ceiling)
+        //  TAB 1: ARMOR  (unenchanted diamond + grind books)
         // ═══════════════════════════════════════════════════════════════════
-        essentialEntries.add(new ShopEntry("Prot III Helmet",
-                75, "Starter armor piece", protectedArmor(Material.DIAMOND_HELMET, 3, 3)));
-        essentialEntries.add(new ShopEntry("Prot III Chestplate",
-                75, "Starter armor piece", protectedArmor(Material.DIAMOND_CHESTPLATE, 3, 3)));
-        essentialEntries.add(new ShopEntry("Prot III Leggings",
-                75, "Starter armor piece", protectedArmor(Material.DIAMOND_LEGGINGS, 3, 3)));
-        essentialEntries.add(new ShopEntry("Prot III Boots",
-                75, "Starter armor piece", protectedArmor(Material.DIAMOND_BOOTS, 3, 3)));
-
-        essentialEntries.add(new ShopEntry("Blackbeard Helm (P4U3)",
-                450, "+5% PvP damage set — helmet", items.createBlackbeardSetPieceP4U3(Material.DIAMOND_HELMET)));
-        essentialEntries.add(new ShopEntry("Blackbeard Chest (P4U3)",
-                600, "+5% PvP damage set — chestplate", items.createBlackbeardSetPieceP4U3(Material.DIAMOND_CHESTPLATE)));
-        essentialEntries.add(new ShopEntry("Blackbeard Legs (P4U3)",
-                550, "+5% PvP damage set — leggings", items.createBlackbeardSetPieceP4U3(Material.DIAMOND_LEGGINGS)));
-        essentialEntries.add(new ShopEntry("Blackbeard Boots (P4U3)",
-                400, "+5% PvP damage set — boots", items.createBlackbeardSetPieceP4U3(Material.DIAMOND_BOOTS)));
+        essentialEntries.add(new ShopEntry("Diamond Helmet",
+                45, "Unenchanted diamond helmet", new ItemStack(Material.DIAMOND_HELMET)));
+        essentialEntries.add(new ShopEntry("Diamond Chestplate",
+                65, "Unenchanted diamond chestplate", new ItemStack(Material.DIAMOND_CHESTPLATE)));
+        essentialEntries.add(new ShopEntry("Diamond Leggings",
+                55, "Unenchanted diamond leggings", new ItemStack(Material.DIAMOND_LEGGINGS)));
+        essentialEntries.add(new ShopEntry("Diamond Boots",
+                40, "Unenchanted diamond boots", new ItemStack(Material.DIAMOND_BOOTS)));
+        essentialEntries.add(new ShopEntry("Protection IV Book",
+                180, "Apply at anvil", enchantBook(org.bukkit.enchantments.Enchantment.PROTECTION_ENVIRONMENTAL, 4)));
+        essentialEntries.add(new ShopEntry("Unbreaking III Book",
+                120, "Apply at anvil", enchantBook(org.bukkit.enchantments.Enchantment.DURABILITY, 3)));
 
         // ═══════════════════════════════════════════════════════════════════
-        //  TAB 2: WEAPONS
+        //  TAB 2: ENCHANT GRIND
         // ═══════════════════════════════════════════════════════════════════
-        enchantEntries.add(new ShopEntry("Punch II Bow",
-                60, "Entry knockback bow", items.createPunchIIBow()));
-        enchantEntries.add(new ShopEntry("Power V Punch II Bow",
-                650, "Max power + knockback bow", powerBow()));
-        enchantEntries.add(new ShopEntry("Sharpness V Sword",
-                70, "Sharpness V + Unbreaking III", sharpSword()));
-        enchantEntries.add(new ShopEntry("Blackbeard's Blade",
-                700, "+2% PvP damage sword", items.createBlackbeardSword()));
-        enchantEntries.add(new ShopEntry("Immortal Sword",
-                1100, "+2% PvP damage sword", items.createImmortalSword()));
-        enchantEntries.add(new ShopEntry("Corsair's Cleave",
-                1250, "+2% PvP damage axe", items.createCorsairsCleave()));
-        enchantEntries.add(new ShopEntry("Warlord's Fury",
-                1300, "+5% PvP damage axe", items.createWarlordsFury()));
-        enchantEntries.add(new ShopEntry("PvP Blade (+5%)",
-                1200, "Standalone +5% PvP damage", items.createDamageSword(5)));
+        enchantEntries.add(new ShopEntry("Sharpness V Book",
+                95, "Apply at anvil", enchantBook(org.bukkit.enchantments.Enchantment.DAMAGE_ALL, 5)));
+        enchantEntries.add(new ShopEntry("Power IV Book",
+                85, "Apply at anvil", enchantBook(org.bukkit.enchantments.Enchantment.ARROW_DAMAGE, 4)));
+        enchantEntries.add(new ShopEntry("XP Bottle x16",
+                12, "Enchant grind fuel", new ItemStack(Material.EXP_BOTTLE, 16)));
+        enchantEntries.add(new ShopEntry("XP Bottle x48",
+                30, "Bulk enchant grind", new ItemStack(Material.EXP_BOTTLE, 48)));
+        enchantEntries.add(new ShopEntry("XP Bottle x128",
+                72, "Heavy enchant grind", new ItemStack(Material.EXP_BOTTLE, 128)));
         enchantEntries.add(new ShopEntry("Common Enchant Book",
                 120, "Random Common enchantment", plugin.getEnchantManager().getCustomBook(1)));
         enchantEntries.add(new ShopEntry("Rare Enchant Book",
                 220, "Random Rare enchantment", plugin.getEnchantManager().getCustomBook(2)));
         enchantEntries.add(new ShopEntry("Legendary Enchant Book",
                 400, "Random Legendary enchantment", plugin.getEnchantManager().getCustomBook(3)));
-        enchantEntries.add(new ShopEntry("Mystery Book (Common)",
-                140, "High-tier Common book", items.getMysteryBook("Common")));
-        enchantEntries.add(new ShopEntry("Mystery Book (Rare)",
-                260, "High-tier Rare book", items.getMysteryBook("Rare")));
-        enchantEntries.add(new ShopEntry("Mystery Book (Legendary)",
-                420, "High-tier Legendary book", items.getMysteryBook("Legendary")));
 
         // ═══════════════════════════════════════════════════════════════════
         //  TAB 3: UTIL (rotating)
@@ -756,6 +740,15 @@ public class MobCoinManager implements Listener {
         item.addUnsafeEnchantment(org.bukkit.enchantments.Enchantment.PROTECTION_ENVIRONMENTAL, prot);
         item.addUnsafeEnchantment(org.bukkit.enchantments.Enchantment.DURABILITY, unb);
         return item;
+    }
+
+    private ItemStack enchantBook(org.bukkit.enchantments.Enchantment enchant, int level) {
+        ItemStack book = new ItemStack(Material.ENCHANTED_BOOK);
+        org.bukkit.inventory.meta.EnchantmentStorageMeta meta =
+                (org.bukkit.inventory.meta.EnchantmentStorageMeta) book.getItemMeta();
+        meta.addStoredEnchant(enchant, level, true);
+        book.setItemMeta(meta);
+        return book;
     }
 
     private ItemStack powerBow() {

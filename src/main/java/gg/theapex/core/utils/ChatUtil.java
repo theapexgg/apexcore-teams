@@ -21,11 +21,7 @@ public class ChatUtil {
      * picks the right color.
      */
     public static String channel(String name) {
-        if (name == null || name.trim().isEmpty()) {
-            return color("&6&lAPEX &8» &7");
-        }
-        String tag = name.trim().toUpperCase(Locale.ROOT).replace(' ', '_');
-        return color("&6&l" + tag + " &8» &7");
+        return ApexTypography.channel(name);
     }
 
     public static void msg(CommandSender sender, String message) {

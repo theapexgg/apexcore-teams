@@ -276,6 +276,13 @@ public class PetManager implements Listener {
                 ? nbt.getInteger("apex_pet_uses")
                 : type.getMaxUses(level);
 
+        if (type == PetType.LION) {
+            player.sendMessage(ChatUtil.color("&c&lPET &8» &7The Lion pet was retired in Season 3. "
+                    + "Use &e/pet repair &7to salvage tokens or contact staff."));
+            player.playSound(player.getLocation(), Sound.NOTE_BASS, 1f, 0.5f);
+            return;
+        }
+
         if (uses <= 0) {
             String petDisplayName = type.name().charAt(0) + type.name().substring(1).toLowerCase();
             TitleUtils.sendActionBar(player, ChatUtil.color(

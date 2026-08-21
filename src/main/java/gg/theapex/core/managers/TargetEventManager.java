@@ -107,6 +107,8 @@ public class TargetEventManager implements Listener {
                 }
                 if (isActive()) return;
 
+                if (plugin.isBloodbathTurn()) return;
+
                 // Strict Cooldown Check
                 if (System.currentTimeMillis() - lastEventEndTime < MIN_COOLDOWN_MS) return;
 
@@ -220,7 +222,7 @@ public class TargetEventManager implements Listener {
                     if (timeRemainingSeconds == 60) {
                         target.sendMessage(ChatColor.RED + "60 SECONDS LEFT!");
                         target.playSound(target.getLocation(), Sound.NOTE_PLING, 1f, 2f);
-                        broadcast("&6&lTARGET &8» &eEvent ends in &c1 minute&e!");
+                        ApexTheme.announceTargetOneMinute();
                     }
                 }
 
@@ -382,8 +384,9 @@ public class TargetEventManager implements Listener {
             plugin.getPlayerDataManager().addTargetProgress(target.getUniqueId(), 1);
             plugin.getPlayerDataManager().saveData(target.getUniqueId());
 
-            broadcast("&6&lTARGET &8» &e" + target.getName() + " &7survived and won &a$"
-                    + moneyFormat.format(currentBounty) + "&7!");
+            awardTargetWinRewards(target, true);
+
+            ApexTheme.announceTargetSurvived(target.getName(), "$" + moneyFormat.format(currentBounty));
             TitleUtils.sendTitle(target, ChatColor.GREEN + "SURVIVED!",
                     ChatColor.YELLOW + "You kept the bounty.", 10, 60, 10);
             target.playSound(target.getLocation(), Sound.LEVEL_UP, 1f, 1f);
@@ -392,6 +395,7 @@ public class TargetEventManager implements Listener {
         }
 
         stopEventInternal(true, false); // Normal end
+        plugin.markTargetEventFinished();
     }
 
     public void handleTargetDeath(Player victim, Player killer) {
@@ -404,33 +408,29 @@ public class TargetEventManager implements Listener {
             plugin.getPlayerDataManager().addTargetProgress(killer.getUniqueId(), 1);
             plugin.getPlayerDataManager().saveData(killer.getUniqueId());
 
-            Clan clan = plugin.getClanManager().getClanByPlayer(killer);
-            int clanPoints = getRewardClanPoints();
-            if (clan != null && clanPoints > 0) {
-                plugin.getClanManager().modifyCompetitivePoints(clan, clanPoints, true,
-                        "target-event", killer.getName(), "target bounty kill");
-            }
+            awardTargetWinRewards(killer, false);
 
-            broadcast("&6&lTARGET &8» &c" + victim.getName() + " &7was eliminated by &e"
-                    + killer.getName() + "&7!");
+            ApexTheme.announceTargetClaimed(victim.getName(), killer.getName(),
+                    "$" + moneyFormat.format(currentBounty));
             killer.sendMessage(ChatColor.GREEN + "You claimed the $" + moneyFormat.format(currentBounty) + " bounty!");
             killer.playSound(killer.getLocation(), Sound.LEVEL_UP, 1f, 1.2f);
             VanillaXpUtil.giveBottles(plugin, killer, "target-event-win");
             WeekendRewardBoost.notifyEventBoostIfActive(killer, plugin);
         } else {
-            broadcast("&6&lTARGET &8» &eThe Target died to natural causes.");
+            ApexTheme.broadcastTarget("&eThe Target died to natural causes.");
         }
 
         stopEventInternal(true, false); // Normal end
+        plugin.markTargetEventFinished();
     }
 
     private void handleDisconnect() {
-        broadcast("&6&lTARGET &8» &cThe Target disconnected! Event cancelled.");
+        ApexTheme.broadcastTarget("&cThe Target disconnected! Event cancelled.");
         stopEventInternal(false, true); // Abnormal, retry
     }
 
     private void cancelEventDueToSafezone(Player target) {
-        broadcast("&6&lTARGET &8» &c" + target.getName() + " entered a safezone! Event cancelled.");
+        ApexTheme.broadcastTarget("&c" + target.getName() + " entered a safezone! Event cancelled.");
         stopEventInternal(true, true); // Abnormal, retry
     }
 
@@ -482,6 +482,22 @@ public class TargetEventManager implements Listener {
         return WeekendRewardBoost.scaleInt(plugin, WeekendRewardBoost.EVENT_CFG, base);
     }
 
+    private void awardTargetWinRewards(Player winner, boolean survived) {
+        if (winner == null || !winner.isOnline()) return;
+        Clan clan = plugin.getClanManager() != null
+                ? plugin.getClanManager().getClanByPlayer(winner) : null;
+        int clanPoints = getRewardClanPoints();
+        if (clan != null && clanPoints > 0) {
+            plugin.getClanManager().modifyCompetitivePoints(clan, clanPoints, true,
+                    "target-event-win", winner.getName(),
+                    survived ? "target survive" : "target bounty claim");
+        }
+        if (clan != null && plugin.getTeamTokenManager() != null) {
+            plugin.getTeamTokenManager().awardFromConfig(clan, "target-win", winner.getName(),
+                    survived ? "Target survive" : "Target bounty claim");
+        }
+    }
+
     // ==================== VISUALS ====================
 
     private void broadcastStartMessage(Player target, double amount) {
@@ -489,18 +505,9 @@ public class TargetEventManager implements Listener {
         String reward = "$" + moneyFormat.format(amount);
         int minutes = EVENT_DURATION_SECONDS / 60;
         String duration = minutes + (minutes == 1 ? " minute" : " minutes");
+        int tp = getRewardClanPoints();
 
-        String[] msg = {
-                "",
-                centerText("&fA new target has been selected!"),
-                centerText("&c&l" + targetName + " &7is now the target"),
-                centerText("&7Time: &f" + duration),
-                "",
-                centerText("&c&lREWARD &8» &a&l" + reward + " &7+ &6&l" + getRewardClanPoints() + " Team Points"),
-                ""
-        };
-
-        for (String line : msg) broadcast(line);
+        ApexTheme.announceTargetStart(targetName, duration, reward, tp);
 
         for (Player p : Bukkit.getOnlinePlayers()) {
             p.playSound(p.getLocation(), Sound.ENDERDRAGON_GROWL, 0.8f, 1.2f);
@@ -508,49 +515,7 @@ public class TargetEventManager implements Listener {
         }
     }
 
-    private String centerText(String text) {
-        text = ChatColor.translateAlternateColorCodes('&', text);
-        int CENTER_PX = 154;
-        int messagePxSize = 0;
-        boolean previousCode = false;
-        boolean isBold = false;
-
-        for (char c : text.toCharArray()) {
-            if (c == '§') {
-                previousCode = true;
-                continue;
-            }
-            if (previousCode) {
-                previousCode = false;
-                isBold = (c == 'l' || c == 'L');
-                continue;
-            }
-            int charWidth = getCharWidth(c);
-            if (isBold) charWidth += 1;
-            messagePxSize += charWidth;
-        }
-
-        int toCompensate = CENTER_PX - (messagePxSize / 2);
-        StringBuilder sb = new StringBuilder();
-        while (toCompensate > 0) {
-            sb.append(" ");
-            toCompensate -= 4;
-        }
-        return sb.toString() + text;
-    }
-
-    private int getCharWidth(char c) {
-        if (c == ' ') return 4;
-        if ("Il!|.,:;'".indexOf(c) >= 0) return 2;
-        if ("@~".indexOf(c) >= 0) return 7;
-        return 6;
-    }
-
     // ==================== UTILS ====================
-
-    private void broadcast(String message) {
-        Bukkit.broadcastMessage(ChatColor.translateAlternateColorCodes('&', message));
-    }
 
     private String formatMMSS(int seconds) {
         if (seconds < 0) seconds = 0;

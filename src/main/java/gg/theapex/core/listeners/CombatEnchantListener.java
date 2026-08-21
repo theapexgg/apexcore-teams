@@ -385,7 +385,9 @@ public class CombatEnchantListener implements Listener {
 
         // ── REPULSE ─────────────────────────────────────────────────────────
         int repulse = getArmorEnchantMax(victim, ApexEnchant.REPULSE);
-        if (repulse > 0 && !onCooldown(victim, "repulse")) {
+        if (repulse > 0 && !onCooldown(victim, "repulse")
+                && (plugin.getCombatManager() == null
+                || !plugin.getCombatManager().isCapKnockbackDisabled(victim))) {
             double chance = repulseProcChanceBase + repulse * repulseProcChancePerLevel;
             if (roll(chance)) {
                 Vector push = attacker.getLocation().subtract(victim.getLocation())

@@ -1,6 +1,8 @@
 package gg.theapex.core.gui;
 
 import gg.theapex.core.ApexCore;
+import gg.theapex.core.utils.GuiTypography;
+import gg.theapex.core.utils.ChatUtil;
 import gg.theapex.core.data.PlayerData;
 import org.bukkit.Bukkit;
 import org.bukkit.ChatColor;
@@ -173,14 +175,13 @@ public class LeaderboardGUI {
         SkullMeta meta = (SkullMeta) head.getItemMeta();
         meta.setOwner(data.getName());
 
-        meta.setDisplayName(ChatColor.translateAlternateColorCodes('&', "&7&l#" + rank + " &8- &f" + data.getName()));
+        meta.setDisplayName(ChatColor.translateAlternateColorCodes('&', "&7&l#" + rank + " &8· &f" + data.getName()));
 
-        List<String> lore = new ArrayList<>();
-        lore.add("&8&m------------------------");
+        List<String> lore = new ArrayList<String>();
+        lore.add(GuiTypography.DIV_LONG);
         lore.addAll(buildStatsLines(data, type));
-        lore.add("&8&m------------------------");
-
-        meta.setLore(colorLore(lore));
+        lore.add(GuiTypography.DIV_LONG);
+        meta.setLore(GuiTypography.colorAll(lore));
         head.setItemMeta(meta);
         return head;
     }
@@ -194,8 +195,8 @@ public class LeaderboardGUI {
     }
 
     private String formatLine(String label, String value, boolean highlight) {
-        if (highlight) return " &e▶ &f" + label + " &8» &6&l" + value;
-        return " &7▶ " + label + " &8» &f" + value;
+        if (highlight) return GuiTypography.rowHighlight(label, value);
+        return GuiTypography.row(label, value);
     }
 
     private ItemStack createPersonalStats(Player p) {
@@ -210,14 +211,14 @@ public class LeaderboardGUI {
         double kdr = (data != null) ? data.getKDR() : 0.0;
         int streak = (data != null) ? data.getCurrentStreak() : 0;
 
-        meta.setLore(colorLore(Arrays.asList(
-                "&8&m------------------------",
-                " &7▶ Kills &8» &f" + kills,
-                " &7▶ Deaths &8» &f" + deaths,
-                " &7▶ K/D Ratio &8» &f" + df.format(kdr),
-                " &7▶ Current Streak &8» &f" + streak,
-                "&8&m------------------------"
-        )));
+        meta.setLore(GuiTypography.colorAll(
+                GuiTypography.DIV_LONG,
+                GuiTypography.row("Kills", String.valueOf(kills)),
+                GuiTypography.row("Deaths", String.valueOf(deaths)),
+                GuiTypography.row("K/D Ratio", df.format(kdr)),
+                GuiTypography.row("Current Streak", String.valueOf(streak)),
+                GuiTypography.DIV_LONG
+        ));
         item.setItemMeta(meta);
         return item;
     }

@@ -45,9 +45,9 @@ public final class ApexTheme {
 
     // ── Season 2 broadcast helpers ────────────────────────────────────────────
 
-    /** {@code &6&l» } prefix + translated body — for inline event/economy messages. */
+    /** {@code &6&l» } prefix + translated body — prefer {@link #channel(String)} for new code. */
     public static String prefix(String body) {
-        return ChatUtil.color("&6&l» &r" + body);
+        return ChatUtil.color("&6&l" + ApexTypography.SEP_CHANNEL.trim() + " &r" + body);
     }
 
     /** Broadcast a single {@code &6&l» } prefixed line. */
@@ -133,7 +133,43 @@ public final class ApexTheme {
 
     // ── KoTH chat broadcasts (indented announce + inline status) ─────────────
 
-    public static final String KOTH_PREFIX = "&6&lKOTH &8» &r";
+    public static final String KOTH_PREFIX = "&6&lKOTH " + ApexTypography.SEP_CHANNEL;
+
+    /** {@code &6&lCHANNEL &8» status} — standard warzone event title line. */
+    public static String eventTitle(String channel, String statusAmpersand) {
+        return "&6&l" + channel.toUpperCase(Locale.ROOT) + " "
+                + ApexTypography.SEP_CHANNEL.trim() + " " + statusAmpersand;
+    }
+
+    /** Colored channel variant (e.g. {@code &4} for Bloodbath). */
+    public static String eventTitleColored(String channelColor, String channel, String statusAmpersand) {
+        return channelColor + "&l" + channel.toUpperCase(Locale.ROOT) + " "
+                + ApexTypography.SEP_CHANNEL.trim() + " " + statusAmpersand;
+    }
+
+    /** Single-line channel broadcast — no blank lines. */
+    public static void broadcastChannel(String channel, String bodyAmpersand) {
+        Bukkit.broadcastMessage(ApexTypography.channelLine(channel, bodyAmpersand));
+    }
+
+    /** {@code &7Label &8· &fvalue} — use full words ({@code Coordinates}, not {@code Coords}). */
+    public static String metaLine(String label, String valueAmpersand) {
+        return ApexTypography.MUTED + label + ApexTypography.SEP_META
+                + ApexTypography.VALUE + valueAmpersand;
+    }
+
+    public static String coordinatesLine(int x, int y, int z) {
+        return metaLine("Coordinates", x + ", " + y + ", " + z);
+    }
+
+    /** Premium live-event status copy. */
+    public static String statusNowLive() {
+        return "&aNow Live";
+    }
+
+    public static String statusStartingIn(String whenAmpersand) {
+        return "&eStarting in " + whenAmpersand;
+    }
 
     /** Single-line KoTH status. */
     public static void broadcastKoth(String body) {
@@ -141,27 +177,75 @@ public final class ApexTheme {
     }
 
     /**
-     * Standard KoTH begin chat: name, Time, optional coords.
-     * @param coordsLine already-colored template filled, or null/empty to omit
+     * Standard KoTH begin — hill name, objective, timers, location, optional coordinates & rewards.
      */
-    public static void announceKothStart(String displayName, int maxTimeSeconds, String coordsLine) {
-        List<String> body = new ArrayList<>();
+    public static void announceKothStart(String displayName, int captureSeconds, String coordsLine,
+                                         String rewardsLine) {
+        List<String> body = new ArrayList<String>();
         body.add("&f" + displayName);
-        body.add("&7Time &8» &f" + formatOgClock(maxTimeSeconds));
+        body.add(metaLine("Objective", "Hold the hill uninterrupted to capture it"));
+        body.add(metaLine("Capture time", formatOgClock(captureSeconds)));
+        body.add(metaLine("Location", "&cWarzone"));
         if (coordsLine != null && !coordsLine.isEmpty()) {
             body.add(coordsLine);
         }
-        announce("&6&lKOTH HAS BEGUN", body.toArray(new String[0]));
+        if (rewardsLine != null && !rewardsLine.isEmpty()) {
+            body.add(null);
+            body.add(metaLine("Rewards", rewardsLine));
+        }
+        announce(eventTitle("KOTH", statusNowLive()), body.toArray(new String[0]));
+    }
+
+    /** Back-compat when rewards are omitted. */
+    public static void announceKothStart(String displayName, int captureSeconds, String coordsLine) {
+        announceKothStart(displayName, captureSeconds, coordsLine, null);
+    }
+
+    public static void announceConquestStart(String displayName, int durationMinutes, int zoneCount,
+                                             int deathPenalty, int instantWinPoints, String rewardsLine) {
+        List<String> body = new ArrayList<String>();
+        body.add("&f" + displayName);
+        body.add(metaLine("Objective", "Earn the most points before time runs out"));
+        body.add(metaLine("Duration", durationMinutes + (durationMinutes == 1 ? " minute" : " minutes")));
+        body.add(metaLine("Capture zones", String.valueOf(zoneCount)));
+        body.add(metaLine("On cap", "&a+1 point &7per tick"));
+        body.add(metaLine("Death penalty", "&c-" + deathPenalty + " points"));
+        if (instantWinPoints > 0) {
+            body.add(metaLine("Instant win", "&d" + instantWinPoints + " points"));
+        }
+        if (rewardsLine != null && !rewardsLine.isEmpty()) {
+            body.add(null);
+            body.add(metaLine("Rewards", rewardsLine));
+        }
+        announce(eventTitle("CONQUEST", statusNowLive()), body.toArray(new String[0]));
+    }
+
+    public static void announceCitadelStart(String displayName, int holdSeconds, String floorLabel,
+                                            int maxMinutes, String rewardsLine) {
+        List<String> body = new ArrayList<String>();
+        body.add("&f" + displayName);
+        body.add(metaLine("Objective", "Hold the zone to lock progression floors"));
+        body.add(metaLine("Hold time", formatOgClock(holdSeconds) + " &7consecutive"));
+        body.add(metaLine("Milestones", floorLabel));
+        body.add(metaLine("Contested", "Timers pause until one team holds"));
+        body.add(metaLine("Max duration", maxMinutes + (maxMinutes == 1 ? " minute" : " minutes")));
+        if (rewardsLine != null && !rewardsLine.isEmpty()) {
+            body.add(null);
+            body.add(metaLine("Rewards", rewardsLine));
+        }
+        announce(eventTitle("CITADEL", statusNowLive()), body.toArray(new String[0]));
     }
 
     public static void announceKothCapActive(String capperName, String displayName) {
-        broadcastKoth("&f" + capperName + " &7is capturing &f" + displayName);
+        broadcastKoth("&f" + capperName + " &7is capturing &f" + displayName
+                + " &8· &7contest the cap to stop them");
     }
 
     public static void announceKothNoWinner(String displayName) {
         announce(
-                "&6&lKOTH &8» &7Ended &8— &f" + displayName,
-                "&7No winner"
+                eventTitle("KOTH", "&7Ended"),
+                "&f" + displayName,
+                "&7Nobody captured the hill this round"
         );
     }
 
@@ -174,53 +258,53 @@ public final class ApexTheme {
                                             String[] standingNames, int[] standingSeconds,
                                             String winnerRewardLine) {
         List<String> body = new ArrayList<>();
-        body.add("&f" + winnerName + " &7has held the position for &f"
-                + formatHumanDuration(winnerHoldSeconds) + " &7and captured the hill!");
-        if (displayName != null && !displayName.isEmpty()) {
-            body.add("&7" + displayName);
-        }
+        body.add("&f" + winnerName + " &7captured &f" + displayName
+                + " &7after holding &f" + formatHumanDuration(winnerHoldSeconds));
         body.add(null);
-        body.add("&7Placements:");
+        body.add("&7Standings");
         int count = Math.min(3, Math.min(
                 standingNames != null ? standingNames.length : 0,
                 standingSeconds != null ? standingSeconds.length : 0));
         for (int i = 0; i < count; i++) {
             if (i == 0) {
-                body.add(KOTH_MEDALS[i] + " &f" + standingNames[i] + " &8» &6&lWINNER");
+                body.add(KOTH_MEDALS[i] + " &f" + standingNames[i]
+                        + ApexTypography.SEP_META + "&6&lWINNER");
             } else {
-                body.add(KOTH_MEDALS[i] + " &f" + standingNames[i] + " &8» &f"
-                        + formatHumanDuration(standingSeconds[i]));
+                body.add(KOTH_MEDALS[i] + " &f" + standingNames[i]
+                        + ApexTypography.SEP_META + "&f" + formatHumanDuration(standingSeconds[i]));
             }
         }
         if (winnerRewardLine != null && !winnerRewardLine.isEmpty()) {
             body.add(null);
             body.add(winnerRewardLine);
         }
-        announce("&6&lKOTH &8» &aCaptured", body.toArray(new String[0]));
+        announce(eventTitle("KOTH", "&aCaptured"), body.toArray(new String[0]));
     }
 
     /** KoTH ended without a full capture — time rankings only. */
     public static void announceKothEndedRankings(String displayName,
                                                  String[] standingNames, int[] standingSeconds,
                                                  String rewardLine) {
-        List<String> body = new ArrayList<>();
+        List<String> body = new ArrayList<String>();
+        body.add("&f" + displayName);
+        body.add("&7Time expired &8· &7no team held long enough to capture");
         body.add(null);
-        body.add("&7Placements:");
+        body.add("&7Standings");
         int count = Math.min(3, Math.min(
                 standingNames != null ? standingNames.length : 0,
                 standingSeconds != null ? standingSeconds.length : 0));
         for (int i = 0; i < count; i++) {
-            body.add(KOTH_MEDALS[i] + " &f" + standingNames[i] + " &8» &f"
-                    + formatHumanDuration(standingSeconds[i]));
+            body.add(KOTH_MEDALS[i] + " &f" + standingNames[i]
+                    + ApexTypography.SEP_META + "&f" + formatHumanDuration(standingSeconds[i]));
         }
         if (count == 0) {
-            body.add("&7No winner");
+            body.add("&7Nobody contested the hill");
         }
         if (rewardLine != null && !rewardLine.isEmpty()) {
             body.add(null);
             body.add(rewardLine);
         }
-        announce("&6&lKOTH &8» &7Ended &8— &f" + displayName, body.toArray(new String[0]));
+        announce(eventTitle("KOTH", "&7Ended"), body.toArray(new String[0]));
     }
 
     /** Plain English duration for result lines (e.g. {@code 4 minutes 40 seconds}). */
@@ -239,13 +323,13 @@ public final class ApexTheme {
     }
 
     public static String formatKothRewardLine(double deposit, int keyCount, double clanPts) {
-        StringBuilder sb = new StringBuilder("&7Reward &8» &a$"
-                + String.format(Locale.US, "%,.0f", deposit));
+        StringBuilder sb = new StringBuilder(metaLine("Reward",
+                "&a$" + String.format(Locale.US, "%,.0f", deposit)));
         if (keyCount > 0) {
             sb.append(" &8+ &e").append(keyCount).append(keyCount == 1 ? " Key" : " Keys");
         }
         if (clanPts > 0) {
-            sb.append(" &8+ &6").append((int) clanPts).append(" Pts");
+            sb.append(" &8+ &6").append((int) clanPts).append(" Team Points");
         }
         return sb.toString();
     }
@@ -314,24 +398,31 @@ public final class ApexTheme {
         return (sec / 60) + ":" + String.format("%02d", sec % 60);
     }
 
-    /** Warzone Target — marked player HUD. {@code timeColored} should include its own color codes. */
     public static String barTargetMarked(String timeColored, String bountyFormatted, int clanPoints) {
-        return ChatUtil.color("&6&lTARGET &8| &c&lMARKED &8| " + timeColored
-                + " &8| &a$" + bountyFormatted + " &8+ &6" + clanPoints + " CP");
+        return ApexTypography.actionBar("TARGET",
+                "&c&lMARKED",
+                timeColored,
+                "&a$" + bountyFormatted,
+                "&6" + clanPoints + " TP");
     }
 
-    /** Warzone Target — hunters in the same world. {@code timeColored} should include its own color codes. */
+    /** Warzone Target — hunters in the same world. */
     public static String barTargetTrack(String targetName, int distanceMeters, String timeColored, String bountyFormatted) {
         String distColor = distanceMeters <= 30 ? "&c" : (distanceMeters <= 80 ? "&e" : "&f");
-        return ChatUtil.color("&6&lTARGET &8| &c" + targetName
-                + " &8| " + distColor + distanceMeters + "m"
-                + " &8| &a$" + bountyFormatted + " &8| " + timeColored);
+        return ApexTypography.actionBar("TARGET",
+                "&c" + targetName,
+                distColor + distanceMeters + "m",
+                "&a$" + bountyFormatted,
+                timeColored);
     }
 
-    /** Warzone Target — hunters in another world. {@code timeColored} should include its own color codes. */
+    /** Warzone Target — hunters in another world. */
     public static String barTargetRemote(String targetName, String timeColored, String bountyFormatted) {
-        return ChatUtil.color("&6&lTARGET &8| &c" + targetName
-                + " &8| &7Warzone &8| &a$" + bountyFormatted + " &8| " + timeColored);
+        return ApexTypography.actionBar("TARGET",
+                "&c" + targetName,
+                "&7Warzone",
+                "&a$" + bountyFormatted,
+                timeColored);
     }
 
     /** Lottery ticket buy / draw segment. */
@@ -525,5 +616,85 @@ public final class ApexTheme {
             body.add(row.toString());
         }
         announce(title, body.toArray(new String[0]));
+    }
+
+    // ── Warzone rotations (Target, Bloodbath, Supply) ───────────────────────
+
+    public static void announceTargetStart(String targetName, String duration, String rewardMoney, int teamPoints) {
+        announce(
+                eventTitle("TARGET", statusNowLive()),
+                "&c&l" + targetName + " &7is marked in &cWarzone",
+                metaLine("Objective", "Survive the timer or claim the bounty"),
+                metaLine("Time limit", duration),
+                metaLine("Bounty", "&a" + rewardMoney + " &7+ &6" + teamPoints + " Team Points")
+        );
+    }
+
+    public static void broadcastTarget(String bodyAmpersand) {
+        broadcastChannel("TARGET", bodyAmpersand);
+    }
+
+    public static void announceBloodbathStart() {
+        announce(
+                eventTitleColored("&4", "BLOODBATH", statusNowLive()),
+                metaLine("Objective", "Deal the most player damage in &cWarzone"),
+                metaLine("Duration", "10 minutes"),
+                metaLine("Prizes", "Top 3 earn cash, Team Points, and Tokens")
+        );
+    }
+
+    public static void announceBloodbathWarn() {
+        announce(eventTitleColored("&4", "BLOODBATH", "&e1 Minute Left"),
+                "&7The event ends in &c1 minute&7.");
+    }
+
+    public static void announceBloodbathEnd(String... body) {
+        announce(eventTitleColored("&4", "BLOODBATH", "&aComplete"), body);
+    }
+
+    public static void announceTargetOneMinute() {
+        announce(eventTitle("TARGET", "&e1 Minute Left"),
+                "&7The Target must survive &c1 more minute &7to claim the bounty.");
+    }
+
+    public static void announceTargetSurvived(String targetName, String rewardMoney) {
+        announce(eventTitle("TARGET", "&aComplete"),
+                "&f" + targetName + " &7survived the hunt",
+                metaLine("Bounty claimed", "&a" + rewardMoney));
+    }
+
+    public static void announceTargetClaimed(String targetName, String killerName, String rewardMoney) {
+        announce(eventTitle("TARGET", "&aComplete"),
+                "&c" + targetName + " &7was eliminated by &f" + killerName,
+                metaLine("Bounty claimed", "&a" + rewardMoney));
+    }
+
+    public static void announceSupplyCaches(int count, int minutes) {
+        announce(
+                eventTitle("SUPPLY", "&eIncoming"),
+                metaLine("Caches", "&f" + count + " &7landing in &cWarzone"),
+                metaLine("Duration", minutes + (minutes == 1 ? " minute" : " minutes") + " until expiry")
+        );
+    }
+
+    public static void announceSupplyWarn(int minutesLeft) {
+        if (minutesLeft <= 1) {
+            announce(eventTitle("SUPPLY", "&e1 Minute Left"),
+                    "&7Unclaimed caches expire in &c1 minute&7.");
+        } else {
+            broadcastChannel("SUPPLY", metaLine("Time remaining", minutesLeft + " minutes"));
+        }
+    }
+
+    public static void announceSupplyEnd(String detailAmpersand) {
+        announce(eventTitle("SUPPLY", "&7Ended"), metaLine("Remaining", detailAmpersand));
+    }
+
+    public static void announceSupplyClaimedAll() {
+        announce(eventTitle("SUPPLY", "&7Ended"), "&7Every cache has been claimed");
+    }
+
+    public static void broadcastSupply(String bodyAmpersand) {
+        broadcastChannel("SUPPLY", bodyAmpersand);
     }
 }

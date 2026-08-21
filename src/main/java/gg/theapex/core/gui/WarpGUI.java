@@ -83,7 +83,7 @@ public class WarpGUI implements Listener {
         List<String> lore = new ArrayList<>();
         lore.add("");
         lore.add(ChatUtil.color("&7World &8» &f" + loc.getWorld().getName()));
-        lore.add(ChatUtil.color("&7Coords &8» &f" + (int) loc.getX() + ", " + (int) loc.getY() + ", " + (int) loc.getZ()));
+        lore.add(ChatUtil.color("&7Coordinates &8» &f" + (int) loc.getX() + ", " + (int) loc.getY() + ", " + (int) loc.getZ()));
         lore.add("");
         lore.add(ChatUtil.color("&eClick &7to warp"));
         meta.setLore(lore);

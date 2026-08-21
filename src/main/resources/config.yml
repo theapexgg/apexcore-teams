@@ -193,7 +193,7 @@ team-tokens:
   # Audit entries kept per team (also time-pruned to 30 days).
   history-limit: 200
   rewards:
-    # Standard KoTH only ever resolves a winner; second/third are Conquest only.
+    # Standard KoTH pays top 3 on every hill (Snow / End / Dino).
     koth-win: 40
     koth-second: 15
     koth-third: 10
@@ -878,8 +878,8 @@ koth:
   conquest-display-name: Conquest
   conquest-region: end_koth_zone
   start-announce:
-    title: "&6&lKOTH HAS BEGUN"
-    subtitle: "&f{name} &8| &7{x}, {y}, {z}"
+    title: "&6&lKOTH &8» &aNow Live"
+    subtitle: "&f{name} &8· &7Coordinates &8· &f{x}, {y}, {z}"
     chat-coords: true
     coords-line: ""
   conquest-duration-minutes: 30
@@ -1003,68 +1003,31 @@ koth:
   - time: '11:00'
     hill: snow
     days:
-    - MONDAY
-    - TUESDAY
-    - WEDNESDAY
-    - THURSDAY
-    - FRIDAY
     - SATURDAY
-    - SUNDAY
   - time: '14:00'
     hill: end
     days:
-    - MONDAY
-    - TUESDAY
-    - WEDNESDAY
-    - THURSDAY
-    - FRIDAY
     - SATURDAY
-    - SUNDAY
   - time: '17:00'
     hill: snow
     days:
-    - MONDAY
-    - TUESDAY
-    - WEDNESDAY
-    - THURSDAY
-    - FRIDAY
     - SATURDAY
-    - SUNDAY
   - time: '18:00'
     hill: dinosaur
     days:
     - SATURDAY
-    - SUNDAY
   - time: '19:30'
     hill: end
     days:
-    - MONDAY
-    - TUESDAY
-    - WEDNESDAY
-    - THURSDAY
-    - FRIDAY
     - SATURDAY
-    - SUNDAY
   - time: '22:00'
     hill: snow
     days:
-    - MONDAY
-    - TUESDAY
-    - WEDNESDAY
-    - THURSDAY
-    - FRIDAY
     - SATURDAY
-    - SUNDAY
   - time: '23:30'
     hill: end
     days:
-    - MONDAY
-    - TUESDAY
-    - WEDNESDAY
-    - THURSDAY
-    - FRIDAY
     - SATURDAY
-    - SUNDAY
   - time: '21:00'
     type: CITADEL
     days:
@@ -1098,8 +1061,8 @@ hardpoint:
   warning-seconds: 180
   rewards:
     first:
-      clan-points: 1000
-      money: 7500
+      clan-points: 400
+      money: 2500
       key: event
       key-count: 2
       tokens: 40
@@ -1181,12 +1144,13 @@ outposts:
         interval: 300
         picks: 2
         items:
-        - RARE:DIAMOND:2:4
-        - LEGENDARY:GOLDEN_APPLE:1:2
+        - COMMON:GOLDEN_APPLE:1:2
         - COMMON:ENDER_PEARL:2:4
-        interval-min-seconds: 7200
-        interval-max-seconds: 10800
-        first-interval: 1800
+        - COMMON:EXP_BOTTLE:8:16
+        - RARE:POTION:1:2
+        interval-min-seconds: 1200
+        interval-max-seconds: 1800
+        first-interval: 600
   forge:
     name: The Forge
     region: theforge_cap
@@ -1200,7 +1164,7 @@ outposts:
     owner: 5bcbd397-697d-4f1c-ac1a-ab228e761ad5
     buffs:
       points_boost:
-        percent: 10.0
+        percent: 15.0
     rewards:
       crate_keys:
         interval: 180
@@ -1240,17 +1204,7 @@ outposts:
         percent: 25.0
       damage_reduction:
         percent: 5.0
-      points_boost:
-        percent: 10.0
-    rewards:
-      clan_points_drip:
-        interval-min-seconds: 600
-        interval-max-seconds: 1280
-        amount-min: 50.0
-        amount-max: 125.0
-        first-interval: 2400
-        interval: 599
-        amount: 32.0
+    rewards: {}
   mint:
     name: The Mint
     region: outpost_mint
@@ -1264,17 +1218,8 @@ outposts:
     owner: e287ef81-a188-4f2a-8a15-20fed58c3268
     buffs:
       coin_boost:
-        percent: 15.0
-    rewards:
-      money_periodic:
-        interval: 60
-        amount: 2400
-        interval-min-seconds: 7200
-        interval-max-seconds: 14400
-        first-interval: 1800
-      clan_points_drip:
-        interval: 600
-        amount: 32.0
+        percent: 20.0
+    rewards: {}
     center:
       world: world
       x: 1884.3513919167165
@@ -1283,6 +1228,8 @@ outposts:
   drip:
     name: The Drip
     max-hold-minutes: 45
+    capture-team-points: 75
+    periodic-team-points: 8
     region: outpost_drip
     capture-time: 45
     coords:
@@ -1292,19 +1239,8 @@ outposts:
     hidden: false
     post-capture-lock-mode: none
     owner: None
-    buffs:
-      coin_boost:
-        percent: 5.0
-    rewards:
-      clan_points_drip:
-        interval: 599
-        interval-min-seconds: 599
-        interval-max-seconds: 1800
-        amount-min: 75.0
-        amount-max: 201.0
-      money_periodic:
-        interval: 3600
-        amount: 2400
+    buffs: {}
+    rewards: {}
     center:
       world: world
       x: 1884.3513919167165
@@ -1714,8 +1650,44 @@ combat:
   no-bow-boost-regions:
   - koth_mesa_cap
   - mesa_special
+  # Punch / KB velocity zeroed on live cap zones (merged with bow-boost check).
+  no-knockback-regions:
+  - koth1_cap
+  - koth_end_cap
+  - koth_dinosaur_cap
+  - thearsenal_cap
+  - theforge_cap
+  - outpostshrine_cap
+  - outpost_mint
+  - outpost_drip
+  - conquest_zone
   # Instant god apple in cage pet traps (no eat animation — hits cannot cancel).
   cage-instant-god-apple: true
+kill-money-booster:
+  item-seconds: 600
+locked-airdrop:
+  enabled: true
+  interval-seconds: 3600
+  announce-seconds: 90
+  lock-seconds: 300
+  despawn-seconds: 600
+  radius: 1200
+  worlds:
+  - world
+bloodbath:
+  rewards:
+    first:
+      money: 1500
+      clan-points: 150
+      tokens: 25
+    second:
+      money: 750
+      clan-points: 75
+      tokens: 15
+    third:
+      money: 400
+      clan-points: 40
+      tokens: 10
 rollback:
   auto-rollback: false
   prevent-drops: false

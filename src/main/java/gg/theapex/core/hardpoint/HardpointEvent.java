@@ -10,6 +10,7 @@ import gg.theapex.core.data.Clan;
 import gg.theapex.core.managers.HardpointManager;
 import gg.theapex.core.util.WeekendRewardBoost;
 import gg.theapex.core.utils.ApexTheme;
+import gg.theapex.core.utils.ApexTypography;
 import gg.theapex.core.utils.ChatUtil;
 import gg.theapex.core.utils.TitleUtils;
 import gg.theapex.core.utils.VanillaXpUtil;
@@ -262,9 +263,10 @@ public class HardpointEvent implements Listener {
         contested = false;
 
         String displayName = buildDisplayName(activeZoneName);
-        broadcast(cc(PREFIX + "&6" + displayName + " &7is now active &8| &7Rotates in &e" + formatTime(zoneTimeRemaining)));
+        broadcast(cc(PREFIX + "&6" + displayName + " &7is now active"
+                + ApexTypography.SEP_META + "&7rotates in &e" + formatTime(zoneTimeRemaining)));
         for (Player p : Bukkit.getOnlinePlayers()) {
-            TitleUtils.sendTitle(p, cc("&6&lHARDPOINT"), cc("&7Zone &8| &f" + displayName), 10, 45, 15);
+            TitleUtils.sendTitle(p, cc("&6&lHARDPOINT"), cc("&7Zone " + ApexTypography.SEP_META + "&f" + displayName), 10, 45, 15);
             p.playSound(p.getLocation(), Sound.NOTE_PLING, 1f, 1.4f);
         }
     }
@@ -285,7 +287,7 @@ public class HardpointEvent implements Listener {
         ended = true;
         active = false;
         cleanup();
-        broadcast(cc(PREFIX + "&cEvent force-ended &8| &7" + reason));
+        broadcast(cc(PREFIX + "&cEvent force-ended" + ApexTypography.SEP_META + "&7" + reason));
         manager.onEventEnd();
     }
 
@@ -316,10 +318,10 @@ public class HardpointEvent implements Listener {
         List<String> resultLines = new ArrayList<String>();
 
         if (sortedClans.isEmpty()) {
-            resultLines.add("&7No points scored");
+            resultLines.add("&7Nobody scored points this round");
         } else {
             resultLines.add(null);
-            resultLines.add("&7Placements:");
+            resultLines.add("&7Standings");
             int rank = 1;
             for (Map.Entry<String, Integer> entry : sortedClans) {
                 if (rank > 3) break;
@@ -328,9 +330,11 @@ public class HardpointEvent implements Listener {
                 String tier = manager.tierKeyForRank(rank);
                 String medal = manager.formatPlacementTag(rank);
                 if (rank == 1) {
-                    resultLines.add(medal + " &f" + clanName + " &8» &6&lWINNER &8| &e" + entry.getValue() + " pts");
+                    resultLines.add(medal + " &f" + clanName + ApexTypography.SEP_META
+                            + "&6&lWINNER" + " &8· &e" + entry.getValue() + " points");
                 } else {
-                    resultLines.add(medal + " &f" + clanName + " &8» &e" + entry.getValue() + " pts");
+                    resultLines.add(medal + " &f" + clanName + ApexTypography.SEP_META
+                            + "&e" + entry.getValue() + " points");
                 }
                 if (tier != null) {
                     resultLines.add("&7" + manager.formatTierRewardSummary(tier));
@@ -367,7 +371,8 @@ public class HardpointEvent implements Listener {
                 String mvpName = mvpPlayer != null ? mvpPlayer.getName() : Bukkit.getOfflinePlayer(mvp.getKey()).getName();
                 if (mvpName == null) mvpName = "Unknown";
                 resultLines.add(null);
-                resultLines.add("&eMVP &8» &f" + mvpName + " &8| &e" + mvp.getValue() + " pts");
+                resultLines.add(ApexTheme.metaLine("Most valuable player", "&f" + mvpName
+                        + " &8· &e" + mvp.getValue() + " points"));
                 resultLines.add("&7" + manager.formatTierRewardSummary("mvp"));
                 if (mvpPlayer != null && mvpPlayer.isOnline()) {
                     giveReward(mvpPlayer, "mvp");
@@ -376,7 +381,7 @@ public class HardpointEvent implements Listener {
             }
         }
 
-        ApexTheme.announce("&6&lHARDPOINT &8» &7Results",
+        ApexTheme.announce(ApexTheme.eventTitle("HARDPOINT", "&aComplete"),
                 resultLines.toArray(new String[0]));
 
         for (Player p : Bukkit.getOnlinePlayers()) {

@@ -135,7 +135,7 @@ public class FishingListener implements Listener {
         caught.remove();
 
         p.playSound(p.getLocation(), Sound.ITEM_PICKUP, 1f, 1.5f);
-        manager.handleCatch(p);
+        manager.handleCatch(p, loot);
 
         // ── MULTI_CATCH: extra fish (proc roll — not every catch) ─────────────
         int multiCatch = plugin.getCombatEnchantListener().getEnchantLevel(rod, ApexEnchant.MULTI_CATCH);

@@ -156,6 +156,9 @@ public class ApexCore extends JavaPlugin {
     private GrindingMobManager grindingMobManager;
     private MobCoinManager mobCoinManager;
     private KillMoneyBoosterManager killMoneyBoosterManager;
+    private BloodbathEventManager bloodbathEventManager;
+    private LockedAirdropManager lockedAirdropManager;
+    private volatile boolean bloodbathTurn;
     private gg.theapex.core.managers.BossManager bossManager;
     private gg.theapex.core.managers.HardpointManager hardpointManager;
     private ChatFilterManager chatFilterManager;
@@ -404,6 +407,8 @@ public class ApexCore extends JavaPlugin {
         this.grindingMobManager = new GrindingMobManager(this);
         this.mobCoinManager = new MobCoinManager(this);
         this.killMoneyBoosterManager = new KillMoneyBoosterManager(this);
+        this.bloodbathEventManager = new BloodbathEventManager(this);
+        this.lockedAirdropManager = new LockedAirdropManager(this);
         this.bossManager = new gg.theapex.core.managers.BossManager(this);
         this.hardpointManager = new gg.theapex.core.managers.HardpointManager(this);
         this.chatGameManager = new ChatGameManager(this);
@@ -798,6 +803,10 @@ public class ApexCore extends JavaPlugin {
         reg("boss", new BossCommand(this));
         reg("bosscrate", new BosscrateCommand(this));
         reg("hardpoint", new HardpointCommand(this));
+        TpaCommand tpaCommand = new TpaCommand(this);
+        reg("tpa", tpaCommand);
+        reg("tpaccept", tpaCommand);
+        reg("tpdeny", tpaCommand);
         this.giveItemCommand = new GiveItemCommand(this, adminItemGUI);
         reg("giveitem", giveItemCommand);
         if (crateManager != null) {
@@ -1097,6 +1106,23 @@ public class ApexCore extends JavaPlugin {
     public GrindingMobManager getGrindingMobManager() { return grindingMobManager; }
     public MobCoinManager getMobCoinManager() { return mobCoinManager; }
     public KillMoneyBoosterManager getKillMoneyBoosterManager() { return killMoneyBoosterManager; }
+    public BloodbathEventManager getBloodbathEventManager() { return bloodbathEventManager; }
+    public LockedAirdropManager getLockedAirdropManager() { return lockedAirdropManager; }
+
+    /** Target finished — next rotating warzone mini-event is Bloodbath. */
+    public void markTargetEventFinished() {
+        bloodbathTurn = true;
+    }
+
+    /** Bloodbath finished — next slot is Target. */
+    public void markBloodbathEventFinished() {
+        bloodbathTurn = false;
+    }
+
+    public boolean isBloodbathTurn() {
+        return bloodbathTurn;
+    }
+
     public gg.theapex.core.managers.BossManager getBossManager() { return bossManager; }
     public gg.theapex.core.managers.HardpointManager getHardpointManager() { return hardpointManager; }
     public ChatFilterManager getChatFilterManager() { return chatFilterManager; }

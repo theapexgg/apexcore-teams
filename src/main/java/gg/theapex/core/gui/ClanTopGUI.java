@@ -1,7 +1,9 @@
 package gg.theapex.core.gui;
 
 import gg.theapex.core.managers.ClanTopCache;
+import gg.theapex.core.utils.ApexTypography;
 import gg.theapex.core.utils.ChatUtil;
+import gg.theapex.core.utils.GuiTypography;
 import gg.theapex.core.utils.ItemBuilder;
 import org.bukkit.Bukkit;
 import org.bukkit.Material;
@@ -117,7 +119,7 @@ public class ClanTopGUI {
         }
         lore.add(ChatUtil.color("&7Skulls show the &fleader&7."));
         lore.add("");
-        lore.add(ChatUtil.color("&8&m--------------------"));
+        lore.add(ChatUtil.color(GuiTypography.DIV));
 
         String name = mode == Mode.WEEKLY
                 ? "&b&lAPEX &8// &f&lWeekly Sprint &7· &e&lS3"
@@ -133,7 +135,7 @@ public class ClanTopGUI {
 
     private static void infoPanel(Inventory inv, Mode mode) {
         List<String> lore = new ArrayList<>();
-        lore.add(ChatUtil.color("&8&m--------------------"));
+        lore.add(ChatUtil.color(GuiTypography.DIV));
         if (mode == Mode.WEEKLY) {
             lore.add(ChatUtil.color("&b&lWeekly Sprint &8— &7$150 / Monday:"));
             lore.add(ChatUtil.color("  &6#1 &8» &f$110"));
@@ -156,7 +158,7 @@ public class ClanTopGUI {
         lore.add(ChatUtil.color("  &8- &7Kill &8» &a+5"));
         lore.add(ChatUtil.color("  &8- &7Death &8» &c-5"));
         lore.add(ChatUtil.color("  &8- &7KoTH cap &8» &a+50"));
-        lore.add(ChatUtil.color("&8&m--------------------"));
+        lore.add(ChatUtil.color(GuiTypography.DIV));
 
         String name = mode == Mode.WEEKLY
                 ? "&b&lWeekly &8· &eRewards"
@@ -172,15 +174,15 @@ public class ClanTopGUI {
 
     private static void filterButton(Inventory inv, Mode mode) {
         List<String> lore = new ArrayList<>();
-        lore.add(ChatUtil.color("&8&m▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬"));
+        lore.add(ChatUtil.color(GuiTypography.DIV));
         lore.add(ChatUtil.color("&7Click to switch leaderboard."));
         lore.add("");
-        lore.add(ChatUtil.color((mode == Mode.SEASON ? "&a▶ " : "&8  ") + "&6Season Team Leaderboard"));
-        lore.add(ChatUtil.color("&8    &7Most points this season"));
+        lore.add(ChatUtil.color((mode == Mode.SEASON ? "&a> " : "&8> ") + "&6Season Team Leaderboard"));
+        lore.add(ChatUtil.color("&8  &7Most points this season"));
         lore.add("");
-        lore.add(ChatUtil.color((mode == Mode.WEEKLY ? "&a▶ " : "&8  ") + "&bWeekly Team Leaderboard"));
-        lore.add(ChatUtil.color("&8    &7Most points this sprint · &f$150/wk"));
-        lore.add(ChatUtil.color("&8&m▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬"));
+        lore.add(ChatUtil.color((mode == Mode.WEEKLY ? "&a> " : "&8> ") + "&bWeekly Team Leaderboard"));
+        lore.add(ChatUtil.color("&8  &7Most points this sprint " + ApexTypography.SEP_META + "&f$150/wk"));
+        lore.add(ChatUtil.color(GuiTypography.DIV));
 
         ItemStack filter = new ItemBuilder(Material.HOPPER)
                 .setName("&e&lFilter &8» &f" + (mode == Mode.WEEKLY ? "&bWeekly" : "&6Season"))
