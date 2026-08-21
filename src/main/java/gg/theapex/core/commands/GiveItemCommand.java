@@ -335,14 +335,22 @@ public class GiveItemCommand implements CommandExecutor {
                 return plugin.getItemManager().createDamageSword(
                         plugin.getItemManager().getWeaponDamageCapPercent());
             case "blackbeardsword":
+            case "arsenalsword":
+            case "arsenalblade":
                 return plugin.getItemManager().createBlackbeardSword();
             case "immortalsword":
+            case "dripsword":
+            case "dripblade":
                 return plugin.getItemManager().createImmortalSword();
             case "armandossword":
+            case "titansword":
+            case "titanblade":
                 return plugin.getItemManager().createArmandosSword();
             case "corsairscleave":
+            case "arsenalaxe":
                 return plugin.getItemManager().createCorsairsCleave();
             case "warlordsfury":
+            case "dripaxe":
                 return plugin.getItemManager().createWarlordsFury();
 
             // ── Combat Potions ────────────────────────────────────────────
@@ -468,77 +476,42 @@ public class GiveItemCommand implements CommandExecutor {
 
     private ItemStack resolveSetP4U3Item(String type) {
         String remainder = type.substring("setp4u3_".length());
-        SetBonus matchedSet = null;
-        String materialPart = null;
-
-        for (SetBonus set : SetBonus.values()) {
-            String enumKey = set.name().toLowerCase();
-            if (remainder.startsWith(enumKey + "_")) {
-                matchedSet = set;
-                materialPart = remainder.substring(enumKey.length() + 1).toUpperCase();
-                break;
-            }
-        }
-
-        if (matchedSet == null || materialPart == null) {
-            return null;
-        }
-
-        Material mat = Material.matchMaterial(materialPart);
-        if (mat == null) {
-            mat = Material.matchMaterial("DIAMOND_" + materialPart);
-        }
-        if (mat == null) {
-            return null;
-        }
-
-        return plugin.getItemManager().createSetPieceP4U3(matchedSet, mat);
+        SetKeyMatch match = matchSetKey(remainder);
+        if (match == null || remainder.length() <= match.key.length() + 1) return null;
+        String materialPart = remainder.substring(match.key.length() + 1).toUpperCase();
+        return createNamedSetPiece(match.set, materialPart, true);
     }
 
     private ItemStack resolveSetP4U3RandomItem(String type) {
         String remainder = type.substring("setp4u3_".length());
-        SetBonus matchedSet = null;
-
-        for (SetBonus set : SetBonus.values()) {
-            String enumKey = set.name().toLowerCase();
-            if (remainder.startsWith(enumKey + "_random")) {
-                matchedSet = set;
-                break;
-            }
-        }
-
-        if (matchedSet == null) {
+        SetKeyMatch match = matchSetKey(remainder);
+        if (match == null || !remainder.startsWith(match.key + "_random")) {
             return null;
         }
-
-        List<Material> validPieces = gui.getValidSetPieces(matchedSet);
-        if (validPieces.isEmpty()) {
-            return null;
-        }
-
-        Material randomPiece = validPieces.get(new Random().nextInt(validPieces.size()));
-        return plugin.getItemManager().createSetPieceP4U3(matchedSet, randomPiece);
+        return createRandomSetPiece(match.set, true);
     }
 
     private ItemStack resolveSetItem(String type) {
         String remainder = type.substring(4);
+        SetKeyMatch match = matchSetKey(remainder);
+        if (match == null || remainder.length() <= match.key.length() + 1) return null;
+        String materialPart = remainder.substring(match.key.length() + 1).toUpperCase();
+        return createNamedSetPiece(match.set, materialPart, false);
+    }
 
-        SetBonus matchedSet = null;
-        String materialPart = null;
-
-        for (SetBonus set : SetBonus.values()) {
-            String enumKey = set.name().toLowerCase();
-            if (remainder.startsWith(enumKey + "_")) {
-                matchedSet = set;
-                materialPart = remainder.substring(enumKey.length() + 1).toUpperCase();
-                break;
-            }
-        }
-
-        if (matchedSet == null || materialPart == null) {
+    private ItemStack resolveSetRandomItem(String type) {
+        String remainder = type.substring(4);
+        SetKeyMatch match = matchSetKey(remainder);
+        if (match == null || !remainder.startsWith(match.key + "_random")) {
             return null;
         }
+        return createRandomSetPiece(match.set, false);
+    }
 
+    private ItemStack createNamedSetPiece(SetBonus set, String materialPart, boolean p4u3) {
+        if (materialPart == null || materialPart.isEmpty() || materialPart.startsWith("RANDOM")) {
+            return null;
+        }
         Material mat = Material.matchMaterial(materialPart);
         if (mat == null) {
             mat = Material.matchMaterial("DIAMOND_" + materialPart);
@@ -546,34 +519,49 @@ public class GiveItemCommand implements CommandExecutor {
         if (mat == null) {
             return null;
         }
-
-        return gui.createSetPiecePublic(matchedSet, mat);
+        if (p4u3) {
+            return plugin.getItemManager().createSetPieceP4U3(set, mat);
+        }
+        return gui.createSetPiecePublic(set, mat);
     }
 
-    private ItemStack resolveSetRandomItem(String type) {
-        String remainder = type.substring(4);
-        SetBonus matchedSet = null;
-
-        for (SetBonus set : SetBonus.values()) {
-            String enumKey = set.name().toLowerCase();
-            if (remainder.startsWith(enumKey + "_random")) {
-                matchedSet = set;
-                break;
-            }
-        }
-
-        if (matchedSet == null) {
-            return null;
-        }
-
-        List<Material> validPieces = gui.getValidSetPieces(matchedSet);
+    private ItemStack createRandomSetPiece(SetBonus set, boolean p4u3) {
+        List<Material> validPieces = gui.getValidSetPieces(set);
         if (validPieces.isEmpty()) {
             return null;
         }
+        Material randomPiece = validPieces.get(new Random().nextInt(validPieces.size()));
+        if (p4u3) {
+            return plugin.getItemManager().createSetPieceP4U3(set, randomPiece);
+        }
+        return gui.createSetPiecePublic(set, randomPiece);
+    }
 
-        Random random = new Random();
-        Material randomPiece = validPieces.get(random.nextInt(validPieces.size()));
-        return gui.createSetPiecePublic(matchedSet, randomPiece);
+    private static SetKeyMatch matchSetKey(String remainder) {
+        if (remainder == null || remainder.isEmpty()) return null;
+        SetKeyMatch best = null;
+        for (SetBonus set : SetBonus.values()) {
+            String[] keys = set.getCommandKeys();
+            for (int i = 0; i < keys.length; i++) {
+                String key = keys[i];
+                if (remainder.equals(key) || remainder.startsWith(key + "_")) {
+                    if (best == null || key.length() > best.key.length()) {
+                        best = new SetKeyMatch(set, key);
+                    }
+                }
+            }
+        }
+        return best;
+    }
+
+    private static final class SetKeyMatch {
+        final SetBonus set;
+        final String key;
+
+        SetKeyMatch(SetBonus set, String key) {
+            this.set = set;
+            this.key = key;
+        }
     }
 
     private ItemStack resolvePetItem(String type) {

@@ -3,6 +3,7 @@ package gg.theapex.core.listeners;
 import gg.theapex.core.ApexCore;
 import gg.theapex.core.data.Clan;
 import gg.theapex.core.data.PlayerData;
+import gg.theapex.core.utils.ChatUtil;
 import net.md_5.bungee.api.chat.*;
 import org.bukkit.Bukkit;
 import org.bukkit.ChatColor;
@@ -292,31 +293,60 @@ public class ChatListener implements Listener {
     }
 
     private String buildPlayerInfoHover(Player p) {
+        String display = plugin.getNicknameManager() != null
+                ? plugin.getNicknameManager().getDisplayName(p)
+                : p.getName();
+        boolean nick = plugin.getNicknameManager() != null
+                && plugin.getNicknameManager().hasNick(p)
+                && !display.equalsIgnoreCase(p.getName());
+
         StringBuilder sb = new StringBuilder();
-        sb.append(ChatColor.WHITE).append(p.getName()).append("\n");
+        sb.append("&f&l").append(display).append('\n');
+        if (nick) {
+            sb.append("&7IGN &8» &f").append(p.getName()).append('\n');
+        }
+        sb.append('\n');
 
         PlayerData data = plugin.getPlayerDataManager() != null
                 ? plugin.getPlayerDataManager().getData(p.getUniqueId()) : null;
         if (data != null) {
-            sb.append(ChatColor.GRAY).append("Level: ")
-                    .append(ChatColor.GOLD).append(data.getProfileLevel()).append("\n");
-            sb.append(ChatColor.GRAY).append("Kills: ")
-                    .append(ChatColor.GREEN).append(data.getKills())
-                    .append(ChatColor.GRAY).append("  Deaths: ")
-                    .append(ChatColor.RED).append(data.getDeaths()).append("\n");
-            sb.append(ChatColor.GRAY).append("Streak: ")
-                    .append(ChatColor.YELLOW).append(data.getCurrentStreak()).append("\n");
+            int lvl = data.getProfileLevel();
+            sb.append("&7Level &8» ").append(getLevelColor(lvl)).append(lvl).append('\n');
+            sb.append("&7Kills &8» &a").append(formatInt(data.getKills()))
+                    .append(" &8· &7Deaths &8» &c").append(formatInt(data.getDeaths())).append('\n');
+            sb.append("&7KDR &8» &e").append(String.format(Locale.US, "%.2f", data.getKDR())).append('\n');
+
+            int streak = data.getCurrentStreak();
+            int best = data.getBestStreak();
+            sb.append("&7Streak &8» &6").append(streak);
+            if (best > 0) {
+                sb.append(" &8(&7best &e").append(best).append("&8)");
+            }
+            sb.append('\n');
+
+            if (data.getBounty() > 0.0D) {
+                sb.append("&7Bounty &8» &c$").append(formatInt((long) data.getBounty())).append('\n');
+            }
         }
 
         Clan clan = plugin.getClanManager() != null
                 ? plugin.getClanManager().getClanByPlayer(p) : null;
         if (clan != null) {
-            sb.append(ChatColor.GRAY).append("Team: ")
-                    .append(ChatColor.YELLOW).append(clan.getName()).append("\n");
+            String clanColor = clan.getNametagColorCode() != null ? "&" + clan.getNametagColorCode() : "&e";
+            sb.append("&7Team &8» ").append(clanColor).append(clan.getName());
+            String tag = clan.getTag();
+            if (tag != null && !tag.trim().isEmpty()) {
+                sb.append(" &8[").append(clanColor).append(tag.trim().toUpperCase(Locale.ROOT)).append("&8]");
+            }
+            sb.append('\n');
         }
 
-        sb.append("\n").append(ChatColor.DARK_GRAY).append("Click to message");
-        return sb.toString();
+        sb.append('\n').append("&8Click to message");
+        return ChatUtil.color(sb.toString());
+    }
+
+    private static String formatInt(long n) {
+        return String.format(Locale.US, "%,d", n);
     }
 
     private boolean containsToken(String msg, String token) {

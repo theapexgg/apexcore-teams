@@ -1093,34 +1093,34 @@ public class ClanCommand implements CommandExecutor {
 
     private void sendHelp(Player p) {
         p.sendMessage("");
-        p.sendMessage(ChatUtil.channel("TEAM") + ChatColor.YELLOW + "Commands"
-                + ChatColor.DARK_GRAY + "  ·  " + TEXT + "hover for info, click to fill");
+        p.sendMessage(ChatUtil.channel("TEAM") + ChatUtil.color("&7Help Menu"));
+        p.sendMessage("");
 
-        sendHelpRow(p, "Look",
+        sendHelpSection(p, "General",
                 helpChip("create", "/team create <name>", "/team create ", "Start a team. You become Leader.", false),
                 helpChip("info", "/team info [name]", "/team info ", "Leader, rank, upgrades, roster.", false),
                 helpChip("top", "/team top", "/team top", "Season standings.", true),
                 helpChip("chat", "/team chat <msg>", "/team chat ", "Message your roster.", false));
 
-        sendHelpRow(p, "Bank",
+        sendHelpSection(p, "Bank",
                 helpChip("bank", "/team bank", "/team bank", "Balance, cap, and history.", true),
                 helpChip("deposit", "/team deposit <amount>", "/team deposit ", "Put gold in the team bank.", false),
                 helpChip("withdraw", "/team withdraw <amount>", "/team withdraw ", "Take gold from the team bank.", false),
                 helpChip("vault", "/team vault", "/team vault", "Shared Team Vault.", true));
 
-        sendHelpRow(p, "Progress",
+        sendHelpSection(p, "Upgrades",
                 helpChip("upgrades", "/team upgrades", "/team upgrades", "Spend Team Tokens on upgrades.", true),
                 helpChip("tokens", "/team tokens", "/team tokens", "Token balance and log.", true),
                 helpChip("challenges", "/team challenges", "/team challenges", "Weekly team challenges.", true),
                 helpChip("accolades", "/team accolades", "/team accolades", "Accolades this map.", true));
 
-        sendHelpRow(p, "Roster",
+        sendHelpSection(p, "Members",
                 helpChip("invite", "/team invite <player>", "/team invite ", "Invite a player (Invite perm).", false),
                 helpChip("join", "/team join <team>", "/team join ", "Accept a pending invite.", false),
                 helpChip("kick", "/team kick <player>", "/team kick ", "Kick a member (Kick perm).", false),
                 helpChip("leave", "/team leave", "/team leave", "Leave your team.", true));
 
-        sendHelpRow(p, "Lead",
+        sendHelpSection(p, "Leader",
                 helpChip("perms", "/team perms", "/team perms", "Rank permissions. Leader only.", true),
                 helpChip("promote", "/team promote <player>", "/team promote ", "Member to Captain. Leader only.", false),
                 helpChip("demote", "/team demote <player>", "/team demote ", "Captain to Member. Leader only.", false),
@@ -1128,7 +1128,7 @@ public class ClanCommand implements CommandExecutor {
                 helpChip("disband", "/team disband", "/team disband", "Delete the team. Leader only.", true));
 
         if (p.hasPermission("apex.admin")) {
-            sendHelpRow(p, "Staff",
+            sendHelpSection(p, "Staff",
                     helpChip("admin", "/team admin", "/team admin", "Admin control panel.", true));
         }
         p.sendMessage("");
@@ -1144,28 +1144,25 @@ public class ClanCommand implements CommandExecutor {
         return chip;
     }
 
-    private void sendHelpRow(Player p, String category, HelpChip... chips) {
-        TextComponent row = new TextComponent("  " + ChatColor.DARK_GRAY + category + "  ");
-        for (int i = 0; i < chips.length; i++) {
-            if (i > 0) {
-                row.addExtra(new TextComponent(ChatColor.DARK_GRAY + " · "));
-            }
-            HelpChip chip = chips[i];
-            TextComponent link = new TextComponent(ACCENT + chip.label);
-            ComponentBuilder hover = new ComponentBuilder(ChatColor.YELLOW + chip.usage)
+    private void sendHelpSection(Player p, String category, HelpChip... chips) {
+        p.sendMessage(ChatUtil.color("&8" + category));
+        for (HelpChip chip : chips) {
+            TextComponent line = new TextComponent("");
+            TextComponent cmd = new TextComponent(ChatUtil.color("&e  /team " + chip.label));
+            ComponentBuilder hover = new ComponentBuilder(ChatUtil.color("&e" + chip.usage))
                     .append("\n")
-                    .append(ChatColor.GRAY + chip.desc)
-                    .append("\n\n")
-                    .append(ChatColor.DARK_GRAY + (chip.run ? "Click to run." : "Click to fill."));
-            link.setHoverEvent(new HoverEvent(HoverEvent.Action.SHOW_TEXT, hover.create()));
+                    .append(ChatUtil.color("&7" + chip.desc));
+            cmd.setHoverEvent(new HoverEvent(HoverEvent.Action.SHOW_TEXT, hover.create()));
             if (chip.run) {
-                link.setClickEvent(new ClickEvent(ClickEvent.Action.RUN_COMMAND, chip.fill));
+                cmd.setClickEvent(new ClickEvent(ClickEvent.Action.RUN_COMMAND, chip.fill));
             } else {
-                link.setClickEvent(new ClickEvent(ClickEvent.Action.SUGGEST_COMMAND, chip.fill));
+                cmd.setClickEvent(new ClickEvent(ClickEvent.Action.SUGGEST_COMMAND, chip.fill));
             }
-            row.addExtra(link);
+            line.addExtra(cmd);
+            line.addExtra(new TextComponent(ChatUtil.color("&8 » &7" + chip.desc)));
+            p.spigot().sendMessage(line);
         }
-        p.spigot().sendMessage(row);
+        p.sendMessage("");
     }
 
     private static final class HelpChip {

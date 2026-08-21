@@ -4,6 +4,131 @@ Player- and staff-facing notes for shipped changes. Newest first.
 
 **Process:** update this file before every push / PR that ships gameplay or visible behaviour. See the Cursor rule `changelogs-on-push` (to be added under `.cursor/rules/`) — always include a Changelog section in the PR body.
 
+## 2026-08-21 — S3 crate tables
+
+### Changed
+- Crate armor ceiling is **P4U3**. Diamond P5U5 is gone from Vote, Parkour, Kill, KoTH, Spring, Event, and APEX.
+- Sharpness IV sits next to Sharpness V in those crates (not S5-only).
+- Money pouches, crate keys, battle pass, rank tags, combat webs, and KoTH starters now use real NBT items instead of dummy chests / lore-only copies.
+- PvP blades advertise **+5%** (the actual cap). Axes are rarer than matching swords. Shrine and Citadel pieces now roll in KoTH, Spring, and Event — not only APEX.
+- Spring is P4U3 God armor, not a P5 faucet. Parkour god apples are a single apple at low chance.
+
+## 2026-08-21 — S3 set and weapon names
+
+### Changed
+- Legendary sets now use Apex map names: **Arsenal** (damage), **Mint** (kill coins), **Leviathan** (fish), **Titan** (nether stars), **Shrine** (tank), **Citadel** (max tank), **Drip** (dealt + taken).
+- Synergy weapons match: Arsenal Blade / Axe, Drip Blade / Axe, Titan Blade.
+- Old pirate pieces still work. Names and colors update on login (inventory, armor, ender chest) and in the mob shop.
+- Crate previews and `/sets` catalog show the new names. `giveitem` ids stay the same (`set_blackbeard_random`, `blackbeardsword`, …); new aliases like `set_arsenal_random` / `arsenalblade` also work.
+
+## 2026-08-21 — TAB outpost / events / missions contrast
+
+### Changed
+- Outpost TAB lines keep site names readable (white / yellow contest / green if your team holds). Status still shows owner, cap %, or Neutral.
+- Upcoming event rows use `»` separators, yellow ETAs (`2h 15m`), and `LIVE` in green.
+- Daily mission progress is white numbers (`5,441/10,000`) instead of dark gray.
+
+## 2026-08-21 — Global PM via NetworkCore
+
+### Changed
+- Private messages (`/msg`, `/r`, `/ignore`) are no longer realm-local in ApexCore. NetworkCore owns the global PM system across the network.
+- Apex Teams no longer registers `/msg`, `/r`, `/ignore`, or `/spy` — use NetworkCore MessagingCore (same commands / aliases).
+
+### Removed
+- ApexCore `MessageManager` and local msg/reply/ignore/social-spy commands (design moved to NetworkCore as `PM »` channel copy).
+
+## 2026-08-21 — Tags admin editor
+
+### Added
+- `/tags edit` admin GUI to create, edit, save, reload, and delete chat tags in `tags.yml` (display, chat suffix, description, cost, free / purchaseable / voucher flags).
+- Documented `tags.yml` unlock types: store/voucher, buy in `/tags`, unlock-only (`/tags give`), free starters.
+- Packed `tags.yml` with competitive, OG faction, slang/2026, trash-talk, and event unlock tags.
+
+### Fixed
+- Mojibake in `/tags` menu messages and lore dividers (`Â»` / corrupted box lines).
+- Player `/tags` lore now shows unlock-only tags clearly (not blank when neither buyable nor voucher).
+- Cosmetic chat tags no longer appear on Lunar nametags (chat only).
+
+## 2026-08-21 — Chat name hover profile
+
+### Changed
+- Hovering a player's name in public chat shows a tighter Apex-style profile card (level, K/D/KDR, streak + best, team tag, bounty if set, real IGN when nicknamed) with click-to-message.
+
+## 2026-08-21 — Sidebar copy in scoreboard.yml
+
+### Changed
+- BoardTask sidebar lines (title, season, stats, combat, clan, events, footer) load from `scoreboard.yml` with `{placeholders}`. Reloads with `/apex` config reload.
+
+## 2026-08-21 — Locked Airdrop polish
+
+### Added
+- `/airdrop edit` loot editor (weighted rolls; empty table still uses envoy legendary). Also `/airdrop start|stop|reload`.
+
+### Changed
+- Drop is an **ender chest** (matches hologram). Click left or right after unlock — loot explodes at the site (no inventory open).
+- Seal after landing: **45s** (was 5m). Set `locked-airdrop.lock-seconds` if your live config still has 300.
+- Hologram raised slightly; portal / witch / glyph aura around the drop (fall trail + site ring).
+
+## 2026-08-21 — Scoreboard date wording
+
+### Changed
+- Sidebar Season line uses ordinal full dates (e.g. `21st August`) instead of short `Aug 21`.
+
+## 2026-08-21 — Kit preview shows real loadouts
+
+### Fixed
+- `/kit` right-click preview now reads kits.yml array loadouts (armor + inventory). It was still looking at empty legacy builder fields, so previews looked blank / wrong.
+
+## 2026-08-21 — Chat game + retention typography
+
+### Changed
+- `/team` help is a readable vertical list (`/team create — …`) instead of packed chip rows; hover/click kept.
+- Chat games use a 4-line centered stack: **Trivia** / Answer this question / yellow prompt / You have 30 seconds (prize on hover). Same pattern for Unscramble / Math / Type Race.
+- Win / timeout copy uses full sentences (`won in 2.45s.` / `The answer was …` / `Prize: …`) instead of compact `Prize »` lines.
+- Chat game loot no longer includes StatTrak Module (cash / XP bottles / books / Supply Signal only).
+- Daily / playtime ready lines keep quiet channel tags, but read as normal sentences again (not telegram-compact). Blank line between the two blocks when both fire together.
+- Same treatment for weekly quests, quest complete, team challenges reset, and kit-ready reminders.
+
+## 2026-08-21 — Lunar staff tags + AFK Pool rewrite
+
+### Added
+- Lunar staff nametags / freeze tags / staff waypoints via Apollo (`LunarStaffHook`), plus NMS invis reveal for staff (`StaffVisibilityUtil`).
+- `/afkpool` admin flow — WorldEdit claim regions, reward GUI, `afk-pools.yml` persistence.
+
+### Changed
+- AFK Pool is now water + claimed region, minute reward rolls from an editable item table (old WG hourly lottery config retired).
+- `/afk rewards` shows the new timer / chance / entry summary.
+
+## 2026-08-20 — Team Top leader names / skulls
+
+### Fixed
+- `/team top` no longer shows **Leader » Unknown** and Steve heads when the clan leader is offline or the world usercache was wiped. Standings now use the clan name cache (same path as `/team info`) instead of requiring `hasPlayedBefore()`.
+
+## 2026-08-20 — Chat games rewrite
+
+### Changed
+- Trivia bank rewritten — short KitPvP prompts, no AI filler / "what tap?" essay questions / GG-AFK baby quiz.
+- Chat game start / win / timeout use the same centered stack as other events; prize details on hover.
+- Unscramble no longer click-suggests the answer (that was free wins).
+
+## 2026-08-20 — Centered event announce typography
+
+### Changed
+- Major event start chats use the same centered stack as minigames (header / punchline / detail), with rewards & rules on hover:
+  - KoTH (`King Of The Hill` / `{name} Has Begun` / `Coordinates: X Y Z`)
+  - Citadel, Conquest, Target, Bloodbath, Hardpoint, Locked Airdrop, Supply Caches, LMS, Fishing, Silverfish
+- Minigame join announce now shares the same `BroadcastUtil.centeredStack*` helper.
+
+## 2026-08-20 — Minigame start announce polish
+
+### Changed
+- Minigame open announce is now a centered 3-line stack: **MINIGAMES** header, "A minigame of X is starting soon.", then **[Click to join]** under it (still clickable + hover details).
+
+## 2026-08-20 — Crate ambient particles
+
+### Added
+- Soft idle particles on placed crates (orbiting sparks, no green). Apex crate is excluded — it already has the 3D open show.
+
 ## 2026-08-20 — S3 events wave: Bloodbath, Target rework, boosters, locked airdrop
 
 ### Added

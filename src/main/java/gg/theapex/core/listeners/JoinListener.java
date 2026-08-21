@@ -162,6 +162,7 @@ public class JoinListener implements Listener {
                 if (!p.isOnline()) return;
                 gg.theapex.core.hooks.LunarNametagHook.refreshAll();
                 gg.theapex.core.hooks.LunarTargetHook.refreshCurrent();
+                gg.theapex.core.hooks.LunarStaffHook.refreshAll();
             }
         };
         lunarTask.runTaskLater(plugin, 40L);
@@ -224,7 +225,6 @@ public class JoinListener implements Listener {
             plugin.getKitManager().clearKitReminderState(uuid);
         }
         plugin.getPlayerDataManager().unloadData(uuid);
-        plugin.getMessageManager().unload(uuid);
         plugin.getBackManager().unload(uuid);
     }
 }

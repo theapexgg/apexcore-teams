@@ -452,7 +452,7 @@ public class CrateOpenGUI implements Listener {
                 out.add("giveitem damagesword " + playerName);
                 break;
             case "ENHANCED_SWORD_10":
-                out.add("giveitem damagesword_10 " + playerName);
+                out.add("giveitem damagesword_5 " + playerName);
                 break;
             case "ARMANDO_SWORD":
                 out.add("giveitem armandossword " + playerName);
@@ -484,16 +484,16 @@ public class CrateOpenGUI implements Listener {
                 out.add("giveitem book_legendary " + playerName);
                 break;
             case "P5U5_PIECE":
-                out.add("giveitem p5u5_piece " + playerName);
+                out.add("giveitem p4u3_piece " + playerName);
                 break;
             case "SHARP5_U5_SWORD":
                 out.add("giveitem p5u5_sword " + playerName);
                 break;
             case "FULL_P5U5_SET":
-                out.add("giveitem p5u5_helmet " + playerName);
-                out.add("giveitem p5u5_chestplate " + playerName);
-                out.add("giveitem p5u5_leggings " + playerName);
-                out.add("giveitem p5u5_boots " + playerName);
+                out.add("giveitem p4u3_helmet " + playerName);
+                out.add("giveitem p4u3_chestplate " + playerName);
+                out.add("giveitem p4u3_leggings " + playerName);
+                out.add("giveitem p4u3_boots " + playerName);
                 break;
             case "WARRIOR_RANK":
                 out.add("giveitem redeemwarrior " + playerName);
@@ -502,10 +502,10 @@ public class CrateOpenGUI implements Listener {
                 out.add("eco give " + playerName + " 10000");
                 break;
             case "FULL_P5U5_GODSWORD_BUNDLE":
-                out.add("giveitem p5u5_helmet " + playerName);
-                out.add("giveitem p5u5_chestplate " + playerName);
-                out.add("giveitem p5u5_leggings " + playerName);
-                out.add("giveitem p5u5_boots " + playerName);
+                out.add("giveitem p4u3_helmet " + playerName);
+                out.add("giveitem p4u3_chestplate " + playerName);
+                out.add("giveitem p4u3_leggings " + playerName);
+                out.add("giveitem p4u3_boots " + playerName);
                 out.add("giveitem p5u5_sword " + playerName);
                 break;
             default:

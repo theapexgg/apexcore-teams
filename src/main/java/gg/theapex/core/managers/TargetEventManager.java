@@ -11,6 +11,7 @@ import gg.theapex.core.util.WeekendRewardBoost;
 import gg.theapex.core.hooks.LunarTargetHook;
 import gg.theapex.core.hooks.NametagHook;
 import gg.theapex.core.utils.ApexTheme;
+import gg.theapex.core.utils.BroadcastUtil;
 import gg.theapex.core.utils.ChatUtil;
 import gg.theapex.core.utils.TitleUtils;
 import gg.theapex.core.utils.VanillaXpUtil;
@@ -591,13 +592,24 @@ public class TargetEventManager implements Listener {
         int minutes = EVENT_DURATION_SECONDS / 60;
         int tokens = plugin.getTeamTokenManager() != null
                 ? plugin.getTeamTokenManager().getConfiguredTokens("target-win") : 0;
+        int clanPts = getRewardClanPoints();
 
-        ApexTheme.announce("&6&lTARGET",
-                "&c&l" + target.getName() + " &7is marked for &f" + minutes + " minutes&7.",
-                "&7Bounty: &a$" + moneyFormat.format(amount)
-                        + " &7+ &6" + getRewardClanPoints() + " Team Points"
-                        + (tokens > 0 ? " &7+ &b" + tokens + " Tokens" : ""),
-                "&8Survive or claim — cancelled hunts pay nothing.");
+        StringBuilder hover = new StringBuilder();
+        hover.append("&6&lTarget\n\n");
+        hover.append("&7Bounty &8» &a$").append(moneyFormat.format(amount)).append("\n");
+        hover.append("&7Team Points &8» &6").append(clanPts).append("\n");
+        if (tokens > 0) {
+            hover.append("&7Tokens &8» &b").append(tokens).append("\n");
+        }
+        hover.append("\n&8Survive the clock or claim the kill.\n");
+        hover.append("&8Cancelled hunts (safezone / disconnect) pay nothing.");
+
+        BroadcastUtil.centeredStackHover(
+                "&6&lTarget",
+                hover.toString(),
+                "&c&l" + target.getName() + " &7is marked",
+                "&7Survive &f" + minutes + " minutes &7— or claim the bounty"
+        );
 
         for (Player p : Bukkit.getOnlinePlayers()) {
             p.playSound(p.getLocation(), Sound.ENDERDRAGON_GROWL, 0.8f, 1.2f);

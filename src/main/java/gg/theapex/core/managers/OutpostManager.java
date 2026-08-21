@@ -2064,21 +2064,38 @@ public class OutpostManager {
 
     // For %outpost_line_<id>% (tab / sidebar — includes outpost name)
     public String getOutpostLine(String id) {
-        Outpost op = getOutpost(id);
-        if (op == null) return ChatColor.DARK_GRAY + "·";
+        return getOutpostLine(id, null);
+    }
 
+    /**
+     * TAB line: name stays readable; color tracks state (yours / held / contest / open).
+     */
+    public String getOutpostLine(String id, Player viewer) {
+        Outpost op = getOutpost(id);
+        if (op == null) return ChatColor.GRAY + "·";
+
+        String name = op.getDisplayName();
         Clan owner = getOutpostOwner(id);
+        ChatColor nameColor = ChatColor.WHITE;
+        String status;
+
         if (owner != null) {
-            return ChatColor.GRAY + op.getDisplayName()
-                    + ChatColor.DARK_GRAY + " · " + ChatColor.GOLD + owner.getName();
+            boolean yours = false;
+            if (viewer != null && plugin.getClanManager() != null) {
+                Clan viewerClan = plugin.getClanManager().getClanByPlayer(viewer);
+                yours = viewerClan != null && viewerClan.getId() != null
+                        && viewerClan.getId().equals(owner.getId());
+            }
+            nameColor = yours ? ChatColor.GREEN : ChatColor.WHITE;
+            status = ChatColor.GOLD + owner.getName();
+        } else if (op.getPercentage() > 0) {
+            nameColor = ChatColor.YELLOW;
+            status = ChatColor.YELLOW.toString() + op.getPercentage() + "%";
+        } else {
+            status = ChatColor.GRAY + "Neutral";
         }
-        int pct = op.getPercentage();
-        if (pct > 0) {
-            return ChatColor.YELLOW + op.getDisplayName()
-                    + ChatColor.DARK_GRAY + " · " + ChatColor.YELLOW + pct + "%";
-        }
-        return ChatColor.DARK_GRAY + op.getDisplayName()
-                + ChatColor.DARK_GRAY + " · " + ChatColor.GRAY + "Neutral";
+
+        return nameColor + name + ChatColor.DARK_GRAY + " » " + status;
     }
 
     // For %outpost_status_<id>%

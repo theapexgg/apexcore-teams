@@ -106,6 +106,12 @@ commands:
     description: Teleport to the AFK pool
     usage: /afk [rewards]
 
+  afkpool:
+    description: Configure WorldEdit AFK Pool regions and rewards
+    usage: /afkpool <claim|remove|list|edit|reload>
+    aliases: [afkpooladmin]
+    permission: apex.afkpool.admin
+
   rewards:
     description: Opens rewards GUI
     usage: /<command>
@@ -170,7 +176,7 @@ commands:
 
   tag:
     description: Manage player tags
-    usage: /<command> [list|set|remove]
+    usage: /<command> [clear|edit|give|voucher|reload|list|info]
     aliases: [tags]
 
   nightvision:
@@ -266,6 +272,12 @@ commands:
     description: Force start a locked airdrop sequence (Admin)
     usage: /<command>
     permission: apex.admin
+
+  airdrop:
+    description: Locked airdrop admin — edit loot, force start/stop
+    usage: /airdrop <edit|start|stop|reload>
+    aliases: [lockedairdrop]
+    permission: apex.airdrop.admin
 
   starmerchant:
     description: NPC/console sell hook for grind stars
@@ -552,25 +564,6 @@ commands:
     usage: /npc
     permission: apex.admin
 
-  msg:
-    description: Send a private message to a player
-    usage: /msg <player> <message>
-    aliases: [tell, pm, w, m]
-
-  r:
-    description: Reply to your last private message
-    usage: /r <message>
-    aliases: [reply]
-
-  ignore:
-    description: Toggle ignoring a player's messages
-    usage: /ignore <player>
-
-  spy:
-    description: Toggle social spy — see all private messages
-    usage: /spy
-    permission: apex.staff
-
   pay:
     description: Pay coins to another player
     usage: /pay <player> <amount>
@@ -739,6 +732,12 @@ permissions:
     default: true
   apex.cooldownbypass.admin:
     description: Allows staff to toggle cooldown bypass with /cooldownbypass
+    default: op
+  apex.afkpool.admin:
+    description: Claim AFK Pool regions and edit their rewards
+    default: op
+  apex.airdrop.admin:
+    description: Edit locked airdrop loot and force start/stop drops
     default: op
   apex.cooldownbypass.egap:
     description: Always bypasses enchanted golden apple cooldown

@@ -14,6 +14,7 @@ import gg.theapex.core.pets.*;
 import gg.theapex.core.tasks.*;
 import gg.theapex.core.tournament.*;
 import gg.theapex.core.utils.ChatUtil;
+import gg.theapex.core.utils.StaffVisibilityUtil;
 import gg.theapex.core.commands.*;
 import gg.theapex.core.discordlink.DiscordLinkHttpServer;
 import gg.theapex.core.discordlink.DiscordLinkManager;
@@ -130,6 +131,7 @@ public class ApexCore extends JavaPlugin {
     private gg.theapex.core.gui.TeamBundlesAdminGUI teamBundlesAdminGUI;
     private gg.theapex.core.gui.TeamAdminHubGUI teamAdminHubGUI;
     private gg.theapex.core.gui.ClanAdminGUI clanAdminGUI;
+    private gg.theapex.core.gui.TagsAdminGUI tagsAdminGUI;
     private CrateManager crateManager;
     private EnchantManager enchantManager;
     private CombatEnchantListener combatEnchantListener;
@@ -220,7 +222,6 @@ public class ApexCore extends JavaPlugin {
     private RulesGUI rulesGUI;
     private EnderChestCommand enderChestCommand;
     private KingOfTheLadderManager kingOfTheLadderManager;
-    private MessageManager messageManager;
     private BackManager backManager;
     private ClearLagCommand clearLagCommand;
 
@@ -254,6 +255,7 @@ public class ApexCore extends JavaPlugin {
     @Override
     public void onDisable() {
         LunarNametagHook.stop();
+        StaffVisibilityUtil.resumeAllTabTeamHandling();
         if (eventManager != null) eventManager.endEvent("Plugin Disabled");
         if (playerDataManager != null && !mongoWritesSuspended) {
             for (Player p : Bukkit.getOnlinePlayers()) {
@@ -290,6 +292,7 @@ public class ApexCore extends JavaPlugin {
         if (petManager != null) petManager.cleanupAllCages();
         if (itemCoinflipManager != null) itemCoinflipManager.shutdown();
         if (rpsManager != null) rpsManager.shutdown();
+        if (crateManager != null) crateManager.shutdown();
         gg.theapex.core.crates.cosmetics.Crate3DViewCosmetic.cleanupAll();
 
         if (discordLinkHttpServer != null) {
@@ -301,6 +304,7 @@ public class ApexCore extends JavaPlugin {
         }
         if (afkPoolManager != null) afkPoolManager.shutdown();
         if (killFarmGuard != null) killFarmGuard.shutdown();
+        if (chatGameManager != null) chatGameManager.shutdown();
     }
 
     private void setupDatabases() {
@@ -436,7 +440,6 @@ public class ApexCore extends JavaPlugin {
         this.killDeathHistoryManager = new KillDeathHistoryManager(this);
         this.altManager = new AltManager(this);
         this.altAuditManager = new AltAuditManager(this);
-        this.messageManager = new MessageManager(this);
         this.clearLagCommand = new ClearLagCommand(this);
         this.backManager = new BackManager();
         this.giftManager = new GiftManager(this);
@@ -492,11 +495,13 @@ public class ApexCore extends JavaPlugin {
         this.voteGUI = new VoteGUI(this);
         getServer().getPluginManager().registerEvents(this.voteGUI, this);
 
-        // ── ClanAdminGUI / TeamAdminHubGUI ────────────────────────────────
+        // ── ClanAdminGUI / TeamAdminHubGUI / TagsAdminGUI ─────────────────
         this.clanAdminGUI = new ClanAdminGUI(this);
         getServer().getPluginManager().registerEvents(this.clanAdminGUI, this);
         this.teamAdminHubGUI = new gg.theapex.core.gui.TeamAdminHubGUI(this);
         getServer().getPluginManager().registerEvents(this.teamAdminHubGUI, this);
+        this.tagsAdminGUI = new gg.theapex.core.gui.TagsAdminGUI(this);
+        getServer().getPluginManager().registerEvents(this.tagsAdminGUI, this);
         ClanPointHistoryGUI clanPointHistoryGUI = new ClanPointHistoryGUI(this);
         getServer().getPluginManager().registerEvents(clanPointHistoryGUI, this);
         getServer().getPluginManager().registerEvents(new TeamPermissionsGUI(this), this);
@@ -722,6 +727,7 @@ public class ApexCore extends JavaPlugin {
         reg("playtime", new RetentionCommand(this));
         reg("rewards", new RetentionCommand(this));
         reg("afk", new AfkCommand(this));
+        reg("afkpool", new AFKPoolCommand(this));
         reg("apexpass", new ApexPassCommand(this));
         reg("shop", new ShopCommand(this));
         reg("ec", enderChestCommand);
@@ -756,6 +762,7 @@ public class ApexCore extends JavaPlugin {
         reg("forcetarget", new ForceTargetCommand(this));
         reg("forcebloodbath", new ForceBloodbathCommand(this));
         reg("forceairdrop", new ForceAirdropCommand(this));
+        reg("airdrop", new AirdropCommand(this));
         reg("event", new EventCommand(this));
         reg("koth", new KothCommand(this));
         reg("kotl", new KingOfTheLadderCommand(this));
@@ -892,18 +899,7 @@ public class ApexCore extends JavaPlugin {
         getCommand("player").setExecutor(new PlayerAdminCommand(this));
 
         // ── Player utilities ──────────────────────────────────────────────
-        MsgCommand msgCmd = new MsgCommand(this);
-        reg("msg", msgCmd);
-        reg("tell", msgCmd);
-        reg("pm", msgCmd);
-        reg("w", msgCmd);
-
-        ReplyCommand replyCmd = new ReplyCommand(this);
-        reg("r", replyCmd);
-        reg("reply", replyCmd);
-
-        reg("ignore", new IgnoreCommand(this));
-        reg("spy", new SocialSpyCommand(this));
+        // /msg /r /ignore — NetworkCore global PM (MessagingCore); not registered here.
         reg("pay", new PayCommand(this));
         reg("balance", new BalanceCommand(this));
         reg("back", new BackCommand(this));
@@ -1098,6 +1094,7 @@ public class ApexCore extends JavaPlugin {
     public gg.theapex.core.gui.TeamBundlesAdminGUI getTeamBundlesAdminGUI() { return teamBundlesAdminGUI; }
     public gg.theapex.core.gui.TeamAdminHubGUI getTeamAdminHubGUI() { return teamAdminHubGUI; }
     public gg.theapex.core.gui.ClanAdminGUI getClanAdminGUI() { return clanAdminGUI; }
+    public gg.theapex.core.gui.TagsAdminGUI getTagsAdminGUI() { return tagsAdminGUI; }
     public CrateManager getCrateManager() { return crateManager; }
     public GiveItemCommand getGiveItemCommand() { return giveItemCommand; }
     public EnchantManager getEnchantManager() { return enchantManager; }
@@ -1223,7 +1220,6 @@ public class ApexCore extends JavaPlugin {
     public gg.theapex.core.gui.FilterGUI getFilterGUI() { return filterGUI; }
     public VoteGUI getVoteGUI() { return voteGUI; }
     public KingOfTheLadderManager getKingOfTheLadderManager() { return kingOfTheLadderManager; }
-    public MessageManager getMessageManager() { return messageManager; }
     public BackManager getBackManager() { return backManager; }
 
     public DiscordLinkManager getDiscordLinkManager() {
@@ -1267,6 +1263,9 @@ public class ApexCore extends JavaPlugin {
         }
         if (clanManager != null) {
             clanManager.loadStrikeAnnounceConfig();
+        }
+        if (boardTask != null) {
+            boardTask.reloadLayout();
         }
     }
 

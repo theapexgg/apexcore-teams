@@ -222,7 +222,7 @@ public final class BattlePassRewardTable {
                             "crate key %player% koth 1",
                             "mobcoins give %player% 45");
                 case 70:
-                    return new DecadeExtra("&6&lImmortal Set Piece", Material.DIAMOND_CHESTPLATE,
+                    return new DecadeExtra("&d&lDrip Set Piece", Material.DIAMOND_CHESTPLATE,
                             "giveitem set_immortal_random %player%");
                 case 80:
                     return new DecadeExtra("&6&lSpecial Kit Voucher", Material.PAPER,

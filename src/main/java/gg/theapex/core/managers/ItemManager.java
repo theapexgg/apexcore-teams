@@ -161,7 +161,7 @@ public class ItemManager implements Listener {
         return createSetPieceInternal(set, armorType, level, 4, 3);
     }
 
-    /** Blackbeard set piece at P4U3 (MobShop standard tier). */
+    /** Arsenal set piece at P4U3 (MobShop standard tier). */
     public ItemStack createBlackbeardSetPieceP4U3(Material armorType) {
         return createSetPieceP4U3(SetBonus.BLACKBEARD, armorType, 1);
     }
@@ -171,8 +171,8 @@ public class ItemManager implements Listener {
         int safeLevel = Math.max(1, Math.min(3, level));
         ItemStack item = new ItemStack(armorType);
         ItemMeta meta = item.getItemMeta();
-        String primary = getSetPrimaryColor(set);
-        String accent = getSetAccentColor(set);
+        String primary = set.getPrimaryColor();
+        String accent = set.getAccentColor();
 
         // Piece-specific name (Helmet / Chestplate / Leggings / Boots)
         String pieceSuffix = "";
@@ -183,7 +183,7 @@ public class ItemManager implements Listener {
         else if (mName.endsWith("_BOOTS"))      pieceSuffix = " Boots";
 
         meta.setDisplayName(ChatColor.translateAlternateColorCodes('&',
-                primary + "&l" + set.getName() + pieceSuffix));
+                primary + "&l" + set.getShortName() + pieceSuffix));
 
         int effectivePercent = (int) Math.round(
                 plugin.getSetBonusManager().getConfiguredSetPercent(set, safeLevel));
@@ -338,46 +338,147 @@ public class ItemManager implements Listener {
         return null;
     }
 
-    private String getSetPrimaryColor(SetBonus set) {
-        switch (set) {
-            case BLACKBEARD:
-                return "&4";
-            case BARBOSSA:
-                return "&6";
-            case DAVY_JONES:
-                return "&3";
-            case ARMANDO:
-                return "&5";
-            case AETHER:
-                return "&b";
-            case OBLIVION:
-                return "&5";
-            case IMMORTAL:
-                return "&d";
-            default:
-                return "&6";
+    /**
+     * Rewrites S3 display names/colors on owned legendary set pieces and synergy
+     * weapons. Internal NBT ids stay the same so bonuses still apply.
+     */
+    public void restylePlayerLegendaryGear(Player player) {
+        if (player == null) return;
+        restyleStoredContents(player.getInventory().getContents(), true, player);
+        ItemStack[] armor = player.getInventory().getArmorContents();
+        if (restyleArrayInPlace(armor)) {
+            player.getInventory().setArmorContents(armor);
+        }
+        ItemStack[] ender = player.getEnderChest().getContents();
+        if (restyleArrayInPlace(ender)) {
+            player.getEnderChest().setContents(ender);
         }
     }
 
-    private String getSetAccentColor(SetBonus set) {
-        switch (set) {
-            case BLACKBEARD:
-                return "&c";
-            case BARBOSSA:
-                return "&e";
-            case DAVY_JONES:
-                return "&b";
-            case ARMANDO:
-                return "&d";
-            case AETHER:
-                return "&3";
-            case OBLIVION:
-                return "&d";
-            case IMMORTAL:
-                return "&5";
-            default:
-                return "&e";
+    public ItemStack restyleLegendaryGear(ItemStack item) {
+        if (item == null || item.getType() == Material.AIR) return item;
+        ItemStack asSet = restyleSetPieceIfStale(item);
+        if (asSet != item) return asSet;
+        return restyleSynergyWeaponIfStale(item);
+    }
+
+    private void restyleStoredContents(ItemStack[] contents, boolean writeBack, Player player) {
+        if (!restyleArrayInPlace(contents)) return;
+        if (writeBack && player != null) {
+            player.getInventory().setContents(contents);
         }
+    }
+
+    private boolean restyleArrayInPlace(ItemStack[] contents) {
+        if (contents == null) return false;
+        boolean changed = false;
+        for (int i = 0; i < contents.length; i++) {
+            ItemStack current = contents[i];
+            if (current == null || current.getType() == Material.AIR) continue;
+            ItemStack restyled = restyleLegendaryGear(current);
+            if (restyled != current) {
+                contents[i] = restyled;
+                changed = true;
+            }
+        }
+        return changed;
+    }
+
+    private ItemStack restyleSetPieceIfStale(ItemStack piece) {
+        SetBonus set = SetBonus.detectSetFromSinglePiece(piece);
+        if (set == null) return piece;
+
+        int prot = piece.getEnchantmentLevel(Enchantment.PROTECTION_ENVIRONMENTAL);
+        int unb = piece.getEnchantmentLevel(Enchantment.DURABILITY);
+        if (prot <= 0) prot = 5;
+        if (unb <= 0) unb = 5;
+
+        int level = 1;
+        try {
+            NBTItem nbt = new NBTItem(piece);
+            if (nbt.hasKey(SetBonusManager.TAG_SET_LEVEL)) {
+                level = nbt.getInteger(SetBonusManager.TAG_SET_LEVEL);
+            }
+        } catch (Throwable ignored) { }
+        if (level < 1 && piece.hasItemMeta() && piece.getItemMeta().hasLore()) {
+            for (String line : piece.getItemMeta().getLore()) {
+                String stripped = ChatColor.stripColor(line);
+                if (stripped != null && stripped.toLowerCase(Locale.ROOT).contains("lv3")) level = 3;
+                else if (stripped != null && stripped.toLowerCase(Locale.ROOT).contains("lv2") && level < 2) level = 2;
+            }
+        }
+
+        ItemStack fresh = createSetPieceInternal(set, piece.getType(), level, prot, unb);
+        if (sameStrippedName(piece, fresh)) return piece;
+
+        ItemStack merged = mergeDonorOntoUpgradedSetPiece(fresh, piece);
+        merged.setAmount(piece.getAmount());
+        merged.setDurability(piece.getDurability());
+        return merged;
+    }
+
+    private ItemStack restyleSynergyWeaponIfStale(ItemStack item) {
+        SetBonus synergy = readSynergySet(item);
+        if (synergy == null) return item;
+
+        String typeName = item.getType().name();
+        ItemStack fresh;
+        if (synergy == SetBonus.BLACKBEARD) {
+            fresh = typeName.endsWith("_AXE") ? createCorsairsCleave() : createBlackbeardSword();
+        } else if (synergy == SetBonus.IMMORTAL) {
+            fresh = typeName.endsWith("_AXE") ? createWarlordsFury() : createImmortalSword();
+        } else if (synergy == SetBonus.ARMANDO) {
+            fresh = createArmandosSword();
+        } else {
+            return item;
+        }
+
+        if (sameStrippedName(item, fresh)) return item;
+
+        ItemStack merged = mergeDonorOntoUpgradedSetPiece(fresh, item);
+        merged.setAmount(item.getAmount());
+        merged.setDurability(item.getDurability());
+        return merged;
+    }
+
+    private SetBonus readSynergySet(ItemStack item) {
+        try {
+            NBTItem nbt = new NBTItem(item);
+            if (nbt.hasKey("apex_set_synergy")) {
+                SetBonus byNbt = SetBonus.fromAlias(nbt.getString("apex_set_synergy"));
+                if (byNbt != null) return byNbt;
+            }
+        } catch (Throwable ignored) { }
+
+        if (!item.hasItemMeta() || !item.getItemMeta().hasDisplayName()) return null;
+        String name = ChatColor.stripColor(item.getItemMeta().getDisplayName());
+        if (name == null) return null;
+        if (containsAny(name, "Arsenal Blade", "Arsenal Axe", "Raid Blade", "Raid Cleave",
+                "Blackbeard's Blade", "Corsair's Cleave", "Blackbeard's Sword")) {
+            return SetBonus.BLACKBEARD;
+        }
+        if (containsAny(name, "Drip Blade", "Drip Axe", "Sovereign Edge", "Sovereign Fury",
+                "Immortal Sword", "Immortal's Sword", "Warlord's Fury")) {
+            return SetBonus.IMMORTAL;
+        }
+        if (containsAny(name, "Titan Blade", "Starfall Blade", "Armando's Blade", "Armando's Sword")) {
+            return SetBonus.ARMANDO;
+        }
+        return null;
+    }
+
+    private static boolean containsAny(String haystack, String... needles) {
+        for (int i = 0; i < needles.length; i++) {
+            if (haystack.contains(needles[i])) return true;
+        }
+        return false;
+    }
+
+    private static boolean sameStrippedName(ItemStack a, ItemStack b) {
+        if (a == null || b == null || !a.hasItemMeta() || !b.hasItemMeta()) return false;
+        String left = a.getItemMeta().hasDisplayName() ? ChatColor.stripColor(a.getItemMeta().getDisplayName()) : "";
+        String right = b.getItemMeta().hasDisplayName() ? ChatColor.stripColor(b.getItemMeta().getDisplayName()) : "";
+        return left != null && left.equals(right);
     }
 
     public ItemStack createHead(String owner) {
@@ -490,7 +591,7 @@ public class ItemManager implements Listener {
 
     // ─── S3 booster consumables ──────────────────────────────────────────────
 
-    /** Personal 2x kill-money booster (capped at 2x total — never stacks with Barbossa). */
+    /** Personal 2x kill-money booster (capped at 2x total — never stacks with Mint). */
     public ItemStack createKillMoneyBooster() {
         int seconds = Math.max(1, plugin.getConfig().getInt("boosters.kill-money.item-seconds", 600));
         ItemStack item = new ItemStack(Material.BLAZE_POWDER);
@@ -1246,36 +1347,32 @@ public class ItemManager implements Listener {
         return nbt.getItem();
     }
 
-    /** Synergy blade for {@link SetBonus#BLACKBEARD} — percent from combat-balance.synergy-weapons. */
+    /** Synergy blade for {@link SetBonus#BLACKBEARD} (Arsenal). */
     public ItemStack createBlackbeardSword() {
         int pct = plugin.getConfig().getInt("combat-balance.synergy-weapons.blackbeard-percent", 2);
         return createSetSynergyDamageSword(
-                "&4&lBlackbeard's Blade", "&c", pct, "Blackbeard's Set");
+                SetBonus.BLACKBEARD.getPrimaryColor() + "&lArsenal Blade",
+                SetBonus.BLACKBEARD.getAccentColor(), pct, SetBonus.BLACKBEARD);
     }
 
-    /** Synergy blade for {@link SetBonus#IMMORTAL} — percent from combat-balance.synergy-weapons. */
+    /** Synergy blade for {@link SetBonus#IMMORTAL} (Drip). */
     public ItemStack createImmortalSword() {
         int pct = plugin.getConfig().getInt("combat-balance.synergy-weapons.immortal-percent", 2);
-        ItemStack sword = createSetSynergyDamageSword(
-                "&d&lImmortal Sword", "&5", pct, "Immortal Set");
-        NBTItem nbt = new NBTItem(sword);
-        nbt.setString("apex_set_synergy", SetBonus.IMMORTAL.name());
-        return nbt.getItem();
+        return createSetSynergyDamageSword(
+                SetBonus.IMMORTAL.getPrimaryColor() + "&lDrip Blade",
+                SetBonus.IMMORTAL.getAccentColor(), pct, SetBonus.IMMORTAL);
     }
 
     public boolean isImmortalSynergyWeapon(ItemStack item) {
-        if (item == null || item.getType() == Material.AIR) return false;
-        try {
-            NBTItem nbt = new NBTItem(item);
-            return nbt.hasKey("apex_set_synergy")
-                    && SetBonus.IMMORTAL.name().equalsIgnoreCase(nbt.getString("apex_set_synergy"));
-        } catch (Throwable ignored) {
-            return false;
-        }
+        return readSynergySet(item) == SetBonus.IMMORTAL;
+    }
+
+    public boolean isTitanSynergyWeapon(ItemStack item) {
+        return readSynergySet(item) == SetBonus.ARMANDO;
     }
 
     private ItemStack createSetSynergyDamageSword(String displayName, String accentColor,
-                                                  int percentBonus, String synergySetName) {
+                                                  int percentBonus, SetBonus synergySet) {
         percentBonus = Math.min(getWeaponDamageCapPercent(), Math.max(0, percentBonus));
         ItemStack sword = new ItemStack(Material.DIAMOND_SWORD);
         sword.addUnsafeEnchantment(org.bukkit.enchantments.Enchantment.DAMAGE_ALL, 5);
@@ -1292,32 +1389,34 @@ public class ItemManager implements Listener {
         lore.add("");
         lore.add(ChatColor.GRAY + "Synergy:");
         lore.add(ChatColor.translateAlternateColorCodes('&',
-                accentColor + "Stacks with " + synergySetName));
+                accentColor + "Stacks with " + synergySet.getName()));
         lore.add(ChatColor.DARK_GRAY + "" + ChatColor.STRIKETHROUGH + "------------------------");
         meta.setLore(lore);
         sword.setItemMeta(meta);
         NBTItem nbt = new NBTItem(sword);
         nbt.setInteger("apex_pvp_damage_bonus", percentBonus);
+        nbt.setString("apex_set_synergy", synergySet.name());
         return ItemSinkUtil.applyUnrepairableTag(nbt.getItem());
     }
 
-    /** Sharp 5 axe — small Blackbeard synergy %. */
+    /** Sharp 5 axe — Arsenal synergy. */
     public ItemStack createCorsairsCleave() {
         int pct = plugin.getConfig().getInt("combat-balance.synergy-weapons.blackbeard-percent", 2);
-        return createDamageAxe("&4&lCorsair's Cleave", "&c", pct, "Blackbeard's Set");
+        return createSetSynergyDamageAxe(
+                SetBonus.BLACKBEARD.getPrimaryColor() + "&lArsenal Axe",
+                SetBonus.BLACKBEARD.getAccentColor(), pct, SetBonus.BLACKBEARD);
     }
 
-    /** Sharp 5 axe — Immortal synergy; capped at weapon damage cap. */
+    /** Sharp 5 axe — Drip synergy; capped at weapon damage cap. */
     public ItemStack createWarlordsFury() {
         int pct = Math.min(5, getWeaponDamageCapPercent());
-        ItemStack axe = createDamageAxe("&5&lWarlord's Fury", "&d", pct, "Immortal Set");
-        NBTItem nbt = new NBTItem(axe);
-        nbt.setString("apex_set_synergy", SetBonus.IMMORTAL.name());
-        return nbt.getItem();
+        return createSetSynergyDamageAxe(
+                SetBonus.IMMORTAL.getPrimaryColor() + "&lDrip Axe",
+                SetBonus.IMMORTAL.getAccentColor(), pct, SetBonus.IMMORTAL);
     }
 
-    private ItemStack createDamageAxe(String displayName, String accentColor,
-                                      int percentBonus, String synergySetName) {
+    private ItemStack createSetSynergyDamageAxe(String displayName, String accentColor,
+                                                int percentBonus, SetBonus synergySet) {
         percentBonus = Math.min(getWeaponDamageCapPercent(), Math.max(0, percentBonus));
         ItemStack axe = new ItemStack(Material.DIAMOND_AXE);
         axe.addUnsafeEnchantment(org.bukkit.enchantments.Enchantment.DAMAGE_ALL, 5);
@@ -1334,12 +1433,13 @@ public class ItemManager implements Listener {
         lore.add("");
         lore.add(ChatColor.GRAY + "Synergy:");
         lore.add(ChatColor.translateAlternateColorCodes('&',
-                accentColor + "Stacks with " + synergySetName));
+                accentColor + "Stacks with " + synergySet.getName()));
         lore.add(ChatColor.DARK_GRAY + "" + ChatColor.STRIKETHROUGH + "------------------------");
         meta.setLore(lore);
         axe.setItemMeta(meta);
         NBTItem nbt = new NBTItem(axe);
         nbt.setInteger("apex_pvp_damage_bonus", percentBonus);
+        nbt.setString("apex_set_synergy", synergySet.name());
         return ItemSinkUtil.applyUnrepairableTag(nbt.getItem());
     }
 
@@ -1349,20 +1449,25 @@ public class ItemManager implements Listener {
         sword.addUnsafeEnchantment(org.bukkit.enchantments.Enchantment.DURABILITY, 3);
         sword.addUnsafeEnchantment(org.bukkit.enchantments.Enchantment.FIRE_ASPECT, 2);
         ItemMeta meta = sword.getItemMeta();
-        meta.setDisplayName(ChatColor.DARK_PURPLE + "" + ChatColor.BOLD + "Armando's Blade");
+        meta.setDisplayName(ChatColor.translateAlternateColorCodes('&',
+                SetBonus.ARMANDO.getPrimaryColor() + "&lTitan Blade"));
         List<String> lore = new ArrayList<>();
         lore.add(ChatColor.DARK_GRAY + "" + ChatColor.STRIKETHROUGH + "------------------------");
-        lore.add(ChatColor.DARK_PURPLE + "" + ChatColor.BOLD + "Legendary Weapon");
+        lore.add(ChatColor.translateAlternateColorCodes('&',
+                SetBonus.ARMANDO.getAccentColor() + "&lLegendary Weapon"));
         lore.add("");
         lore.add(ChatColor.GRAY + "Passive:");
         lore.add(ChatColor.GREEN + "20% increased chance for Double Netherstar Drops");
         lore.add("");
         lore.add(ChatColor.GRAY + "Synergy:");
-        lore.add(ChatColor.LIGHT_PURPLE + "Stacks with Armando's Set");
+        lore.add(ChatColor.translateAlternateColorCodes('&',
+                SetBonus.ARMANDO.getAccentColor() + "Stacks with " + SetBonus.ARMANDO.getName()));
         lore.add(ChatColor.DARK_GRAY + "" + ChatColor.STRIKETHROUGH + "------------------------");
         meta.setLore(lore);
         sword.setItemMeta(meta);
-        return ItemSinkUtil.applyUnrepairableTag(sword);
+        NBTItem nbt = new NBTItem(sword);
+        nbt.setString("apex_set_synergy", SetBonus.ARMANDO.name());
+        return ItemSinkUtil.applyUnrepairableTag(nbt.getItem());
     }
 
     private static final ApexEnchant[] PREMIUM_WEAPON_CUSTOMS = {

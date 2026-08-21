@@ -153,9 +153,9 @@ public class ClanTopGUI {
         }
         lore.add("");
         lore.add(ChatUtil.color("&6Scoring"));
-        lore.add(ChatUtil.color("  &8- &7Kill &8» &a+5"));
-        lore.add(ChatUtil.color("  &8- &7Death &8» &c-5"));
-        lore.add(ChatUtil.color("  &8- &7KoTH cap &8» &a+50"));
+        lore.add(ChatUtil.color("  &8- &7Kill &8» &a+1 &8· &7Death &8» &c-5"));
+        lore.add(ChatUtil.color("  &8- &7KoTH / HP &8» &a400 &7#1"));
+        lore.add(ChatUtil.color("  &8- &7Target &8» &a150 &8· &7Minigame &8» &a200"));
         lore.add(ChatUtil.color("&8&m--------------------"));
 
         String name = mode == Mode.WEEKLY

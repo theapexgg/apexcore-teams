@@ -8,18 +8,17 @@ import eu.decentsoftware.holograms.api.DHAPI;
 import eu.decentsoftware.holograms.api.holograms.Hologram;
 import gg.theapex.core.ApexCore;
 import gg.theapex.core.data.Clan;
+import gg.theapex.core.gui.LockedAirdropLootAdminGUI;
 import gg.theapex.core.util.SupplyDropLoot;
-import gg.theapex.core.utils.ApexTheme;
+import gg.theapex.core.utils.BroadcastUtil;
 import gg.theapex.core.utils.ChatUtil;
 import org.bukkit.Bukkit;
-import org.bukkit.ChatColor;
 import org.bukkit.Effect;
 import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.Sound;
 import org.bukkit.World;
 import org.bukkit.block.Block;
-import org.bukkit.block.Chest;
 import org.bukkit.entity.FallingBlock;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
@@ -29,6 +28,7 @@ import org.bukkit.event.block.Action;
 import org.bukkit.event.block.BlockBreakEvent;
 import org.bukkit.event.entity.EntityChangeBlockEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
+import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.scheduler.BukkitRunnable;
 import org.bukkit.scheduler.BukkitTask;
@@ -39,35 +39,46 @@ import java.util.List;
 import java.util.Random;
 
 /**
- * LOCKED AIRDROP — announced with exact coords 90 seconds ahead, crashes into
- * the warzone, then stays sealed for 5 minutes while everyone brawls over the
- * crash site. First punch after the lock opens wins the lot (+ team points).
- *
- * <p>Reuses the envoy toolbox: same WorldGuard region scan for a landing spot,
- * same falling-chest drop, DecentHolograms with a live countdown line, and the
- * envoy loot table at forced LEGENDARY rarity with extra rolls.
+ * LOCKED AIRDROP — announced with exact coords ahead of time, crashes into the
+ * warzone as an ender chest, stays sealed briefly, then any click explodes the
+ * loot at the crash site (no inventory open).
  */
 public class LockedAirdropManager implements Listener {
 
     private static final String HOLO_ID = "locked_airdrop";
     private static final int HOLO_STATUS_LINE = 2;
+    /** DecentHolograms anchor above the ender chest (a bit higher than envoy caches). */
+    private static final double HOLO_Y_OFFSET = 2.85;
 
     private final ApexCore plugin;
     private final Random random = new Random();
     private final List<BukkitTask> scheduledTasks = new ArrayList<BukkitTask>();
     private final List<BukkitTask> liveTasks = new ArrayList<BukkitTask>();
+    private final LockedAirdropLootTable lootTable;
 
     // Live drop state (one airdrop at a time)
     private Location chestLocation;
     private FallingBlock fallingChest;
+    private List<ItemStack> storedLoot = new ArrayList<ItemStack>();
     private boolean locked = false;
     private int lockSecondsLeft = 0;
     private boolean dropInProgress = false;
 
     public LockedAirdropManager(ApexCore plugin) {
         this.plugin = plugin;
+        this.lootTable = new LockedAirdropLootTable(plugin);
         plugin.getServer().getPluginManager().registerEvents(this, plugin);
+        plugin.getServer().getPluginManager().registerEvents(
+                new LockedAirdropLootAdminGUI(plugin), plugin);
         if (isEnabled()) scheduleDrops();
+    }
+
+    public LockedAirdropLootTable getLootTable() {
+        return lootTable;
+    }
+
+    public void reloadLoot() {
+        lootTable.load();
     }
 
     public boolean isEnabled() {
@@ -78,9 +89,20 @@ public class LockedAirdropManager implements Listener {
         return dropInProgress;
     }
 
+    /** True when this block is the live locked airdrop ender chest. */
+    public boolean isAirdropBlock(Block block) {
+        if (block == null || chestLocation == null) return false;
+        return sameBlock(block.getLocation(), chestLocation);
+    }
+
     public void shutdown() {
         cancelTasks(scheduledTasks);
         despawn(false);
+    }
+
+    /** Admin force-clear of the live drop (block + hologram + tasks). */
+    public void forceStop() {
+        despawn(true);
     }
 
     // ─── Scheduling (same world-clock times as envoy) ────────────────────────
@@ -118,13 +140,15 @@ public class LockedAirdropManager implements Listener {
         dropInProgress = true;
 
         int warnSeconds = Math.max(5, plugin.getConfig().getInt("locked-airdrop.warn-seconds", 90));
-        int lockMinutes = Math.max(1, lockSeconds() / 60);
+        int lockSecs = lockSeconds();
 
-        ApexTheme.announce("&5&lLOCKED AIRDROP",
-                "&7Crashing at &f" + target.getBlockX() + ", " + target.getBlockZ()
-                        + " &7in &c" + formatSeconds(warnSeconds) + "&7.",
-                "&7Sealed for &f" + lockMinutes + " minutes &7after landing.",
-                "&8Hold the crash site — first punch after the lock wins it all.");
+        BroadcastUtil.centeredStackHover(
+                "&5&lLocked Airdrop",
+                "&7Sealed for &f" + formatSeconds(lockSecs) + " &7after landing.\n"
+                        + "&8Hold the crash site — first click after the lock wins it all.",
+                "&7Crashing at &f" + target.getBlockX() + ", " + target.getBlockZ(),
+                "&7Lands in &c" + formatSeconds(warnSeconds)
+        );
         for (Player p : Bukkit.getOnlinePlayers()) {
             p.playSound(p.getLocation(), Sound.WITHER_SPAWN, 0.7f, 0.6f);
         }
@@ -182,7 +206,7 @@ public class LockedAirdropManager implements Listener {
 
     private void dropChest(final Location target) {
         Location spawnAt = target.clone().add(0.5, 60.0, 0.5);
-        fallingChest = target.getWorld().spawnFallingBlock(spawnAt, Material.CHEST, (byte) 0);
+        fallingChest = target.getWorld().spawnFallingBlock(spawnAt, Material.ENDER_CHEST, (byte) 0);
         fallingChest.setDropItem(false);
         fallingChest.setHurtEntities(false);
 
@@ -202,10 +226,13 @@ public class LockedAirdropManager implements Listener {
                     cancel();
                     return;
                 }
-                fallingChest.getWorld().spigot().playEffect(fallingChest.getLocation(),
-                        Effect.WITCH_MAGIC, 0, 0, 0.3f, 0.3f, 0.3f, 0.05f, 15, 48);
-                fallingChest.getWorld().spigot().playEffect(fallingChest.getLocation(),
-                        Effect.FLAME, 0, 0, 0.15f, 0.15f, 0.15f, 0.02f, 8, 48);
+                Location trail = fallingChest.getLocation();
+                fallingChest.getWorld().spigot().playEffect(trail,
+                        Effect.PORTAL, 0, 0, 0.35f, 0.35f, 0.35f, 0.08f, 18, 48);
+                fallingChest.getWorld().spigot().playEffect(trail,
+                        Effect.WITCH_MAGIC, 0, 0, 0.25f, 0.25f, 0.25f, 0.04f, 10, 48);
+                fallingChest.getWorld().spigot().playEffect(trail,
+                        Effect.FLAME, 0, 0, 0.12f, 0.12f, 0.12f, 0.02f, 6, 48);
             }
         }.runTaskTimer(plugin, 2L, 2L));
     }
@@ -226,26 +253,36 @@ public class LockedAirdropManager implements Listener {
         if (chestLocation != null) return; // already landed via poller/event race
 
         Block block = loc.getBlock();
-        block.setType(Material.CHEST);
-        chestLocation = loc.clone();
+        block.setType(Material.ENDER_CHEST);
+        chestLocation = loc.getBlock().getLocation();
         locked = true;
         lockSecondsLeft = lockSeconds();
-
-        Chest chest = (Chest) block.getState();
-        chest.getInventory().clear();
-        // Envoy loot at forced LEGENDARY, well above normal cache roll counts.
-        SupplyDropLoot.fillEnvoyChest(plugin, chest.getInventory(), random, 8, SupplyDropLoot.Rarity.LEGENDARY);
-        chest.update(true);
+        storedLoot = buildLoot();
 
         loc.getWorld().strikeLightningEffect(loc);
         loc.getWorld().playSound(loc, Sound.EXPLODE, 1.0f, 0.6f);
+        loc.getWorld().playSound(loc, Sound.ENDERMAN_TELEPORT, 1.0f, 0.5f);
         Bukkit.broadcastMessage(ChatUtil.color("&5&lAIRDROP &8» &7Down at &f"
                 + loc.getBlockX() + ", " + loc.getBlockZ() + " &8— &csealed for "
-                + (lockSeconds() / 60) + " minutes&7."));
+                + formatSeconds(lockSeconds()) + "&7."));
 
         spawnHologram(loc);
         startLockTicker();
         startSiteParticles();
+    }
+
+    private List<ItemStack> buildLoot() {
+        if (lootTable.hasEntries()) {
+            return lootTable.rollLoot();
+        }
+        // Empty editor table → envoy legendary fallback (same as before).
+        Inventory inv = Bukkit.createInventory(null, 27);
+        SupplyDropLoot.fillEnvoyChest(plugin, inv, random, 8, SupplyDropLoot.Rarity.LEGENDARY);
+        List<ItemStack> loot = new ArrayList<ItemStack>();
+        for (ItemStack item : inv.getContents()) {
+            if (item != null && item.getType() != Material.AIR) loot.add(item.clone());
+        }
+        return loot;
     }
 
     private void spawnHologram(Location loc) {
@@ -254,7 +291,7 @@ public class LockedAirdropManager implements Listener {
         } catch (Exception ignored) {
         }
         try {
-            DHAPI.createHologram(HOLO_ID, loc.clone().add(0.5, 2.2, 0.5));
+            DHAPI.createHologram(HOLO_ID, loc.clone().add(0.5, HOLO_Y_OFFSET, 0.5));
             Hologram holo = Hologram.getCachedHologram(HOLO_ID);
             if (holo == null) return;
             DHAPI.addHologramLine(holo, new ItemStack(Material.ENDER_CHEST));
@@ -287,9 +324,9 @@ public class LockedAirdropManager implements Listener {
                 }
 
                 updateStatusLine("&cUnlocks in " + formatSeconds(lockSecondsLeft));
-                if (lockSecondsLeft == 60) {
+                if (lockSecondsLeft == 15) {
                     Bukkit.broadcastMessage(ChatUtil.color(
-                            "&5&lAIRDROP &8» &7Seal breaks in &c1 minute&7!"));
+                            "&5&lAIRDROP &8» &7Seal breaks in &c15s&7!"));
                 }
             }
         }.runTaskTimer(plugin, 20L, 20L));
@@ -298,14 +335,16 @@ public class LockedAirdropManager implements Listener {
     private void unlock() {
         if (chestLocation == null) return;
         locked = false;
-        updateStatusLine("&a&lUNLOCKED — punch to claim!");
+        updateStatusLine("&a&lUNLOCKED — click to claim!");
 
         Location loc = chestLocation;
         loc.getWorld().playSound(loc, Sound.ZOMBIE_UNFECT, 1.0f, 0.8f);
         loc.getWorld().spigot().playEffect(loc.clone().add(0.5, 0.8, 0.5),
                 Effect.EXPLOSION_LARGE, 0, 0, 0.4f, 0.4f, 0.4f, 0.05f, 6, 48);
+        loc.getWorld().spigot().playEffect(loc.clone().add(0.5, 0.5, 0.5),
+                Effect.PORTAL, 0, 0, 0.5f, 0.6f, 0.5f, 0.2f, 40, 48);
         Bukkit.broadcastMessage(ChatUtil.color("&5&lAIRDROP &8» &a&lUNSEALED &7at &f"
-                + loc.getBlockX() + ", " + loc.getBlockZ() + " &8— &7first punch takes it."));
+                + loc.getBlockX() + ", " + loc.getBlockZ() + " &8— &7first click takes it."));
         for (Player p : Bukkit.getOnlinePlayers()) {
             p.playSound(p.getLocation(), Sound.ANVIL_LAND, 0.7f, 1.6f);
         }
@@ -336,39 +375,55 @@ public class LockedAirdropManager implements Listener {
     private void startSiteParticles() {
         liveTasks.add(new BukkitRunnable() {
             double angle = 0;
+            int tick = 0;
 
             @Override
             public void run() {
-                if (chestLocation == null || chestLocation.getBlock().getType() != Material.CHEST) {
+                if (chestLocation == null
+                        || chestLocation.getBlock().getType() != Material.ENDER_CHEST) {
                     cancel();
                     return;
                 }
-                Location center = chestLocation.clone().add(0.5, 0.6, 0.5);
-                // Rotating twin flame ring while sealed; calm green sparkle once open.
-                if (locked) {
-                    for (int i = 0; i < 2; i++) {
-                        double a = angle + i * Math.PI;
-                        Location ring = center.clone().add(Math.cos(a) * 1.1, 0.2, Math.sin(a) * 1.1);
-                        center.getWorld().spigot().playEffect(ring, Effect.FLAME, 0, 0, 0f, 0f, 0f, 0.01f, 2, 32);
-                    }
-                    center.getWorld().spigot().playEffect(center.clone().add(0, 0.8, 0),
-                            Effect.WITCH_MAGIC, 0, 0, 0.2f, 0.3f, 0.2f, 0.02f, 3, 32);
-                    angle += Math.PI / 10;
-                } else {
-                    center.getWorld().spigot().playEffect(center.clone().add(0, 0.6, 0),
-                            Effect.HAPPY_VILLAGER, 0, 0, 0.3f, 0.4f, 0.3f, 0.01f, 4, 32);
+                Location center = chestLocation.clone().add(0.5, 0.55, 0.5);
+                World world = center.getWorld();
+
+                // Outer portal aura ring + inner sparkle while sealed.
+                for (int i = 0; i < 4; i++) {
+                    double a = angle + i * (Math.PI / 2.0);
+                    double radius = locked ? 1.35 : 1.05;
+                    Location ring = center.clone().add(
+                            Math.cos(a) * radius, 0.15 + 0.08 * Math.sin(angle * 2), Math.sin(a) * radius);
+                    world.spigot().playEffect(ring, Effect.PORTAL, 0, 0, 0f, 0f, 0f, 0.02f, 3, 48);
+                    world.spigot().playEffect(ring, Effect.WITCH_MAGIC, 0, 0, 0f, 0f, 0f, 0.01f, 1, 48);
                 }
+                // Rising ender column so it reads from across the warzone.
+                if (tick % 3 == 0) {
+                    Location column = center.clone().add(0, 0.9, 0);
+                    world.spigot().playEffect(column, Effect.PORTAL, 0, 0, 0.2f, 1.1f, 0.2f, 0.15f, 18, 64);
+                    world.spigot().playEffect(column, Effect.FLYING_GLYPH, 0, 0, 0.25f, 0.9f, 0.25f, 0.4f, 8, 64);
+                }
+                if (locked) {
+                    world.playEffect(center.clone().add(0, 0.7, 0), Effect.ENDER_SIGNAL, 0);
+                } else {
+                    // Unlocked cue: brighter portal swirl — no green villager sparkles.
+                    world.spigot().playEffect(center.clone().add(0, 0.55, 0),
+                            Effect.PORTAL, 0, 0, 0.4f, 0.5f, 0.4f, 0.12f, 12, 48);
+                    world.spigot().playEffect(center.clone().add(0, 0.4, 0),
+                            Effect.WITCH_MAGIC, 0, 0, 0.25f, 0.35f, 0.25f, 0.03f, 4, 32);
+                }
+                angle += Math.PI / 9;
+                tick++;
             }
-        }.runTaskTimer(plugin, 0L, 3L));
+        }.runTaskTimer(plugin, 0L, 2L));
     }
 
     // ─── Claim / protection ──────────────────────────────────────────────────
 
-    @EventHandler(priority = EventPriority.HIGHEST)
+    @EventHandler(priority = EventPriority.LOWEST)
     public void onInteract(PlayerInteractEvent e) {
         if (chestLocation == null || e.getClickedBlock() == null) return;
         if (e.getAction() != Action.LEFT_CLICK_BLOCK && e.getAction() != Action.RIGHT_CLICK_BLOCK) return;
-        if (!e.getClickedBlock().getLocation().equals(chestLocation)) return;
+        if (!sameBlock(e.getClickedBlock().getLocation(), chestLocation)) return;
 
         e.setCancelled(true);
         Player p = e.getPlayer();
@@ -385,22 +440,17 @@ public class LockedAirdropManager implements Listener {
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void onBreak(BlockBreakEvent e) {
         if (chestLocation == null) return;
-        if (!e.getBlock().getLocation().equals(chestLocation)) return;
+        if (!sameBlock(e.getBlock().getLocation(), chestLocation)) return;
         e.setCancelled(true);
-        e.getPlayer().sendMessage(ChatUtil.color("&5&lAIRDROP &8» &cPunch it once unsealed."));
+        e.getPlayer().sendMessage(ChatUtil.color("&5&lAIRDROP &8» &cClick it once unsealed."));
     }
 
     private void claim(Player player) {
         Location loc = chestLocation;
-        if (loc == null || loc.getBlock().getType() != Material.CHEST) return;
+        if (loc == null || loc.getBlock().getType() != Material.ENDER_CHEST) return;
 
-        Chest chest = (Chest) loc.getBlock().getState();
-        List<ItemStack> loot = new ArrayList<ItemStack>();
-        for (ItemStack item : chest.getInventory().getContents()) {
-            if (item != null && item.getType() != Material.AIR) loot.add(item);
-        }
-        chest.getInventory().clear();
-        chest.update(true);
+        List<ItemStack> loot = new ArrayList<ItemStack>(storedLoot);
+        storedLoot.clear();
         loc.getBlock().setType(Material.AIR);
         despawn(false);
 
@@ -413,7 +463,10 @@ public class LockedAirdropManager implements Listener {
 
         loc.getWorld().spigot().playEffect(loc.clone().add(0.5, 0.5, 0.5),
                 Effect.EXPLOSION_HUGE, 0, 0, 0, 0, 0, 0.1f, 1, 48);
+        loc.getWorld().spigot().playEffect(loc.clone().add(0.5, 0.6, 0.5),
+                Effect.PORTAL, 0, 0, 0.6f, 0.7f, 0.6f, 0.3f, 50, 64);
         loc.getWorld().playSound(loc, Sound.EXPLODE, 1.0f, 1.0f);
+        loc.getWorld().playSound(loc, Sound.ENDERMAN_TELEPORT, 1.0f, 1.2f);
         player.playSound(player.getLocation(), Sound.LEVEL_UP, 1f, 1.4f);
 
         int points = Math.max(0, plugin.getConfig().getInt("locked-airdrop.unlock-clan-points", 25));
@@ -431,7 +484,7 @@ public class LockedAirdropManager implements Listener {
 
     private void despawn(boolean clearBlock) {
         if (clearBlock && chestLocation != null
-                && chestLocation.getBlock().getType() == Material.CHEST) {
+                && chestLocation.getBlock().getType() == Material.ENDER_CHEST) {
             chestLocation.getBlock().setType(Material.AIR);
         }
         if (fallingChest != null && !fallingChest.isDead()) {
@@ -439,6 +492,7 @@ public class LockedAirdropManager implements Listener {
         }
         fallingChest = null;
         chestLocation = null;
+        storedLoot.clear();
         locked = false;
         lockSecondsLeft = 0;
         dropInProgress = false;
@@ -460,7 +514,16 @@ public class LockedAirdropManager implements Listener {
     }
 
     private int lockSeconds() {
-        return Math.max(30, plugin.getConfig().getInt("locked-airdrop.lock-seconds", 300));
+        return Math.max(5, plugin.getConfig().getInt("locked-airdrop.lock-seconds", 45));
+    }
+
+    private static boolean sameBlock(Location a, Location b) {
+        if (a == null || b == null) return false;
+        if (a.getWorld() == null || b.getWorld() == null) return false;
+        if (!a.getWorld().equals(b.getWorld())) return false;
+        return a.getBlockX() == b.getBlockX()
+                && a.getBlockY() == b.getBlockY()
+                && a.getBlockZ() == b.getBlockZ();
     }
 
     private String formatSeconds(int seconds) {

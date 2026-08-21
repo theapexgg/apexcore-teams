@@ -139,7 +139,7 @@ mobcoins:
 
 # ─────────────────────────────────────────────────────────────────────────────
 # BOOSTER ITEMS — consumables (crates / mobshop / giveitem).
-# kill-money: personal 2x kill payouts (does not stack with Barbossa — 2x cap).
+# kill-money: personal 2x kill payouts (does not stack with Mint — 2x cap).
 # team-points / team-tokens: clutch team-wide boosters, one of each type active
 # per team at a time. Rare and expensive on purpose.
 # ─────────────────────────────────────────────────────────────────────────────
@@ -175,8 +175,8 @@ bloodbath:
     - 35
 
 # ─────────────────────────────────────────────────────────────────────────────
-# LOCKED AIRDROP — announced with coords 90s ahead, lands, stays locked for
-# 5 minutes while everyone fights over it, then opens like a supply cache.
+# LOCKED AIRDROP — announced with coords ahead of time, lands as an ender chest,
+# sealed briefly (~45s), then any click explodes loot at the site (no open).
 # times use the same world-clock format as envoy times.
 # ─────────────────────────────────────────────────────────────────────────────
 locked-airdrop:
@@ -184,9 +184,14 @@ locked-airdrop:
   times:
   - '20:15'
   warn-seconds: 90
-  lock-seconds: 300
+  # Seal duration after landing — short fight window, then first click explodes loot.
+  lock-seconds: 45
   despawn-seconds: 600
   unlock-clan-points: 25
+  # Editable via /airdrop edit. Empty entries = envoy legendary fallback.
+  loot:
+    rolls: 8
+    entries: []
 clans:
   strikes:
     max: 3
@@ -513,91 +518,20 @@ kits:
     join-delay-ticks: 40
     check-interval-seconds: 60
 afk-pool:
-  regions:
-  - afkpool
-  reward-minutes: 120
-  hourly-progression-xp: 0
-  ip-daily-claim-cap:
+  enabled: true
+  # Players must be inside a /afkpool claim selection and physically in water.
+  reward-seconds: 60
+  actionbar:
     enabled: true
-    max-claims: 16
-  rewards:
-    base-money-min: 25
-    base-money-max: 50
-    lottery:
-    - tier: nothing
-      weight: 8500
-      display: '&7No extra prize'
-    - tier: bonus_cash
-      weight: 800
-      money-min: 50
-      money-max: 100
-      display: '&aBonus Cash'
-    - tier: crate_key
-      weight: 75
-      crate: kill
-      amount: 1
-      display: '&cKill Key'
-    - tier: rare_pool
-      weight: 15
-      display: '&9Rare Reward'
-      rare-flair: true
-      options:
-      - type: crate_key
-        crate: event
-        amount: 1
-        weight: 35
-        display: '&6Event Key'
-      - type: crate_key
-        crate: vote
-        amount: 2
-        weight: 25
-        display: '&d2x Vote Keys'
-      - type: giveitem
-        item-id: money_pouch_medium
-        weight: 20
-        display: '&eMedium Money Pouch'
-      - type: item
-        material: GOLDEN_APPLE
-        amount: 5
-        weight: 15
-        display: '&e5x Golden Apples'
-      - type: crate_key
-        crate: koth
-        amount: 1
-        weight: 5
-        display: '&cKoTH Key'
-    - tier: crate_key
-      weight: 1
-      crate: spring
-      amount: 1
-      display: '&eSpring Key'
-      broadcast: true
-    - tier: legendary_pool
-      weight: 1
-      display: '&d&lLEGENDARY'
-      broadcast: true
-      options:
-      - type: crate_key
-        crate: apex
-        amount: 1
-        weight: 1
-        display: '&5APEX Key'
-    money-min: 100
-    money-max: 200
-    extras:
-    - type: item
-      material: GOLDEN_APPLE
-      amount: 5
-      chance: 0.5
-    - type: crate-key
-      crate: vote
-      amount: 1
-      chance: 0.3
-    - type: crate-key
-      crate: kill
-      amount: 1
-      chance: 0.15
-  max-daily-claims: 2
+    # %time% is the countdown until the next reward (MM:SS).
+    format: '&fAFK Pool: &b%time%'
+  messages:
+    enter: true
+    leave: true
+  reward-table:
+    # Overall chance that a completed minute gives one weighted item below.
+    chance-percent: 100.0
+    entries: []
 progression-xp:
   global-grant-multiplier: 1.0
   curve:

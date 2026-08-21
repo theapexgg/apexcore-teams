@@ -160,27 +160,34 @@ public class MobShopEntry {
     }
 
     private static ItemStack resolveItem(ConfigurationSection section, ApexCore plugin) {
+        ItemStack resolved = null;
         String base64 = section.getString("item-base64");
         if (base64 != null && !base64.trim().isEmpty()) {
             ItemStack[] items = BukkitSerialization.itemStackArrayFromBase64(base64);
             if (items.length > 0 && items[0] != null && items[0].getType() != Material.AIR) {
-                return items[0];
+                resolved = items[0];
             }
         }
 
-        ConfigurationSection itemSec = section.getConfigurationSection("item");
-        if (itemSec != null) {
-            String matName = itemSec.getString("material");
-            if (matName != null) {
-                Material mat = Material.matchMaterial(matName.trim().toUpperCase());
-                if (mat != null) {
-                    int amount = Math.max(1, itemSec.getInt("amount", 1));
-                    short data = (short) itemSec.getInt("data", 0);
-                    return new ItemStack(mat, amount, data);
+        if (resolved == null) {
+            ConfigurationSection itemSec = section.getConfigurationSection("item");
+            if (itemSec != null) {
+                String matName = itemSec.getString("material");
+                if (matName != null) {
+                    Material mat = Material.matchMaterial(matName.trim().toUpperCase());
+                    if (mat != null) {
+                        int amount = Math.max(1, itemSec.getInt("amount", 1));
+                        short data = (short) itemSec.getInt("data", 0);
+                        resolved = new ItemStack(mat, amount, data);
+                    }
                 }
             }
         }
-        return null;
+
+        if (resolved != null && plugin != null && plugin.getItemManager() != null) {
+            return plugin.getItemManager().restyleLegendaryGear(resolved);
+        }
+        return resolved;
     }
 
     /** Legacy map support when migrating from map-list saves. */

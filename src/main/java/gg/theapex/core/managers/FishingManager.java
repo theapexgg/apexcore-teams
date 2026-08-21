@@ -214,7 +214,7 @@ public class FishingManager {
         player.sendMessage(ChatUtil.color("  &7Sold &e" + sold + " &7fish for &a$" + money + "&7."));
         if (davy) {
             player.sendMessage(ChatUtil.color(
-                    "  &b&lDavy Jones &8· &7Sell bonus &f+" + (int) davyPercent + "% &7applied to this payout."));
+                    "  &b&lLeviathan &8· &7Sell bonus &f+" + (int) davyPercent + "% &7applied to this payout."));
         }
         player.sendMessage("");
         player.updateInventory();

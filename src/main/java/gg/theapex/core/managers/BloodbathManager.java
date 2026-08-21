@@ -4,6 +4,7 @@ import gg.theapex.core.ApexCore;
 import gg.theapex.core.data.Clan;
 import gg.theapex.core.util.WeekendRewardBoost;
 import gg.theapex.core.utils.ApexTheme;
+import gg.theapex.core.utils.BroadcastUtil;
 import gg.theapex.core.utils.ChatUtil;
 import org.bukkit.Bukkit;
 import org.bukkit.Sound;
@@ -148,13 +149,22 @@ public class BloodbathManager implements Listener {
         failedStartChecks = 0;
 
         List<Integer> money = moneyPodium();
-        ApexTheme.announce("&4&lBLOODBATH",
-                "&7Deal the most player damage in the warzone.",
-                "&7Podium: &a$" + moneyFormat.format(money.get(0))
-                        + " &8/ &a$" + moneyFormat.format(money.get(1))
-                        + " &8/ &a$" + moneyFormat.format(money.get(2))
-                        + " &7+ Team Points + Tokens",
-                "&8" + (durationSeconds() / 60) + " minutes. Same-team hits never count.");
+        int durationMin = durationSeconds() / 60;
+        StringBuilder hover = new StringBuilder();
+        hover.append("&4&lBloodbath\n\n");
+        hover.append("&7Podium\n");
+        hover.append("&6#1 &8» &a$").append(moneyFormat.format(money.get(0))).append("\n");
+        hover.append("&e#2 &8» &a$").append(moneyFormat.format(money.get(1))).append("\n");
+        hover.append("&f#3 &8» &a$").append(moneyFormat.format(money.get(2))).append("\n");
+        hover.append("\n&7Also pays Team Points + Tokens.\n");
+        hover.append("&8Same-team hits never count.");
+
+        BroadcastUtil.centeredStackHover(
+                "&4&lBloodbath",
+                hover.toString(),
+                "&7Deal the most player damage in the warzone",
+                "&7" + durationMin + " minutes &8· &7same-team hits never count"
+        );
         for (Player p : Bukkit.getOnlinePlayers()) {
             p.playSound(p.getLocation(), Sound.WITHER_SPAWN, 0.6f, 1.4f);
         }

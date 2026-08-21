@@ -50,7 +50,7 @@ public class ShopManager {
     public static String TITLE_PAGE_1 = ChatUtil.color("&8Item Shop");
     public static String TITLE_PAGE_2 = ChatUtil.color("&8Enchant Shop");
 
-    /** Inner rows only â€” avoids overwriting the glass frame (see shop.yml comments). */
+    /** Inner rows only — avoids overwriting the glass frame (see shop.yml comments). */
     private static final int[] VALID_ITEM_SLOTS = {
             10, 11, 12, 13, 14, 15, 16,
             19, 20, 21, 22, 23, 24, 25,
@@ -130,7 +130,7 @@ public class ShopManager {
                     slot = remapInvalidShopSlot(slot, "page1-items");
                     if (!isValidShopItemSlot(slot)) {
                         plugin.getLogger().warning("[Shop] page1-items slot " + slot
-                                + " overlaps the glass border â€” use rows 10-16, 19-25, 28-34, 37-43.");
+                                + " overlaps the glass border — use rows 10-16, 19-25, 28-34, 37-43.");
                         continue;
                     }
                     pageOneItems.put(slot, parsed);
@@ -493,7 +493,7 @@ public class ShopManager {
      */
     private int remapInvalidShopSlot(int slot, String section) {
         if (slot == 17) {
-            plugin.getLogger().info("[Shop] " + section + " slot 17 is border glass â€” remapped to slot 25.");
+            plugin.getLogger().info("[Shop] " + section + " slot 17 is border glass — remapped to slot 25.");
             return 25;
         }
         return slot;

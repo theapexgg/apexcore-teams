@@ -13,11 +13,7 @@ import gg.theapex.core.utils.BroadcastUtil;
 import gg.theapex.core.utils.ChatUtil;
 import gg.theapex.core.utils.VanillaXpUtil;
 import gg.theapex.core.utils.SpawnRegionUtil;
-import net.md_5.bungee.api.chat.BaseComponent;
 import net.md_5.bungee.api.chat.ClickEvent;
-import net.md_5.bungee.api.chat.ComponentBuilder;
-import net.md_5.bungee.api.chat.HoverEvent;
-import net.md_5.bungee.api.chat.TextComponent;
 import org.bukkit.Bukkit;
 import org.bukkit.GameMode;
 import org.bukkit.Location;
@@ -294,7 +290,7 @@ public class EventManager {
         int minP = event.getMinPlayers();
         int maxP = event.getMaxPlayers();
 
-        // Compact gray/white announcement — details live in the hover, click joins.
+        // Centered 3-line stack — details live in the hover; click joins.
         StringBuilder hover = new StringBuilder();
         hover.append("&6&l").append(event.getName()).append("\n\n");
         hover.append("&7Event Details\n");
@@ -306,21 +302,17 @@ public class EventManager {
         }
         hover.append("\n&7Stand at spawn &8· &7Click to join &8(&f/event join&8)");
 
-        TextComponent line = new TextComponent("");
-        String mainLegacy = ChatUtil.color("&7A minigame of &f" + event.getName()
-                + " &7is starting soon... &7Join here &8(&7Click to join&8)");
-        for (BaseComponent part : TextComponent.fromLegacyText(mainLegacy)) {
-            line.addExtra(part);
-        }
-        line.setClickEvent(new ClickEvent(ClickEvent.Action.RUN_COMMAND, "/event join"));
-        line.setHoverEvent(new HoverEvent(HoverEvent.Action.SHOW_TEXT,
-                new ComponentBuilder(ChatUtil.color(hover.toString())).create()));
+        BroadcastUtil.centeredStackInteractive(
+                "&6&lMINIGAMES",
+                hover.toString(),
+                new ClickEvent(ClickEvent.Action.RUN_COMMAND, "/event join"),
+                "&7A minigame of &f" + event.getName() + " &7is starting soon.",
+                "&8[&aClick to join&8]"
+        );
 
         for (Player p : Bukkit.getOnlinePlayers()) {
-            p.spigot().sendMessage(line);
             p.playSound(p.getLocation(), Sound.NOTE_PLING, 2f, 2f);
         }
-        Bukkit.getConsoleSender().sendMessage(line.toLegacyText());
     }
 
     public boolean isServerLmsEvent() {
@@ -408,8 +400,23 @@ public class EventManager {
         cancelLmsCountdown();
 
         int warningSeconds = plugin.getConfig().getInt("events.lms.warning-seconds", 60);
-        ApexTheme.announce("&6&lLMS &8| &e&lLAST MAN STANDING", announceBody);
-        Bukkit.broadcastMessage(ChatUtil.color("&6&lLMS &8» &eStarting in &f" + warningSeconds + " &7seconds. Prepare your loadout."));
+        StringBuilder hover = new StringBuilder("&6&lLast Man Standing\n\n");
+        if (announceBody != null) {
+            for (String line : announceBody) {
+                if (line != null && !line.isEmpty()) {
+                    hover.append(line).append("\n");
+                }
+            }
+        }
+        hover.append("\n&7Starting in &f").append(warningSeconds).append(" &7seconds.\n");
+        hover.append("&8Prepare your loadout — death drops your inventory.");
+
+        BroadcastUtil.centeredStackHover(
+                "&6&lLast Man Standing",
+                hover.toString(),
+                "&eHas Begun",
+                "&7Starting in &f" + warningSeconds + " &7seconds"
+        );
 
         final int[] secondsLeft = {warningSeconds};
         lmsCountdownTask = new BukkitRunnable() {

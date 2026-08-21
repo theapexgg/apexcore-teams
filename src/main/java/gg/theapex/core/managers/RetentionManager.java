@@ -2,6 +2,7 @@ package gg.theapex.core.managers;
 
 import gg.theapex.core.ApexCore;
 import gg.theapex.core.data.PlayerData;
+import gg.theapex.core.utils.ChatUtil;
 import gg.theapex.core.utils.StackableItemUtil;
 import gg.theapex.core.utils.VanillaXpUtil;
 import org.bukkit.Bukkit;
@@ -164,21 +165,24 @@ public class RetentionManager {
                             plugin.getPlayerDataManager().addPassiveProgressionXp(p, hourlyXp);
                             int vanillaHourly = plugin.getConfig().getInt("vanilla-xp.playtime-hour", 8);
                             VanillaXpUtil.awardFlat(plugin, p, vanillaHourly);
-                            p.sendMessage(ChatColor.translateAlternateColorCodes('&',
-                                    "&e&l✦ &6&lPLAYTIME &8» &7Hourly bonus: &a+" + hourlyXp + " progression XP"));
+                            p.sendMessage(ChatUtil.channel("PLAYTIME")
+                                    + ChatUtil.color("&7Hourly bonus: &a+" + hourlyXp + " &7progression XP"));
                             if (plugin.getMobCoinManager() != null) {
                                 int hourlyMc = plugin.getConfig().getInt("mobcoins.playtime-hourly-reward", 1);
                                 if (hourlyMc > 0) {
                                     plugin.getMobCoinManager().addMobCoins(p, hourlyMc);
-                                    p.sendMessage(ChatColor.translateAlternateColorCodes('&',
-                                            "&6&lAPEX &8» &7+&6" + hourlyMc + " &eMobCoin"
-                                                    + (hourlyMc == 1 ? "" : "s") + " &7(playtime hour)"));
+                                    p.sendMessage(ChatUtil.channel("PLAYTIME")
+                                            + ChatUtil.color("&7+&6" + hourlyMc + " &eMobCoin"
+                                                    + (hourlyMc == 1 ? "" : "s") + " &7for this hour"));
                                 }
                             }
                         }
                         checkPlaytimeNotification(p, data.getPlaytimeSeconds());
+                        boolean dailySent = checkDailyBroadcastReady(p, data);
+                        if (dailySent && hasPlaytimeReadyToAnnounce(p, data)) {
+                            p.sendMessage("");
+                        }
                         checkPlaytimeBroadcastReady(p, data);
-                        checkDailyBroadcastReady(p, data);
                     }
                 }
             }
@@ -188,13 +192,27 @@ public class RetentionManager {
     private void checkPlaytimeNotification(Player p, long seconds) {
         for (int i = 0; i < PLAYTIME_MILESTONES.length; i++) {
             if (seconds == PLAYTIME_MILESTONES[i]) {
-                p.sendMessage(ChatColor.translateAlternateColorCodes('&',
-                        "&e&l✦ &6&lPLAYTIME &8» &7Milestone &f" + formatTime(seconds) + " &7reached!"));
-                p.sendMessage(ChatColor.translateAlternateColorCodes('&',
-                        "&7Claim in &e/playtime &8» &7Rewards menu."));
+                p.sendMessage(ChatUtil.channel("PLAYTIME")
+                        + ChatUtil.color("&7You hit the &f" + formatTime(seconds) + " &7milestone."));
+                p.sendMessage(ChatUtil.color("&7Claim it in &e/playtime&7."));
                 p.playSound(p.getLocation(), Sound.LEVEL_UP, 1f, 1f);
             }
         }
+    }
+
+    /** True if {@link #checkPlaytimeBroadcastReady} would send this tick. */
+    private boolean hasPlaytimeReadyToAnnounce(Player player, PlayerData data) {
+        java.util.UUID uuid = player.getUniqueId();
+        java.util.Set<Integer> announced = playtimeAnnounced.get(uuid);
+        for (int i = 0; i < PLAYTIME_MILESTONES.length; i++) {
+            String claimId = "pt_" + i;
+            if (data.getPlaytimeSeconds() >= PLAYTIME_MILESTONES[i]
+                    && !data.hasClaimedPlaytime(claimId)
+                    && (announced == null || !announced.contains(i))) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private void checkPlaytimeBroadcastReady(Player player, PlayerData data) {
@@ -210,33 +228,35 @@ public class RetentionManager {
                     && !data.hasClaimedPlaytime(claimId)
                     && !announced.contains(i)) {
                 announced.add(i);
-                player.sendMessage(ChatColor.translateAlternateColorCodes('&',
-                        "&e&l✦ &6&lREWARDS &8» &7You can claim a &eplaytime &7reward."));
-                player.sendMessage(ChatColor.translateAlternateColorCodes('&',
-                        "&7Milestone &f" + formatTime(PLAYTIME_MILESTONES[i]) + " &8» &e/playtime"));
+                player.sendMessage(ChatUtil.channel("REWARDS")
+                        + ChatUtil.color("&7You can claim a playtime reward (&f"
+                        + formatTime(PLAYTIME_MILESTONES[i]) + "&7)."));
+                player.sendMessage(ChatUtil.color("&7Open &e/playtime &7to claim it."));
                 player.playSound(player.getLocation(), Sound.NOTE_PLING, 0.85f, 1.35f);
                 break;
             }
         }
     }
 
-    private void checkDailyBroadcastReady(Player player, PlayerData data) {
+    /** @return true if the daily ready notice was sent this call */
+    private boolean checkDailyBroadcastReady(Player player, PlayerData data) {
         long last = data.getLastDailyClaim();
         long now = System.currentTimeMillis();
         boolean canClaim = (last <= 0) || (now - last >= DAILY_CLAIM_COOLDOWN_MS);
         if (!canClaim) {
             dailyAnnounced.put(player.getUniqueId(), false);
-            return;
+            return false;
         }
 
         if (!dailyAnnounced.getOrDefault(player.getUniqueId(), false)) {
             dailyAnnounced.put(player.getUniqueId(), true);
-            player.sendMessage(ChatColor.translateAlternateColorCodes('&',
-                    "&e&l✦ &6&lDAILY &8» &7Your daily reward is ready."));
-            player.sendMessage(ChatColor.translateAlternateColorCodes('&',
-                    "&7Use &e/daily &8» &7Rewards menu."));
+            player.sendMessage(ChatUtil.channel("DAILY")
+                    + ChatUtil.color("&7Your daily reward is ready."));
+            player.sendMessage(ChatUtil.color("&7Use &e/daily &7to claim it."));
             player.playSound(player.getLocation(), Sound.NOTE_PLING, 0.85f, 1.25f);
+            return true;
         }
+        return false;
     }
 
     public void claimPlaytimeReward(Player p, int tierIndex) {
@@ -269,14 +289,14 @@ public class RetentionManager {
         plugin.getPlayerDataManager().saveData(p.getUniqueId());
 
         String extras = moneyExtras + keyExtras + itemExtras;
-        p.sendMessage(ChatColor.translateAlternateColorCodes('&',
-                "&a&l✓ &7Claimed &f" + formatTime(PLAYTIME_MILESTONES[tierIndex]) + " &7playtime &8» &a$"
-                + (int) money + extras));
+        p.sendMessage(ChatUtil.channel("REWARDS")
+                + ChatUtil.color("&7Claimed &f" + formatTime(PLAYTIME_MILESTONES[tierIndex])
+                + " &8» &a$" + (int) money + extras));
         p.playSound(p.getLocation(), Sound.NOTE_PLING, 1f, 2f);
 
-        Bukkit.broadcastMessage(ChatColor.translateAlternateColorCodes('&',
-                "&e&l✦ &6&lREWARDS &8» &f" + p.getName() + " &7claimed &e" + formatTime(PLAYTIME_MILESTONES[tierIndex])
-                        + " &7playtime &8» &a$" + (int) money + extras));
+        Bukkit.broadcastMessage(ChatUtil.channel("REWARDS")
+                + ChatUtil.color("&f" + p.getName() + " &7claimed &e" + formatTime(PLAYTIME_MILESTONES[tierIndex])
+                + " &7playtime &8» &a$" + (int) money + extras));
 
         plugin.getRetentionGUI().openPlaytimeGUI(p);
     }
@@ -322,8 +342,8 @@ public class RetentionManager {
         boolean calendarBreak = last > 0 && now - last > DAILY_STREAK_BREAK_MS;
         ensureDailyStreakMatchesCalendar(p, data);
         if (calendarBreak && streakBeforeReset > 0) {
-            p.sendMessage(ChatColor.translateAlternateColorCodes('&',
-                    "&e&l! &7You missed a day! Your streak has been reset to &fDay 1&7."));
+            p.sendMessage(ChatUtil.channel("DAILY")
+                    + ChatUtil.color("&7Missed a day &8· &fstreak reset to Day 1"));
         }
 
         int currentDay = data.getDailyStreak();
@@ -348,9 +368,9 @@ public class RetentionManager {
         // Broadcast only — the claimer sees this line too; no separate personal message.
         p.playSound(p.getLocation(), Sound.LEVEL_UP, 1f, 1.5f);
 
-        Bukkit.broadcastMessage(ChatColor.translateAlternateColorCodes('&',
-                "&e&l✦ &6&lDAILY &8» &f" + p.getName() + " &7claimed &eDay " + claimedDay + " &8» &a$"
-                + (int) money + extras));
+        Bukkit.broadcastMessage(ChatUtil.channel("DAILY")
+                + ChatUtil.color("&f" + p.getName() + " &7claimed &eDay " + claimedDay
+                + " &8» &a$" + (int) money + extras));
 
         plugin.getRetentionGUI().openDailyGUI(p);
     }

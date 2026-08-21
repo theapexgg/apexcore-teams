@@ -28,9 +28,8 @@ import java.util.concurrent.ConcurrentHashMap;
 
 public class BoardTask extends BukkitRunnable {
 
-    private static final String DETAIL = "&f &7┃ ";
-
     private final ApexCore plugin;
+    private final ScoreboardConfig layout;
 
     private final DecimalFormat moneyFormat = new DecimalFormat("#,##0.00");
     private static final ThreadLocal<DecimalFormat> SHORT_FORMAT = ThreadLocal.withInitial(() -> {
@@ -39,7 +38,7 @@ public class BoardTask extends BukkitRunnable {
         return df;
     });
     private final DecimalFormat kdrFormat = new DecimalFormat("0.00");
-    private final SimpleDateFormat dateFormat = new SimpleDateFormat("MMM dd");
+    private final SimpleDateFormat monthFormat = new SimpleDateFormat("MMMM");
 
     private final String[] colors = {
             "§0", "§1", "§2", "§3", "§4", "§5", "§6", "§7", "§8", "§9", "§a", "§b", "§c", "§d", "§e", "§f"
@@ -53,10 +52,20 @@ public class BoardTask extends BukkitRunnable {
 
     public BoardTask(ApexCore plugin) {
         this.plugin = plugin;
+        this.layout = new ScoreboardConfig(plugin);
         moneyFormat.setRoundingMode(RoundingMode.DOWN);
         kdrFormat.setRoundingMode(RoundingMode.DOWN);
         this.topClansSnapshot = new ArrayList<>();
         this.clanRankMap = new ConcurrentHashMap<>();
+    }
+
+    /** Reload {@code scoreboard.yml} without restarting the task. */
+    public void reloadLayout() {
+        layout.reload();
+    }
+
+    public ScoreboardConfig getLayout() {
+        return layout;
     }
 
     @Override
@@ -123,7 +132,12 @@ public class BoardTask extends BukkitRunnable {
         if (obj == null) {
             obj = board.registerNewObjective("ApexBoard", "dummy");
             obj.setDisplaySlot(DisplaySlot.SIDEBAR);
-            obj.setDisplayName(cc("&6&lAPEX"));
+            obj.setDisplayName(cc(layout.title()));
+        } else {
+            String title = cc(layout.title());
+            if (!title.equals(obj.getDisplayName())) {
+                obj.setDisplayName(title);
+            }
         }
 
         PlayerData data = plugin.getPlayerDataManager().getData(player.getUniqueId());
@@ -134,39 +148,48 @@ public class BoardTask extends BukkitRunnable {
         int assists = (data != null) ? data.getAssists() : 0;
         double kdr = (deaths > 0) ? (double) kills / (double) deaths : kills;
 
-        String dateStr = dateFormat.format(new Date());
+        String dateStr = formatBoardDate(new Date());
         boolean combatSidebar = plugin.getCombatManager() != null && plugin.getCombatManager().isTagged(player);
         Outpost cappingOutpost = plugin.getOutpostManager().getPlayerCappingOutpost(player);
         boolean compactPlayer = requiresCompactPlayerStats(player, currentEventSnapshot, cappingOutpost);
 
+        String killsS = String.valueOf(kills);
+        String deathsS = String.valueOf(deaths);
+        String assistsS = String.valueOf(assists);
+        String streakS = String.valueOf(streak);
+        String kdrS = kdrFormat.format(kdr);
+
         List<String> lines = new ArrayList<>();
 
-        lines.add(center("&7Season 2 &8|&7 " + dateStr));
+        lines.add(center(layout.seasonLine(dateStr)));
         lines.add("&1 ");
 
-        lines.add("&6&l" + player.getName());
+        lines.add(layout.format("player.name", "player", player.getName()));
         if (combatSidebar) {
             double godAppleSeconds = plugin.getCooldownManager().getGodAppleCooldown(player);
             double pearlSeconds = plugin.getCooldownManager().getPearlCooldown(player);
             long combatTagMillis = plugin.getCombatManager().getTagRemainingMillis(player);
 
-            lines.add(DETAIL + "&7Kills: &e" + kills);
-            lines.add(DETAIL + "&7Assists: &e" + assists);
-            lines.add(DETAIL + "&7KDR: &e" + kdrFormat.format(kdr));
-            lines.add(DETAIL + "&7Killstreak: &e" + streak);
+            lines.add(layout.format("player.kills", "kills", killsS));
+            lines.add(layout.format("player.assists", "assists", assistsS));
+            lines.add(layout.format("player.kdr", "kdr", kdrS));
+            lines.add(layout.format("player.killstreak", "streak", streakS));
             lines.add("&2 ");
 
-            lines.add("&c&lCombat");
+            lines.add(layout.format("combat.header"));
             if (godAppleSeconds > 0.0D) {
-                lines.add(DETAIL + "&7God Apple: " + formatActionbarStyleSeconds(godAppleSeconds));
+                lines.add(layout.format("player.god-apple",
+                        "value", formatActionbarStyleSeconds(godAppleSeconds)));
             }
             if (pearlSeconds > 0.0D) {
-                lines.add(DETAIL + "&7Enderpearl: " + formatActionbarStyleSeconds(pearlSeconds));
+                lines.add(layout.format("combat.enderpearl",
+                        "value", formatActionbarStyleSeconds(pearlSeconds)));
             }
-            lines.add(DETAIL + "&7Combat tag: " + formatActionbarStyleSeconds(combatTagMillis / 1000.0D));
+            lines.add(layout.format("combat.combat-tag",
+                    "value", formatActionbarStyleSeconds(combatTagMillis / 1000.0D)));
 
             lines.add("&3 ");
-            lines.add(center("&r&7play.theapex.gg"));
+            lines.add(center("&r" + layout.footer()));
             lines.add("&4 ");
 
             applyFlickerFree(board, obj, lines);
@@ -176,23 +199,25 @@ public class BoardTask extends BukkitRunnable {
         // Long god-apple cooldown stays visible outside combat too.
         double godAppleIdleSeconds = plugin.getCooldownManager().getGodAppleCooldown(player);
         if (compactPlayer) {
-            lines.add(DETAIL + "&7Kills: &e" + kills);
-            lines.add(DETAIL + "&7KDR: &e" + kdrFormat.format(kdr));
-            lines.add(DETAIL + "&7Killstreak: &e" + streak);
+            lines.add(layout.format("player.kills", "kills", killsS));
+            lines.add(layout.format("player.kdr", "kdr", kdrS));
+            lines.add(layout.format("player.killstreak", "streak", streakS));
             if (godAppleIdleSeconds > 0.0D) {
-                lines.add(DETAIL + "&7God Apple: " + formatActionbarStyleSeconds(godAppleIdleSeconds));
+                lines.add(layout.format("player.god-apple",
+                        "value", formatActionbarStyleSeconds(godAppleIdleSeconds)));
             }
         } else {
-            lines.add(DETAIL + "&7Kills: &e" + kills);
-            lines.add(DETAIL + "&7Deaths: &e" + deaths);
-            lines.add(DETAIL + "&7KDR: &e" + kdrFormat.format(kdr));
-            lines.add(DETAIL + "&7Killstreak: &e" + streak);
+            lines.add(layout.format("player.kills", "kills", killsS));
+            lines.add(layout.format("player.deaths", "deaths", deathsS));
+            lines.add(layout.format("player.kdr", "kdr", kdrS));
+            lines.add(layout.format("player.killstreak", "streak", streakS));
             if (godAppleIdleSeconds > 0.0D) {
-                lines.add(DETAIL + "&7God Apple: " + formatActionbarStyleSeconds(godAppleIdleSeconds));
+                lines.add(layout.format("player.god-apple",
+                        "value", formatActionbarStyleSeconds(godAppleIdleSeconds)));
             } else {
-                lines.add(DETAIL + "&7Assists: &e" + assists);
+                lines.add(layout.format("player.assists", "assists", assistsS));
             }
-            lines.add(DETAIL + "&7Balance: &e$" + formatMoneyShort(balance));
+            lines.add(layout.format("player.balance", "balance", formatMoneyShort(balance)));
         }
         lines.add("&2 ");
 
@@ -212,10 +237,10 @@ public class BoardTask extends BukkitRunnable {
             if (bossLine != null) {
                 String[] bossParts = bossLine.split("\\|", 2);
                 String tierName = plugin.getBossManager().getActiveTierName();
-                lines.add(tierName != null ? tierName : "&6&lBoss");
-                lines.add(DETAIL + "&7Health: " + bossParts[0]);
+                lines.add(tierName != null ? tierName : layout.format("boss.default-header"));
+                lines.add(layout.format("boss.health", "health", bossParts[0]));
                 if (bossParts.length > 1) {
-                    lines.add(DETAIL + bossParts[1]);
+                    lines.add(layout.format("boss.detail", "text", bossParts[1]));
                 }
                 specialEventShown = true;
             }
@@ -275,28 +300,28 @@ public class BoardTask extends BukkitRunnable {
 
         if (!specialEventShown && cappingOutpost != null) {
 
-            lines.add("&6&l" + cappingOutpost.getDisplayName());
+            lines.add(layout.format("outpost.header", "name", cappingOutpost.getDisplayName()));
             String bar = getProgressBar(cappingOutpost.getPercentage(), 100);
-            lines.add(DETAIL + "&7Capturing");
-            lines.add(DETAIL + "&8[" + bar + "&8]");
+            lines.add(layout.format("outpost.capturing"));
+            lines.add(layout.format("outpost.bar", "bar", bar));
 
         } else if (!specialEventShown && !kothSidebar) {
             Clan clan = plugin.getClanManager().getClanByPlayer(player);
             if (clan != null) {
                 // Fixed gold — nametag upgrade colour stays on nametags only, not the sidebar.
-                lines.add("&6&l" + clan.getName());
+                lines.add(layout.format("clan.header", "clan", clan.getName()));
                 Integer rank = clanRankMap.get(clan.getId());
-                lines.add(DETAIL + "&7Ranking: &e#" + (rank != null ? rank : "?"));
-                lines.add(DETAIL + "&7Points: &e" + formatMoneyShort(clan.getPoints()));
+                lines.add(layout.format("clan.ranking", "rank", rank != null ? String.valueOf(rank) : "?"));
+                lines.add(layout.format("clan.points", "points", formatMoneyShort(clan.getPoints())));
             } else {
-                lines.add("&6No Team");
-                lines.add(DETAIL + "&7Type &f/team");
-                lines.add(DETAIL + "&7to create one!");
+                lines.add(layout.format("clan.no-team"));
+                lines.add(layout.format("clan.no-team-hint-1"));
+                lines.add(layout.format("clan.no-team-hint-2"));
             }
         }
 
         lines.add("&3 ");
-        lines.add(center("&r&7play.theapex.gg"));
+        lines.add(center("&r" + layout.footer()));
         lines.add("&4 ");
 
         applyFlickerFree(board, obj, lines);
@@ -377,6 +402,30 @@ public class BoardTask extends BukkitRunnable {
         return moneyFormat.format(value);
     }
 
+    /** e.g. 21st August — ordinal day + full month for the Season line. */
+    private String formatBoardDate(Date date) {
+        Calendar cal = Calendar.getInstance();
+        cal.setTime(date);
+        int day = cal.get(Calendar.DAY_OF_MONTH);
+        return day + ordinalSuffix(day) + " " + monthFormat.format(date);
+    }
+
+    private static String ordinalSuffix(int day) {
+        if (day >= 11 && day <= 13) {
+            return "th";
+        }
+        switch (day % 10) {
+            case 1:
+                return "st";
+            case 2:
+                return "nd";
+            case 3:
+                return "rd";
+            default:
+                return "th";
+        }
+    }
+
     private String center(String text) {
         int maxWidth = 26;
         int length = ChatColor.stripColor(cc(text)).length();
@@ -420,12 +469,12 @@ public class BoardTask extends BukkitRunnable {
         String kitName = plugin.getDuelKitManager().getDisplayName(myBase.getKitId());
         String timeStr = duelMmSs(arena.getFightDurationSeconds());
 
-        lines.add("&6&lDUEL");
-        lines.add(DETAIL + "&7vs: &e" + oppName);
-        lines.add(DETAIL + "&7Kit: &e" + kitName);
-        lines.add(DETAIL + "&7Time: &e" + timeStr);
+        lines.add(layout.format("duel.header"));
+        lines.add(layout.format("duel.vs", "opponent", oppName));
+        lines.add(layout.format("duel.kit", "kit", kitName));
+        lines.add(layout.format("duel.time", "time", timeStr));
         if (arena.getWager() > 0) {
-            lines.add(DETAIL + "&7Wager: &a$" + String.format("%.0f", arena.getWager()));
+            lines.add(layout.format("duel.wager", "wager", String.format("%.0f", arena.getWager())));
         }
     }
 
@@ -435,9 +484,9 @@ public class BoardTask extends BukkitRunnable {
         String p2 = arena.getSecondBase().getPlayers().isEmpty()
                 ? "?" : arena.getSecondBase().getPlayers().get(0).getName();
 
-        lines.add("&7Spectating");
-        lines.add(DETAIL + "&e" + p1 + " &8vs &e" + p2);
-        lines.add(DETAIL + "&7Time: &e" + duelMmSs(arena.getFightDurationSeconds()));
+        lines.add(layout.format("duel.spectating"));
+        lines.add(layout.format("duel.spectating-vs", "p1", p1, "p2", p2));
+        lines.add(layout.format("duel.time", "time", duelMmSs(arena.getFightDurationSeconds())));
     }
 
     private static String duelMmSs(int totalSeconds) {
@@ -480,7 +529,7 @@ public class BoardTask extends BukkitRunnable {
     }
 
     /**
-     * KoTH / Conquest — event display name + top 3 ({@link #DETAIL}).
+     * KoTH / Conquest — event display name + top 3.
      */
     private void addKothScoreboardLeaderboard(List<String> lines, KothEvent koth) {
         String titleColor;
@@ -496,9 +545,9 @@ public class BoardTask extends BukkitRunnable {
         lines.add(titleColor + title);
 
         if (koth.getType() == KothEvent.KothType.CONQUEST) {
-            lines.add(DETAIL + "&7Time: &f" + kothMmSs(koth.getConquestTimeRemaining()));
+            lines.add(layout.format("koth.time", "time", kothMmSs(koth.getConquestTimeRemaining())));
         } else if (koth.getType() == KothEvent.KothType.CITADEL) {
-            lines.add(DETAIL + "&7Time: &f" + kothMmSs(koth.getCitadelTimeRemaining()));
+            lines.add(layout.format("koth.time", "time", kothMmSs(koth.getCitadelTimeRemaining())));
         }
 
         Map<String, Integer> held;
@@ -525,10 +574,12 @@ public class BoardTask extends BukkitRunnable {
                 String value = conquest
                         ? e.getValue() + " pts"
                         : kothMmSs(e.getValue());
-                lines.add(DETAIL + "&e#" + rank + ": &6" + nm + " &7(" + value + ")");
+                lines.add(layout.format("koth.entry",
+                        "rank", String.valueOf(rank), "name", nm, "value", value));
             } else {
                 String empty = conquest ? "0 pts" : kothMmSs(0);
-                lines.add(DETAIL + "&7#" + rank + ": &8--- &7(" + empty + ")");
+                lines.add(layout.format("koth.empty",
+                        "rank", String.valueOf(rank), "value", empty));
             }
         }
     }
@@ -539,30 +590,29 @@ public class BoardTask extends BukkitRunnable {
         return sorted;
     }
 
-    /**
-     * Hardpoint — title + 3 detail lines ({@link #DETAIL}).
-     */
     private void addHardpointScoreboardLeaderboard(List<String> lines, gg.theapex.core.hardpoint.HardpointEvent hp) {
-        lines.add("&6&lHARDPOINT");
-        lines.add(DETAIL + "&7Zone: &f" + hp.getActiveZoneDisplayName());
-        lines.add(DETAIL + "&7Rotate: &e" + kothMmSs(hp.getZoneTimeRemainingSeconds()));
-        lines.add(DETAIL + "&7Ends: &e" + kothMmSs(hp.getEventTimeRemainingSeconds()));
+        lines.add(layout.format("hardpoint.header"));
+        lines.add(layout.format("hardpoint.zone", "zone", hp.getActiveZoneDisplayName()));
+        lines.add(layout.format("hardpoint.rotate", "time", kothMmSs(hp.getZoneTimeRemainingSeconds())));
+        lines.add(layout.format("hardpoint.ends", "time", kothMmSs(hp.getEventTimeRemainingSeconds())));
     }
 
     private void addKotlSidebar(List<String> lines, Player player) {
         gg.theapex.core.managers.KingOfTheLadderManager mgr = plugin.getKingOfTheLadderManager();
-        lines.add("&e&lKing of the Ladder");
-        lines.add(DETAIL + "&7Time: &e" + formatKotlTime(mgr.getSecondsLeft()));
+        lines.add(layout.format("kotl.header"));
+        lines.add(layout.format("kotl.time", "time", formatKotlTime(mgr.getSecondsLeft())));
         org.bukkit.Location peak = mgr.getActivePeakLocation();
         if (peak != null) {
-            lines.add(DETAIL + "&7At: &f" + peak.getBlockX()
-                    + "&7, &f" + (peak.getBlockY() + 1)
-                    + "&7, &f" + peak.getBlockZ());
+            lines.add(layout.format("kotl.at",
+                    "x", String.valueOf(peak.getBlockX()),
+                    "y", String.valueOf(peak.getBlockY() + 1),
+                    "z", String.valueOf(peak.getBlockZ())));
         }
         if (mgr.isStandingOnPeak(player)) {
-            lines.add(DETAIL + "&7On peak: &a" + mgr.getPeakSeconds(player.getUniqueId()) + "s");
+            lines.add(layout.format("kotl.on-peak",
+                    "seconds", String.valueOf(mgr.getPeakSeconds(player.getUniqueId()))));
         } else {
-            lines.add(DETAIL + "&7Climb the iron peak!");
+            lines.add(layout.format("kotl.climb"));
         }
     }
 
@@ -588,8 +638,8 @@ public class BoardTask extends BukkitRunnable {
     }
 
     private void addOitcScoreboardLeaderboard(List<String> lines, Player viewer, OITCEvent oitc) {
-        lines.add("&e&lOITC");
-        lines.add(DETAIL + "&7Target: &c" + oitc.getTargetKills());
+        lines.add(layout.format("oitc.header"));
+        lines.add(layout.format("oitc.target", "target", String.valueOf(oitc.getTargetKills())));
 
         java.util.Map<java.util.UUID, Integer> snapshot = oitc.getKillSnapshot();
         java.util.List<java.util.Map.Entry<java.util.UUID, Integer>> sorted = new java.util.ArrayList<>(snapshot.entrySet());
@@ -599,20 +649,22 @@ public class BoardTask extends BukkitRunnable {
             java.util.Map.Entry<java.util.UUID, Integer> top = sorted.get(0);
             Player p = Bukkit.getPlayer(top.getKey());
             String name = p != null ? p.getName() : "?";
-            lines.add(DETAIL + "&7#1: &e" + name + " &8- &c" + top.getValue());
+            lines.add(layout.format("oitc.top", "name", name, "kills", String.valueOf(top.getValue())));
         } else {
-            lines.add(DETAIL + "&7#1: &8---");
+            lines.add(layout.format("oitc.top-empty"));
         }
 
         int myKills = snapshot.getOrDefault(viewer.getUniqueId(), 0);
-        lines.add(DETAIL + "&7You: &e" + myKills + "&8/" + oitc.getTargetKills());
+        lines.add(layout.format("oitc.you",
+                "kills", String.valueOf(myKills),
+                "target", String.valueOf(oitc.getTargetKills())));
     }
 
     private void addLmsScoreboardLeaderboard(List<String> lines, Player viewer, LMSEvent lms) {
-        lines.add("&6&lLMS");
-        lines.add(DETAIL + "&7Alive: &f" + lms.getAliveCount());
-        lines.add(DETAIL + "&7Border: &f" + lms.getBorderRadius());
-        lines.add(DETAIL + "&7Time: &e" + LMSEvent.formatTimeDisplay(lms.getTimeLeftSeconds()));
+        lines.add(layout.format("lms.header"));
+        lines.add(layout.format("lms.alive", "alive", String.valueOf(lms.getAliveCount())));
+        lines.add(layout.format("lms.border", "border", String.valueOf(lms.getBorderRadius())));
+        lines.add(layout.format("lms.time", "time", LMSEvent.formatTimeDisplay(lms.getTimeLeftSeconds())));
 
         java.util.Map<java.util.UUID, Integer> snapshot = lms.getKillSnapshot();
         java.util.List<java.util.Map.Entry<java.util.UUID, Integer>> sorted = new java.util.ArrayList<>(snapshot.entrySet());
@@ -622,18 +674,16 @@ public class BoardTask extends BukkitRunnable {
             java.util.Map.Entry<java.util.UUID, Integer> top = sorted.get(0);
             Player topPlayer = Bukkit.getPlayer(top.getKey());
             String name = topPlayer != null ? topPlayer.getName() : "?";
-            lines.add(DETAIL + "&7#1: &e" + name + " &8- &c" + top.getValue());
+            lines.add(layout.format("lms.top", "name", name, "kills", String.valueOf(top.getValue())));
         } else {
-            lines.add(DETAIL + "&7#1: &8---");
+            lines.add(layout.format("lms.top-empty"));
         }
 
         if (lms.isAlive(viewer.getUniqueId())) {
             int myKills = snapshot.getOrDefault(viewer.getUniqueId(), 0);
-            lines.add(DETAIL + "&7You: &e" + myKills + " &7kills");
-        } else if (lms.isEliminated(viewer.getUniqueId())) {
-            lines.add(DETAIL + "&7You: &7Spectating");
+            lines.add(layout.format("lms.you-alive", "kills", String.valueOf(myKills)));
         } else {
-            lines.add(DETAIL + "&7You: &7Spectating");
+            lines.add(layout.format("lms.you-spectating"));
         }
     }
 }

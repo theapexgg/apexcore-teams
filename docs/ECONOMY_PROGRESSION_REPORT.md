@@ -18,7 +18,7 @@ Season 3 economy and team progression were audited and polished. The kit ladder 
 |------------------|------|--------|
 | Vault `$` | Primary spendable | Kill band ~$9.45–$18.05; death tax **off** (intentional) |
 | MobCoins | Mob shop | Global earn multiplier 0.75; daily cap |
-| Team Points | Top Team score | Never spent; +5 kill / −5 death; weekly sprint mirror |
+| Team Points | Top Team score | Never spent; +1 kill / −5 death; weekly sprint mirror |
 | Team Tokens | Team upgrades | KoTH / Hardpoint / events / votes / high streaks |
 | Profile XP / Apex Pass | Personal progression | Separate from kits |
 | Clan bank | Team `$` storage | Deposit / withdraw |

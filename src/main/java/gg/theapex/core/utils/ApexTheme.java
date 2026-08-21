@@ -141,17 +141,30 @@ public final class ApexTheme {
     }
 
     /**
-     * Standard KoTH begin chat: name, Time, optional coords.
-     * @param coordsLine already-colored template filled, or null/empty to omit
+     * Standard KoTH begin chat — centered stack with rewards on hover.
+     * @param coordsLine already-colored coords line, or null/empty to omit
+     * @param rewardsHover short rewards summary for the tooltip (may be null)
      */
-    public static void announceKothStart(String displayName, int maxTimeSeconds, String coordsLine) {
-        List<String> body = new ArrayList<>();
-        body.add("&f" + displayName);
-        body.add("&7Time &8» &f" + formatOgClock(maxTimeSeconds));
-        if (coordsLine != null && !coordsLine.isEmpty()) {
-            body.add(coordsLine);
+    public static void announceKothStart(String displayName, int maxTimeSeconds,
+                                         String coordsLine, String rewardsHover) {
+        StringBuilder hover = new StringBuilder();
+        hover.append("&6&lKing Of The Hill\n\n");
+        hover.append("&7Time &8» &f").append(formatOgClock(maxTimeSeconds)).append("\n");
+        if (rewardsHover != null && !rewardsHover.isEmpty()) {
+            hover.append("\n&7Rewards\n&8- &f").append(rewardsHover.replace('§', '&'));
         }
-        announce("&6&lKOTH HAS BEGUN", body.toArray(new String[0]));
+        hover.append("\n&7Cap the hill &8· &e/koth");
+
+        BroadcastUtil.centeredStackHover(
+                "&6&lKing Of The Hill",
+                hover.toString(),
+                "&f" + displayName + " &7Has Begun",
+                (coordsLine != null && !coordsLine.isEmpty()) ? coordsLine : null
+        );
+    }
+
+    public static void announceKothStart(String displayName, int maxTimeSeconds, String coordsLine) {
+        announceKothStart(displayName, maxTimeSeconds, coordsLine, null);
     }
 
     public static void announceKothCapActive(String capperName, String displayName) {
@@ -513,18 +526,20 @@ public final class ApexTheme {
     private static final String[] CONTEST_MEDALS = {"&6&l#1", "&e&l#2", "&f&l#3", "&7#4", "&7#5"};
 
     public static void announceFishingStart(int durationSeconds) {
-        announce(
-                "&a&lFISHING &8| &aNow Live",
-                "&7Catch the most fish at the &fpond &8· &f" + formatOgClock(durationSeconds),
-                "&7Top finishes pay &a$ &7+ &6team points"
+        BroadcastUtil.centeredStackHover(
+                "&a&lFISHING",
+                "&7Catch the most fish at the pond.\n&7Top finishes pay &a$ &7+ &6team points",
+                "&7Contest is &aNow Live",
+                "&7Duration &8» &f" + formatOgClock(durationSeconds)
         );
     }
 
     public static void announceSilverfishStart(int durationSeconds) {
-        announce(
-                "&7&lSILVERFISH &8| &aNow Live",
-                "&7Slay the most silvermites in the &fpit &8· &f" + formatOgClock(durationSeconds),
-                "&7Top finishes pay &a$ &7+ &6team points"
+        BroadcastUtil.centeredStackHover(
+                "&7&lSILVERFISH",
+                "&7Slay the most silvermites in the pit.\n&7Top finishes pay &a$ &7+ &6team points",
+                "&7Contest is &aNow Live",
+                "&7Duration &8» &f" + formatOgClock(durationSeconds)
         );
     }
 

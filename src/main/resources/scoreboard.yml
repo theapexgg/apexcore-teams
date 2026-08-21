@@ -1,0 +1,88 @@
+# ApexCore sidebar (BoardTask). Edit lines here — no rebuild needed after /apex reload
+# (or restart). Placeholders use {name} form; {detail} is always the detail-prefix.
+#
+# Scoreboard lines are max ~28 visible chars (16 prefix + 16 suffix with colour codes).
+
+title: "&6&lAPEX &8┃ &c&lTeams"
+detail-prefix: "&f &7┃ "
+season-line: "&7Season 3 &8┃&7 {date}"
+footer: "&7play.theapex.gg"
+
+player:
+  name: "&6&l{player}"
+  kills: "{detail}&7Kills: &e{kills}"
+  deaths: "{detail}&7Deaths: &e{deaths}"
+  assists: "{detail}&7Assists: &e{assists}"
+  kdr: "{detail}&7KDR: &e{kdr}"
+  killstreak: "{detail}&7Killstreak: &e{streak}"
+  balance: "{detail}&7Balance: &e${balance}"
+  god-apple: "{detail}&7God Apple: {value}"
+
+combat:
+  header: "&c&lCombat"
+  enderpearl: "{detail}&7Enderpearl: {value}"
+  combat-tag: "{detail}&7Combat tag: {value}"
+
+clan:
+  header: "&6&l{clan}"
+  ranking: "{detail}&7Ranking: &e#{rank}"
+  points: "{detail}&7Points: &e{points}"
+  no-team: "&6No Team"
+  no-team-hint-1: "{detail}&7Type &f/team"
+  no-team-hint-2: "{detail}&7to create one!"
+
+outpost:
+  header: "&6&l{name}"
+  capturing: "{detail}&7Capturing"
+  bar: "{detail}&8[{bar}&8]"
+
+duel:
+  header: "&6&lDUEL"
+  vs: "{detail}&7vs: &e{opponent}"
+  kit: "{detail}&7Kit: &e{kit}"
+  time: "{detail}&7Time: &e{time}"
+  wager: "{detail}&7Wager: &a${wager}"
+  spectating: "&7Spectating"
+  spectating-vs: "{detail}&e{p1} &8vs &e{p2}"
+
+koth:
+  # {title} is the event display name (KoTH / Citadel / Conquest)
+  time: "{detail}&7Time: &f{time}"
+  entry: "{detail}&e#{rank}: &6{name} &7({value})"
+  empty: "{detail}&7#{rank}: &8--- &7({value})"
+
+hardpoint:
+  header: "&6&lHARDPOINT"
+  zone: "{detail}&7Zone: &f{zone}"
+  rotate: "{detail}&7Rotate: &e{time}"
+  ends: "{detail}&7Ends: &e{time}"
+
+kotl:
+  header: "&e&lKing of the Ladder"
+  time: "{detail}&7Time: &e{time}"
+  at: "{detail}&7At: &f{x}&7, &f{y}&7, &f{z}"
+  on-peak: "{detail}&7On peak: &a{seconds}s"
+  climb: "{detail}&7Climb the iron peak!"
+
+boss:
+  # header falls back to active tier name from BossManager when set
+  default-header: "&6&lBoss"
+  health: "{detail}&7Health: {health}"
+  detail: "{detail}{text}"
+
+oitc:
+  header: "&e&lOITC"
+  target: "{detail}&7Target: &c{target}"
+  top: "{detail}&7#1: &e{name} &8- &c{kills}"
+  top-empty: "{detail}&7#1: &8---"
+  you: "{detail}&7You: &e{kills}&8/{target}"
+
+lms:
+  header: "&6&lLMS"
+  alive: "{detail}&7Alive: &f{alive}"
+  border: "{detail}&7Border: &f{border}"
+  time: "{detail}&7Time: &e{time}"
+  top: "{detail}&7#1: &e{name} &8- &c{kills}"
+  top-empty: "{detail}&7#1: &8---"
+  you-alive: "{detail}&7You: &e{kills} &7kills"
+  you-spectating: "{detail}&7You: &7Spectating"

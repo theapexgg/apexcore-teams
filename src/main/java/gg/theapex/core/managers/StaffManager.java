@@ -3,10 +3,12 @@ package gg.theapex.core.managers;
 import gg.theapex.core.ApexCore;
 import gg.theapex.core.data.Clan;
 import gg.theapex.core.data.PlayerData;
+import gg.theapex.core.hooks.LunarStaffHook;
 import gg.theapex.core.hooks.NametagHook;
 import gg.theapex.core.utils.BukkitSerialization;
 import gg.theapex.core.utils.ChatUtil;
 import gg.theapex.core.utils.PlayerVisibilityUtil;
+import gg.theapex.core.utils.StaffVisibilityUtil;
 import me.neznamy.tab.api.TabAPI;
 import me.neznamy.tab.api.TabPlayer;
 import org.bukkit.Bukkit;
@@ -68,6 +70,12 @@ public class StaffManager {
         player.setFlying(true);
         player.setWalkSpeed(0.3f);
 
+        LunarStaffHook.applyStaffTag(player);
+        // Reveal invisible players to this staff member and force Apollo tags.
+        StaffVisibilityUtil.revealAllTo(player);
+        StaffVisibilityUtil.enableStaffScoreboard(player);
+        LunarStaffHook.refreshAll();
+
         player.sendMessage(ChatUtil.color("&8&m                                        "));
         player.sendMessage(ChatUtil.color("  &a&lSTAFF MODE &aENABLED"));
         player.sendMessage(ChatUtil.color("  &7You are now invisible to players."));
@@ -103,6 +111,9 @@ public class StaffManager {
 
         if (vanished.contains(player.getUniqueId())) disableVanish(player, false);
 
+        LunarStaffHook.clearStaffTag(player);
+        StaffVisibilityUtil.disableStaffScoreboard(player);
+
         player.sendMessage(ChatUtil.color("&8&m                                        "));
         player.sendMessage(ChatUtil.color("  &c&lSTAFF MODE &cDISABLED"));
         player.sendMessage(ChatUtil.color("  &7Your inventory has been restored."));
@@ -124,9 +135,15 @@ public class StaffManager {
         vanished.add(player.getUniqueId());
         player.setMetadata("vanished", new FixedMetadataValue(plugin, true));
         for (Player online : Bukkit.getOnlinePlayers()) {
-            if (!online.hasPermission("apex.staff.see")) PlayerVisibilityUtil.hide(online, player);
+            if (!online.hasPermission("apex.staff.see")) {
+                PlayerVisibilityUtil.hideAndDestroy(online, player);
+            }
         }
         applyTabVanish(player, true);
+        // Refresh Lunar staff tag to show vanish indicator to other staff
+        if (staffMode.contains(player.getUniqueId())) {
+            LunarStaffHook.applyStaffTag(player);
+        }
         if (message) {
             player.sendMessage(ChatUtil.color("&8[&bVANISH&8] &aYou are now invisible."));
             broadcastToStaff(ChatUtil.color("&8[&bVANISH&8] &7" + player.getName() + " &fvanished."), player);
@@ -138,6 +155,10 @@ public class StaffManager {
         player.removeMetadata("vanished", plugin);
         PlayerVisibilityUtil.showToAll(player);
         applyTabVanish(player, false);
+        // Refresh Lunar staff tag to remove vanish indicator
+        if (staffMode.contains(player.getUniqueId())) {
+            LunarStaffHook.applyStaffTag(player);
+        }
         if (message) {
             player.sendMessage(ChatUtil.color("&8[&bVANISH&8] &cYou are now visible."));
             broadcastToStaff(ChatUtil.color("&8[&bVANISH&8] &7" + player.getName() + " &fis now visible."), player);
@@ -145,10 +166,24 @@ public class StaffManager {
     }
 
     public void applyVanishToNewPlayer(Player newPlayer) {
+        // Immediate hide+destroy — catches players already spawned on the client
         for (UUID uuid : vanished) {
             Player v = Bukkit.getPlayer(uuid);
-            if (v != null && !newPlayer.hasPermission("apex.staff.see")) PlayerVisibilityUtil.hide(newPlayer, v);
+            if (v != null && !newPlayer.hasPermission("apex.staff.see")) {
+                PlayerVisibilityUtil.hideAndDestroy(newPlayer, v);
+            }
         }
+        // Deferred re-hide — on 1.8.8 spawn packets may arrive after join, so
+        // the immediate hide can miss them. Re-apply a tick later.
+        Bukkit.getScheduler().runTaskLater(plugin, () -> {
+            if (!newPlayer.isOnline()) return;
+            for (UUID uuid : vanished) {
+                Player v = Bukkit.getPlayer(uuid);
+                if (v != null && !newPlayer.hasPermission("apex.staff.see")) {
+                    PlayerVisibilityUtil.hideAndDestroy(newPlayer, v);
+                }
+            }
+        }, 10L);
         // Also update this new player's TAB entry after a short delay (TAB needs to have registered them)
         Bukkit.getScheduler().runTaskLater(plugin, () -> {
             for (UUID uuid : vanished) {
@@ -195,6 +230,8 @@ public class StaffManager {
         }
         frozen.add(target.getUniqueId());
 
+        LunarStaffHook.applyFreeze(target);
+
         target.sendMessage(ChatUtil.color("&8&m                                        "));
         target.sendMessage(ChatUtil.color("  &c&l⚠ YOU HAVE BEEN FROZEN ⚠"));
         target.sendMessage(ChatUtil.color(""));
@@ -214,6 +251,7 @@ public class StaffManager {
             return;
         }
         frozen.remove(target.getUniqueId());
+        LunarStaffHook.clearFreeze(target);
         target.sendMessage(ChatUtil.color("&8[&b&lFREEZE&8] &aYou have been unfrozen."));
         staff.sendMessage(ChatUtil.color("&8[&b&lFREEZE&8] &aUnfroze &f" + target.getName() + "&a."));
         broadcastToStaff(ChatUtil.color("&8[&b&lFREEZE&8] &7" + staff.getName() + " &funfroze &7" + target.getName()), staff);
@@ -289,6 +327,8 @@ public class StaffManager {
     public void handleQuit(Player player) {
         UUID uuid = player.getUniqueId();
 
+        LunarStaffHook.clearStaffTag(player);
+
         // Restore inventory silently so it persists on disk
         if (staffMode.contains(uuid)) {
             ItemStack[][] saved = savedInventories.remove(uuid);
@@ -317,6 +357,7 @@ public class StaffManager {
         // Frozen → Jail (not ban) on quit
         if (frozen.contains(uuid)) {
             frozen.remove(uuid);
+            LunarStaffHook.clearFreeze(uuid);
             plugin.getJailManager().jailPlayer(uuid); // Uses YOUR existing jailPlayer()
             broadcastToStaff(
                     ChatUtil.color("&8[&b&lFREEZE&8] &c" + player.getName()

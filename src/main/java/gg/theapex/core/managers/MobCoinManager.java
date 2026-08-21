@@ -623,7 +623,7 @@ public class MobCoinManager implements Listener {
     }
 
     private void refreshSpecialSetRotatingPool() {
-        // P5U5 seasonal sets are spring/event/apex crate-only — no MobShop listings.
+        // Seasonal special sets stay crate-only — no MobShop listings.
         specialSetRotatingPool.clear();
     }
 
@@ -669,7 +669,7 @@ public class MobCoinManager implements Listener {
         // ═══════════════════════════════════════════════════════════════════
         //  TAB 1: ARMOR — S3: raw materials, not finished gear. You buy clean
         //  diamond + Prot/Unb books and anvil your own set; no shortcut to P3U3
-        //  or Blackbeard P4U3 (those come from grind, crates, and the anvil).
+        //  or Arsenal P4U3 (those come from grind, crates, and the anvil).
         // ═══════════════════════════════════════════════════════════════════
         essentialEntries.add(new ShopEntry("Diamond Helmet",
                 25, "Clean diamond — enchant it yourself", new ItemStack(Material.DIAMOND_HELMET)));

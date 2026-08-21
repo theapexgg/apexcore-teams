@@ -529,16 +529,14 @@ public class GrindingMobManager implements Listener {
         int dropAmount = 1;
 
         ItemStack weapon = killer.getItemInHand();
-        String weaponName = (weapon != null && weapon.hasItemMeta() && weapon.getItemMeta().hasDisplayName())
-                ? ChatColor.stripColor(weapon.getItemMeta().getDisplayName())
-                : null;
-        boolean hasArmandoBlade = weaponName != null && weaponName.contains("Armando's Blade");
+        boolean hasTitanBlade = plugin.getItemManager() != null
+                && plugin.getItemManager().isTitanSynergyWeapon(weapon);
 
-        double armandoChance = hasArmandoBlade ? 0.20D : 0.0D;
-        if (hasArmandoBlade
-                && ThreadLocalRandom.current().nextDouble() < armandoChance) {
+        double titanChance = hasTitanBlade ? 0.20D : 0.0D;
+        if (hasTitanBlade
+                && ThreadLocalRandom.current().nextDouble() < titanChance) {
             dropAmount = 2;
-            killer.sendMessage(ChatColor.DARK_PURPLE + "" + ChatColor.BOLD + "[ARMANDO] "
+            killer.sendMessage(ChatColor.DARK_PURPLE + "" + ChatColor.BOLD + "[TITAN] "
                     + ChatColor.GREEN + "Doubled nether star drop!");
         }
 
@@ -666,9 +664,9 @@ public class GrindingMobManager implements Listener {
         }
 
         SetBonus activeSet = plugin.getSetBonusManager().getActiveSet(player);
-        boolean hasArmandoSet = activeSet == SetBonus.ARMANDO;
-        if (hasArmandoSet) {
-            total *= 1.10D; // Armando full set: +10% nether star sell payout.
+        boolean hasTitanSet = activeSet == SetBonus.ARMANDO;
+        if (hasTitanSet) {
+            total *= 1.10D; // Titan full set: +10% nether star sell payout.
         }
 
         plugin.getEconomyManager().deposit(player, total);
@@ -676,8 +674,8 @@ public class GrindingMobManager implements Listener {
         player.sendMessage("");
         player.sendMessage(ChatUtil.color("  &6&lSTAR MERCHANT &8— &eStars sold"));
         player.sendMessage(ChatUtil.color("  &7You traded &6" + sold + " &7grind star(s) for &a$" + money + "&7."));
-        if (hasArmandoSet) {
-            player.sendMessage(ChatUtil.color("  &8· &dArmando Set Bonus: &7+10% sell payout applied."));
+        if (hasTitanSet) {
+            player.sendMessage(ChatUtil.color("  &8· &5Titan Set Bonus: &7+10% sell payout applied."));
         }
         player.sendMessage(ChatUtil.color("  &8· &7Funds were added to your balance."));
         player.sendMessage("");

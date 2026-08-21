@@ -371,8 +371,8 @@ public class CompetitiveQuestManager {
         quest.setRewardClaimed(true);
         p.playSound(p.getLocation(), Sound.LEVEL_UP, 1f, 2f);
         p.sendMessage("");
-        p.sendMessage(ChatColor.translateAlternateColorCodes('&',
-                "&e&l✦ &6&lQUEST &8» &f" + quest.getName() + " &acompleted"));
+        p.sendMessage(ChatUtil.channel("QUEST")
+                + ChatUtil.color("&7You completed &f" + quest.getName() + "&7."));
 
         PlayerData pdata = plugin.getPlayerDataManager().getData(p);
         double mult = pdata != null ? QuestStreakMultiplier.multiplierForStreak(pdata.getQuestDailyStreak()) : 1.0;
@@ -484,8 +484,9 @@ public class CompetitiveQuestManager {
                 if (now - lastWeeklyResetEpochMs > WEEKLY_RESET_INTERVAL) {
                     lastWeeklyResetEpochMs = now;
                     saveWeeklyResetEpoch();
-                    Bukkit.broadcastMessage(ChatColor.translateAlternateColorCodes('&',
-                            "&e&l✦ &d&lWEEKLY QUESTS &8» &7New weekly quests are now available."));
+                    Bukkit.broadcastMessage(ChatUtil.channel("QUESTS")
+                            + ChatUtil.color("&7New weekly quests are available."));
+                    Bukkit.broadcastMessage(ChatUtil.color("&7Open &e/quests &7to view them."));
                     for (List<CompetitiveQuest> quests : playerQuests.values()) {
                         quests.removeIf(q -> q.getDifficulty() == QuestDifficulty.WEEKLY);
                     }

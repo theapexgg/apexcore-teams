@@ -1,7 +1,13 @@
 package gg.theapex.core.utils;
 
+import net.md_5.bungee.api.chat.BaseComponent;
+import net.md_5.bungee.api.chat.ClickEvent;
+import net.md_5.bungee.api.chat.ComponentBuilder;
+import net.md_5.bungee.api.chat.HoverEvent;
+import net.md_5.bungee.api.chat.TextComponent;
 import org.bukkit.Bukkit;
 import org.bukkit.ChatColor;
+import org.bukkit.entity.Player;
 
 /**
  * Minimal, reusable broadcast templates for KitPvP server events.
@@ -68,6 +74,92 @@ public final class BroadcastUtil {
             }
         }
         Bukkit.broadcastMessage("");
+    }
+
+    /**
+     * Centered event typography (minigame / KoTH / Target style):
+     * <pre>
+     *              HEADER
+     *           body line one
+     *           body line two
+     * </pre>
+     * Optional hover on every line (rewards, details). Null/empty body lines are skipped.
+     */
+    public static void centeredStack(String header, String... bodyLines) {
+        centeredStackInteractive(header, null, null, bodyLines);
+    }
+
+    /** Same as {@link #centeredStack} with a shared hover tooltip on every line. */
+    public static void centeredStackHover(String header, String hoverAmpersand, String... bodyLines) {
+        centeredStackInteractive(header, hoverAmpersand, null, bodyLines);
+    }
+
+    /**
+     * Centered stack with optional hover + click on every line
+     * (e.g. minigame join button).
+     */
+    public static void centeredStackInteractive(String header, String hoverAmpersand,
+                                                ClickEvent click, String... bodyLines) {
+        HoverEvent hover = null;
+        if (hoverAmpersand != null && !hoverAmpersand.isEmpty()) {
+            hover = new HoverEvent(HoverEvent.Action.SHOW_TEXT,
+                    new ComponentBuilder(ChatUtil.color(hoverAmpersand)).create());
+        }
+
+        TextComponent headerLine = centeredChatLine(header);
+        applyInteraction(headerLine, click, hover);
+
+        TextComponent[] bodyComponents = null;
+        if (bodyLines != null && bodyLines.length > 0) {
+            int count = 0;
+            for (String line : bodyLines) {
+                if (line != null && !line.isEmpty()) count++;
+            }
+            bodyComponents = new TextComponent[count];
+            int i = 0;
+            for (String line : bodyLines) {
+                if (line == null || line.isEmpty()) continue;
+                TextComponent c = centeredChatLine(line);
+                applyInteraction(c, click, hover);
+                bodyComponents[i++] = c;
+            }
+        }
+
+        for (Player p : Bukkit.getOnlinePlayers()) {
+            p.sendMessage("");
+            p.spigot().sendMessage(headerLine);
+            if (bodyComponents != null) {
+                for (TextComponent c : bodyComponents) {
+                    p.spigot().sendMessage(c);
+                }
+            }
+            p.sendMessage("");
+        }
+
+        Bukkit.getConsoleSender().sendMessage(headerLine.toLegacyText());
+        if (bodyComponents != null) {
+            for (TextComponent c : bodyComponents) {
+                Bukkit.getConsoleSender().sendMessage(c.toLegacyText());
+            }
+        }
+    }
+
+    private static TextComponent centeredChatLine(String ampersandLegacy) {
+        TextComponent line = new TextComponent("");
+        for (BaseComponent part : TextComponent.fromLegacyText(ChatUtil.center(ChatUtil.color(ampersandLegacy)))) {
+            line.addExtra(part);
+        }
+        return line;
+    }
+
+    private static void applyInteraction(TextComponent line, ClickEvent click, HoverEvent hover) {
+        if (click != null) line.setClickEvent(click);
+        if (hover != null) line.setHoverEvent(hover);
+        if (line.getExtra() == null) return;
+        for (BaseComponent extra : line.getExtra()) {
+            if (click != null) extra.setClickEvent(click);
+            if (hover != null) extra.setHoverEvent(hover);
+        }
     }
 
     // ── Named-event convenience wrappers ─────────────────────────────────────

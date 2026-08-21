@@ -425,7 +425,7 @@ public class ApexExpansion extends PlaceholderExpansion {
                 String id = om.resolveOutpostIdKey(params.substring(13));
                 Outpost op = om.getOutpost(id);
                 if (op == null) return "Error";
-                return om.getOutpostLine(id);
+                return om.getOutpostLine(id, player);
             }
 
             if (params.startsWith("outpost_status_")) {
@@ -510,27 +510,26 @@ public class ApexExpansion extends PlaceholderExpansion {
         }
 
         // ------------------------------------------------------------------ //
-        //  quest_daily_name_<n>  — muted gray; strikethrough when finished    //
+        //  quest_daily_name_<n>  — name + progress; strikethrough when done   //
         // ------------------------------------------------------------------ //
         if (params.startsWith("quest_daily_name_")) {
             if (player == null) return "";
             try {
                 int index = Integer.parseInt(params.split("_")[3]) - 1;
-                if (plugin.getCompetitiveQuestManager() == null) return "&8·";
+                if (plugin.getCompetitiveQuestManager() == null) return "&7·";
                 List<CompetitiveQuest> quests = plugin.getCompetitiveQuestManager().getDisplayQuests(player);
-                if (index < 0 || index >= quests.size()) return "&8·";
+                if (index < 0 || index >= quests.size()) return "&7·";
                 CompetitiveQuest q = quests.get(index);
                 String label = ChatColor.stripColor(ChatColor.translateAlternateColorCodes('&', q.getName()));
                 if (q.isCompleted()) {
                     return "&8&m" + label;
                 }
-                // Compact progress so the TAB line stays useful without going yellow.
-                return "&7" + label + " &8" + q.getProgress() + "&8/&7" + q.getTarget();
-            } catch (Exception e) { return "&8·"; }
+                return "&7" + label + " &f" + df.format(q.getProgress()) + "&7/&f" + df.format(q.getTarget());
+            } catch (Exception e) { return "&7·"; }
         }
 
         //  quest_daily_bar_<n>     — compact meter for scoreboard / quest-addon UIs
-        //  quest_daily_progress_<n> — e.g. &f12&8/&710
+        //  quest_daily_progress_<n> — e.g. &f12&7/&f10
         // ------------------------------------------------------------------ //
         if (params.startsWith("quest_daily_bar_")) {
             if (player == null) return "";
@@ -552,7 +551,7 @@ public class ApexExpansion extends PlaceholderExpansion {
                 List<CompetitiveQuest> quests = plugin.getCompetitiveQuestManager().getDisplayQuests(player);
                 if (idx < 0 || idx >= quests.size()) return "&7-";
                 CompetitiveQuest q = quests.get(idx);
-                return "&f" + q.getProgress() + "&8/&7" + q.getTarget();
+                return "&f" + df.format(q.getProgress()) + "&7/&f" + df.format(q.getTarget());
             } catch (Exception e) {
                 return "&7-";
             }
@@ -995,13 +994,16 @@ public class ApexExpansion extends PlaceholderExpansion {
     }
 
     private String formatEtaColoredForLadder(long sec) {
-        if (sec <= 0L) return "&a&lLIVE";
-        if (sec == Long.MAX_VALUE) return "&8—";
+        if (sec <= 0L) return "&aLIVE";
+        if (sec == Long.MAX_VALUE) return "&7--";
         long hours   = sec / 3600;
         long minutes = (sec % 3600) / 60;
-        if (hours > 0) return "&6" + hours + "h&7" + minutes + "m";
-        if (minutes > 0) return "&6" + minutes + "m";
-        return "&6<1m";
+        if (hours > 0) {
+            if (minutes > 0) return "&e" + hours + "h &7" + minutes + "m";
+            return "&e" + hours + "h";
+        }
+        if (minutes > 0) return "&e" + minutes + "m";
+        return "&e<1m";
     }
 
     private List<String> getCachedEventsLadderLines() {
@@ -1060,10 +1062,13 @@ public class ApexExpansion extends PlaceholderExpansion {
         List<String> lines = new ArrayList<>(rows.size());
         for (int i = 0; i < rows.size(); i++) {
             UpcomingEventRow r = rows.get(i);
-            if (i == 0) {
-                lines.add("&f" + r.label + " &8· " + formatEtaColoredForLadder(r.secondsUntil));
+            String eta = formatEtaColoredForLadder(r.secondsUntil);
+            if (r.secondsUntil <= 0L) {
+                lines.add("&e" + r.label + " &7» " + eta);
+            } else if (i == 0) {
+                lines.add("&f" + r.label + " &7» " + eta);
             } else {
-                lines.add("&7" + r.label + " &8· " + formatEtaColoredForLadder(r.secondsUntil));
+                lines.add("&7" + r.label + " &7» " + eta);
             }
         }
         return lines;

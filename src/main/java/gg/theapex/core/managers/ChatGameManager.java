@@ -1,12 +1,8 @@
 package gg.theapex.core.managers;
 
 import gg.theapex.core.ApexCore;
+import gg.theapex.core.utils.BroadcastUtil;
 import gg.theapex.core.utils.StackableItemUtil;
-import net.md_5.bungee.api.chat.BaseComponent;
-import net.md_5.bungee.api.chat.ClickEvent;
-import net.md_5.bungee.api.chat.ComponentBuilder;
-import net.md_5.bungee.api.chat.HoverEvent;
-import net.md_5.bungee.api.chat.TextComponent;
 import org.bukkit.Bukkit;
 import org.bukkit.ChatColor;
 import org.bukkit.Material;
@@ -27,6 +23,10 @@ import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.concurrent.atomic.AtomicReference;
 
+/**
+ * Periodic chat games (unscramble / type-race / math / trivia).
+ * Questions stay short and KitPvP-native — no essay prompts.
+ */
 public class ChatGameManager implements Listener {
 
     private final ApexCore plugin;
@@ -44,19 +44,15 @@ public class ChatGameManager implements Listener {
     private BukkitTask schedulerTask;
     private BukkitTask timeoutTask;
 
-    // ── Layout ────────────────────────────────────────────────────────────────
-    // Blank lines separate blocks (no strikethrough rails — matches arena chat tone).
-    private static final String INDENT   = "  ";
-
-    // ── Words (unscramble — KitPvP / 1.8 flavour, one token each) ─────────────
+    // ── Words (unscramble — one token each) ───────────────────────────────────
     private static final String[] WORDS = {
             "Blockhit", "Strafing", "Knockback", "Velocity", "Combo",
             "Rodspam", "Pearl", "Quickdrop", "Gapple", "Rekit",
             "Outpost", "Warzone", "Bounty", "Duel", "Tournament",
             "Killstreak", "Leaderboard", "StatTrak", "Supply", "Envoy",
-            "Sharpness", "Protection", "Feather", "Blaze", "Sugar",
-            "Strength", "Resistance", "Regeneration", "Slowness", "Poison",
-            "Fisherman", "Backpedal", "Skybridge", "Crit", "Sprint"
+            "Sharpness", "Protection", "Blaze", "Sugar", "Strength",
+            "Resistance", "Regeneration", "Poison", "Backpedal", "Crit",
+            "Hardpoint", "Citadel", "Conquest", "Bloodbath", "Airdrop"
     };
 
     // ── Math (mental math — no calculators needed) ─────────────────────────────
@@ -85,7 +81,7 @@ public class ChatGameManager implements Listener {
             {"14 x 5 - 10", "60"},
     };
 
-    // ── Trivia (short typed answers; 1.8 PvP + Minecraft + server culture) ────
+    // ── Trivia: short prompts, short answers ─────────────────────────────────
     private final Map<String, List<String>> TRIVIA_QUESTIONS;
 
     public ChatGameManager(ApexCore plugin) {
@@ -93,47 +89,49 @@ public class ChatGameManager implements Listener {
 
         Map<String, List<String>> t = new LinkedHashMap<>();
 
-        // ── 1.8 combat & movement ───────────────────────────────────────────
-        t.put("Sprint-tap to reset KB — usually called what tap?", Arrays.asList("w-tap", "wtap", "w tap"));
-        t.put("Stop sprint right before a hit lands — that's a what-tap?", Arrays.asList("s-tap", "stap", "s tap"));
-        t.put("Hitting while falling for bonus damage = landing a what?", Arrays.asList("crit", "crits", "critical", "criticals"));
-        t.put("Vanilla 1.8: max Sharpness level on a sword?", Arrays.asList("5", "five"));
-        t.put("Vanilla: max Protection level on armour?", Arrays.asList("4", "four"));
-        t.put("Normal golden apple: Regeneration tier — I or II?", Arrays.asList("ii", "2", "two", "regen ii", "regen 2"));
-        t.put("What throwable teleports you on landing?", Arrays.asList("ender pearl", "pearl"));
-        t.put("Rod pull + melee — the rod is a what rod?", Arrays.asList("fishing", "fish"));
-        t.put("Knockback sends you which way from the attacker?", Arrays.asList("away", "back", "backwards"));
-        t.put("True or false chat: In vanilla 1.8, axes deal more raw damage than swords.", Arrays.asList("true", "t", "yes"));
+        // Combat / 1.8
+        t.put("What tap resets your knockback mid-fight?", Arrays.asList("w-tap", "wtap", "w tap"));
+        t.put("What tap cancels sprint right before a hit?", Arrays.asList("s-tap", "stap", "s tap"));
+        t.put("Falling hit for bonus damage — what's it called?", Arrays.asList("crit", "crits", "critical", "criticals"));
+        t.put("Max Sharpness on a vanilla sword?", Arrays.asList("5", "five"));
+        t.put("Max Protection on vanilla armour?", Arrays.asList("4", "four"));
+        t.put("Normal golden apple regen — I or II?", Arrays.asList("ii", "2", "two", "regen ii", "regen 2"));
+        t.put("What item teleports you when it lands?", Arrays.asList("ender pearl", "pearl", "enderpearl"));
+        t.put("Rod + sword combo — what kind of rod?", Arrays.asList("fishing", "fish", "fishing rod"));
+        t.put("In 1.8, do axes hit harder than swords? (true/false)", Arrays.asList("true", "t", "yes"));
+        t.put("How many hearts is full health?", Arrays.asList("10", "ten"));
+        t.put("Full health in half-hearts?", Arrays.asList("20", "twenty"));
 
-        // ── World / items (still 1.8-accurate) ───────────────────────────────
-        t.put("Nether bed click = instant boom. One word: what block?", Arrays.asList("bed", "beds"));
-        t.put("Hardest natural block to mine in vanilla survival?", Arrays.asList("obsidian"));
-        t.put("Default full health = how many half-hearts (number only)?", Arrays.asList("20", "twenty"));
-        t.put("Which mob type drops ender pearls?", Arrays.asList("enderman", "endermen"));
-        t.put("Classic branch-mining diamond layer — Y equals?", Arrays.asList("11", "12"));
-        t.put("TNT is mainly made of sand and what?", Arrays.asList("gunpowder", "gun powder", "gp"));
-        t.put("Enchant table needs lapis + what book item?", Arrays.asList("book", "books"));
+        // Minecraft basics (still fair in chat)
+        t.put("Click a bed in the Nether — what happens? (one word)", Arrays.asList("explode", "explosion", "boom", "dies", "death"));
+        t.put("Hardest natural block to mine?", Arrays.asList("obsidian"));
+        t.put("Which mob drops ender pearls?", Arrays.asList("enderman", "endermen"));
+        t.put("Classic diamond mining Y level?", Arrays.asList("11", "12"));
+        t.put("TNT needs sand and what?", Arrays.asList("gunpowder", "gun powder", "gp"));
+        t.put("Enchanting table fuel item?", Arrays.asList("lapis", "lapis lazuli", "lapislazuli"));
+        t.put("God apple is which golden apple?", Arrays.asList("enchanted", "notch", "god", "egapple", "enchanted golden apple"));
 
-        // ── Kit / server vocabulary (generic KitPvP, not other networks' IP) ─
-        t.put("Three letters: timed hill control event.", Arrays.asList("koth"));
-        t.put("Team-held capture sites on many Kit servers = ?", Arrays.asList("outpost", "outposts"));
-        t.put("Price on a player's head = a ?", Arrays.asList("bounty"));
-        t.put("1v1 arena queue — often just called a ?", Arrays.asList("duel"));
-        t.put("After a death, grabbing a fresh kit is called a ?", Arrays.asList("rekit", "re-kit"));
-        t.put("Chat + first correct wins these = ? games (one word).", Arrays.asList("chat"));
-        t.put("Team shared storage GUI — one word.", Arrays.asList("vault"));
-        t.put("Track kills on a weapon cosmetic — ?", Arrays.asList("stattrak", "stat trak"));
+        // Apex / KitPvP vocab
+        t.put("Three letters: hold the hill.", Arrays.asList("koth"));
+        t.put("Team capture pads that buff you?", Arrays.asList("outpost", "outposts"));
+        t.put("Money on someone's head?", Arrays.asList("bounty"));
+        t.put("1v1 arena fight?", Arrays.asList("duel", "duels"));
+        t.put("Grab a new kit after dying?", Arrays.asList("rekit", "re-kit"));
+        t.put("Team shared chest storage?", Arrays.asList("vault"));
+        t.put("Kill counter on a weapon?", Arrays.asList("stattrak", "stat trak", "stat-trak"));
+        t.put("Rotating capture zones event?", Arrays.asList("hardpoint"));
+        t.put("Weekend hold event — one word?", Arrays.asList("citadel"));
+        t.put("Most-damage warzone race?", Arrays.asList("bloodbath"));
+        t.put("Caches that fall into warzone?", Arrays.asList("envoy", "supply", "supply cache", "supply caches"));
+        t.put("Marked player everyone hunts?", Arrays.asList("target"));
+        t.put("Spendable team currency?", Arrays.asList("tokens", "token", "team tokens"));
+        t.put("Top Team scoreboard currency?", Arrays.asList("points", "team points", "cp", "clan points"));
 
-        // ── Chat / culture ────────────────────────────────────────────────────
-        t.put("'GG' in chat means?", Arrays.asList("good game", "gg"));
-        t.put("'AFK' means?", Arrays.asList("away from keyboard", "afk"));
-        t.put("Opposite of buff — a negative effect is a ?", Arrays.asList("debuff"));
-        t.put("When staff view someone's inv silently, common command (no slash).", Arrays.asList("invsee"));
-
-        // ── Trickier but fair ─────────────────────────────────────────────────
-        t.put("How many hearts is 20 HP? (number)", Arrays.asList("10", "ten"));
-        t.put("Map control point that buffs your team while held — ?", Arrays.asList("outpost"));
-        t.put("Snowball or egg in a duel — usually used for?", Arrays.asList("knockback", "kb", "combo"));
+        // Potions / kits
+        t.put("Speed II potion brew base?", Arrays.asList("sugar"));
+        t.put("Strength potion ingredient?", Arrays.asList("blaze powder", "blaze", "blazepowder"));
+        t.put("Fire Resistance ingredient?", Arrays.asList("magma cream", "magma"));
+        t.put("Invis potion needs fermented what?", Arrays.asList("spider eye", "eye"));
 
         this.TRIVIA_QUESTIONS = Collections.unmodifiableMap(t);
 
@@ -175,86 +173,77 @@ public class ChatGameManager implements Listener {
         isCaseSensitive.set(false);
         lastGameTime.set(System.currentTimeMillis());
 
-        String questionLine;
-        String answerForClick = "";
-        boolean clickable = false;
+        String instructionLine;
+        String promptLine;
+        String hoverExtra;
 
         switch (gameType) {
             case UNSCRAMBLE: {
                 String word = WORDS[ThreadLocalRandom.current().nextInt(WORDS.length)];
                 currentAnswers.set(Collections.singletonList(word.toLowerCase()));
-                questionLine  = cc(INDENT + "&7Unscramble: &e&l" + shuffleString(word).toUpperCase());
-                answerForClick = word;
-                clickable      = true;
+                instructionLine = "&7Unscramble this word";
+                promptLine = "&e" + shuffleString(word).toUpperCase();
+                hoverExtra = "&7Unscramble the word.\n&8First correct answer in chat wins.";
                 break;
             }
             case TYPE: {
                 String code = generateRandomString(10);
                 currentAnswers.set(Collections.singletonList(code));
                 isCaseSensitive.set(true);
-                questionLine = cc(INDENT + "&7Type exactly: &e&l" + code);
+                instructionLine = "&7Type this code";
+                promptLine = "&e" + code;
+                hoverExtra = "&7Type this code exactly (case-sensitive).\n&8No copy-paste help — race it.";
                 break;
             }
             case MATH: {
                 String[] entry = MATH_QUESTIONS[ThreadLocalRandom.current().nextInt(MATH_QUESTIONS.length)];
                 currentAnswers.set(Collections.singletonList(entry[1]));
-                questionLine = cc(INDENT + "&7Solve: &e&l" + entry[0] + " &8= &e&l?");
+                instructionLine = "&7Solve this";
+                promptLine = "&e" + entry[0] + " &8= &e?";
+                hoverExtra = "&7Solve it.\n&8Type the number in chat.";
                 break;
             }
             case TRIVIA: default: {
                 List<String> keys = new ArrayList<>(TRIVIA_QUESTIONS.keySet());
                 String q = keys.get(ThreadLocalRandom.current().nextInt(keys.size()));
                 currentAnswers.set(TRIVIA_QUESTIONS.get(q));
-                questionLine = cc(INDENT + "&7" + q);
+                instructionLine = "&7Answer this question";
+                promptLine = "&e" + q;
+                hoverExtra = "&7Short answer in chat.\n&8First correct wins.";
                 break;
             }
         }
 
         currentReward.set(generateRandomReward());
         RewardTier reward = currentReward.get();
+        double clanPts = getChatGameClanPoints(1);
+        String typeTag = gameTypeTag(gameType);
 
-        // ── Broadcast ─────────────────────────────────────────────────────────
-        broadcast("");
-        broadcast(cc(INDENT + "&e&l" + gameTypeTag(gameType)));
-        broadcast(cc(INDENT + "&7Prize &8» ")
-                + rewardWithClanPointsColored(reward, getChatGameClanPoints(1)));
-        broadcast("");
+        // Centered stack: type / instruction / prompt / timer — prize on hover.
+        String hover = "&e&l" + typeTag + "\n\n"
+                + hoverExtra + "\n\n"
+                + "&7Prize: " + rewardColoredRaw(reward)
+                + " &7+ &a" + ClanManager.formatClanPoints(clanPts) + " Team Points";
 
-        // Question line — legacy colors must use fromLegacyText (raw TextComponent breaks §).
-        BaseComponent[] questionParts = TextComponent.fromLegacyText(questionLine);
-        if (clickable) {
-            for (BaseComponent part : questionParts) {
-                part.setHoverEvent(new HoverEvent(HoverEvent.Action.SHOW_TEXT,
-                        new ComponentBuilder(ChatColor.YELLOW + "Click to paste into chat!").create()));
-                part.setClickEvent(new ClickEvent(ClickEvent.Action.SUGGEST_COMMAND, answerForClick));
-            }
-        } else if (gameType == GameType.TYPE) {
-            for (BaseComponent part : questionParts) {
-                part.setHoverEvent(new HoverEvent(HoverEvent.Action.SHOW_TEXT,
-                        new ComponentBuilder(ChatColor.RED + "You must type this manually!").create()));
-            }
-        }
-
-        for (Player p : Bukkit.getOnlinePlayers()) {
-            p.spigot().sendMessage(questionParts);
-        }
-
-        broadcast("");
-        broadcast(cc(INDENT + "&830s"));
-        broadcast("");
+        BroadcastUtil.centeredStackHover(
+                "&e&l" + typeTag,
+                hover,
+                instructionLine,
+                promptLine,
+                "&7You have 30 seconds"
+        );
 
         playSoundGlobally(Sound.NOTE_PLING, 1f, 1.5f);
 
-        // ── Timeout ───────────────────────────────────────────────────────────
         timeoutTask = new BukkitRunnable() {
             @Override public void run() {
                 if (!plugin.isEnabled() || !activeGame.compareAndSet(true, false)) return;
                 String ans = currentAnswers.get().isEmpty() ? "?" : currentAnswers.get().get(0);
 
-                broadcast("");
-                broadcast(cc(INDENT + "&c&lTime's up"));
-                broadcast(cc(INDENT + "&7Answer &8» &f" + ans));
-                broadcast("");
+                BroadcastUtil.centeredStack(
+                        "&c&lTime's Up",
+                        "&7The answer was &f" + ans + "&7."
+                );
 
                 stopGame(true);
             }
@@ -320,17 +309,18 @@ public class ChatGameManager implements Listener {
             plugin.getClanManager().awardClanPoints(winner, clanPoints, true, false, "chat-game");
         } catch (Exception ignored) {}
 
-        // Streak line — only shown if streak >= 2
-        String streakLine = "";
-        if (streak == 2) streakLine = cc(INDENT + "&7Streak &8» &e" + streak + "x");
-        else if (streak == 3) streakLine = cc(INDENT + "&7Streak &8» &6" + streak + "x");
-        else if (streak >= 4) streakLine = cc(INDENT + "&7Streak &8» &c" + streak + "x");
+        String streakBody = null;
+        if (streak == 2) streakBody = "&7Streak: &e" + streak + "x";
+        else if (streak == 3) streakBody = "&7Streak: &6" + streak + "x";
+        else if (streak >= 4) streakBody = "&7Streak: &c" + streak + "x";
 
-        broadcast("");
-        broadcast(cc(INDENT + "&a&l" + winner.getName() + " &8» &f" + timeStr + "s"));
-        broadcast(cc(INDENT + "&7Prize &8» ") + rewardWithClanPointsColored(finalReward, clanPoints));
-        if (!streakLine.isEmpty()) broadcast(streakLine);
-        broadcast("");
+        BroadcastUtil.centeredStack(
+                "&e&lChat Game",
+                "&a" + winner.getName() + " &7won in &f" + timeStr + "s&7.",
+                "&7Prize: " + rewardColoredRaw(finalReward)
+                        + " &7+ &a" + ClanManager.formatClanPoints(clanPoints) + " Team Points",
+                streakBody
+        );
 
         winner.playSound(winner.getLocation(), Sound.LEVEL_UP, 1f, 1.8f);
     }
@@ -360,7 +350,6 @@ public class ChatGameManager implements Listener {
             case XP_BOTTLE:
                 StackableItemUtil.giveToPlayer(p, StackableItemUtil.createVanillaStack(Material.EXP_BOTTLE, 64));
                 break;
-            case STATTRAK:      item = im.getStatTrak();                      break;
         }
 
         if (item != null) {
@@ -379,9 +368,8 @@ public class ChatGameManager implements Listener {
         if (roll < 0.60) return RewardTier.MONEY_MEDIUM;
         if (roll < 0.75) return RewardTier.XP_BOTTLE;
         if (roll < 0.85) return RewardTier.BOOK_COMMON;
-        if (roll < 0.92) return RewardTier.MONEY_LARGE;
-        if (roll < 0.97) return RewardTier.BOOK_RARE;
-        if (roll < 0.99) return RewardTier.STATTRAK;
+        if (roll < 0.93) return RewardTier.MONEY_LARGE;
+        if (roll < 0.98) return RewardTier.BOOK_RARE;
         return RewardTier.SUPPLY_SIGNAL;
     }
 
@@ -395,29 +383,24 @@ public class ChatGameManager implements Listener {
         return streakBonus > 0 ? streakBonus : base * 2;
     }
 
-    private String rewardColored(RewardTier tier) {
+    /** Ampersand-coded colour for prize text inside BroadcastUtil lines. */
+    private String rewardColoredRaw(RewardTier tier) {
         switch (tier) {
-            case MONEY_SMALL:   return cc("&f"    + tier.displayName);
-            case MONEY_MEDIUM:  return cc("&a"    + tier.displayName);
-            case MONEY_LARGE:   return cc("&a&l"  + tier.displayName);
-            case XP_BOTTLE:     return cc("&b"    + tier.displayName);
-            case BOOK_COMMON:   return cc("&7"    + tier.displayName);
-            case BOOK_RARE:     return cc("&d"    + tier.displayName);
-            case STATTRAK:      return cc("&e&l"  + tier.displayName);
-            case SUPPLY_SIGNAL: return cc("&6&l"  + tier.displayName);
-            default:            return tier.displayName;
+            case MONEY_SMALL:   return "&f" + tier.displayName;
+            case MONEY_MEDIUM:  return "&a" + tier.displayName;
+            case MONEY_LARGE:   return "&a&l" + tier.displayName;
+            case XP_BOTTLE:     return "&b" + tier.displayName;
+            case BOOK_COMMON:   return "&7" + tier.displayName;
+            case BOOK_RARE:     return "&d" + tier.displayName;
+            case SUPPLY_SIGNAL: return "&6&l" + tier.displayName;
+            default:            return "&f" + tier.displayName;
         }
-    }
-
-    private String rewardWithClanPointsColored(RewardTier tier, double clanPoints) {
-        return rewardColored(tier)
-                + cc(" &8+ &a" + ClanManager.formatClanPoints(clanPoints) + " Team Points");
     }
 
     private String gameTypeTag(GameType type) {
         switch (type) {
             case UNSCRAMBLE: return "Unscramble";
-            case TYPE:       return "Type it";
+            case TYPE:       return "Type Race";
             case MATH:       return "Math";
             case TRIVIA:     return "Trivia";
             default:         return "Game";
@@ -429,10 +412,6 @@ public class ChatGameManager implements Listener {
         currentGame.set(null);
         currentAnswers.set(Collections.emptyList());
         if (timeoutTask != null) { timeoutTask.cancel(); timeoutTask = null; }
-    }
-
-    private void broadcast(String msg) {
-        Bukkit.broadcastMessage(msg);
     }
 
     private void playSoundGlobally(Sound sound, float vol, float pitch) {
@@ -472,8 +451,7 @@ public class ChatGameManager implements Listener {
         BOOK_COMMON("Common Book"),
         BOOK_RARE("Rare Book"),
         SUPPLY_SIGNAL("Supply Signal"),
-        XP_BOTTLE("64x XP Bottles"),
-        STATTRAK("StatTrak Module");
+        XP_BOTTLE("64x XP Bottles");
 
         public final String displayName;
         RewardTier(String d) { this.displayName = d; }

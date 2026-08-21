@@ -462,7 +462,7 @@ mobshop:
         AAJzcgARamF2YS5sYW5nLkludGVnZXIS4qCk94GHOAIAAUkABXZhbHVleHIAEGphdmEubGFuZy5O
         dW1iZXKGrJUdC5TgiwIAAHhwAAAABHNxAH4AGwAAAAM=
     '4':
-      name: Blackbeard Helm (P4U3)
+      name: Arsenal Helm (P4U3)
       cost: 5200
       description: +5% PvP damage set — helmet
       item-base64: |
@@ -484,7 +484,7 @@ mobshop:
         AH4AJwAAAAN0AFBINHNJQUFBQUFBQUEvK05pWUdCbTRFa3NTSzJJTDA0dGljOHB5MkZnWUdEa1lP
         Q0FDVEZ3T2ZrNE9uczd1VG9HdVRBQUFIQkw5eU11QUFBQQ==
     '5':
-      name: Blackbeard Chest (P4U3)
+      name: Arsenal Chest (P4U3)
       cost: 7200
       description: +5% PvP damage set — chestplate
       item-base64: |
@@ -506,7 +506,7 @@ mobshop:
         eHAAAAAEc3EAfgAnAAAAA3QAUEg0c0lBQUFBQUFBQS8rTmlZR0JtNEVrc1NLMklMMDR0aWM4cHky
         RmdZR0RrWU9DQUNURndPZms0T25zN3VUb0d1VEFBQUhCTDl5TXVBQUFB
     '6':
-      name: Blackbeard Legs (P4U3)
+      name: Arsenal Legs (P4U3)
       cost: 6500
       description: +5% PvP damage set — leggings
       item-base64: |
@@ -528,7 +528,7 @@ mobshop:
         AARzcQB+ACcAAAADdABQSDRzSUFBQUFBQUFBLytOaVlHQm00RWtzU0sySUwwNHRpYzhweTJGZ1lH
         RGtZT0NBQ1RGd09mazRPbnM3dVRvR3VUQUFBSEJMOXlNdUFBQUE=
     '7':
-      name: Blackbeard Boots (P4U3)
+      name: Arsenal Boots (P4U3)
       cost: 4800
       description: +5% PvP damage set — boots
       item-base64: |

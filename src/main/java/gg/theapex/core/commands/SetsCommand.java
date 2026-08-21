@@ -100,15 +100,15 @@ public class SetsCommand implements CommandExecutor, Listener {
         inv.setItem(16, sectionLabel(Material.DIAMOND_AXE, "&4&lSynergy Weapons"));
         if (items != null) {
             inv.setItem(15, withCatalogFooter(items.createCorsairsCleave(),
-                    "&7+2% PvP damage &8| &7Stacks with Blackbeard."));
+                    "&7+2% PvP damage &8| &7Stacks with Arsenal."));
             inv.setItem(24, withCatalogFooter(items.createWarlordsFury(),
-                    "&7+5% PvP damage &8| &7Stacks with Immortal."));
+                    "&7+5% PvP damage &8| &7Stacks with Drip."));
             inv.setItem(25, withCatalogFooter(items.createBlackbeardSword(),
-                    "&7+2% PvP damage &8| &7Stacks with Blackbeard."));
+                    "&7+2% PvP damage &8| &7Stacks with Arsenal."));
             inv.setItem(33, withCatalogFooter(items.createImmortalSword(),
-                    "&7+2% PvP damage &8| &7Stacks with Immortal."));
+                    "&7+2% PvP damage &8| &7Stacks with Drip."));
             inv.setItem(34, withCatalogFooter(items.createArmandosSword(),
-                    "&7Fire Aspect II &8| &7Pairs with Armando set."));
+                    "&7Fire Aspect II &8| &7Pairs with Titan set."));
             inv.setItem(42, withCatalogFooter(items.createDamageSword(3),
                     "&7PvP Blade — +3% PvP (no set required)."));
             inv.setItem(43, withCatalogFooter(items.createDamageSword(5),

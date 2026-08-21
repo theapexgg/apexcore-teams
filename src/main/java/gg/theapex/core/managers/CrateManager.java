@@ -15,8 +15,10 @@ import gg.theapex.core.sets.SetBonus;
 
 import org.bukkit.Bukkit;
 import org.bukkit.ChatColor;
+import org.bukkit.Effect;
 import org.bukkit.Location;
 import org.bukkit.Material;
+import org.bukkit.World;
 import org.bukkit.inventory.Inventory;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.file.FileConfiguration;
@@ -27,6 +29,8 @@ import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemFlag;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
+import org.bukkit.scheduler.BukkitRunnable;
+import org.bukkit.scheduler.BukkitTask;
 
 import java.io.File;
 import java.text.SimpleDateFormat;
@@ -52,6 +56,9 @@ public class CrateManager {
     private final LinkedList<CrateOpenLogEntry> recentOpens = new LinkedList<>();
     private static final SimpleDateFormat OPEN_LOG_TIME = new SimpleDateFormat("HH:mm:ss");
 
+    /** Soft idle FX at placed crates — Apex keeps its own 3D open show. */
+    private BukkitTask ambientParticleTask;
+
     private File              cratesFile;
     private FileConfiguration cratesConfig;
 
@@ -62,7 +69,13 @@ public class CrateManager {
         loadCosmetics();
         loadCrates();
         loadLocations();
+        startAmbientParticles();
         registerListeners();
+    }
+
+    public void shutdown() {
+        stopAmbientParticles();
+        despawnAllHolograms();
     }
 
     // ── File setup ────────────────────────────────────────────────────────────
@@ -549,6 +562,48 @@ public class CrateManager {
         loadCosmetics();
         loadCrates();
         loadLocations(); // despawns old holograms + respawns fresh ones
+        startAmbientParticles();
+    }
+
+    // ── Ambient particles (all crates except Apex) ────────────────────────────
+
+    private void startAmbientParticles() {
+        stopAmbientParticles();
+        ambientParticleTask = new BukkitRunnable() {
+            double angle = 0;
+
+            @Override
+            public void run() {
+                if (crateLocations.isEmpty()) return;
+
+                for (Map.Entry<Location, String> entry : crateLocations.entrySet()) {
+                    String crateId = entry.getValue();
+                    if (crateId != null && crateId.equalsIgnoreCase("apex")) continue;
+
+                    Location loc = entry.getKey();
+                    if (loc == null || loc.getWorld() == null) continue;
+
+                    Location center = loc.clone().add(0.5, 0.55, 0.5);
+                    World world = center.getWorld();
+
+                    // Twin white sparks orbit the block — quiet, no green.
+                    for (int i = 0; i < 2; i++) {
+                        double a = angle + i * Math.PI;
+                        Location ring = center.clone().add(Math.cos(a) * 0.85, 0.1, Math.sin(a) * 0.85);
+                        world.spigot().playEffect(ring, Effect.FIREWORKS_SPARK, 0, 0, 0f, 0f, 0f, 0.01f, 1, 28);
+                    }
+                }
+
+                angle += Math.PI / 10;
+            }
+        }.runTaskTimer(plugin, 40L, 5L);
+    }
+
+    private void stopAmbientParticles() {
+        if (ambientParticleTask != null) {
+            ambientParticleTask.cancel();
+            ambientParticleTask = null;
+        }
     }
 
     // ── Locations ─────────────────────────────────────────────────────────────

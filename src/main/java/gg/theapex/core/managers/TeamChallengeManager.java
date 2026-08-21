@@ -208,8 +208,9 @@ public class TeamChallengeManager {
         if (plugin.getClanManager() != null) plugin.getClanManager().saveClan(clan);
         if (plugin.getAccoladeManager() != null) plugin.getAccoladeManager().onChallengeClaimed(clan);
 
-        clan.broadcast(ChatUtil.color("&b&l✦ &7" + player.getName()
-                + " claimed &b" + challenge.getDisplayName()
+        clan.broadcast(ChatUtil.channel("TEAM")
+                + ChatUtil.color("&f" + player.getName()
+                + " &7claimed &b" + challenge.getDisplayName()
                 + " &7(+&b" + challenge.getTokenReward() + " &7Team Tokens)."));
         return null;
     }
@@ -237,8 +238,9 @@ public class TeamChallengeManager {
         ServerMetaStore meta = plugin.getServerMetaStore();
         if (meta != null) meta.saveLastTeamChallengeResetMs(weekEpochMs);
 
-        Bukkit.broadcastMessage(ChatUtil.color(
-                "&e&l✦ &b&lTEAM CHALLENGES &8» &7A new week of Team Challenges is available."));
+        Bukkit.broadcastMessage(ChatUtil.channel("TEAM")
+                + ChatUtil.color("&7A new week of Team Challenges is available."));
+        Bukkit.broadcastMessage(ChatUtil.color("&7Open &e/team challenges &7to view them."));
         if (plugin.getClanManager() == null) return;
         for (Clan clan : plugin.getClanManager().getAllClans()) {
             regenerate(clan);

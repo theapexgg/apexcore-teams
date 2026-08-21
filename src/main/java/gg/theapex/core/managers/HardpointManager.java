@@ -3,7 +3,7 @@ package gg.theapex.core.managers;
 import gg.theapex.core.ApexCore;
 import gg.theapex.core.hardpoint.HardpointEvent;
 import gg.theapex.core.util.WeekendRewardBoost;
-import gg.theapex.core.utils.ApexTheme;
+import gg.theapex.core.utils.BroadcastUtil;
 import org.bukkit.Bukkit;
 import org.bukkit.command.CommandSender;
 import org.bukkit.scheduler.BukkitRunnable;
@@ -248,20 +248,24 @@ public class HardpointManager {
 
     /** Pre-start broadcast with section headers, spacing, and reward bullets. */
     public void announceUpcoming(int warnMinutes) {
-        ApexTheme.announce(
-                "&6&lHARDPOINT &8» &e" + warnMinutes + "m",
-                "&7Zones rotate &8» &e" + zoneDuration + "s",
-                "&7Reward &8» &f" + formatTierRewardSummary("first")
+        BroadcastUtil.centeredStackHover(
+                "&6&lHardpoint",
+                "&7Zones rotate &8» &e" + zoneDuration + "s\n"
+                        + "&7#1 Reward &8» &f" + formatTierRewardSummary("first"),
+                "&eStarts in " + warnMinutes + " minutes",
+                "&7Zones rotate every &e" + zoneDuration + "s"
         );
     }
 
     /** Live-start broadcast. */
     public void announceLive() {
-        ApexTheme.announce(
-                "&6&lHARDPOINT &8» &aLive",
-                "&7Zones rotate &8» &e" + zoneDuration + "s &8| &e" + pointsPerSecond + " &7pt/s",
-                "&7#1 &8» &f" + formatTierRewardSummary("first"),
-                "&7MVP &8» &f" + formatTierRewardSummary("mvp")
+        BroadcastUtil.centeredStackHover(
+                "&6&lHardpoint",
+                "&7Zones rotate &8» &e" + zoneDuration + "s &8| &e" + pointsPerSecond + " &7pt/s\n"
+                        + "&7#1 &8» &f" + formatTierRewardSummary("first") + "\n"
+                        + "&7MVP &8» &f" + formatTierRewardSummary("mvp"),
+                "&aNow Live",
+                "&7Zones rotate every &e" + zoneDuration + "s"
         );
     }
 

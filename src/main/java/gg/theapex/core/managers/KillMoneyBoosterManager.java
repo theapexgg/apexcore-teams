@@ -8,7 +8,7 @@ import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * Timed 2x kill-money booster (personal). Caps at 2x total with Barbossa —
+ * Timed 2x kill-money booster (personal). Caps at 2x total with Mint —
  * KillListener skips the set double while this is active. Activated via the
  * consumable from {@code ItemManager.createKillMoneyBooster()} (crates, mobshop,
  * {@code giveitem kill_money_booster}).

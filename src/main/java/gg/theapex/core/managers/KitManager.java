@@ -1472,30 +1472,34 @@ public class KitManager {
                 .setLore(buildHeaderLore(p, kit))
                 .build());
 
-        // ── Mannequin (armor stack, col 1) ────────────────────────────────────
+        // ── Loadout pieces (array-mode kits.yml + legacy seed builders) ───────
         KitLoadout lo = kit.getLoadout();
-        inv.setItem(10, armorOrPlaceholder(lo != null ? lo.helm  : null, Material.IRON_HELMET,     "Helmet"));
-        inv.setItem(19, armorOrPlaceholder(lo != null ? lo.chest : null, Material.IRON_CHESTPLATE, "Chestplate"));
-        inv.setItem(28, armorOrPlaceholder(lo != null ? lo.legs  : null, Material.IRON_LEGGINGS,   "Leggings"));
-        inv.setItem(37, armorOrPlaceholder(lo != null ? lo.boots : null, Material.IRON_BOOTS,      "Boots"));
+        PreviewPieces pieces = lo != null ? lo.toPreviewPieces() : PreviewPieces.EMPTY;
+
+        // ── Mannequin (armor stack, col 1) ────────────────────────────────────
+        inv.setItem(10, armorOrPlaceholder(pieces.helm,  Material.IRON_HELMET,     "Helmet"));
+        inv.setItem(19, armorOrPlaceholder(pieces.chest, Material.IRON_CHESTPLATE, "Chestplate"));
+        inv.setItem(28, armorOrPlaceholder(pieces.legs,  Material.IRON_LEGGINGS,   "Leggings"));
+        inv.setItem(37, armorOrPlaceholder(pieces.boots, Material.IRON_BOOTS,      "Boots"));
 
         // ── Weapons column (col 3) ────────────────────────────────────────────
-        if (lo != null) {
-            if (lo.weapon != null) inv.setItem(21, lo.weapon.clone());
-            if (lo.bow    != null) inv.setItem(30, lo.bow.clone());
-        }
+        if (pieces.weapon != null) inv.setItem(21, pieces.weapon.clone());
+        if (pieces.bow != null)    inv.setItem(30, pieces.bow.clone());
         inv.setItem(12, new ItemBuilder(Material.WOOD_SWORD)
                 .setName("&e&lGear")
                 .setLore(ChatUtil.color("&7Weapon and bow"))
                 .build());
 
-        // ── Extras grid (right side, cols 4-7) ────────────────────────────────
-        int[] extraSlots = { 23, 24, 25, 32, 33, 34, 41, 42 };
-        if (lo != null) {
-            int count = Math.min(lo.extras.size(), extraSlots.length);
-            for (int i = 0; i < count; i++) {
-                inv.setItem(extraSlots[i], lo.extras.get(i).clone());
-            }
+        // ── Extras grid (right side — enough slots for a laid-out kit inv) ───
+        int[] extraSlots = {
+                15, 16,
+                22, 23, 24, 25,
+                29, 31, 32, 33, 34,
+                38, 39, 40, 41, 42, 43
+        };
+        int count = Math.min(pieces.extras.size(), extraSlots.length);
+        for (int i = 0; i < count; i++) {
+            inv.setItem(extraSlots[i], pieces.extras.get(i).clone());
         }
         inv.setItem(14, new ItemBuilder(Material.CHEST)
                 .setName("&e&lExtras")
@@ -1707,6 +1711,13 @@ public class KitManager {
     // KIT LOADOUT — single definition drives both equip and preview
     // ==========================================================================
 
+    /** Resolved pieces for the themed /kit preview GUI (works for array + legacy). */
+    static final class PreviewPieces {
+        static final PreviewPieces EMPTY = new PreviewPieces();
+        ItemStack helm, chest, legs, boots, weapon, bow;
+        final List<ItemStack> extras = new ArrayList<ItemStack>();
+    }
+
     public static class KitLoadout {
         private boolean arrayMode;
         private ItemStack[] contents;
@@ -1723,6 +1734,51 @@ public class KitManager {
             loadout.contents = DuelKitManager.normalizeContents(contents);
             loadout.armor = DuelKitManager.normalizeArmor(armor);
             return loadout;
+        }
+
+        /**
+         * Builds the items shown in {@link KitManager#openPreviewGUI}.
+         * Kits loaded from kits.yml are array-mode (legacy helm/weapon/extras are null),
+         * so this always resolves armor + inventory from storage arrays when needed.
+         */
+        PreviewPieces toPreviewPieces() {
+            PreviewPieces out = new PreviewPieces();
+            ItemStack[] armorArr = toStorageArmor();
+            if (armorArr != null && armorArr.length >= 4) {
+                out.boots = armorArr[0];
+                out.legs = armorArr[1];
+                out.chest = armorArr[2];
+                out.helm = armorArr[3];
+            }
+            if (!arrayMode) {
+                out.weapon = weapon;
+                out.bow = bow;
+                for (ItemStack extra : extras) {
+                    if (extra != null && extra.getType() != Material.AIR) {
+                        out.extras.add(extra);
+                    }
+                }
+                return out;
+            }
+            ItemStack[] inv = toStorageContents();
+            if (inv == null) return out;
+            for (int i = 0; i < inv.length; i++) {
+                ItemStack item = inv[i];
+                if (item == null || item.getType() == Material.AIR) continue;
+                if (out.weapon == null && isPreviewWeapon(item)) {
+                    out.weapon = item;
+                } else if (out.bow == null && item.getType() == Material.BOW) {
+                    out.bow = item;
+                } else {
+                    out.extras.add(item);
+                }
+            }
+            return out;
+        }
+
+        private static boolean isPreviewWeapon(ItemStack item) {
+            String name = item.getType().name();
+            return name.endsWith("_SWORD") || name.endsWith("_AXE");
         }
 
         ItemStack[] toStorageContents() {
@@ -2027,36 +2083,18 @@ public class KitManager {
         }
 
         void fillPreview(Inventory inv) {
-            if (arrayMode) {
-                fillPreviewFromArrays(inv, contents, armor);
-                return;
-            }
-            if (helm   != null) inv.setItem(12, helm.clone());
-            if (chest  != null) inv.setItem(21, chest.clone());
-            if (legs   != null) inv.setItem(30, legs.clone());
-            if (boots  != null) inv.setItem(39, boots.clone());
-            if (weapon != null) inv.setItem(14, weapon.clone());
-            if (bow    != null) inv.setItem(23, bow.clone());
-            int[] extraSlots = {28, 29, 31, 32, 33};
-            for (int i = 0; i < Math.min(extras.size(), extraSlots.length); i++) {
-                inv.setItem(extraSlots[i], extras.get(i).clone());
-            }
-        }
-
-        private static void fillPreviewFromArrays(Inventory inv, ItemStack[] contents, ItemStack[] armor) {
-            if (armor != null && armor.length >= 4) {
-                if (armor[3] != null) inv.setItem(12, armor[3].clone());
-                if (armor[2] != null) inv.setItem(21, armor[2].clone());
-                if (armor[1] != null) inv.setItem(30, armor[1].clone());
-                if (armor[0] != null) inv.setItem(39, armor[0].clone());
-            }
-            if (contents == null) return;
-            int[] extraSlots = {14, 23, 28, 29, 31, 32, 33, 34, 41, 42};
-            int idx = 0;
-            for (int i = 0; i < contents.length && idx < extraSlots.length; i++) {
-                ItemStack item = contents[i];
-                if (item == null || item.getType() == Material.AIR) continue;
-                inv.setItem(extraSlots[idx++], item.clone());
+            // Legacy slot layout kept for any caller that still uses fillPreview directly.
+            PreviewPieces pieces = toPreviewPieces();
+            if (pieces.helm != null)   inv.setItem(12, pieces.helm.clone());
+            if (pieces.chest != null)  inv.setItem(21, pieces.chest.clone());
+            if (pieces.legs != null)   inv.setItem(30, pieces.legs.clone());
+            if (pieces.boots != null)  inv.setItem(39, pieces.boots.clone());
+            if (pieces.weapon != null) inv.setItem(14, pieces.weapon.clone());
+            if (pieces.bow != null)    inv.setItem(23, pieces.bow.clone());
+            int[] extraSlots = {28, 29, 31, 32, 33, 34, 41, 42};
+            int count = Math.min(pieces.extras.size(), extraSlots.length);
+            for (int i = 0; i < count; i++) {
+                inv.setItem(extraSlots[i], pieces.extras.get(i).clone());
             }
         }
 
@@ -2156,7 +2194,9 @@ public class KitManager {
     private void sendKitAvailabilityReminder(Player p, List<String> readyKits) {
         int count = readyKits.size();
         String kitWord = count == 1 ? "kit" : "kits";
-        p.sendMessage(ChatUtil.color("&fYou have &6" + count + " " + kitWord + " &fready &7(/kits)"));
+        p.sendMessage(ChatUtil.channel("KITS")
+                + ChatUtil.color("&7You have &f" + count + " &7" + kitWord + " ready to claim."));
+        p.sendMessage(ChatUtil.color("&7Open &e/kits &7to claim them."));
         sound(p, Sound.NOTE_PLING);
     }
 

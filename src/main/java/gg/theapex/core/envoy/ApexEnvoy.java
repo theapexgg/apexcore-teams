@@ -386,8 +386,9 @@ public class ApexEnvoy implements Listener, CommandExecutor {
 
     private void broadcastEnvoyStart(int count) {
         int minutes = Math.max(1, envoySettings().getDurationSeconds() / 60);
-        ApexTheme.announce(
+        BroadcastUtil.centeredStackHover(
                 "&6&lSupply Caches",
+                "&7Caches land across the warzone.\n&7Punch to claim — expire in &f" + minutes + " &7minutes.",
                 "&f" + count + " &7landing in &cWarzone",
                 "&7Expire in &f" + minutes + " minutes"
         );
