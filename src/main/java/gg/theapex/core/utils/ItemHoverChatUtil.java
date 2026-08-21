@@ -10,8 +10,12 @@ import org.bukkit.Material;
 import org.bukkit.enchantments.Enchantment;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
+import org.bukkit.inventory.meta.EnchantmentStorageMeta;
+import org.bukkit.inventory.meta.ItemMeta;
 
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.TreeMap;
@@ -105,6 +109,43 @@ public final class ItemHoverChatUtil {
             player.spigot().sendMessage(message);
         }
         Bukkit.getConsoleSender().sendMessage(message.toLegacyText());
+    }
+
+    /**
+     * Gray {@code Protection IV} / {@code Infinity} lines from NBT (gear + stored book enchants).
+     * Cosmetic glow-only Unbreaking I is skipped by the caller, not here.
+     */
+    public static List<String> enchantLoreLines(ItemStack item) {
+        List<String> lines = new ArrayList<>();
+        if (item == null) return lines;
+
+        Map<Enchantment, Integer> enchants = new HashMap<>();
+        if (item.getEnchantments() != null) {
+            enchants.putAll(item.getEnchantments());
+        }
+        ItemMeta meta = item.hasItemMeta() ? item.getItemMeta() : null;
+        if (meta instanceof EnchantmentStorageMeta) {
+            Map<Enchantment, Integer> stored = ((EnchantmentStorageMeta) meta).getStoredEnchants();
+            if (stored != null) enchants.putAll(stored);
+        }
+
+        Map<String, Integer> ordered = new TreeMap<>();
+        for (Map.Entry<Enchantment, Integer> entry : enchants.entrySet()) {
+            if (entry.getKey() == null || entry.getValue() == null || entry.getValue() <= 0) continue;
+            ordered.put(enchantName(entry.getKey()), entry.getValue());
+        }
+        for (Map.Entry<String, Integer> entry : ordered.entrySet()) {
+            lines.add(formatEnchantLoreLine(entry.getKey(), entry.getValue()));
+        }
+        return lines;
+    }
+
+    private static String formatEnchantLoreLine(String name, int level) {
+        if (level <= 1 && ("Infinity".equals(name) || "Silk Touch".equals(name)
+                || "Aqua Affinity".equals(name) || "Flame".equals(name))) {
+            return ChatColor.GRAY + name;
+        }
+        return ChatColor.GRAY + name + " " + toRoman(level);
     }
 
     private static String buildItemHoverText(ItemStack item, String displayName) {

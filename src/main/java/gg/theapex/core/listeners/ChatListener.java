@@ -3,6 +3,7 @@ package gg.theapex.core.listeners;
 import gg.theapex.core.ApexCore;
 import gg.theapex.core.data.Clan;
 import gg.theapex.core.data.PlayerData;
+import gg.theapex.core.managers.ChatFilterManager;
 import gg.theapex.core.utils.ChatUtil;
 import net.md_5.bungee.api.chat.*;
 import org.bukkit.Bukkit;
@@ -59,14 +60,30 @@ public class ChatListener implements Listener {
         final Set<Player> recipients = new HashSet<>(e.getRecipients());
         e.setCancelled(true);
 
+        final boolean networkCoreChat = Bukkit.getPluginManager().isPluginEnabled("NetworkCore");
+
         Bukkit.getScheduler().runTask(plugin, () -> {
             if (!sender.isOnline()) return;
-            if (originalMsg.length() > 256 || originalMsg.isEmpty()) {
+
+            String finalMsg = originalMsg;
+            if (!networkCoreChat && plugin.getChatFilterManager() != null) {
+                ChatFilterManager.FilterResult filtered = plugin.getChatFilterManager().process(sender, originalMsg);
+                if (filtered.isBlocked()) {
+                    if (filtered.getReason() != null) {
+                        sender.sendMessage(ChatColor.translateAlternateColorCodes('&', filtered.getReason()));
+                    }
+                    return;
+                }
+                if (filtered.getFilteredMessage() != null) {
+                    finalMsg = filtered.getFilteredMessage();
+                }
+            }
+
+            if (finalMsg.length() > 256 || finalMsg.isEmpty()) {
                 sender.sendMessage(ChatColor.RED + "Message too long.");
                 return;
             }
 
-            String finalMsg = originalMsg;
             if (sender.hasPermission("apex.chat.color")) {
                 finalMsg = ChatColor.translateAlternateColorCodes('&', finalMsg);
             }

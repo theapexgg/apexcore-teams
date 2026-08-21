@@ -202,8 +202,8 @@ public class SpleefEvent extends GameEvent implements Listener {
                     plugin.getStatsManager().addStat(w.getUniqueId(), "spleef_wins", 1);
                     EventManager.MinigameWinReward reward = manager.giveToken(w, 1);
                     manager.announceMinigameWinner(
-                            "&b&l" + w.getName() + " &e&lWINS SPLEEF!",
-                            "&7Last player standing on the ice.",
+                            "&b&l★ SPLEEF WINNER ★",
+                            "&f" + w.getName() + " &7was last standing on the snow!",
                             1, reward);
                 }
                 endGame(w != null ? w.getName() + " Wins!" : "Ended");

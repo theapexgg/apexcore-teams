@@ -175,19 +175,22 @@ bloodbath:
     - 35
 
 # ─────────────────────────────────────────────────────────────────────────────
-# LOCKED AIRDROP — announced with coords ahead of time, lands as an ender chest,
-# sealed briefly (~45s), then any click explodes loot at the site (no open).
-# times use the same world-clock format as envoy times.
+# LOCKED DROP — rare sealed crate (not a Supply Cache wave).
+# times are real-world HH:mm in timezone (Europe/Berlin). Do NOT use Minecraft
+# day ticks — that used to fire every ~20 minutes.
 # ─────────────────────────────────────────────────────────────────────────────
 locked-airdrop:
   enabled: true
+  timezone: Europe/Berlin
   times:
   - '20:15'
+  - '22:45'
   warn-seconds: 90
   # Seal duration after landing — short fight window, then first click explodes loot.
   lock-seconds: 45
   despawn-seconds: 600
-  unlock-clan-points: 25
+  # Claimer's team — contested warzone fight, below Target / Bloodbath.
+  unlock-clan-points: 75
   # Editable via /airdrop edit. Empty entries = envoy legendary fallback.
   loot:
     rolls: 8
@@ -215,7 +218,10 @@ clan-points:
   fishing-rare: 5
   fishing-super-rare: 15
   fishing-legendary: 40
-  pvp-kill: 1
+  # Aggression rewarded: +5 kill vs soft death tax. KillFarmGuard gates kill eligibility.
+  pvp-kill: 5
+  # Soft death tax (was -5). Negative amount; ClanListener also accepts a positive and negates.
+  pvp-death: -3
   # Baseline silvermite kills: 0 (safe PvE must not pad Top Team). Contest placements still pay.
   silvermite-kill: 0
   kotl-win: 200
@@ -224,6 +230,8 @@ clan-points:
   quest-easy: 25
   quest-normal: 100
   quest-hard: 300
+  # Weekly 2k only on contested events (KoTH, Hardpoint, top 3, join events, bosses).
+  # Kill / grind / crate / vote weeklies pay $ and Pass XP, not Team Points.
   quest-weekly: 2000
 clan-points-chance:
   fishing-catch: 0.25
@@ -270,6 +278,8 @@ team-tokens:
     hardpoint-third: 10
     # Tiny drip to the voter's team. Not weekend-doubled (anti-alt).
     vote: 3
+    # Rare locked drop claim (scheduled, contested — not farmable like outposts).
+    locked-airdrop: 15
     # Boss team placements (rarity multiplier applied in BossRewardService)
     boss-team-first: 40
     boss-team-second: 25
@@ -589,7 +599,16 @@ vanilla-xp:
     drop-orbs: false
   playtime-hour: 12
   afk-pool-hour: 5
+  # Small green-bar XP from activities (/shop bottles stay the rich bailout).
+  outpost-capture: 12
   koth-capture: 25
+  minigame-win: 15
+  chat-game-win: 10
+  vote: 15
+  hardpoint-first: 20
+  hardpoint-second: 14
+  hardpoint-third: 10
+  hardpoint-participant: 6
   envoy-claim-min: 10
   envoy-claim-max: 25
   boss-participation: 15
@@ -631,29 +650,31 @@ economy:
   season-reset-starting-balance: 150.0
   min-reward: 9.45
   max-reward: 18.05
-  kill-message: '&8[&6&l$&8] &a$%amount% &7for killing &c%victim%'
+  kill-message: '&6&l» &7You killed &e%victim% &7and received &a$%amount%&7.'
   nether-star-sell-price: 12
   fishing-sell-multiplier: 1.32
   auction-listing-fee-percent: 7.0
   gambling-house-percent: 3.0
-  koth-win-payout: 6500.0
-  hardpoint-win-payout: 4000.0
+  # Legacy fallback seed for koth.rewards defaults — the /koth reward editor
+  # keeps this synced to the Snow #1 payout. Live payouts live in koth.rewards.
+  koth-win-payout: 2500.0
   lottery-ticket-price: 500.0
   emerald-sell-price: 50
-  # Death tax OFF (0) — players keep money. Team Points -5 on death still applies (ClanListener).
+  # Death tax OFF (0) — players keep money. Team Points death tax is clan-points.pvp-death.
   death-tax-percent: 0
   death-tax-max: 2500.0
   death-tax-killer-share: 0.5
+# Per piece (helm/chest/legs/boots). Full L2 set = 4× level2; L3 is a second pass.
 set-upgrades:
-  level2: 50000.0
-  level3: 85000.0
   costs:
-    level2: 45000.0
-    level3: 55000.0
+    level2: 13500.0
+    level3: 16500.0
+# Per +1% PvP damage. Cap is combat-balance.weapon-damage-cap-percent (5).
+# plus5-to-plus10 is unused — the GUI always charges per-level.
 sword-upgrades:
   costs:
-    plus5-to-plus10: 35000.0
-    per-level: 35000.0
+    plus5-to-plus10: 12000.0
+    per-level: 12000.0
 pets:
   activation-particles: true
   block-use-in-regions:
@@ -952,24 +973,26 @@ koth:
         max-keys: 1
         clan-points: 150
         key-type: koth
+    # Conquest is off the S3 calendar (Citadel owns Saturday). Admin-run only —
+    # pays like Citadel so a force-start can't dump half a set upgrade.
     conquest:
       first:
-        money: 20000
-        min-keys: 8
-        max-keys: 8
-        clan-points: 5000
+        money: 8000
+        min-keys: 3
+        max-keys: 4
+        clan-points: 2000
         key-type: conquest
       second:
-        money: 10000
-        min-keys: 4
-        max-keys: 4
-        clan-points: 1000
-        key-type: conquest
-      third:
-        money: 5000
+        money: 4000
         min-keys: 2
         max-keys: 2
-        clan-points: 500
+        clan-points: 800
+        key-type: conquest
+      third:
+        money: 2000
+        min-keys: 1
+        max-keys: 1
+        clan-points: 400
         key-type: conquest
     citadel:
       first:
@@ -1087,6 +1110,8 @@ hardpoint:
   points-per-second: 1
   max-points-per-zone: 60
   warning-seconds: 180
+  # S3 ladder mirrors daily KoTH (2500/1200/600). MVP is a personal bonus and
+  # must never out-earn the #1 team placement.
   rewards:
     first:
       clan-points: 400
@@ -1096,19 +1121,19 @@ hardpoint:
       tokens: 40
     second:
       clan-points: 225
-      money: 2500
+      money: 1200
       key: kill
       key-count: 2
       tokens: 20
     third:
       clan-points: 125
-      money: 1250
+      money: 600
       key: kill
       key-count: 2
       tokens: 15
     mvp:
       clan-points: 150
-      money: 3000
+      money: 1500
       key: event
       key-count: 1
       tokens: 25
@@ -1538,21 +1563,52 @@ reclaim:
   enabled: true
   # Change this every map/season to let ranked players claim once again.
   map-id: map-1
+  # Legacy gate list (still checked if packs are missing). Prefer packs.*.permission.
   permissions:
   - apex.rank.vanguard
   - apex.rank.serpent
   - apex.rank.apex
-  # Starter Keys Pack. Crate ids are case-insensitive and are read from crates.yml.
-  keys:
-  - crate: TEST-KEY1
-    amount: 1
-  - crate: TEST-KEY2
-    amount: 1
+  # One pack per paid rank. Highest priority the player qualifies for wins.
+  # Crate ids are case-insensitive and are read from crates.yml.
+  packs:
+    vanguard:
+      permission: apex.rank.vanguard
+      display-name: VANGUARD
+      priority: 10
+      keys:
+      - crate: vote
+        amount: 3
+      - crate: event
+        amount: 1
+    serpent:
+      permission: apex.rank.serpent
+      display-name: SERPENT
+      priority: 20
+      keys:
+      - crate: vote
+        amount: 5
+      - crate: event
+        amount: 2
+      - crate: kill
+        amount: 1
+    apex:
+      permission: apex.rank.apex
+      display-name: APEX
+      priority: 30
+      keys:
+      - crate: vote
+        amount: 8
+      - crate: event
+        amount: 3
+      - crate: kill
+        amount: 2
+      - crate: apex
+        amount: 1
   messages:
     disabled: '&cReclaim is currently disabled.'
     no-permission: '&cOnly &fVANGUARD&c, &fSERPENT&c and &fAPEX&c ranks can use /reclaim.'
     already-claimed: '&cYou already claimed your reclaim for this map.'
-    claimed-header: '&6&lRECLAIM &8» &aYou claimed your Starter Keys Pack!'
+    claimed-header: '&6&lRECLAIM &8» &aYou claimed your &f%pack% &apack!'
     claimed-footer: '&7This reclaim is now locked for the current map.'
 mongodb:
   uri: mongodb://172.18.0.1:27017
@@ -1567,7 +1623,8 @@ staff-logs:
 punishments:
   storage: mongo
   anticheat-issuer: AntiCheat
-  # NetworkCore owns network records; Apex keeps jail gameplay.
+  # Apex /punish is the staff UX. NetworkCore is only the network bus
+  # (shared records, Redis apply, Velocity blacklist).
   networkcore:
     enabled: true
     # Keep writing punishments.json while cutting over (set false after migrate).

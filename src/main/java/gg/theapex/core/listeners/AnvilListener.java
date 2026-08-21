@@ -3,9 +3,14 @@ package gg.theapex.core.listeners;
 import gg.theapex.core.ApexCore;
 import gg.theapex.core.enums.ApexEnchant;
 import gg.theapex.core.enums.ApexEnchant.EnchantType;
+import net.minecraft.server.v1_8_R3.ContainerAnvil;
+import net.minecraft.server.v1_8_R3.EntityPlayer;
+import net.minecraft.server.v1_8_R3.PacketPlayOutSetSlot;
 import org.bukkit.ChatColor;
 import org.bukkit.Material;
 import org.bukkit.Sound;
+import org.bukkit.craftbukkit.v1_8_R3.entity.CraftPlayer;
+import org.bukkit.craftbukkit.v1_8_R3.inventory.CraftItemStack;
 import org.bukkit.enchantments.Enchantment;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
@@ -15,6 +20,7 @@ import org.bukkit.event.inventory.InventoryClickEvent;
 import org.bukkit.event.inventory.InventoryDragEvent;
 import org.bukkit.event.inventory.InventoryType;
 import org.bukkit.inventory.Inventory;
+import org.bukkit.inventory.InventoryView;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.EnchantmentStorageMeta;
 import org.bukkit.inventory.meta.ItemMeta;
@@ -37,6 +43,9 @@ public class AnvilListener implements Listener {
         CONFLICTS.put(ApexEnchant.POISON,  ApexEnchant.WITHER);
         CONFLICTS.put(ApexEnchant.WITHER,  ApexEnchant.POISON);
     }
+
+    // 1.8 client hides / greys the result when cost is 0 or >= 40 ("Too Expensive").
+    private static final int MAX_CLIENT_ANVIL_COST = 39;
 
     // =========================================================================
     // MAX CUSTOM ENCHANTS PER ITEM (swords, axes, bow, rod, armor pieces)
@@ -90,32 +99,35 @@ public class AnvilListener implements Listener {
     // UPDATE RESULT SLOT
     // =========================================================================
     private void updateAnvilResult(Inventory inv) {
-        ItemStack first  = inv.getItem(0);
-        ItemStack second = inv.getItem(1);
+        Player viewer = getAnvilViewer(inv);
+        if (viewer == null) return;
+        InventoryView view = viewer.getOpenInventory();
+        if (view == null || view.getTopInventory() == null
+                || view.getTopInventory().getType() != InventoryType.ANVIL) return;
+
+        // Container slots (0/1/2) — CraftInventoryAnvil in 1.8 only wraps the 2 input slots,
+        // so Inventory.getItem(2) / setItem(2) often no-ops and wipes the vanilla result.
+        ItemStack first  = view.getItem(0);
+        ItemStack second = view.getItem(1);
 
         if (first != null && first.getType() != Material.AIR && isRenameProtected(first)) {
-            inv.setItem(2, null);
+            applyAnvilOutput(viewer, null, 0);
             return;
         }
         if (second != null && second.getType() != Material.AIR && isRenameProtected(second)) {
-            inv.setItem(2, null);
+            applyAnvilOutput(viewer, null, 0);
             return;
         }
 
         // Item sinks: Unrepairable and 24/7 Starter gear cannot be repaired/merged in anvils.
         if (isAnvilBlocked(first) || isAnvilBlocked(second)) {
-            inv.setItem(2, null);
+            applyAnvilOutput(viewer, null, 0);
             return;
         }
 
+        // One filled slot = vanilla rename. Do not clear the result or renaming breaks.
         if (first == null || second == null ||
                 first.getType() == Material.AIR || second.getType() == Material.AIR) {
-            inv.setItem(2, null);
-            return;
-        }
-
-        if (isRenameProtected(first) || isRenameProtected(second)) {
-            inv.setItem(2, null);
             return;
         }
 
@@ -125,7 +137,7 @@ public class AnvilListener implements Listener {
         boolean materialRepair = isMaterialRepairPair(first, second);
 
         if (!isSameItem && !firstIsBook && !secondIsBook && !materialRepair) {
-            inv.setItem(2, null);
+            applyAnvilOutput(viewer, null, 0);
             return;
         }
 
@@ -144,16 +156,42 @@ public class AnvilListener implements Listener {
         }
 
         if (result != null) {
-            int cost = resolveXpCost(inv, first, second);
+            int cost = clampAnvilCost(resolveXpCost(inv, first, second));
             result = withTemporaryAnvilCostLore(result, cost, calculateMoneyCost(cost), calculateTokenCost(cost));
-            inv.setItem(2, result);
-            if (!inv.getViewers().isEmpty()) {
-                plugin.getServer().getScheduler().runTask(plugin, () ->
-                        ((Player) inv.getViewers().get(0)).updateInventory());
-            }
+            applyAnvilOutput(viewer, result, cost);
         } else {
-            inv.setItem(2, null);
+            applyAnvilOutput(viewer, null, 0);
         }
+    }
+
+    private Player getAnvilViewer(Inventory inv) {
+        if (inv == null || inv.getViewers() == null || inv.getViewers().isEmpty()) return null;
+        Object viewer = inv.getViewers().get(0);
+        return viewer instanceof Player ? (Player) viewer : null;
+    }
+
+    /**
+     * 1.8 anvil GUI only paints slot 2 when the window-cost property is 1–39.
+     * Bukkit Inventory.setItem(2) is unreliable here, so write the result through NMS.
+     */
+    private void applyAnvilOutput(Player player, ItemStack result, int cost) {
+        if (player == null || !(player instanceof CraftPlayer)) return;
+        EntityPlayer nms = ((CraftPlayer) player).getHandle();
+        if (!(nms.activeContainer instanceof ContainerAnvil)) return;
+
+        ContainerAnvil anvil = (ContainerAnvil) nms.activeContainer;
+        boolean empty = result == null || result.getType() == Material.AIR;
+        net.minecraft.server.v1_8_R3.ItemStack nmsStack = empty ? null : CraftItemStack.asNMSCopy(result);
+        anvil.getSlot(2).set(nmsStack);
+
+        int sendCost = empty ? 0 : clampAnvilCost(cost);
+        anvil.a = sendCost;
+        nms.setContainerData(anvil, 0, sendCost);
+        nms.playerConnection.sendPacket(new PacketPlayOutSetSlot(anvil.windowId, 2, nmsStack));
+    }
+
+    private int clampAnvilCost(int cost) {
+        return Math.max(1, Math.min(MAX_CLIENT_ANVIL_COST, cost));
     }
 
     // =========================================================================
@@ -171,20 +209,21 @@ public class AnvilListener implements Listener {
             return;
         }
 
-        Inventory inv   = e.getInventory();
-        ItemStack left  = inv.getItem(0);
-        ItemStack right = inv.getItem(1);
+        InventoryView view = e.getView();
+        Inventory inv = e.getInventory();
+        ItemStack left  = view != null ? view.getItem(0) : inv.getItem(0);
+        ItemStack right = view != null ? view.getItem(1) : inv.getItem(1);
 
         if ((left != null && isRenameProtected(left)) || (right != null && isRenameProtected(right))) {
             e.setCancelled(true);
-            inv.setItem(2, null);
+            applyAnvilOutput(p, null, 0);
             p.sendMessage(ChatColor.RED + "That item cannot be renamed in an anvil.");
             return;
         }
 
         if (isAnvilBlocked(left) || isAnvilBlocked(right)) {
             e.setCancelled(true);
-            inv.setItem(2, null);
+            applyAnvilOutput(p, null, 0);
             p.sendMessage(ChatColor.RED + "Unrepairable and Starter items cannot be used in anvils.");
             return;
         }
@@ -192,7 +231,7 @@ public class AnvilListener implements Listener {
         if (left != null && right != null) {
             e.setCancelled(true);
 
-            int cost = resolveXpCost(inv, left, right);
+            int cost = clampAnvilCost(resolveXpCost(inv, left, right));
 
             int tokenCost = calculateTokenCost(cost);
             double moneyCost = calculateMoneyCost(cost);
@@ -277,7 +316,7 @@ public class AnvilListener implements Listener {
                     inv.setItem(1, null);
                     inv.setItem(0, null);
                 }
-                inv.setItem(2, null);
+                applyAnvilOutput(p, null, 0);
                 p.updateInventory();
             }
         }
@@ -420,7 +459,7 @@ public class AnvilListener implements Listener {
             }
         }
 
-        return Math.min(cost, 40);
+        return Math.min(cost, MAX_CLIENT_ANVIL_COST);
     }
 
     // =========================================================================
@@ -602,7 +641,55 @@ public class AnvilListener implements Listener {
             }
         }
         if (enchant instanceof Enchantment) {
-            return ((Enchantment) enchant).canEnchantItem(new ItemStack(mat));
+            Enchantment enc = (Enchantment) enchant;
+            if (enc.canEnchantItem(new ItemStack(mat))) return true;
+            // 1.8 canEnchantItem is type-only, but some forks/items fail the probe.
+            return isVanillaCompatible(enc, mat);
+        }
+        return false;
+    }
+
+    /** Fallback when {@link Enchantment#canEnchantItem} rejects a legal 1.8 pairing. */
+    private boolean isVanillaCompatible(Enchantment enc, Material mat) {
+        if (enc == null || mat == null) return false;
+        if (enc.equals(Enchantment.DURABILITY)) return isRepairable(mat);
+        if (mat == Material.BOW) {
+            return enc.equals(Enchantment.ARROW_DAMAGE)
+                    || enc.equals(Enchantment.ARROW_KNOCKBACK)
+                    || enc.equals(Enchantment.ARROW_FIRE)
+                    || enc.equals(Enchantment.ARROW_INFINITE);
+        }
+        if (mat == Material.FISHING_ROD) {
+            return enc.equals(Enchantment.LUCK) || enc.equals(Enchantment.LURE);
+        }
+        String name = mat.name();
+        boolean armor = name.endsWith("_HELMET") || name.endsWith("_CHESTPLATE")
+                || name.endsWith("_LEGGINGS") || name.endsWith("_BOOTS");
+        if (armor) {
+            return enc.equals(Enchantment.PROTECTION_ENVIRONMENTAL)
+                    || enc.equals(Enchantment.PROTECTION_FIRE)
+                    || enc.equals(Enchantment.PROTECTION_EXPLOSIONS)
+                    || enc.equals(Enchantment.PROTECTION_PROJECTILE)
+                    || enc.equals(Enchantment.PROTECTION_FALL)
+                    || enc.equals(Enchantment.THORNS)
+                    || enc.equals(Enchantment.OXYGEN)
+                    || enc.equals(Enchantment.WATER_WORKER)
+                    || enc.equals(Enchantment.DEPTH_STRIDER);
+        }
+        if (name.endsWith("_SWORD")) {
+            return enc.equals(Enchantment.DAMAGE_ALL)
+                    || enc.equals(Enchantment.DAMAGE_UNDEAD)
+                    || enc.equals(Enchantment.DAMAGE_ARTHROPODS)
+                    || enc.equals(Enchantment.KNOCKBACK)
+                    || enc.equals(Enchantment.FIRE_ASPECT)
+                    || enc.equals(Enchantment.LOOT_BONUS_MOBS);
+        }
+        boolean tool = name.endsWith("_PICKAXE") || name.endsWith("_AXE")
+                || name.endsWith("_SPADE") || name.endsWith("_HOE") || mat == Material.SHEARS;
+        if (tool) {
+            return enc.equals(Enchantment.DIG_SPEED)
+                    || enc.equals(Enchantment.SILK_TOUCH)
+                    || enc.equals(Enchantment.LOOT_BONUS_BLOCKS);
         }
         return false;
     }
@@ -672,17 +759,21 @@ public class AnvilListener implements Listener {
     }
 
     private void loadEnchants(ItemStack item, Map<Object, Integer> map) {
-        if (item == null || !item.hasItemMeta()) return;
-        ItemMeta meta = item.getItemMeta();
+        if (item == null) return;
 
-        if (meta.hasEnchants()) {
-            for (Map.Entry<Enchantment, Integer> e : meta.getEnchants().entrySet())
-                mergeIntoMap(map, e.getKey(), e.getValue());
+        for (Map.Entry<Enchantment, Integer> e : item.getEnchantments().entrySet()) {
+            if (e.getKey() == null || e.getValue() == null || e.getValue() <= 0) continue;
+            mergeIntoMap(map, e.getKey(), e.getValue());
         }
 
+        if (!item.hasItemMeta()) return;
+        ItemMeta meta = item.getItemMeta();
+
         if (meta instanceof EnchantmentStorageMeta) {
-            for (Map.Entry<Enchantment, Integer> e : ((EnchantmentStorageMeta) meta).getStoredEnchants().entrySet())
+            for (Map.Entry<Enchantment, Integer> e : ((EnchantmentStorageMeta) meta).getStoredEnchants().entrySet()) {
+                if (e.getKey() == null || e.getValue() == null || e.getValue() <= 0) continue;
                 mergeIntoMap(map, e.getKey(), e.getValue());
+            }
         }
 
         // Prefer NBT custom enchants, then lore fallback

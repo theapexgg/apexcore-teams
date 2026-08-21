@@ -82,7 +82,6 @@ public class TournamentSpecialTeamGUI implements InventoryHolder {
         ItemMeta meta = item.getItemMeta();
         meta.setDisplayName(ChatUtil.color(set ? "&a&l" + name : "&e&lPlayer " + (memberIndex + 1)));
         List<String> lore = new ArrayList<>();
-        lore.add(ChatUtil.color("&8team-" + teamIndex + ":slot-" + (memberIndex + 1)));
         lore.add(ChatUtil.color(set ? "&a✔ IGN set" : "&eClick to set IGN"));
         lore.add(ChatUtil.color(""));
         lore.add(ChatUtil.color("&eLeft Click &8→ &7Type/change IGN"));

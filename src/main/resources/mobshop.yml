@@ -402,7 +402,7 @@ mobshop:
   rotating-show: 10
   armor:
     '0':
-      name: P4U3 Helmet
+      name: Diamond Helmet
       cost: 450
       description: Standard spawn armor — prot IV / unbreaking III
       item-base64: |
@@ -417,7 +417,7 @@ mobshop:
         AAACc3IAEWphdmEubGFuZy5JbnRlZ2VyEuKgpPeBhzgCAAFJAAV2YWx1ZXhyABBqYXZhLmxhbmcu
         TnVtYmVyhqyVHQuU4IsCAAB4cAAAAARzcQB+ABsAAAAD
     '1':
-      name: P4U3 Chestplate
+      name: Diamond Chestplate
       cost: 550
       description: Standard spawn armor — prot IV / unbreaking III
       item-base64: |
@@ -432,7 +432,7 @@ mobshop:
         fgAGAAAAAnNyABFqYXZhLmxhbmcuSW50ZWdlchLioKT3gYc4AgABSQAFdmFsdWV4cgAQamF2YS5s
         YW5nLk51bWJlcoaslR0LlOCLAgAAeHAAAAAEc3EAfgAbAAAAAw==
     '2':
-      name: P4U3 Leggings
+      name: Diamond Leggings
       cost: 500
       description: Standard spawn armor — prot IV / unbreaking III
       item-base64: |
@@ -447,7 +447,7 @@ mobshop:
         BgAAAAJzcgARamF2YS5sYW5nLkludGVnZXIS4qCk94GHOAIAAUkABXZhbHVleHIAEGphdmEubGFu
         Zy5OdW1iZXKGrJUdC5TgiwIAAHhwAAAABHNxAH4AGwAAAAM=
     '3':
-      name: P4U3 Boots
+      name: Diamond Boots
       cost: 420
       description: Standard spawn armor — prot IV / unbreaking III
       item-base64: |
@@ -462,7 +462,7 @@ mobshop:
         AAJzcgARamF2YS5sYW5nLkludGVnZXIS4qCk94GHOAIAAUkABXZhbHVleHIAEGphdmEubGFuZy5O
         dW1iZXKGrJUdC5TgiwIAAHhwAAAABHNxAH4AGwAAAAM=
     '4':
-      name: Arsenal Helm (P4U3)
+      name: Arsenal Helmet
       cost: 5200
       description: +5% PvP damage set — helmet
       item-base64: |
@@ -484,7 +484,7 @@ mobshop:
         AH4AJwAAAAN0AFBINHNJQUFBQUFBQUEvK05pWUdCbTRFa3NTSzJJTDA0dGljOHB5MkZnWUdEa1lP
         Q0FDVEZ3T2ZrNE9uczd1VG9HdVRBQUFIQkw5eU11QUFBQQ==
     '5':
-      name: Arsenal Chest (P4U3)
+      name: Arsenal Chestplate
       cost: 7200
       description: +5% PvP damage set — chestplate
       item-base64: |
@@ -506,7 +506,7 @@ mobshop:
         eHAAAAAEc3EAfgAnAAAAA3QAUEg0c0lBQUFBQUFBQS8rTmlZR0JtNEVrc1NLMklMMDR0aWM4cHky
         RmdZR0RrWU9DQUNURndPZms0T25zN3VUb0d1VEFBQUhCTDl5TXVBQUFB
     '6':
-      name: Arsenal Legs (P4U3)
+      name: Arsenal Leggings
       cost: 6500
       description: +5% PvP damage set — leggings
       item-base64: |
@@ -528,7 +528,7 @@ mobshop:
         AARzcQB+ACcAAAADdABQSDRzSUFBQUFBQUFBLytOaVlHQm00RWtzU0sySUwwNHRpYzhweTJGZ1lH
         RGtZT0NBQ1RGd09mazRPbnM3dVRvR3VUQUFBSEJMOXlNdUFBQUE=
     '7':
-      name: Arsenal Boots (P4U3)
+      name: Arsenal Boots
       cost: 4800
       description: +5% PvP damage set — boots
       item-base64: |

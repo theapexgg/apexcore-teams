@@ -472,6 +472,7 @@ public class HardpointEvent implements Listener {
         }
         String bottleKey = hardpointBottleKey(tier);
         if (bottleKey != null) {
+            VanillaXpUtil.awardFromConfig(plugin, player, "vanilla-xp." + bottleKey);
             VanillaXpUtil.giveBottles(plugin, player, bottleKey);
         }
         WeekendRewardBoost.notifyEventBoostIfActive(player, plugin);

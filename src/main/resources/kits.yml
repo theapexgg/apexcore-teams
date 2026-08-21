@@ -5,10 +5,11 @@
 # Edit in-game: /kit admin  (or /kit editor)
 # Reload:       /kit reload
 #
-# Ladder (seed-version 3+):
+# Ladder (seed-version 4+):
 #   247 / daily = Iron only
 #   weekly = diamond allowed, max Protection II Unbreaking II
 #   monthly kits removed
+#   compact spawn hotbar (no pearl-slot hole)
 #
 # Each kit entry supports:
 #   display-name, description, icon (Material name), cooldown-seconds,

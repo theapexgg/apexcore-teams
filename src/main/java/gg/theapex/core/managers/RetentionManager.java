@@ -25,8 +25,8 @@ public class RetentionManager {
     private final java.util.Map<java.util.UUID, java.util.Set<Integer>> playtimeAnnounced = new java.util.concurrent.ConcurrentHashMap<>();
     private final java.util.Map<java.util.UUID, Boolean> dailyAnnounced = new java.util.concurrent.ConcurrentHashMap<>();
 
-    /** Week total ≈ $2,450 — on-ramp only; keys/items carry Days 3/5/7. */
-    private final double[] DAILY_MONEY = {75, 100, 125, 250, 400, 600, 900};
+    /** Week total $4,450 — Day 1 beats a vote ($125); still under one KoTH ($6,500). */
+    private final double[] DAILY_MONEY = {200, 250, 350, 500, 700, 950, 1500};
 
     private final int[] PLAYTIME_MILESTONES = {
             3600,       // 1h
@@ -42,26 +42,24 @@ public class RetentionManager {
             1209600     // 14d
     };
 
-    /** Combat-economy pass — ~$16k over 14d so PvP/events outpace AFK retention cash. */
+    /** ~$24.4k over 14d playtime (~$73/h) so PvP/events still outpace AFK cash. */
     private final double[] PLAYTIME_MONEY = {
-            200,        // 1h
-            400,        // 3h
-            650,        // 6h
-            900,        // 12h
-            1100,       // 1d
-            1500,       // 2d
-            1700,       // 3d
-            1900,       // 5d
-            2100,       // 7d
-            2500,       // 10d
-            3200        // 14d
+            250,        // 1h
+            500,        // 3h
+            800,        // 6h
+            1100,       // 12h
+            1500,       // 1d
+            2000,       // 2d
+            2400,       // 3d
+            2800,       // 5d
+            3300,       // 7d
+            4200,       // 10d
+            5500        // 14d
     };
 
     /** Bonus cash deposited directly (shown separately from base milestone cash). */
     private final double[] PLAYTIME_EXTRA_MONEY = {
-            0, 0, 0, 0, 0,
-            100,  // 2d
-            0, 0, 0, 0, 0
+            0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0
     };
 
     private static final class KeyGrant {
@@ -84,7 +82,7 @@ public class RetentionManager {
         }
     }
 
-    /** Key nerf pass — fewer keys along the track (3d vote key removed). */
+    /** Vote/Kill/Spring along the track; Event only on 14d (no Apex key from AFK). */
     private final KeyGrant[] PLAYTIME_KEYS = {
             null,                           // 1h
             null,                           // 3h
@@ -92,14 +90,14 @@ public class RetentionManager {
             new KeyGrant("vote", 1),        // 12h
             null,                           // 1d
             new KeyGrant("vote", 1),        // 2d
-            null,                           // 3d (was vote key)
+            new KeyGrant("vote", 1),        // 3d
             new KeyGrant("kill", 1),        // 5d
             new KeyGrant("spring", 1),      // 7d
             new KeyGrant("kill", 1),        // 10d
-            null                            // 14d (+ event/apex extras below)
+            null                            // 14d (+ event extra below)
     };
 
-    /** Single capstone key on 14d (was Event + Apex). */
+    /** Capstone crate on 14d — Event, not Apex. */
     private static final KeyGrant[] PLAYTIME_14D_EXTRA_KEYS = {
             new KeyGrant("event", 1)
     };
@@ -127,24 +125,32 @@ public class RetentionManager {
         ItemManager items = plugin.getItemManager();
 
         playtimeItemGrants = new ItemGrant[PLAYTIME_MILESTONES.length][];
-        playtimeItemGrants[0] = grants(new ItemGrant(new ItemStack(Material.ENDER_PEARL, 2), 1, "Ender Pearl x2"));
-        playtimeItemGrants[1] = grants(new ItemGrant(items.createInstantHealthSplash(1), 4, "Instant Health II x4"));
+        playtimeItemGrants[0] = grants(new ItemGrant(new ItemStack(Material.ENDER_PEARL, 4), 1, "Ender Pearl x4"));
+        playtimeItemGrants[1] = grants(new ItemGrant(items.createInstantHealthSplash(1), 8, "Instant Health II x8"));
         playtimeItemGrants[2] = grants(new ItemGrant(
-                StackableItemUtil.createApprovedGoldenApple(1, (short) 0, "playtime"), 1, "Golden Apple x1"));
-        playtimeItemGrants[3] = grants(new ItemGrant(new ItemStack(Material.EXP_BOTTLE, 16), 1, "XP Bottle x16"));
+                StackableItemUtil.createGoldenApple(8), 1, "Golden Apple x8"));
+        playtimeItemGrants[3] = grants(new ItemGrant(new ItemStack(Material.EXP_BOTTLE, 32), 1, "XP Bottle x32"));
         playtimeItemGrants[4] = grants(new ItemGrant(items.createTitanStimulant(), 1, "Titan Stimulant x1"));
-        playtimeItemGrants[6] = grants(new ItemGrant(items.createInstantHealthSplash(1), 8, "Instant Health II x8"));
-        playtimeItemGrants[7] = grants(new ItemGrant(items.getMysteryBook("Common"), 1, "Mystery Book (Common)"));
-        playtimeItemGrants[8] = grants(new ItemGrant(items.getRareCombatWeb(1), 1, "Rare Combat Web x1"));
-        // 10d: Kill key + cash only (Apex Stim removed)
+        playtimeItemGrants[5] = grants(
+                new ItemGrant(new ItemStack(Material.ENDER_PEARL, 4), 1, "Ender Pearl x4"),
+                new ItemGrant(StackableItemUtil.createGoldenApple(8), 1, "Golden Apple x8")
+        );
+        playtimeItemGrants[6] = grants(new ItemGrant(items.createInstantHealthSplash(1), 16, "Instant Health II x16"));
+        playtimeItemGrants[7] = grants(new ItemGrant(items.getMysteryBook("Rare"), 1, "Mystery Book (Rare)"));
+        playtimeItemGrants[8] = grants(new ItemGrant(items.getRareCombatWeb(1), 2, "Rare Combat Web x2"));
+        playtimeItemGrants[9] = grants(new ItemGrant(items.createApexStim(), 1, "Apex Stim x1"));
         playtimeItemGrants[10] = grants(
-                new ItemGrant(StackableItemUtil.createApprovedGoldenApple(1, (short) 1, "playtime"), 1, "Ench. Gapple x1")
+                new ItemGrant(StackableItemUtil.createApprovedGoldenApple(2, (short) 1, "playtime"), 1, "Ench. Gapple x2")
         );
 
         dailyItemGrants = new ItemGrant[DAILY_MONEY.length][];
-        dailyItemGrants[2] = grants(new ItemGrant(items.createInstantHealthSplash(1), 4, "Instant Health II x4"));
+        dailyItemGrants[0] = grants(new ItemGrant(items.createInstantHealthSplash(1), 8, "Instant Health II x8"));
+        dailyItemGrants[1] = grants(new ItemGrant(StackableItemUtil.createGoldenApple(8), 1, "Golden Apple x8"));
+        dailyItemGrants[2] = grants(new ItemGrant(items.createInstantHealthSplash(1), 8, "Instant Health II x8"));
+        dailyItemGrants[3] = grants(new ItemGrant(new ItemStack(Material.EXP_BOTTLE, 32), 1, "XP Bottle x32"));
         dailyItemGrants[4] = grants(new ItemGrant(items.createTitanStimulant(), 1, "Titan Stimulant x1"));
-        dailyItemGrants[6] = grants(new ItemGrant(items.getMysteryBook("Common"), 1, "Mystery Book (Common)"));
+        dailyItemGrants[5] = grants(new ItemGrant(new ItemStack(Material.ENDER_PEARL, 4), 1, "Ender Pearl x4"));
+        dailyItemGrants[6] = grants(new ItemGrant(items.getMysteryBook("Rare"), 1, "Mystery Book (Rare)"));
     }
 
     private static ItemGrant[] grants(ItemGrant... entries) {

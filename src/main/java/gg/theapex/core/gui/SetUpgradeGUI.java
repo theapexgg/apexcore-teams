@@ -66,14 +66,19 @@ public class SetUpgradeGUI implements Listener {
 
     public SetUpgradeGUI(ApexCore plugin) {
         this.plugin = plugin;
-        costs.put(2, plugin.getConfig().getDouble("set-upgrades.costs.level2", 75_000.0));
-        costs.put(3, plugin.getConfig().getDouble("set-upgrades.costs.level3", 180_000.0));
+        reloadCosts();
         Bukkit.getPluginManager().registerEvents(this, plugin);
+    }
+
+    private void reloadCosts() {
+        costs.put(2, plugin.getConfig().getDouble("set-upgrades.costs.level2", 13_500.0));
+        costs.put(3, plugin.getConfig().getDouble("set-upgrades.costs.level3", 16_500.0));
     }
 
     // ── Public entry point ────────────────────────────────────────────────────
 
     public void open(Player player) {
+        reloadCosts();
         SetUpgradeHolder holder = new SetUpgradeHolder(player.getUniqueId());
         Inventory inv = Bukkit.createInventory(holder, GUI_SIZE, TITLE);
         fillFrame(inv);
@@ -288,6 +293,7 @@ public class SetUpgradeGUI implements Listener {
             return;
         }
 
+        reloadCosts();
         double cost = costs.getOrDefault(targetLevel, 0.0);
         if (!plugin.getEconomyManager().has(player, cost)) {
             player.sendMessage(ChatUtil.color("&cYou need &6$" + String.format("%,.0f", cost) + " &cto upgrade."));

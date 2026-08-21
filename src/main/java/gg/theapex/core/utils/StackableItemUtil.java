@@ -60,7 +60,7 @@ public final class StackableItemUtil {
         }
     }
 
-    /** Regular gapples are unrestricted; enchanted (notch) apples must come from /shop or /mobshop. */
+    /** Regular gapples are unrestricted; enchanted (notch) apples must come from shop, mobshop, kit, or retention. */
     public static boolean isApprovedGoldenApple(ItemStack item) {
         if (item == null || item.getType() != Material.GOLDEN_APPLE) return true;
         if (isRegularGoldenApple(item)) return true;
@@ -69,7 +69,9 @@ public final class StackableItemUtil {
             if (!nbt.hasKey(TAG_GAPPLE_SOURCE)) return false;
             String source = nbt.getString(TAG_GAPPLE_SOURCE);
             return "shop".equalsIgnoreCase(source) || "mobshop".equalsIgnoreCase(source)
-                    || "kit".equalsIgnoreCase(source);
+                    || "kit".equalsIgnoreCase(source)
+                    || "playtime".equalsIgnoreCase(source)
+                    || "daily".equalsIgnoreCase(source);
         } catch (Throwable ignored) {
             return false;
         }

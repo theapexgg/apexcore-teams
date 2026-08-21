@@ -1,5 +1,6 @@
 # Supply cache configuration — edited in-game via /supply admin
 # Timed warzone drops (Envoy) + player-placed Supply Signals share tier loot profiles.
+loot-seed: 2
 
 envoy:
   enabled: true
@@ -8,21 +9,22 @@ envoy:
   chest-count: 0
   chest-count-min: 7
   chest-count-max: 12
-  loot-rolls-min: 7
-  loot-rolls-max: 12
+  loot-rolls-min: 4
+  loot-rolls-max: 6
   region: arena_envoy
   duration-seconds: 300
   min-gap-seconds: 60
-  max-spawn-y: 20
+  # 0 = use the WorldGuard region's max Y. A cap of 20 skipped warzone ground (map sits well above Y20).
+  max-spawn-y: 0
   start-on-boot: false
   punch-cooldown-ms: 400
 
 # Per-chest rarity roll for envoy supply drops (Common / Rare / Legendary).
 # Higher rarities roll extra loot and boost lucky/jackpot odds.
 rarity-weights:
-  common: 55
-  rare: 32
-  legendary: 13
+  common: 72
+  rare: 22
+  legendary: 6
 
 signal:
   drop-delay-seconds: 25
@@ -31,8 +33,8 @@ signal:
   punch-cooldown-ms: 400
   blocked-regions:
     - spawn
-  rolls-min: 6
-  rolls-max: 8
+  rolls-min: 4
+  rolls-max: 6
   one-emerald-stack-per-cache: true
   starter-items:
     - "ENDER_PEARL 1-2"
@@ -40,114 +42,103 @@ signal:
     - "EXP_BOTTLE 6"
 
 profiles:
-  # S3 rework: envoy caches are worth chasing now. Junk shrunk, every tier
-  # carries real combat utility, and jackpot pulls include crate keys and
-  # bulk gapples. Still no sets, god heads, or P5U3 — good, never god-tier.
+  # Fight-over-it combat supplies. Not a crate: no P3+, no KoTH keys, no gapple dumps.
   envoy:
     tier-weights:
-      junk: 300
-      usable: 270
-      uncommon: 230
-      lucky: 140
-      jackpot: 50
-      strength8: 10
+      junk: 430
+      usable: 280
+      uncommon: 175
+      lucky: 85
+      jackpot: 25
+      strength8: 5
     tiers:
       junk:
-        - { weight: 32, entry: "GOLDEN_APPLE 2-3" }
-        - { weight: 25, entry: "potion:8226:&bSpeed_II" }
-        - { weight: 25, entry: "item:grind_emerald:4-8" }
-        - { weight: 10, entry: "EXP_BOTTLE 6-10" }
-        - { weight: 5, entry: "potion:16426:&7Slowness_Splash_(1:30)" }
-        - { weight: 3, entry: "potion:16458:&7Slowness_Splash_(3:00)" }
+        - { weight: 28, entry: "GOLDEN_APPLE 1-2" }
+        - { weight: 25, entry: "potion:8226:&bSpeed II" }
+        - { weight: 25, entry: "item:grind_emerald:3-6" }
+        - { weight: 18, entry: "EXP_BOTTLE 4-8" }
+        - { weight: 4, entry: "potion:16426:&7Slowness Splash" }
       usable:
-        - { weight: 26, entry: "ENDER_PEARL 3-4" }
-        - { weight: 34, entry: "EXP_BOTTLE 10-16" }
-        - { weight: 10, entry: "item:instant_health_splash:1" }
-        - { weight: 8, entry: "potion:16388:&2Poison_Splash" }
-        - { weight: 6, entry: "potion:16426:&7Slowness_Splash_(1:30)" }
-        - { weight: 8, entry: "GOLDEN_APPLE 3-4" }
+        - { weight: 28, entry: "ENDER_PEARL 2-3" }
+        - { weight: 30, entry: "EXP_BOTTLE 8-12" }
+        - { weight: 12, entry: "GOLDEN_APPLE 2-3" }
+        - { weight: 10, entry: "potion:16388:&cPoison Splash" }
+        - { weight: 8, entry: "potion:16426:&7Slowness Splash" }
         - { weight: 8, entry: "item:combat_web:1" }
+        - { weight: 4, entry: "item:instant_health_splash:1" }
       uncommon:
-        - { weight: 15, entry: "item:mystery_book:Common" }
-        - { weight: 8, entry: "item:mystery_book:Common_or_Rare:15" }
-        - { weight: 14, entry: "item:instant_health_splash:2" }
-        - { weight: 8, entry: "potion:8226:&dSpeed_II" }
-        - { weight: 9, entry: "item:rare_combat_web:1" }
-        - { weight: 16, entry: "ENDER_PEARL 4-6" }
-        - { weight: 12, entry: "GOLDEN_APPLE 4-5" }
-        - { weight: 10, entry: "EXP_BOTTLE 16-24" }
-        - { weight: 8, entry: "item:crate_key:vote" }
+        - { weight: 18, entry: "item:mystery_book:Common" }
+        - { weight: 12, entry: "item:instant_health_splash:1" }
+        - { weight: 10, entry: "potion:8226:&dSpeed II" }
+        - { weight: 10, entry: "item:rare_combat_web:1" }
+        - { weight: 20, entry: "ENDER_PEARL 3-4" }
+        - { weight: 14, entry: "GOLDEN_APPLE 3-4" }
+        - { weight: 16, entry: "EXP_BOTTLE 12-18" }
       lucky:
-        - { weight: 8, entry: "item:jump_boost_splash:1" }
-        - { weight: 13, entry: "item:mystery_book:Rare" }
-        - { weight: 9, entry: "item:mystery_book:Rare_or_Legendary:8" }
-        - { weight: 12, entry: "item:diamond_piece:2" }
-        - { weight: 8, entry: "item:diamond_piece:3" }
-        - { weight: 11, entry: "item:supply_sword:lucky" }
-        - { weight: 7, entry: "item:punch_bow:2" }
-        - { weight: 10, entry: "EXP_BOTTLE 24-32" }
-        - { weight: 14, entry: "item:crate_key:vote" }
-        - { weight: 8, entry: "item:crate_key:kill" }
+        - { weight: 10, entry: "item:jump_boost_splash:1" }
+        - { weight: 12, entry: "item:mystery_book:Rare" }
+        - { weight: 14, entry: "item:diamond_piece:2" }
+        - { weight: 12, entry: "item:supply_sword:lucky" }
+        - { weight: 10, entry: "item:punch_bow:2" }
+        - { weight: 14, entry: "EXP_BOTTLE 16-24" }
+        - { weight: 8, entry: "item:crate_key:vote" }
+        - { weight: 10, entry: "GOLDEN_APPLE 4-5" }
       jackpot:
-        - { weight: 14, entry: "item:mystery_book:Legendary" }
-        - { weight: 12, entry: "item:diamond_piece:3" }
-        - { weight: 10, entry: "item:diamond_piece:4" }
-        - { weight: 12, entry: "EXP_BOTTLE 32-48" }
-        - { weight: 18, entry: "item:crate_key:kill" }
-        - { weight: 6, entry: "item:crate_key:koth" }
-        - { weight: 14, entry: "item:supply_sword:jackpot" }
-        - { weight: 14, entry: "GOLDEN_APPLE 6-8" }
+        - { weight: 8, entry: "item:mystery_book:Legendary" }
+        - { weight: 16, entry: "item:diamond_piece:2" }
+        - { weight: 14, entry: "EXP_BOTTLE 20-28" }
+        - { weight: 14, entry: "item:crate_key:vote" }
+        - { weight: 6, entry: "item:crate_key:kill" }
+        - { weight: 16, entry: "item:supply_sword:jackpot" }
+        - { weight: 16, entry: "GOLDEN_APPLE 4-6" }
       strength8:
         - { weight: 100, entry: "item:strength_potion_8min" }
   signal:
     tier-weights:
-      junk: 372
-      usable: 270
-      uncommon: 230
-      lucky: 95
-      jackpot: 25
+      junk: 400
+      usable: 280
+      uncommon: 210
+      lucky: 80
+      jackpot: 22
       strength8: 8
     tiers:
       junk:
         - { weight: 35, entry: "GOLDEN_APPLE 1-2" }
-        - { weight: 30, entry: "potion:8226:&bSpeed_II" }
+        - { weight: 30, entry: "potion:8226:&bSpeed II" }
         - { weight: 25, entry: "item:grind_emerald:3-6" }
-        - { weight: 7, entry: "potion:16426:&7Slowness_Splash_(1:30)" }
-        - { weight: 3, entry: "potion:16458:&7Slowness_Splash_(3:00)" }
+        - { weight: 7, entry: "potion:16426:&7Slowness Splash" }
+        - { weight: 3, entry: "potion:16458:&7Slowness Splash" }
       usable:
         - { weight: 22, entry: "ENDER_PEARL 2-3" }
         - { weight: 48, entry: "EXP_BOTTLE 6-14" }
-        - { weight: 10, entry: "potion:16388:&2Poison_Splash" }
-        - { weight: 8, entry: "potion:16426:&7Slowness_Splash_(1:30)" }
+        - { weight: 10, entry: "potion:16388:&cPoison Splash" }
+        - { weight: 8, entry: "potion:16426:&7Slowness Splash" }
         - { weight: 7, entry: "EXP_BOTTLE 10-16" }
         - { weight: 5, entry: "item:combat_web:1" }
       uncommon:
         - { weight: 18, entry: "item:mystery_book:Common" }
-        - { weight: 10, entry: "item:mystery_book:Common_or_Rare:22" }
         - { weight: 14, entry: "item:instant_health_splash:1" }
-        - { weight: 10, entry: "potion:8226:&dSpeed_II" }
+        - { weight: 10, entry: "potion:8226:&dSpeed II" }
         - { weight: 10, entry: "item:rare_combat_web:1" }
         - { weight: 20, entry: "ENDER_PEARL 2-3" }
-        - { weight: 4, entry: "item:crate_key:vote:1" }
         - { weight: 14, entry: "item:combat_web:1" }
+        - { weight: 14, entry: "GOLDEN_APPLE 2-3" }
       lucky:
         - { weight: 14, entry: "item:jump_boost_splash:1" }
-        - { weight: 11, entry: "item:mystery_book:Rare" }
-        - { weight: 11, entry: "item:mystery_book:Rare_or_Legendary:10" }
-        - { weight: 11, entry: "item:mystery_book:Common" }
-        - { weight: 11, entry: "item:diamond_piece:2" }
-        - { weight: 11, entry: "item:supply_sword:lucky" }
-        - { weight: 11, entry: "item:punch_bow:2" }
-        - { weight: 11, entry: "EXP_BOTTLE 8-11" }
-        - { weight: 9, entry: "item:crate_key:vote:22" }
+        - { weight: 12, entry: "item:mystery_book:Rare" }
+        - { weight: 12, entry: "item:mystery_book:Common" }
+        - { weight: 12, entry: "item:supply_sword:lucky" }
+        - { weight: 12, entry: "item:punch_bow:2" }
+        - { weight: 14, entry: "EXP_BOTTLE 8-12" }
+        - { weight: 8, entry: "item:crate_key:vote" }
+        - { weight: 16, entry: "GOLDEN_APPLE 3-4" }
       jackpot:
-        - { weight: 13, entry: "item:mystery_book:Legendary" }
-        - { weight: 13, entry: "item:diamond_piece:3" }
-        - { weight: 13, entry: "item:diamond_piece:4" }
-        - { weight: 13, entry: "EXP_BOTTLE 16-24" }
-        - { weight: 8, entry: "item:crate_key:kill:1" }
-        - { weight: 6, entry: "item:crate_key:vote:1" }
-        - { weight: 12, entry: "item:supply_sword:jackpot" }
-        - { weight: 12, entry: "item:supply_sword:jackpot" }
+        - { weight: 10, entry: "item:mystery_book:Rare" }
+        - { weight: 14, entry: "item:diamond_piece:2" }
+        - { weight: 14, entry: "EXP_BOTTLE 12-18" }
+        - { weight: 12, entry: "item:crate_key:vote" }
+        - { weight: 4, entry: "item:crate_key:kill" }
+        - { weight: 16, entry: "item:supply_sword:jackpot" }
+        - { weight: 20, entry: "GOLDEN_APPLE 3-5" }
       strength8:
         - { weight: 100, entry: "item:strength_potion_8min" }

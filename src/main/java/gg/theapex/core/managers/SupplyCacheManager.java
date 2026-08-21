@@ -4,6 +4,7 @@ import gg.theapex.core.ApexCore;
 import gg.theapex.core.crates.Crate;
 import gg.theapex.core.gui.SupplyCacheAdminGUI;
 import gg.theapex.core.util.SupplyDropLoot;
+import gg.theapex.core.utils.HiddenItemLore;
 import gg.theapex.core.utils.ItemSinkUtil;
 import gg.theapex.core.utils.StackableItemUtil;
 import gg.theapex.core.utils.VanillaXpUtil;
@@ -76,6 +77,8 @@ public class SupplyCacheManager {
             "Strength 8:00", "Jackpot", "Lucky", "Uncommon", "Usable", "Junk"
     };
 
+    private static final int LOOT_SEED_VERSION = 2;
+
     private final ApexCore plugin;
     private final File supplyFile;
     private FileConfiguration supplyConfig;
@@ -103,8 +106,10 @@ public class SupplyCacheManager {
 
     public void load() {
         supplyConfig = YamlConfiguration.loadConfiguration(supplyFile);
-        mergeDefaultsFromJar();
         migrateEnvoyFromConfigYml();
+        migrateLegacyMaxSpawnY();
+        migrateLootSeed();
+        mergeDefaultsFromJar();
         parseAll();
     }
 
@@ -131,6 +136,46 @@ public class SupplyCacheManager {
         saveConfig();
     }
 
+    /**
+     * Shipped default used to be Y20. On this map the warzone floor is far above that,
+     * so the scan loop never found ground and /envoy start spawned nothing.
+     * 0 = follow the WorldGuard region's max Y.
+     */
+    private void migrateLegacyMaxSpawnY() {
+        if (supplyConfig.getBoolean("envoy.legacy-y20-migrated", false)) return;
+        if (supplyConfig.getInt("envoy.max-spawn-y", 0) != 20) return;
+        plugin.getLogger().info("[SupplyCache] Migrating envoy.max-spawn-y 20 -> 0 (use region height)");
+        supplyConfig.set("envoy.max-spawn-y", 0);
+        supplyConfig.set("envoy.legacy-y20-migrated", true);
+        saveConfig();
+    }
+
+    /**
+     * When loot-seed lags the JAR, rewrite envoy/signal profiles, rarity weights,
+     * and roll counts from the bundled supply.yml. Region / schedule / Y-cap stay.
+     */
+    private void migrateLootSeed() {
+        int current = supplyConfig.getInt("loot-seed", 0);
+        if (current >= LOOT_SEED_VERSION) return;
+        InputStream stream = plugin.getResource("supply.yml");
+        if (stream == null) return;
+        YamlConfiguration defaults = YamlConfiguration.loadConfiguration(
+                new InputStreamReader(stream, StandardCharsets.UTF_8));
+        try {
+            stream.close();
+        } catch (IOException ignored) { }
+        supplyConfig.set("profiles.envoy", defaults.get("profiles.envoy"));
+        supplyConfig.set("profiles.signal", defaults.get("profiles.signal"));
+        supplyConfig.set("rarity-weights", defaults.get("rarity-weights"));
+        supplyConfig.set("envoy.loot-rolls-min", defaults.getInt("envoy.loot-rolls-min"));
+        supplyConfig.set("envoy.loot-rolls-max", defaults.getInt("envoy.loot-rolls-max"));
+        supplyConfig.set("signal.rolls-min", defaults.getInt("signal.rolls-min"));
+        supplyConfig.set("signal.rolls-max", defaults.getInt("signal.rolls-max"));
+        supplyConfig.set("loot-seed", LOOT_SEED_VERSION);
+        saveConfig();
+        plugin.getLogger().info("[SupplyCache] Migrating loot-seed " + current + " -> " + LOOT_SEED_VERSION);
+    }
+
     private void parseAll() {
         envoySettings = parseEnvoySettings();
         signalSettings = parseSignalSettings();
@@ -148,12 +193,12 @@ public class SupplyCacheManager {
                 supplyConfig.getInt("envoy.chest-count", 0),
                 supplyConfig.getInt("envoy.chest-count-min", 7),
                 supplyConfig.getInt("envoy.chest-count-max", 12),
-                supplyConfig.getInt("envoy.loot-rolls-min", 7),
-                supplyConfig.getInt("envoy.loot-rolls-max", 12),
+                supplyConfig.getInt("envoy.loot-rolls-min", 4),
+                supplyConfig.getInt("envoy.loot-rolls-max", 6),
                 supplyConfig.getString("envoy.region", "arena_envoy"),
                 supplyConfig.getInt("envoy.duration-seconds", 300),
                 supplyConfig.getInt("envoy.min-gap-seconds", 60),
-                supplyConfig.getInt("envoy.max-spawn-y", 20),
+                supplyConfig.getInt("envoy.max-spawn-y", 0),
                 supplyConfig.getBoolean("envoy.start-on-boot", false),
                 supplyConfig.getLong("envoy.punch-cooldown-ms", 400L)
         );
@@ -166,8 +211,8 @@ public class SupplyCacheManager {
                 supplyConfig.getInt("signal.despawn-seconds", 120),
                 supplyConfig.getLong("signal.punch-cooldown-ms", 400L),
                 new ArrayList<>(supplyConfig.getStringList("signal.blocked-regions")),
-                supplyConfig.getInt("signal.rolls-min", 6),
-                supplyConfig.getInt("signal.rolls-max", 8),
+                supplyConfig.getInt("signal.rolls-min", 4),
+                supplyConfig.getInt("signal.rolls-max", 6),
                 supplyConfig.getBoolean("signal.one-emerald-stack-per-cache", true),
                 new ArrayList<>(supplyConfig.getStringList("signal.starter-items"))
         );
@@ -298,32 +343,19 @@ public class SupplyCacheManager {
 
     public static void notifyLuckyFromLoot(Player player, List<ItemStack> loot) {
         if (player == null || loot == null) return;
-        for (ItemStack item : loot) {
-            if (item == null || !item.hasItemMeta() || !item.getItemMeta().hasLore()) continue;
-            boolean lucky = false;
-            boolean jackpot = false;
-            for (String line : item.getItemMeta().getLore()) {
-                String plain = ChatColor.stripColor(line);
-                if ("apex_lucky".equalsIgnoreCase(plain)) lucky = true;
-                if ("apex_jackpot".equalsIgnoreCase(plain)) jackpot = true;
-            }
-            if (lucky) {
-                SupplyDropLoot.notifyLuckyPull(player, new SupplyDropLoot.RollOutcome(item, true, jackpot));
+        for (int i = 0; i < loot.size(); i++) {
+            ItemStack item = HiddenItemLore.sanitize(loot.get(i));
+            loot.set(i, item);
+            if (HiddenItemLore.isLucky(item)) {
+                SupplyDropLoot.notifyLuckyPull(player, new SupplyDropLoot.RollOutcome(
+                        item, true, HiddenItemLore.isJackpot(item)));
                 return;
             }
         }
     }
 
     private ItemStack tagPullTier(ItemStack item, boolean lucky, boolean jackpot) {
-        if (item == null || !lucky) return item;
-        ItemMeta meta = item.getItemMeta();
-        if (meta == null) return item;
-        List<String> lore = meta.hasLore() ? new ArrayList<>(meta.getLore()) : new ArrayList<>();
-        lore.add(color("&0apex_lucky"));
-        if (jackpot) lore.add(color("&0apex_jackpot"));
-        meta.setLore(lore);
-        item.setItemMeta(meta);
-        return item;
+        return HiddenItemLore.tagLucky(item, lucky, jackpot);
     }
 
     public ItemStack rollTierEntry(Profile profile, String tier, Random random) {
@@ -343,11 +375,10 @@ public class SupplyCacheManager {
         for (SupplyLootEntry entry : entries) {
             cumulative += Math.max(1, entry.getWeight());
             if (pick < cumulative) {
-                ItemStack resolved = resolveEntry(entry.getEntry(), random);
-                return cacheTag(resolved, null);
+                return resolveEntry(entry.getEntry(), random);
             }
         }
-        return cacheTag(resolveEntry(entries.get(0).getEntry(), random), null);
+        return resolveEntry(entries.get(0).getEntry(), random);
     }
 
     public void fillSignalChest(Inventory inv, Random random) {
@@ -479,10 +510,10 @@ public class SupplyCacheManager {
             loot = plugin.getCrateManager().separatePhysicalKeysFromLoot(player, loot);
         }
 
+        notifyLuckyFromLoot(player, loot);
         for (ItemStack item : loot) {
             loc.getWorld().dropItemNaturally(loc.clone().add(0.5, 0.5, 0.5), item);
         }
-        notifyLuckyFromLoot(player, loot);
         loc.getWorld().playEffect(loc.clone().add(0.5, 0.5, 0.5), Effect.SMOKE, 0);
         loc.getWorld().playSound(loc, Sound.CHEST_OPEN, 1f, 0.5f);
         player.sendMessage(color("&aTest cache claimed."));
@@ -634,7 +665,7 @@ public class SupplyCacheManager {
         piece.addUnsafeEnchantment(Enchantment.PROTECTION_ENVIRONMENTAL, prot);
         piece.addUnsafeEnchantment(Enchantment.DURABILITY, prot >= 3 ? 3 : 2);
         ItemMeta meta = piece.getItemMeta();
-        meta.setDisplayName(color("&bP" + prot + " &7" + type.name().replace("DIAMOND_", "").replace("_", " ")));
+        meta.setDisplayName(color("&bSupply " + armorPieceLabel(type)));
         piece.setItemMeta(meta);
         return piece;
     }
@@ -669,23 +700,18 @@ public class SupplyCacheManager {
         bow.addUnsafeEnchantment(Enchantment.ARROW_KNOCKBACK, punch);
         bow.addUnsafeEnchantment(Enchantment.DURABILITY, 2);
         ItemMeta meta = bow.getItemMeta();
-        meta.setDisplayName(color("&aPunch " + punch + " Bow"));
+        meta.setDisplayName(color("&aSupply Bow"));
         bow.setItemMeta(meta);
         return bow;
     }
 
-    private ItemStack cacheTag(ItemStack item, String displayName) {
-        if (item == null) return new ItemStack(Material.AIR);
-        ItemMeta meta = item.getItemMeta();
-        if (meta == null) return item;
-        if (displayName != null) meta.setDisplayName(color(displayName));
-        List<String> lore = meta.hasLore() ? new ArrayList<>(meta.getLore()) : new ArrayList<>();
-        if (lore.stream().noneMatch(line -> ChatColor.stripColor(line).equalsIgnoreCase("Supply cache"))) {
-            lore.add(color("&8Supply cache"));
-        }
-        meta.setLore(lore);
-        item.setItemMeta(meta);
-        return item;
+    private static String armorPieceLabel(Material type) {
+        String name = type.name();
+        if (name.endsWith("_HELMET")) return "Helmet";
+        if (name.endsWith("_CHESTPLATE")) return "Chestplate";
+        if (name.endsWith("_LEGGINGS")) return "Leggings";
+        if (name.endsWith("_BOOTS")) return "Boots";
+        return name.replace("DIAMOND_", "").replace("IRON_", "").replace('_', ' ');
     }
 
     private boolean containsGrindEmeralds(ItemStack item) {

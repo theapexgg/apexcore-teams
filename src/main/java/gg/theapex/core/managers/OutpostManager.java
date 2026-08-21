@@ -13,12 +13,12 @@ import gg.theapex.core.data.Outpost.*;
 import gg.theapex.core.utils.ApexTheme;
 import gg.theapex.core.utils.ChatUtil;
 import gg.theapex.core.utils.TitleUtils;
+import gg.theapex.core.utils.VanillaXpUtil;
 import org.bukkit.*;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
-import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.plugin.Plugin;
 import org.bukkit.scheduler.BukkitRunnable;
 import org.bukkit.scheduler.BukkitTask;
@@ -672,8 +672,10 @@ public class OutpostManager {
         }
 
         int progressionXp = plugin.getConfig().getInt("progression-xp.outpost-capture", 120);
+        int vanillaXp = plugin.getConfig().getInt("vanilla-xp.outpost-capture", 12);
         for (Player member : clan.getOnlineMembers()) {
             plugin.getPlayerDataManager().addProgressionXp(member, progressionXp);
+            VanillaXpUtil.awardFlat(plugin, member, vanillaXp);
         }
 
         // Domination check: clan now controls 3+ outposts simultaneously
@@ -1249,9 +1251,7 @@ public class OutpostManager {
             LootDropEntry entry = parseLootDropEntry(shuffled.get(i));
             if (entry == null) continue;
             int amount = entry.minAmount + r.nextInt(entry.maxAmount - entry.minAmount + 1);
-            ItemStack stack = new ItemStack(entry.material, amount);
-            applyOutpostLootLore(stack, entry.rarity);
-            items.add(stack);
+            items.add(new ItemStack(entry.material, amount));
         }
 
         return items;
@@ -1261,9 +1261,7 @@ public class OutpostManager {
         if (raw == null || raw.trim().isEmpty()) return null;
         String[] parts = raw.trim().split(":");
         int offset = 0;
-        String rarity = "COMMON";
         if (parts.length >= 4 && isLootRarity(parts[0])) {
-            rarity = parts[0].toUpperCase(Locale.ROOT);
             offset = 1;
         }
         try {
@@ -1277,7 +1275,7 @@ public class OutpostManager {
                 min = Math.max(1, Integer.parseInt(parts[offset + 1]));
                 max = min;
             }
-            return new LootDropEntry(rarity, material, min, max);
+            return new LootDropEntry(material, min, max);
         } catch (Exception ignored) {
             plugin.getLogger().warning("[Outpost] Invalid loot drop entry: " + raw);
             return null;
@@ -1290,34 +1288,12 @@ public class OutpostManager {
         return upper.equals("COMMON") || upper.equals("RARE") || upper.equals("LEGENDARY") || upper.equals("EPIC");
     }
 
-    private void applyOutpostLootLore(ItemStack stack, String rarity) {
-        if (stack == null || stack.getType() == Material.AIR) return;
-        ItemMeta meta = stack.getItemMeta();
-        if (meta == null) return;
-        List<String> lore = meta.hasLore() ? new ArrayList<String>(meta.getLore()) : new ArrayList<String>();
-        if (!lore.isEmpty()) lore.add("");
-        lore.add(ChatUtil.color("&8Outpost Reward"));
-        lore.add(ChatUtil.color("&7Rarity: " + rarityColor(rarity) + rarity.toUpperCase(Locale.ROOT)));
-        meta.setLore(lore);
-        stack.setItemMeta(meta);
-    }
-
-    private String rarityColor(String rarity) {
-        if (rarity == null) return "&7";
-        if (rarity.equalsIgnoreCase("LEGENDARY")) return "&6";
-        if (rarity.equalsIgnoreCase("EPIC")) return "&5";
-        if (rarity.equalsIgnoreCase("RARE")) return "&b";
-        return "&7";
-    }
-
     private static final class LootDropEntry {
-        private final String rarity;
         private final Material material;
         private final int minAmount;
         private final int maxAmount;
 
-        private LootDropEntry(String rarity, Material material, int minAmount, int maxAmount) {
-            this.rarity = rarity == null ? "COMMON" : rarity;
+        private LootDropEntry(Material material, int minAmount, int maxAmount) {
             this.material = material;
             this.minAmount = minAmount;
             this.maxAmount = maxAmount;

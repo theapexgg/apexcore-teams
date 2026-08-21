@@ -610,11 +610,20 @@ public class GiveItemCommand implements CommandExecutor {
         piece.addUnsafeEnchantment(org.bukkit.enchantments.Enchantment.DURABILITY, 5);
         ItemMeta meta = piece.getItemMeta();
         if (meta != null) {
-            meta.setDisplayName(ChatColor.GRAY + "" + ChatColor.BOLD
-                    + type.name().replace("IRON_", "").replace("_", " ") + " P5 Iron");
+            meta.setDisplayName(ChatColor.translateAlternateColorCodes('&',
+                    "&7Iron " + ironPieceLabel(type)));
             piece.setItemMeta(meta);
         }
         return piece;
+    }
+
+    private static String ironPieceLabel(Material type) {
+        String name = type.name();
+        if (name.endsWith("_HELMET")) return "Helmet";
+        if (name.endsWith("_CHESTPLATE")) return "Chestplate";
+        if (name.endsWith("_LEGGINGS")) return "Leggings";
+        if (name.endsWith("_BOOTS")) return "Boots";
+        return name.replace("IRON_", "").replace('_', ' ');
     }
 
     private ItemStack createP5U5Sword() {

@@ -10,6 +10,7 @@ import org.bukkit.scheduler.BukkitRunnable;
 import org.bukkit.scheduler.BukkitTask;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
 
@@ -172,7 +173,141 @@ public class HardpointManager {
     public int getZoneDuration()            { return zoneDuration; }
     public int getPointsPerSecond()         { return pointsPerSecond; }
     public int getMaxPointsPerZone()        { return maxPointsPerZone; }
+    public int getWarningSeconds()          { return warningSeconds; }
     public ApexCore getPlugin()             { return plugin; }
+
+    // ── In-game editor writes ─────────────────────────────────────────────────
+
+    public void setEventDuration(int seconds) {
+        eventDuration = Math.max(60, seconds);
+        plugin.getConfig().set(CFG + "event-duration-seconds", eventDuration);
+        plugin.saveConfig();
+    }
+
+    public void setZoneDuration(int seconds) {
+        zoneDuration = Math.max(15, seconds);
+        plugin.getConfig().set(CFG + "zone-duration-seconds", zoneDuration);
+        plugin.saveConfig();
+    }
+
+    public void setWarningSeconds(int seconds) {
+        warningSeconds = Math.max(0, seconds);
+        plugin.getConfig().set(CFG + "warning-seconds", warningSeconds);
+        plugin.saveConfig();
+    }
+
+    public void setPointsPerSecond(int points) {
+        pointsPerSecond = Math.max(1, points);
+        plugin.getConfig().set(CFG + "points-per-second", pointsPerSecond);
+        plugin.saveConfig();
+    }
+
+    public void setMaxPointsPerZone(int points) {
+        maxPointsPerZone = Math.max(1, points);
+        plugin.getConfig().set(CFG + "max-points-per-zone", maxPointsPerZone);
+        plugin.saveConfig();
+    }
+
+    /**
+     * @return true if the WG region was added to the pool
+     */
+    public boolean addZone(String regionId) {
+        if (regionId == null || regionId.trim().isEmpty()) return false;
+        String id = regionId.trim();
+        for (String existing : zonePool) {
+            if (existing.equalsIgnoreCase(id)) return false;
+        }
+        zonePool.add(id);
+        plugin.getConfig().set(CFG + "zones", zonePool);
+        if (!plugin.getConfig().isSet(CFG + "zone-display-names." + id)) {
+            plugin.getConfig().set(CFG + "zone-display-names." + id, prettyZoneName(id));
+        }
+        plugin.saveConfig();
+        return true;
+    }
+
+    /**
+     * @return true if a zone was removed
+     */
+    public boolean removeZone(String regionId) {
+        if (regionId == null || regionId.trim().isEmpty()) return false;
+        String id = regionId.trim();
+        String match = null;
+        for (String existing : zonePool) {
+            if (existing.equalsIgnoreCase(id)) {
+                match = existing;
+                break;
+            }
+        }
+        if (match == null) return false;
+        zonePool.remove(match);
+        plugin.getConfig().set(CFG + "zones", zonePool);
+        plugin.getConfig().set(CFG + "zone-display-names." + match, null);
+        plugin.saveConfig();
+        return true;
+    }
+
+    public boolean addScheduleTime(String hhmm) {
+        String time = normalizeTime(hhmm);
+        if (time == null) return false;
+        if (scheduledTimes.contains(time)) return false;
+        scheduledTimes.add(time);
+        persistSchedule();
+        return true;
+    }
+
+    public boolean removeScheduleTime(String hhmm) {
+        String time = normalizeTime(hhmm);
+        if (time == null) return false;
+        if (!scheduledTimes.remove(time)) return false;
+        persistSchedule();
+        return true;
+    }
+
+    public boolean replaceScheduleTime(String oldHhmm, String newHhmm) {
+        String next = normalizeTime(newHhmm);
+        if (next == null) return false;
+        String old = normalizeTime(oldHhmm);
+        if (old != null) scheduledTimes.remove(old);
+        if (!scheduledTimes.contains(next)) scheduledTimes.add(next);
+        persistSchedule();
+        return true;
+    }
+
+    public void saveReward(String tier, double money, int clanPoints, String key, int keyCount, int tokens) {
+        if (tier == null || tier.trim().isEmpty()) return;
+        String path = CFG + "rewards." + tier.trim().toLowerCase(Locale.ROOT);
+        plugin.getConfig().set(path + ".money", Math.max(0.0D, money));
+        plugin.getConfig().set(path + ".clan-points", Math.max(0, clanPoints));
+        plugin.getConfig().set(path + ".key", key == null || key.trim().isEmpty() ? "event" : key.trim());
+        plugin.getConfig().set(path + ".key-count", Math.max(0, keyCount));
+        plugin.getConfig().set(path + ".tokens", Math.max(0, tokens));
+        plugin.saveConfig();
+    }
+
+    private void persistSchedule() {
+        Collections.sort(scheduledTimes);
+        plugin.getConfig().set(CFG + "schedule", scheduledTimes);
+        plugin.saveConfig();
+        startScheduler();
+    }
+
+    public static String normalizeTime(String raw) {
+        if (raw == null) return null;
+        String t = raw.trim();
+        if (!t.matches("\\d{1,2}:\\d{2}")) return null;
+        String[] parts = t.split(":");
+        int hour;
+        int min;
+        try {
+            hour = Integer.parseInt(parts[0]);
+            min = Integer.parseInt(parts[1]);
+        } catch (NumberFormatException ex) {
+            return null;
+        }
+        if (hour < 0 || hour > 23 || min < 0 || min > 59) return null;
+        return String.format(Locale.US, "%02d:%02d", hour, min);
+    }
 
     /**
      * Returns the config values for rewards per placement.
@@ -284,6 +419,13 @@ public class HardpointManager {
     }
 
     public String getZoneDisplayName(String zoneId) {
+        if (zoneId == null) return "Zone";
+        String named = plugin.getConfig().getString(CFG + "zone-display-names." + zoneId);
+        if (named != null && !named.trim().isEmpty()) return named.trim();
+        return prettyZoneName(zoneId);
+    }
+
+    private static String prettyZoneName(String zoneId) {
         if (zoneId == null) return "Zone";
         String s = zoneId.toLowerCase(Locale.ROOT)
                 .replaceAll("^hp_?", "")

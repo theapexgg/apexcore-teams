@@ -13,7 +13,8 @@ import org.bukkit.event.player.PlayerJoinEvent;
 /**
  * Blocks blacklisted players and known blacklisted IPs at login.
  * Bans (jail) are handled separately and allow rejoin to mine.
- * When NetworkCore is present and proxy-owns-blacklist is true, Velocity owns deny-at-proxy.
+ * When NetworkCore is present, Apex /punish is still the staff UX.
+ * Velocity owns deny-at-proxy for blacklists when proxy-owns-blacklist is true.
  */
 public class PunishmentLoginListener implements Listener {
 

@@ -57,7 +57,7 @@ public class SwordUpgradeGUI implements Listener {
 
     public SwordUpgradeGUI(ApexCore plugin) {
         this.plugin = plugin;
-        this.upgradeCost = plugin.getConfig().getDouble("sword-upgrades.costs.per-level", 35_000.0);
+        this.upgradeCost = plugin.getConfig().getDouble("sword-upgrades.costs.per-level", 12_000.0);
         Bukkit.getPluginManager().registerEvents(this, plugin);
     }
 
@@ -224,7 +224,7 @@ public class SwordUpgradeGUI implements Listener {
         }
 
         // Refresh cost from config (in case of hot reload)
-        upgradeCost = plugin.getConfig().getDouble("sword-upgrades.costs.per-level", 35_000.0);
+        upgradeCost = plugin.getConfig().getDouble("sword-upgrades.costs.per-level", 12_000.0);
 
         if (!plugin.getEconomyManager().has(player, upgradeCost)) {
             player.sendMessage(ChatUtil.color("&cYou need &6$" + String.format("%,.0f", upgradeCost)

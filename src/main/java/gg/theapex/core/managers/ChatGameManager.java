@@ -3,6 +3,7 @@ package gg.theapex.core.managers;
 import gg.theapex.core.ApexCore;
 import gg.theapex.core.utils.BroadcastUtil;
 import gg.theapex.core.utils.StackableItemUtil;
+import gg.theapex.core.utils.VanillaXpUtil;
 import org.bukkit.Bukkit;
 import org.bukkit.ChatColor;
 import org.bukkit.Material;
@@ -192,7 +193,7 @@ public class ChatGameManager implements Listener {
                 isCaseSensitive.set(true);
                 instructionLine = "&7Type this code";
                 promptLine = "&e" + code;
-                hoverExtra = "&7Type this code exactly (case-sensitive).\n&8No copy-paste help — race it.";
+                hoverExtra = "&7Type this code exactly (case-sensitive).";
                 break;
             }
             case MATH: {
@@ -303,6 +304,7 @@ public class ChatGameManager implements Listener {
         giveReward(winner, finalReward);
         int progressionXp = plugin.getConfig().getInt("progression-xp.chat-game-win", 50);
         plugin.getPlayerDataManager().addProgressionXp(winner, progressionXp);
+        VanillaXpUtil.awardFromConfig(plugin, winner, "vanilla-xp.chat-game-win");
 
         double clanPoints = getChatGameClanPoints(streak);
         try {

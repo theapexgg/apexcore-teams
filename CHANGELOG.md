@@ -1,8 +1,152 @@
-# Changelog
+## 2026-08-21 — Weekly quest Team Points
 
-Player- and staff-facing notes for shipped changes. Newest first.
+### Changed
+- Weekly **2,000 Team Points** only on contested events: KoTH, Hardpoint, join events, and world bosses. Kill / damage / silvermite / crate / vote weeklies no longer roll, and leftover ones no longer pay Top Team (alts).
 
-**Process:** update this file before every push / PR that ships gameplay or visible behaviour. See the Cursor rule `changelogs-on-push` (to be added under `.cursor/rules/`) — always include a Changelog section in the PR body.
+## 2026-08-21 — Apex punish is network-wide
+
+### Changed
+- `/punish` / `/ban` / `/mute` on Teams is Apex again (ladders, jail, the real GUI). NetworkCore no longer steals those commands on Apex servers.
+- Apex punishments still sync across the network (other game servers, mutes, Velocity blacklist). NetworkCore is only the bus, not the staff menu.
+
+
+
+### Fixed
+- Public chat on Teams now honors NetworkCore `/chatlock`, `/slowchat`, `/clearchat`, and anti-swear. Apex still formats the line; lock/slow were being skipped because NetworkCore deferred the whole chat pipeline.
+- Staff `/chat lock|unlock|clear|slow` and the staff-mode chat book talk to NetworkCore again (those commands had been unregistered).
+
+## 2026-08-21 — Anvil combine result
+
+### Fixed
+- Anvils show a result again for vanilla combines (Infinity I bow + Punch II bow, books onto gear, etc.). The 1.8 client was hiding slot 2 because the cost packet never went out. Renaming with one item in the anvil also works again.
+
+## 2026-08-21 — Hidden item lore tags
+
+### Changed
+- Crate / supply / voucher items no longer show internal tags (`apex_lucky`, `Crate Info / From:`, `SpecialPotion:...`, `SecureTxID`, etc.). The same data lives on NBT, so lucky pulls, vouchers, and potions still work. Existing items clean up on next login.
+
+## 2026-08-21 — Supply cache hologram + loot
+
+### Changed
+- Supply cache holograms sit higher above the chest (item icon no longer clips the lid).
+- Envoy / signal loot pulled back: 4–6 rolls (was 7–12), fewer legendaries, diamond capped at Prot II, no KoTH keys, Kill keys jackpot-only. Live `supply.yml` rewrites on `loot-seed` 2.
+
+
+
+## 2026-08-21 — Item names (no P2/P3 codes)
+
+### Changed
+- Supply cache armor is **Supply Helmet / Chestplate / …**, not `P2 HELMET`. Bows are **Supply Bow**.
+- Event / admin diamond pieces drop as **Diamond Helmet** (etc.), not `P4U3` / `P5U5`.
+- Crate pieces use full names (Parkour Chestplate, KoTH Helmet, God Leggings). Relic chestplate dropped the P4 prefix.
+
+## 2026-08-21 — Unrepairable tag scope
+
+### Fixed
+- Set armor and synergy weapons no longer spawn with **Unrepairable**. That sink is only for disposable supply-cache swords. Existing legendary pieces lose the tag on next login (`/fix` and anvils work again).
+
+## 2026-08-21 — Minigame host + Spleef win copy
+
+### Changed
+- Spleef win chat now matches Block Party: **★ SPLEEF WINNER ★** then the player name, instead of a mashed `{name} WINS SPLEEF!` headline.
+- Minigame host announce teases the payout in chat (`Winner takes Event Keys, MobCoins & Team Points`). Hover still has the exact amounts, plus a bonus-loot hint when that roll is enabled.
+
+## 2026-08-21 — Spawn kit hotbar
+
+### Changed
+- Starter / respawn kits no longer leave an empty pearl hole in the hotbar. Order is sword, rod, gapples, steak, bow, arrows, speed, heals — leftover pots sit in a block on the first inventory row. Kit seed-version 4 rewrites managed loadouts on upgrade.
+
+## 2026-08-21 — Apex crate 3-6 prizes
+
+### Fixed
+- Apex keys were hardcoded to **2-3** prizes (comment said 4-6). They pay **3-6** again.
+- Count is now `rewards-min` / `rewards-max` on the crate in `crates.yml`. After this plugin is on the server, change those numbers and run `/crate reload` — no full restart.
+
+## 2026-08-21 — Kit claim keeps inventory
+
+### Fixed
+- Claiming a kit (`/kit` or the kit menu) now **adds** the loadout to your inventory instead of wiping it. Overflow drops at your feet. Empty armor slots still get filled; worn armor is not replaced. Respawn / first-login kits still restore a fresh loadout.
+
+## 2026-08-21 — Supply cache spawn
+
+### Fixed
+- `/envoy start` actually drops caches. The Y20 ceiling skipped warzone ground (map sits well above that); it now follows the `arena_envoy` region height (`max-spawn-y: 0`). The command reports the real failure (missing region, no ground) instead of always saying it started.
+- Region lookup searches every world, not only `worlds.get(0)`. `/envoy setregion` prints ground-spot count so a bad cuboid is obvious.
+
+## 2026-08-21 — Crate preview enchants
+
+### Fixed
+- Crate preview now lists vanilla enchants on named gear (God Helm, Parkour armor, bows, etc.). Rare glow no longer hides or overwrites Protection / Unbreaking.
+
+## 2026-08-21 — KoTH editor names
+
+### Added
+- `/koth editor` **Rename events** — set player-facing names for Snow, End, Dinosaur, Conquest, and Citadel (chat prompt, `&` colors). Live events keep the name they started with until the next start.
+
+## 2026-08-21 — Hardpoint editor
+
+### Added
+- `/hardpoint editor` (alias `setup`) — in-game hub for zones, timings, start/stop, daily times, and payouts. `/hardpoint rewards` and `/hardpoint schedule` open those screens directly.
+
+## 2026-08-21 — Set / sword upgrade costs
+
+### Changed
+- Set piece upgrades are **$13,500 (L2)** / **$16,500 (L3)** per piece (was $45k / $55k). Full L2 set is $54k; L2+L3 is $120k.
+- Sword forge is **$12,000 per +1%** (was $35k). Cap stays +5%.
+
+## 2026-08-21 — Activity vanilla XP drip
+
+### Added
+- Small Minecraft (green bar) XP on outpost capture, KoTH win, Hardpoint places, minigame/event wins, chat-game wins, and votes. Tunable under `vanilla-xp.*` — `/shop` bottles stay the rich bailout.
+
+## 2026-08-21 — Kill chat typography
+
+### Changed
+- Killer gets a personal gold-arrow line: `» You killed Name and received $X.` (config: `economy.kill-message`).
+- Public kill feed stays the classic `&6&l»` style (not `KILL »` channel tags). Killer skips the duplicate third-person line.
+- Streak milestones use the centered event stack (`25 KILLSTREAK` + name), with reward details on hover. Streak ends / assists stay on the gold `»` line.
+- StatTrak kill lines no longer append `(%kills% Kills)` at the end (inline `#%kills%` lines kept).
+
+## 2026-08-21 — Kill Team Points retune
+
+### Changed
+- Eligible PvP kills now award **+5 Team Points** (was +1). Death tax softened to **-3** (was -5) so aggression nets positive Top Team. Still gated by KillFarmGuard; Tokens stay off per-kill. Tunable via `clan-points.pvp-kill` / `clan-points.pvp-death`.
+
+## 2026-08-21 — Scoreboard footer left-aligned
+
+### Changed
+- Sidebar footer (`play.theapex.gg`) is left-aligned like the other lines instead of padded center.
+
+## 2026-08-21 — Combat Tag command holes
+
+### Changed
+- Combat Tag now blocks `/trash` and aliases of already-blocked commands (`/1v1`, `/duels`, `/mg`, `/minigame`, `/hp`, `/warboss`, `/outposts`, …).
+- Namespaced forms like `/apexcore:spawn` no longer bypass the combat command list.
+- `/fix` and `/repair` were already blocked (no change).
+
+## 2026-08-21 — Event payout leftovers (S3)
+
+### Changed
+- Hardpoint ladder now mirrors daily KoTH: **$2,500 / $1,200 / $600** (2nd used to equal 1st at $2,500). MVP is **$1,500** (was $3,000 — it out-earned the win).
+- Conquest (admin-run only, off the S3 calendar) pays like Citadel: **$8,000 / $4,000 / $2,000**, 2000/800/400 Team Points, 3-4/2/1 Conquest keys. The old $20,000 / 5,000 CP jackpot is gone from config and from the code fallback tables.
+- Legacy `economy.koth-win-payout` synced to the live Snow #1 payout ($2,500, was $6,500). Dead keys removed: `economy.hardpoint-win-payout`, `set-upgrades.level2/level3` (the GUI reads `set-upgrades.costs.*`).
+- `/reclaim` is now **per-rank**: Vanguard / Serpent / Apex each have their own key pack (highest qualifying pack wins). Replaces the broken flat `TEST-KEY` / single-pack setup.
+
+## 2026-08-21 — Locked Drop rarity + team payout
+
+### Changed
+- Locked Drop now uses **real-world** `HH:mm` (`Europe/Berlin`), not Minecraft day ticks. It was repeating every ~20 minutes; default slots are **20:15** and **22:45** (two peak drops a day).
+- Chat is quieter and more exclusive: one inbound stack, land line, unseal line, claim block. Inbound/15s spam is gone.
+- Claimer's team gets **+75 Team Points** (was 25) and **+15 Tokens** (`team-tokens.rewards.locked-airdrop`). Solo claimers still get the loot only.
+- Copy is **Locked Drop** / `DROP »` so it reads as a rare sealed crate, not another Supply Cache wave.
+
+## 2026-08-21 — Daily + playtime S3 retune
+
+### Changed
+- `/daily` week is **$4,450** (was $2,450). Day 1 is **$200** so it beats a vote ($125); Day 7 is **$1,500** + Kill key + Rare Mystery Book.
+- Every daily day now has an item (pots / gaps / XP / Titan Stim / pearls / Rare book). Same key cadence: Vote on 1/3/5, Kill on 7. No god apples on the login track.
+- `/playtime` cash is **~$24.4k** over 14d playtime (was ~$16k). 3d Vote key and 10d Apex Stim are back. 5d book is Rare. 14d is Event key + 2 god apples (still no Apex key).
+- Playtime 6h is 8 golden apples (was 1). Empty 2d item slot filled with pearls + gaps.
 
 ## 2026-08-21 — S3 crate tables
 

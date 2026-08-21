@@ -290,7 +290,7 @@ public class EventManager {
         int minP = event.getMinPlayers();
         int maxP = event.getMaxPlayers();
 
-        // Centered 3-line stack — details live in the hover; click joins.
+        // Centered stack — rewards teased in chat; exact amounts live in the hover. Click joins.
         StringBuilder hover = new StringBuilder();
         hover.append("&6&l").append(event.getName()).append("\n\n");
         hover.append("&7Event Details\n");
@@ -307,6 +307,7 @@ public class EventManager {
                 hover.toString(),
                 new ClickEvent(ClickEvent.Action.RUN_COMMAND, "/event join"),
                 "&7A minigame of &f" + event.getName() + " &7is starting soon.",
+                formatHostRewardTease(event),
                 "&8[&aClick to join&8]"
         );
 
@@ -979,6 +980,7 @@ public class EventManager {
 
         awardEventWinTokens(p);
 
+        VanillaXpUtil.awardFromConfig(plugin, p, "vanilla-xp.minigame-win");
         VanillaXpUtil.giveBottles(plugin, p, "minigame-win");
 
         if (players.contains(p.getUniqueId())) {
@@ -1018,7 +1020,26 @@ public class EventManager {
         double clanPts = WeekendRewardBoost.scaleDouble(plugin, WeekendRewardBoost.EVENT_CFG,
                 plugin.getConfig().getDouble("clan-points.minigame-win", DEFAULT_MINIGAME_WIN_CLAN_POINTS));
         int mobCoins = plugin.getConfig().getInt("events.settings.win-mobcoins", DEFAULT_WIN_MOBCOINS) * keys;
-        return formatWinRewardBullets(keys, clanPts, mobCoins);
+        List<String> lines = formatWinRewardBullets(keys, clanPts, mobCoins);
+        if (minigameBonusLootChancePercent() > 0) {
+            lines.add("&8- &eRare shot at bonus loot");
+        }
+        return lines;
+    }
+
+    /** Short visible hook under the host punchline — exact amounts stay in the hover. */
+    private String formatHostRewardTease(GameEvent event) {
+        String who = isTeamMinigame(event) ? "&7Each winner takes " : "&7Winner takes ";
+        int keys = displayEventKeys(1);
+        String keyBit = keys > 1
+                ? "&6×" + keys + " Event Keys"
+                : "&6Event Keys";
+        return who + keyBit + "&7, &6MobCoins &7& &6Team Points";
+    }
+
+    private double minigameBonusLootChancePercent() {
+        return plugin.getConfig().getDouble("events.bonus-loot.minigame.p5u5-piece-chance-percent", 0)
+                + plugin.getConfig().getDouble("events.bonus-loot.minigame.special-set-piece-chance-percent", 0);
     }
 
     private List<String> formatWinRewardBullets(int keys, MinigameWinReward reward, String... extraParts) {

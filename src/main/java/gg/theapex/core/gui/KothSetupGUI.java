@@ -16,6 +16,7 @@ import org.bukkit.event.Listener;
 import org.bukkit.event.inventory.ClickType;
 import org.bukkit.event.inventory.InventoryClickEvent;
 import org.bukkit.event.player.AsyncPlayerChatEvent;
+import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
@@ -32,12 +33,14 @@ import java.util.UUID;
  * One hub for everything KoTH:
  *  - Live controls — start Snow / End / Dinosaur / Conquest / Citadel, stop the active event, live status.
  *  - Zones — WG capture zones, Conquest caps, Citadel zone, menu-TP spawns.
+ *  - Names — player-facing labels used in titles, chat, and the scoreboard.
  *  - Timing — capture time, Conquest duration, uncaptured auto-cancel.
  *  - Sub-editors — schedule and rewards GUIs.
  */
 public class KothSetupGUI implements Listener {
 
     public static final String TITLE = ChatColor.translateAlternateColorCodes('&', "&8&lKoTH &8» &cEditor");
+    public static final String NAMES_TITLE = ChatColor.translateAlternateColorCodes('&', "&8&lKoTH &8» &eNames");
 
     private static final int SIZE = 54;
 
@@ -58,6 +61,7 @@ public class KothSetupGUI implements Listener {
     private static final int SLOT_LIST_REGIONS = 20;
     private static final int SLOT_LIST_CAPS = 22;
     private static final int SLOT_LIST_SPAWNS = 24;
+    private static final int SLOT_RENAME = 25;
 
     // Row 3 — timing + sub-editors
     private static final int SLOT_CAPTURE_TIME = 28;
@@ -79,13 +83,26 @@ public class KothSetupGUI implements Listener {
             SLOT_STATUS,
             SLOT_KOTH_REGION, SLOT_DINOSAUR_REGION, SLOT_END_REGION, SLOT_CITADEL_REGION,
             SLOT_CONQUEST_REGION, SLOT_ADD_CONQUEST_CAP, SLOT_ADD_SPAWN,
-            SLOT_ADD_DINOSAUR_SPAWN, SLOT_LIST_REGIONS, SLOT_LIST_CAPS, SLOT_LIST_SPAWNS,
+            SLOT_ADD_DINOSAUR_SPAWN, SLOT_LIST_REGIONS, SLOT_LIST_CAPS, SLOT_LIST_SPAWNS, SLOT_RENAME,
             SLOT_CAPTURE_TIME, SLOT_REWARDS, SLOT_CONQUEST_DURATION, SLOT_SCHEDULE, SLOT_AUTO_CANCEL,
             SLOT_START_ANNOUNCE,
             SLOT_START_SNOW, SLOT_START_END, SLOT_START_DINOSAUR, SLOT_START_CONQUEST, SLOT_START_CITADEL, SLOT_STOP
     };
 
-    private enum AwaitingInput { TITLE, SUBTITLE, COORDS_LINE }
+    private static final int NAMES_SIZE = 27;
+    private static final int SLOT_NAME_SNOW = 10;
+    private static final int SLOT_NAME_END = 11;
+    private static final int SLOT_NAME_DINOSAUR = 12;
+    private static final int SLOT_NAME_CONQUEST = 13;
+    private static final int SLOT_NAME_CITADEL = 14;
+    private static final int SLOT_NAMES_BACK = 22;
+
+    private static final int DISPLAY_NAME_MAX_STRIPPED = 32;
+
+    private enum AwaitingInput {
+        TITLE, SUBTITLE, COORDS_LINE,
+        NAME_SNOW, NAME_END, NAME_DINOSAUR, NAME_CONQUEST, NAME_CITADEL
+    }
 
     private final Map<UUID, AwaitingInput> awaiting = new HashMap<>();
 
@@ -169,6 +186,16 @@ public class KothSetupGUI implements Listener {
                 "&f/koth setconquestspawn &7| &fsetdinosaurspawn",
                 "",
                 "&eClick"));
+        inv.setItem(SLOT_RENAME, icon(Material.NAME_TAG, "&e&lRename events",
+                "&7Player-facing names for titles, chat,",
+                "&7and the scoreboard.",
+                "&7Snow: &f" + km.getDisplayNameForHill(KothHill.SNOW),
+                "&7End: &f" + km.getDisplayNameForHill(KothHill.END),
+                "&7Dinosaur: &f" + km.getDisplayNameForHill(KothHill.DINOSAUR),
+                "&7Conquest: &f" + km.getConquestDisplayName(),
+                "&7Citadel: &f" + km.getCitadelDisplayName(),
+                "",
+                "&eClick to edit"));
 
         // ── Timing ───────────────────────────────────────────────────────────
         inv.setItem(SLOT_CAPTURE_TIME, icon(Material.WATCH, "&e&lCapture time",
@@ -253,6 +280,41 @@ public class KothSetupGUI implements Listener {
         p.playSound(p.getLocation(), Sound.CHEST_OPEN, 0.5f, 1.1f);
     }
 
+    public void openNames(Player p) {
+        KothManager km = plugin.getKothManager();
+        Inventory inv = Bukkit.createInventory(null, NAMES_SIZE, NAMES_TITLE);
+        fillBorder(inv, NAMES_SIZE);
+
+        inv.setItem(SLOT_NAME_SNOW, icon(Material.SNOW_BLOCK, "&f&lSnow KoTH",
+                nameLore(km.getDisplayNameForHill(KothHill.SNOW), km.getRawDisplayNameForHill(KothHill.SNOW))));
+        inv.setItem(SLOT_NAME_END, icon(Material.ENDER_PEARL, "&b&lEnd KoTH",
+                nameLore(km.getDisplayNameForHill(KothHill.END), km.getRawDisplayNameForHill(KothHill.END))));
+        inv.setItem(SLOT_NAME_DINOSAUR, icon(Material.BONE, "&2&lDinosaur KoTH",
+                nameLore(km.getDisplayNameForHill(KothHill.DINOSAUR), km.getRawDisplayNameForHill(KothHill.DINOSAUR))));
+        inv.setItem(SLOT_NAME_CONQUEST, icon(Material.NETHER_STAR, "&5&lConquest",
+                nameLore(km.getConquestDisplayName(), km.getRawConquestDisplayName())));
+        inv.setItem(SLOT_NAME_CITADEL, icon(Material.GOLD_BLOCK, "&6&lCitadel",
+                nameLore(km.getCitadelDisplayName(), km.getRawCitadelDisplayName())));
+        inv.setItem(SLOT_NAMES_BACK, icon(Material.ARROW, "&7&lBack",
+                "&7Return to the KoTH editor."));
+
+        p.openInventory(inv);
+        p.playSound(p.getLocation(), Sound.CLICK, 0.5f, 1.2f);
+    }
+
+    private static String[] nameLore(String live, String raw) {
+        String rawLine = (raw == null || raw.trim().isEmpty()) ? "&8(region fallback)" : "&f" + raw;
+        return new String[] {
+                "&7Live: &f" + live,
+                "&7Config: " + rawLine,
+                "",
+                "&eClick &7— type a new name in chat.",
+                "&7Color codes: &f&&a &&b &&l &7etc.",
+                "&8Type &creset &8for the stock name.",
+                "&8Type &ccancel &8to abort."
+        };
+    }
+
     private ItemStack buildStatusItem(KothManager km) {
         KothEvent active = km.getActiveKoth();
         if (active == null) {
@@ -287,10 +349,20 @@ public class KothSetupGUI implements Listener {
     }
 
     private void fillBorder(Inventory inv) {
+        fillBorder(inv, SIZE);
+    }
+
+    private void fillBorder(Inventory inv, int size) {
         ItemStack glass = new ItemStack(Material.STAINED_GLASS_PANE, 1, (short) 15);
         ItemMeta m = glass.getItemMeta();
         m.setDisplayName(" ");
         glass.setItemMeta(m);
+        if (size != SIZE) {
+            for (int i = 0; i < size; i++) {
+                if (i < 9 || i >= size - 9 || i % 9 == 0 || i % 9 == 8) inv.setItem(i, glass);
+            }
+            return;
+        }
         outer:
         for (int i = 0; i < SIZE; i++) {
             for (int slot : CONTENT_SLOTS) {
@@ -316,13 +388,22 @@ public class KothSetupGUI implements Listener {
     @EventHandler
     public void onClick(InventoryClickEvent e) {
         if (!(e.getWhoClicked() instanceof Player)) return;
-        if (!TITLE.equals(e.getView().getTitle())) return;
+        String title = e.getView().getTitle();
+        boolean hub = TITLE.equals(title);
+        boolean names = NAMES_TITLE.equals(title);
+        if (!hub && !names) return;
         e.setCancelled(true);
-        if (e.getRawSlot() >= SIZE) return;
+        if (hub && e.getRawSlot() >= SIZE) return;
+        if (names && e.getRawSlot() >= NAMES_SIZE) return;
 
         Player p = (Player) e.getWhoClicked();
         if (!p.hasPermission("apex.koth.admin")) {
             p.closeInventory();
+            return;
+        }
+
+        if (names) {
+            handleNamesClick(p, e.getRawSlot());
             return;
         }
 
@@ -385,6 +466,9 @@ public class KothSetupGUI implements Listener {
             case SLOT_LIST_SPAWNS:
                 listSpawns(p, km);
                 return;
+            case SLOT_RENAME:
+                openNames(p);
+                return;
 
             // ── Timing ────────────────────────────────────────────────────────
             case SLOT_CAPTURE_TIME: {
@@ -438,21 +522,21 @@ public class KothSetupGUI implements Listener {
                     return;
                 }
                 if (click == ClickType.LEFT) {
-                    beginChatInput(p, AwaitingInput.TITLE,
+                    beginChatInput(p, AwaitingInput.TITLE, "&6KoTH Start Announce",
                             "&7Type the &fstart title&7. Placeholders: &f{name} {x} {y} {z}",
                             "&7Current: &f" + km.getStartAnnounceTitle(),
                             "&8Type &ccancel &8to abort.");
                     return;
                 }
                 if (click == ClickType.RIGHT) {
-                    beginChatInput(p, AwaitingInput.SUBTITLE,
+                    beginChatInput(p, AwaitingInput.SUBTITLE, "&6KoTH Start Announce",
                             "&7Type the &fstart subtitle&7. Placeholders: &f{name} {x} {y} {z}",
                             "&7Current: &f" + km.getStartAnnounceSubtitle(),
                             "&8Type &ccancel &8to abort.");
                     return;
                 }
                 if (click == ClickType.SHIFT_RIGHT) {
-                    beginChatInput(p, AwaitingInput.COORDS_LINE,
+                    beginChatInput(p, AwaitingInput.COORDS_LINE, "&6KoTH Start Announce",
                             "&7Type the &fcoords chat line&7 (empty = default).",
                             "&7Placeholders: &f{name} {x} {y} {z}",
                             "&7Current: &f" + (km.getStartAnnounceCoordsLineTemplate().isEmpty()
@@ -522,10 +606,44 @@ public class KothSetupGUI implements Listener {
         }
     }
 
-    private void beginChatInput(Player player, AwaitingInput type, String... lines) {
+    private void handleNamesClick(Player p, int slot) {
+        KothManager km = plugin.getKothManager();
+        switch (slot) {
+            case SLOT_NAME_SNOW:
+                promptRename(p, AwaitingInput.NAME_SNOW, "Snow KoTH", km.getRawDisplayNameForHill(KothHill.SNOW));
+                return;
+            case SLOT_NAME_END:
+                promptRename(p, AwaitingInput.NAME_END, "End KoTH", km.getRawDisplayNameForHill(KothHill.END));
+                return;
+            case SLOT_NAME_DINOSAUR:
+                promptRename(p, AwaitingInput.NAME_DINOSAUR, "Dinosaur KoTH", km.getRawDisplayNameForHill(KothHill.DINOSAUR));
+                return;
+            case SLOT_NAME_CONQUEST:
+                promptRename(p, AwaitingInput.NAME_CONQUEST, "Conquest", km.getRawConquestDisplayName());
+                return;
+            case SLOT_NAME_CITADEL:
+                promptRename(p, AwaitingInput.NAME_CITADEL, "Citadel", km.getRawCitadelDisplayName());
+                return;
+            case SLOT_NAMES_BACK:
+                open(p);
+                return;
+            default:
+        }
+    }
+
+    private void promptRename(Player player, AwaitingInput type, String label, String currentRaw) {
+        String shown = (currentRaw == null || currentRaw.trim().isEmpty()) ? "(stock)" : currentRaw;
+        beginChatInput(player, type, "&6KoTH Name",
+                "&7Type the new name for &f" + label + "&7.",
+                "&7Current: &f" + shown,
+                "&7Color codes: &f&&e &&l &7etc.",
+                "&8Type &creset &8for the stock name. Type &ccancel &8to abort.");
+    }
+
+    private void beginChatInput(Player player, AwaitingInput type, String header, String... lines) {
         awaiting.put(player.getUniqueId(), type);
         player.closeInventory();
-        player.sendMessage(ApexTheme.prefix("&6KoTH Start Announce"));
+        player.sendMessage(ApexTheme.prefix(header));
         for (String line : lines) {
             player.sendMessage(ChatColor.translateAlternateColorCodes('&', line));
         }
@@ -543,7 +661,11 @@ public class KothSetupGUI implements Listener {
             awaiting.remove(player.getUniqueId());
             Bukkit.getScheduler().runTask(plugin, () -> {
                 player.sendMessage(ChatColor.RED + "Cancelled.");
-                open(player);
+                if (isNameInput(type)) {
+                    openNames(player);
+                } else {
+                    open(player);
+                }
             });
             return;
         }
@@ -552,6 +674,14 @@ public class KothSetupGUI implements Listener {
         final String value = msg;
         Bukkit.getScheduler().runTask(plugin, () -> {
             KothManager km = plugin.getKothManager();
+            if (isNameInput(type)) {
+                if (!applyDisplayName(player, km, type, value)) {
+                    awaiting.put(player.getUniqueId(), type);
+                    return;
+                }
+                openNames(player);
+                return;
+            }
             switch (type) {
                 case TITLE:
                     km.setStartAnnounceTitle(value);
@@ -570,6 +700,68 @@ public class KothSetupGUI implements Listener {
             }
             open(player);
         });
+    }
+
+    @EventHandler
+    public void onQuit(PlayerQuitEvent e) {
+        awaiting.remove(e.getPlayer().getUniqueId());
+    }
+
+    private static boolean isNameInput(AwaitingInput type) {
+        return type == AwaitingInput.NAME_SNOW
+                || type == AwaitingInput.NAME_END
+                || type == AwaitingInput.NAME_DINOSAUR
+                || type == AwaitingInput.NAME_CONQUEST
+                || type == AwaitingInput.NAME_CITADEL;
+    }
+
+    private boolean applyDisplayName(Player player, KothManager km, AwaitingInput type, String value) {
+        boolean reset = value.equalsIgnoreCase("reset")
+                || value.equalsIgnoreCase("clear")
+                || value.equalsIgnoreCase("default");
+        String stored = reset ? "" : value;
+        if (!reset) {
+            String stripped = ChatColor.stripColor(ChatColor.translateAlternateColorCodes('&', stored));
+            if (stripped == null || stripped.trim().isEmpty()) {
+                player.sendMessage(ChatColor.RED + "That name is empty after color codes. Try again, or type cancel.");
+                player.playSound(player.getLocation(), Sound.NOTE_BASS, 1f, 0.5f);
+                return false;
+            }
+            if (stripped.length() > DISPLAY_NAME_MAX_STRIPPED) {
+                player.sendMessage(ChatColor.RED + "Keep it to " + DISPLAY_NAME_MAX_STRIPPED
+                        + " characters (without color codes).");
+                player.playSound(player.getLocation(), Sound.NOTE_BASS, 1f, 0.5f);
+                return false;
+            }
+        }
+        switch (type) {
+            case NAME_SNOW:
+                km.setDisplayNameForHill(KothHill.SNOW, stored);
+                break;
+            case NAME_END:
+                km.setDisplayNameForHill(KothHill.END, stored);
+                break;
+            case NAME_DINOSAUR:
+                km.setDisplayNameForHill(KothHill.DINOSAUR, stored);
+                break;
+            case NAME_CONQUEST:
+                km.setConquestDisplayName(stored);
+                break;
+            case NAME_CITADEL:
+                km.setCitadelDisplayName(stored);
+                break;
+            default:
+                return false;
+        }
+        String shown;
+        if (type == AwaitingInput.NAME_CONQUEST) shown = km.getConquestDisplayName();
+        else if (type == AwaitingInput.NAME_CITADEL) shown = km.getCitadelDisplayName();
+        else if (type == AwaitingInput.NAME_END) shown = km.getDisplayNameForHill(KothHill.END);
+        else if (type == AwaitingInput.NAME_DINOSAUR) shown = km.getDisplayNameForHill(KothHill.DINOSAUR);
+        else shown = km.getDisplayNameForHill(KothHill.SNOW);
+        player.sendMessage(ChatColor.GREEN + "Name saved: " + ChatColor.RESET + shown);
+        player.playSound(player.getLocation(), Sound.LEVEL_UP, 0.4f, 1.4f);
+        return true;
     }
 
     private void listRegions(Player p) {

@@ -4,6 +4,7 @@ import gg.theapex.core.ApexCore;
 import gg.theapex.core.commands.GiveItemCommand;
 import gg.theapex.core.managers.MoneyPouchManager;
 import gg.theapex.core.utils.BroadcastUtil;
+import gg.theapex.core.utils.HiddenItemLore;
 import gg.theapex.core.utils.StackableItemUtil;
 import gg.theapex.core.crates.Crate;
 import gg.theapex.core.crates.CrateReward;
@@ -354,14 +355,11 @@ public class CrateOpenGUI implements Listener {
                 }
                 if (isUnstackable(baseItem)) {
                     for (int i = 0; i < multiplier; i++) {
-                        ItemStack give = baseItem.clone();
-                        applyCrateItemInfoLore(give, crate);
-                        safeGive(p, give);
+                        safeGive(p, HiddenItemLore.sanitize(baseItem.clone()));
                     }
                 } else {
-                    ItemStack give = baseItem.clone();
+                    ItemStack give = HiddenItemLore.sanitize(baseItem.clone());
                     give.setAmount(baseItem.getAmount() * multiplier);
-                    applyCrateItemInfoLore(give, crate);
                     safeGive(p, give);
                 }
             }
@@ -585,9 +583,16 @@ public class CrateOpenGUI implements Listener {
         ApexCore.getInstance().getCrateManager().removeOpener(p);
     }
 
-    /** APEX crate: 4-6 rewards per open. */
-    public static int rollApexRewardCount() {
-        return 2 + ThreadLocalRandom.current().nextInt(2);
+    /** APEX crate: rewards-min to rewards-max from crates.yml (default 3-6). */
+    public static int rollApexRewardCount(Crate crate) {
+        int min = 3;
+        int max = 6;
+        if (crate != null) {
+            min = Math.max(1, crate.getRewardsMin());
+            max = Math.max(min, crate.getRewardsMax());
+        }
+        if (max == min) return min;
+        return min + ThreadLocalRandom.current().nextInt(max - min + 1);
     }
 
     public static List<CrateReward> rollApexWinners(Crate crate) {
@@ -596,7 +601,7 @@ public class CrateOpenGUI implements Listener {
             return rewards;
         }
 
-        int needed = rollApexRewardCount();
+        int needed = rollApexRewardCount(crate);
         Set<Integer> usedIndexes = new HashSet<>();
         int maxAttempts = crate.getRewards().size() * 4;
         int attempts = 0;
@@ -611,23 +616,6 @@ public class CrateOpenGUI implements Listener {
             }
         }
         return rewards;
-    }
-
-    private static void applyCrateItemInfoLore(ItemStack item, Crate crate) {
-        if (item == null || crate == null) return;
-        ItemMeta meta = item.getItemMeta();
-        if (meta == null) return;
-
-        List<String> lore = meta.hasLore() ? new ArrayList<>(meta.getLore()) : new ArrayList<>();
-        boolean hasInfoHeader = lore.stream()
-                .anyMatch(line -> ChatColor.stripColor(line).equalsIgnoreCase("Crate Info"));
-        if (!hasInfoHeader) {
-            if (!lore.isEmpty()) lore.add("");
-            lore.add(ChatColor.DARK_GRAY + "Crate Info");
-            lore.add(ChatColor.GRAY + "From: " + crate.getDisplayName());
-        }
-        meta.setLore(lore);
-        item.setItemMeta(meta);
     }
 
     private static CrateReward pickWeightedReward(Crate crate) {
@@ -655,6 +643,7 @@ public class CrateOpenGUI implements Listener {
     }
 
     static void safeGive(Player p, ItemStack item) {
+        item = HiddenItemLore.sanitize(item);
         if (StackableItemUtil.isStackableVanillaMaterial(item.getType())) {
             StackableItemUtil.giveToPlayer(p, item);
             return;

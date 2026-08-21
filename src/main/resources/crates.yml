@@ -1,5 +1,7 @@
 # Format: crates.<crateid>.rewards.[name, chance, preview-material, items/commands]
 # MAX 28 rewards in 1 CRATE
+# Optional: rewards-min / rewards-max — how many prizes one key pays (APEX default 3-6).
+# After editing, /crate reload — no full server restart.
 #
 # S3 rules:
 # - No diamond P5U5. Crate armor ceiling is Protection IV / Unbreaking III.
@@ -40,12 +42,12 @@ crates:
         chance: 3.6
         broadcast: true
         items:
-          - IRON_CHESTPLATE 1 protection:4 name:&e&lVote_Chest
+          - IRON_CHESTPLATE 1 protection:4 name:&e&lVote_Chestplate
       - name: '&e&lVote Leggings'
         chance: 3.6
         broadcast: true
         items:
-          - IRON_LEGGINGS 1 protection:4 name:&e&lVote_Legs
+          - IRON_LEGGINGS 1 protection:4 name:&e&lVote_Leggings
       - name: '&e&lVote Boots'
         chance: 3.6
         broadcast: true
@@ -214,17 +216,17 @@ crates:
         chance: 4.8
         broadcast: true
         items:
-          - DIAMOND_HELMET 1 protection:4 unbreaking:3 name:&e&lParkour_Helm
+          - DIAMOND_HELMET 1 protection:4 unbreaking:3 name:&e&lParkour_Helmet
       - name: '&e&lParkour Chestplate'
         chance: 4.8
         broadcast: true
         items:
-          - DIAMOND_CHESTPLATE 1 protection:4 unbreaking:3 name:&e&lParkour_Chest
+          - DIAMOND_CHESTPLATE 1 protection:4 unbreaking:3 name:&e&lParkour_Chestplate
       - name: '&e&lParkour Leggings'
         chance: 4.8
         broadcast: true
         items:
-          - DIAMOND_LEGGINGS 1 protection:4 unbreaking:3 name:&e&lParkour_Legs
+          - DIAMOND_LEGGINGS 1 protection:4 unbreaking:3 name:&e&lParkour_Leggings
       - name: '&e&lParkour Boots'
         chance: 4.8
         broadcast: true
@@ -301,12 +303,12 @@ crates:
         preview-material: TRIPWIRE_HOOK
         commands:
           - crate key %player% vote 1
-      - name: '&7&lP4 Iron Relic Chestplate'
+      - name: '&7&lRelic Chestplate'
         chance: 3.7
         broadcast: true
         preview-material: IRON_CHESTPLATE
         items:
-          - IRON_CHESTPLATE 1 protection:4 unbreaking:3 name:&7&lP4_Iron_Chestplate
+          - IRON_CHESTPLATE 1 protection:4 unbreaking:3 name:&7&lRelic_Chestplate
       - name: '&6&lStatTrak Module'
         chance: 3.7
         broadcast: true
@@ -502,17 +504,17 @@ crates:
         chance: 11.0
         broadcast: true
         items:
-          - DIAMOND_HELMET 1 protection:4 unbreaking:3 name:&a&lKoTH_Helm
+          - DIAMOND_HELMET 1 protection:4 unbreaking:3 name:&a&lKoTH_Helmet
       - name: '&a&lKoTH Chestplate'
         chance: 11.0
         broadcast: true
         items:
-          - DIAMOND_CHESTPLATE 1 protection:4 unbreaking:3 name:&a&lKoTH_Chest
+          - DIAMOND_CHESTPLATE 1 protection:4 unbreaking:3 name:&a&lKoTH_Chestplate
       - name: '&a&lKoTH Leggings'
         chance: 11.0
         broadcast: true
         items:
-          - DIAMOND_LEGGINGS 1 protection:4 unbreaking:3 name:&a&lKoTH_Legs
+          - DIAMOND_LEGGINGS 1 protection:4 unbreaking:3 name:&a&lKoTH_Leggings
       - name: '&a&lKoTH Boots'
         chance: 11.0
         broadcast: true
@@ -647,17 +649,17 @@ crates:
         chance: 12.5
         broadcast: true
         items:
-          - DIAMOND_HELMET 1 protection:4 unbreaking:3 name:&b&lGod_Helm
+          - DIAMOND_HELMET 1 protection:4 unbreaking:3 name:&b&lGod_Helmet
       - name: '&b&lGod Chestplate'
         chance: 12.5
         broadcast: true
         items:
-          - DIAMOND_CHESTPLATE 1 protection:4 unbreaking:3 name:&b&lGod_Chest
+          - DIAMOND_CHESTPLATE 1 protection:4 unbreaking:3 name:&b&lGod_Chestplate
       - name: '&b&lGod Leggings'
         chance: 12.5
         broadcast: true
         items:
-          - DIAMOND_LEGGINGS 1 protection:4 unbreaking:3 name:&b&lGod_Legs
+          - DIAMOND_LEGGINGS 1 protection:4 unbreaking:3 name:&b&lGod_Leggings
       - name: '&b&lGod Boots'
         chance: 12.5
         broadcast: true
@@ -814,17 +816,17 @@ crates:
         chance: 10.5
         broadcast: true
         items:
-          - DIAMOND_HELMET 1 protection:4 unbreaking:3 name:&b&lGod_Helm
+          - DIAMOND_HELMET 1 protection:4 unbreaking:3 name:&b&lGod_Helmet
       - name: '&b&lGod Chestplate'
         chance: 9.5
         broadcast: true
         items:
-          - DIAMOND_CHESTPLATE 1 protection:4 unbreaking:3 name:&b&lGod_Chest
+          - DIAMOND_CHESTPLATE 1 protection:4 unbreaking:3 name:&b&lGod_Chestplate
       - name: '&b&lGod Leggings'
         chance: 9.5
         broadcast: true
         items:
-          - DIAMOND_LEGGINGS 1 protection:4 unbreaking:3 name:&b&lGod_Legs
+          - DIAMOND_LEGGINGS 1 protection:4 unbreaking:3 name:&b&lGod_Leggings
       - name: '&b&lGod Boots'
         chance: 9.5
         broadcast: true
@@ -947,6 +949,8 @@ crates:
     name: '&5&lAPEX'
     cosmetic: 3d-view
     preview-glass: 10
+    rewards-min: 3
+    rewards-max: 6
     key-name: '&5&lAPEX Key'
     key-lore:
       - '&8'

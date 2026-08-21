@@ -5,6 +5,7 @@ import gg.theapex.core.crates.Crate;
 import gg.theapex.core.crates.CrateReward;
 import gg.theapex.core.managers.CrateManager;
 import gg.theapex.core.sets.SetBonus;
+import gg.theapex.core.utils.ItemHoverChatUtil;
 import org.bukkit.Bukkit;
 import org.bukkit.ChatColor;
 import org.bukkit.Material;
@@ -20,6 +21,7 @@ import org.bukkit.inventory.meta.ItemMeta;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -164,7 +166,11 @@ public class CratePreviewGUI {
             item.setAmount(Math.min(item.getMaxStackSize(), reward.getAmount()));
         }
 
-        if (reward.getChance() < 5.0) addGlow(item);
+        List<String> enchantLines = isCosmeticGlow(item)
+                ? new ArrayList<String>()
+                : ItemHoverChatUtil.enchantLoreLines(item);
+        // Rare glow hides NBT enchants and used to overwrite Unbreaking — skip it on real gear.
+        if (reward.getChance() < 5.0 && enchantLines.isEmpty()) addGlow(item);
 
         ItemMeta meta = item.getItemMeta();
         if (meta == null) return item;
@@ -172,6 +178,7 @@ public class CratePreviewGUI {
         String displayName = buildDisplayName(reward, meta);
 
         List<String> lore = new ArrayList<>();
+        appendUniqueLore(lore, enchantLines);
         if (reward.getPreviewItem() != null && reward.getPreviewItem().hasItemMeta()) {
             appendItemLore(lore, reward.getPreviewItem().getItemMeta());
         } else if (!reward.getItems().isEmpty()) {
@@ -215,6 +222,10 @@ public class CratePreviewGUI {
         meta.setLore(lore);
         try {
             meta.addItemFlags(ItemFlag.HIDE_ATTRIBUTES);
+            if (!enchantLines.isEmpty()) {
+                // Lore already lists the enchants — hide vanilla duplicates.
+                meta.addItemFlags(ItemFlag.HIDE_ENCHANTS);
+            }
         } catch (Throwable ignored) {}
         item.setItemMeta(meta);
         return item;
@@ -264,6 +275,11 @@ public class CratePreviewGUI {
         return color(rarityColor(reward.getChance()) + "&l" + plainReward);
     }
 
+    private static void appendUniqueLore(List<String> lore, List<String> lines) {
+        if (lines == null) return;
+        for (String line : lines) appendUniqueLoreLine(lore, line);
+    }
+
     private static void appendItemLore(List<String> lore, ItemMeta meta) {
         if (meta == null || !meta.hasLore()) return;
         for (String line : meta.getLore()) {
@@ -275,8 +291,42 @@ public class CratePreviewGUI {
             if (stripped.startsWith("id: ")) continue;
             if (stripped.contains("editor")) continue;
             if (stripped.contains("roll value")) continue;
-            lore.add(line.startsWith(String.valueOf(ChatColor.COLOR_CHAR)) ? line : color("&r") + line);
+            appendUniqueLoreLine(lore, line.startsWith(String.valueOf(ChatColor.COLOR_CHAR)) ? line : color("&r") + line);
         }
+    }
+
+    private static void appendUniqueLoreLine(List<String> lore, String line) {
+        if (line == null) return;
+        String stripped = ChatColor.stripColor(line);
+        if (stripped == null) stripped = line;
+        stripped = stripped.trim();
+        if (stripped.isEmpty()) {
+            lore.add(line);
+            return;
+        }
+        for (String existing : lore) {
+            String existingPlain = ChatColor.stripColor(existing);
+            if (existingPlain != null && stripped.equalsIgnoreCase(existingPlain.trim())) return;
+        }
+        lore.add(line);
+    }
+
+    /** Dummy Unbreaking/Respiration used only to make keys and pouches sparkle. */
+    private static boolean isCosmeticGlow(ItemStack item) {
+        if (item == null) return false;
+        ItemMeta meta = item.getItemMeta();
+        if (meta == null) return false;
+        try {
+            if (!meta.hasItemFlag(ItemFlag.HIDE_ENCHANTS)) return false;
+        } catch (Throwable ignored) {
+            return false;
+        }
+        Map<Enchantment, Integer> enchants = item.getEnchantments();
+        if (enchants == null || enchants.size() != 1) return false;
+        Integer dura = enchants.get(Enchantment.DURABILITY);
+        if (dura != null && dura == 1) return true;
+        Integer oxy = enchants.get(Enchantment.OXYGEN);
+        return oxy != null && oxy == 1;
     }
 
     private static boolean isBlankLoreTail(List<String> lore) {
@@ -462,8 +512,29 @@ public class CratePreviewGUI {
         switch (name) {
             case "sharpness": return Enchantment.DAMAGE_ALL;
             case "protection": return Enchantment.PROTECTION_ENVIRONMENTAL;
+            case "fire_protection": return Enchantment.PROTECTION_FIRE;
+            case "feather_falling": return Enchantment.PROTECTION_FALL;
+            case "blast_protection": return Enchantment.PROTECTION_EXPLOSIONS;
+            case "projectile_protection": return Enchantment.PROTECTION_PROJECTILE;
+            case "respiration": return Enchantment.OXYGEN;
+            case "aqua_affinity": return Enchantment.WATER_WORKER;
+            case "thorns": return Enchantment.THORNS;
             case "unbreaking": return Enchantment.DURABILITY;
+            case "efficiency": return Enchantment.DIG_SPEED;
+            case "silk_touch": return Enchantment.SILK_TOUCH;
+            case "fortune": return Enchantment.LOOT_BONUS_BLOCKS;
+            case "power": return Enchantment.ARROW_DAMAGE;
             case "punch": return Enchantment.ARROW_KNOCKBACK;
+            case "flame": return Enchantment.ARROW_FIRE;
+            case "infinity":
+            case "infinite": return Enchantment.ARROW_INFINITE;
+            case "luck":
+            case "luck_of_the_sea": return Enchantment.LUCK;
+            case "lure": return Enchantment.LURE;
+            case "depth_strider": return Enchantment.DEPTH_STRIDER;
+            case "fire_aspect": return Enchantment.FIRE_ASPECT;
+            case "looting": return Enchantment.LOOT_BONUS_MOBS;
+            case "knockback": return Enchantment.KNOCKBACK;
             default: return Enchantment.getByName(name.toUpperCase(Locale.ROOT));
         }
     }

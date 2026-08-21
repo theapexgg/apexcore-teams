@@ -47,6 +47,8 @@ public class ApexEnvoy implements Listener, CommandExecutor {
     /** Rotating item line per envoy hologram id — cancelled when the crate/holo is removed. */
     private final Map<String, BukkitTask> envoyHoloSpinners = new ConcurrentHashMap<>();
     private final List<FallingBlock> activeFallingDrops = Collections.synchronizedList(new ArrayList<>());
+    /** Intended ground tile for each falling crate — land events can drift off this. */
+    private final Map<FallingBlock, Location> fallingTargets = new ConcurrentHashMap<>();
     private final List<BukkitTask> scheduledTasks = new ArrayList<>();
     private final List<BukkitTask> particleTasks = new ArrayList<>();
 
@@ -71,6 +73,8 @@ public class ApexEnvoy implements Listener, CommandExecutor {
             Material.EXP_BOTTLE
     };
     private static final int ENVOY_HOLO_ITEM_LINE = 0;
+    /** DecentHolograms origin above the chest — item line + 3 text lines need clearance. */
+    private static final double ENVOY_HOLO_Y = 2.8;
 
     private int totalChestsSpawned = 0;
     private int chestsLooted       = 0;
@@ -97,14 +101,29 @@ public class ApexEnvoy implements Listener, CommandExecutor {
         }
         return new gg.theapex.core.managers.SupplyCacheManager.EnvoySettings(
                 true, 37L, Collections.<String>emptyList(), 0, 7, 12, 7, 12,
-                "arena_envoy", 300, 60, 20, false, 400L);
+                "arena_envoy", 300, 60, 0, false, 400L);
     }
 
     private long minGapMs() { return envoySettings().getMinGapSeconds() * 1000L; }
     private long durationMs() { return envoySettings().getDurationSeconds() * 1000L; }
     private String regionName() { return envoySettings().getRegion(); }
-    private int maxSpawnY() { return envoySettings().getMaxSpawnY(); }
     private long punchCooldownMs() { return envoySettings().getPunchCooldownMs(); }
+
+    /**
+     * Extra Y ceiling from supply.yml. {@code 0} (or negative) means use the WorldGuard
+     * region's own max Y — a hard-coded 20 skipped every warzone tile on this map.
+     */
+    private int spawnCeiling(ProtectedRegion region) {
+        int configured = envoySettings().getMaxSpawnY();
+        int regionMax = region.getMaximumPoint().getBlockY();
+        if (configured <= 0) return regionMax;
+        return Math.min(configured, regionMax);
+    }
+
+    private boolean aboveSpawnCap(int y) {
+        int configured = envoySettings().getMaxSpawnY();
+        return configured > 0 && y > configured;
+    }
 
     public void shutdown() {
         cancelAllScheduledTasks();
@@ -160,11 +179,11 @@ public class ApexEnvoy implements Listener, CommandExecutor {
             loot = plugin.getCrateManager().separatePhysicalKeysFromLoot(player, loot);
         }
 
-        for (ItemStack item : loot) {
-            loc.getWorld().dropItemNaturally(loc.clone().add(0.5, 0.5, 0.5), item);
-        }
         if (plugin.getSupplyCacheManager() != null) {
             SupplyCacheManager.notifyLuckyFromLoot(player, loot);
+        }
+        for (ItemStack item : loot) {
+            loc.getWorld().dropItemNaturally(loc.clone().add(0.5, 0.5, 0.5), item);
         }
 
         loc.getWorld().spigot().playEffect(loc.clone().add(0.5, 0.5, 0.5), Effect.EXPLOSION_HUGE, 0, 0, 0, 0, 0, 0.1f, 1, 30);
@@ -217,6 +236,42 @@ public class ApexEnvoy implements Listener, CommandExecutor {
         Plugin wgPlugin = plugin.getServer().getPluginManager().getPlugin("WorldGuard");
         if (wgPlugin instanceof WorldGuardPlugin) worldGuard = (WorldGuardPlugin) wgPlugin;
         else plugin.getLogger().warning("[ENVOY] WorldGuard not found!");
+    }
+
+    private static final class EnvoyRegion {
+        final World world;
+        final ProtectedRegion region;
+        EnvoyRegion(World world, ProtectedRegion region) {
+            this.world = world;
+            this.region = region;
+        }
+    }
+
+    /** First world that actually has {@code envoy.region} — not assumed to be worlds.get(0). */
+    private EnvoyRegion findEnvoyRegion() {
+        if (worldGuard == null) return null;
+        String name = regionName();
+        if (name == null || name.isEmpty()) return null;
+        for (World world : Bukkit.getWorlds()) {
+            RegionManager rm;
+            try {
+                rm = worldGuard.getRegionManager(world);
+            } catch (Exception ex) {
+                continue;
+            }
+            if (rm == null) continue;
+            ProtectedRegion region = rm.getRegion(name);
+            if (region == null) {
+                for (ProtectedRegion candidate : rm.getRegions().values()) {
+                    if (candidate.getId().equalsIgnoreCase(name)) {
+                        region = candidate;
+                        break;
+                    }
+                }
+            }
+            if (region != null) return new EnvoyRegion(world, region);
+        }
+        return null;
     }
 
     private void cancelAllScheduledTasks() {
@@ -293,35 +348,59 @@ public class ApexEnvoy implements Listener, CommandExecutor {
     // EVENT FLOW
     // =========================================================================
 
-    private void startEnvoyEventGuarded(String source) {
+    private String startEnvoyEventGuarded(String source) {
         long now = System.currentTimeMillis();
-        if (!envoyRunning.compareAndSet(false, true)) return;
-        if (now - lastEnvoyStartMs < minGapMs()) { envoyRunning.set(false); return; }
+        if (!envoyRunning.compareAndSet(false, true)) return "Already running. Use /envoy cleanup first.";
+        if (now - lastEnvoyStartMs < minGapMs()) {
+            envoyRunning.set(false);
+            return "Too soon after the last drop (min-gap " + envoySettings().getMinGapSeconds() + "s).";
+        }
         lastEnvoyStartMs = now;
         envoyEndTimeMs   = now + durationMs();
 
         try {
-            startEnvoyEvent();
+            return startEnvoyEvent();
         } catch (Exception e) {
             envoyRunning.set(false);
-            plugin.getLogger().severe("[ENVOY] Failed to start: " + e.getMessage());
+            plugin.getLogger().severe("[ENVOY] Failed to start from " + source + ": " + e.getMessage());
+            e.printStackTrace();
+            return "Internal error: " + e.getMessage();
         }
     }
 
-    public void startEnvoyEvent() {
+    /**
+     * Admin force-start. Skips the min-gap so /envoy start always attempts a drop.
+     * @return null on success, otherwise a player-facing reason
+     */
+    public String forceStart(String source) {
+        if (envoyRunning.get()) return "Already running. Use /envoy cleanup first.";
+        lastEnvoyStartMs = 0L;
+        return startEnvoyEventGuarded(source);
+    }
+
+    public String startEnvoyEvent() {
         cleanupChests();
         totalChestsSpawned = 0;
         chestsLooted       = 0;
 
-        World world = Bukkit.getWorlds().get(0);
-        if (worldGuard == null) { plugin.getLogger().warning("[ENVOY] WorldGuard null!"); envoyRunning.set(false); return; }
+        if (worldGuard == null) {
+            plugin.getLogger().warning("[ENVOY] WorldGuard null!");
+            envoyRunning.set(false);
+            return "WorldGuard is not loaded.";
+        }
 
-        RegionManager rm = worldGuard.getRegionManager(world);
-        ProtectedRegion region = rm.getRegion(regionName());
-        if (region == null) { plugin.getLogger().warning("[ENVOY] Region not found!"); envoyRunning.set(false); return; }
+        EnvoyRegion found = findEnvoyRegion();
+        if (found == null) {
+            plugin.getLogger().warning("[ENVOY] Region '" + regionName() + "' not found in any world!");
+            envoyRunning.set(false);
+            return "Region '" + regionName() + "' not found. Use /envoy setregion.";
+        }
 
+        World world = found.world;
+        ProtectedRegion region = found.region;
         BlockVector min = region.getMinimumPoint();
         BlockVector max = region.getMaximumPoint();
+        int ceiling = spawnCeiling(region);
 
         gg.theapex.core.managers.SupplyCacheManager.EnvoySettings es = envoySettings();
         int chestCount = es.getChestCount();
@@ -332,9 +411,9 @@ public class ApexEnvoy implements Listener, CommandExecutor {
             chestCount = cMin + random.nextInt(cMax - cMin + 1);
         }
 
-        List<Location> candidates = collectSpawnCandidates(world, min, max, 2);
+        List<Location> candidates = collectSpawnCandidates(world, min, max, 2, ceiling);
         if (candidates.size() < chestCount) {
-            candidates.addAll(collectSpawnCandidates(world, min, max, 1));
+            candidates.addAll(collectSpawnCandidates(world, min, max, 1, ceiling));
         }
 
         Collections.shuffle(candidates, random);
@@ -342,7 +421,7 @@ public class ApexEnvoy implements Listener, CommandExecutor {
         Set<String> used = new HashSet<>();
         for (Location loc : candidates) {
             if (spawned >= chestCount) break;
-            if (loc.getBlockY() > maxSpawnY()) continue;
+            if (aboveSpawnCap(loc.getBlockY())) continue;
             String key = locKey(loc);
             if (!used.add(key)) continue;
             triggerEnvoyDrop(loc);
@@ -352,21 +431,29 @@ public class ApexEnvoy implements Listener, CommandExecutor {
         totalChestsSpawned = spawned;
 
         if (spawned > 0) {
+            plugin.getLogger().info("[ENVOY] Dropping " + spawned + " caches in " + world.getName()
+                    + " / " + region.getId() + " (Y " + Math.max(1, min.getBlockY()) + "-" + ceiling + ")");
             broadcastEnvoyStart(spawned);
             scheduleCountdownWarnings();
-        } else {
-            plugin.getLogger().warning("[ENVOY] No valid spawn locations found!");
-            envoyRunning.set(false);
+            return null;
         }
+
+        plugin.getLogger().warning("[ENVOY] No valid spawn locations in " + world.getName()
+                + " / " + region.getId() + " (Y " + Math.max(1, min.getBlockY()) + "-" + ceiling + ")");
+        envoyRunning.set(false);
+        return "No ground in '" + region.getId() + "' (world " + world.getName()
+                + ", Y " + Math.max(1, min.getBlockY()) + "-" + ceiling
+                + "). Raise the region or envoy.max-spawn-y.";
     }
 
-    private List<Location> collectSpawnCandidates(World world, BlockVector min, BlockVector max, int step) {
+    private List<Location> collectSpawnCandidates(World world, BlockVector min, BlockVector max, int step, int maxY) {
         List<Location> candidates = new ArrayList<>();
-        int maxY = Math.min(maxSpawnY(), max.getBlockY());
+        int scanMaxY = Math.min(maxY, max.getBlockY());
         int minY = Math.max(1, min.getBlockY());
+        if (scanMaxY < minY) return candidates;
         for (int x = min.getBlockX(); x <= max.getBlockX(); x += step) {
             for (int z = min.getBlockZ(); z <= max.getBlockZ(); z += step) {
-                for (int y = maxY; y >= minY; y--) {
+                for (int y = scanMaxY; y >= minY; y--) {
                     Block candidate = world.getBlockAt(x, y, z);
                     Block below     = world.getBlockAt(x, y - 1, z);
                     if (candidate.getType() == Material.AIR
@@ -437,14 +524,25 @@ public class ApexEnvoy implements Listener, CommandExecutor {
     // =========================================================================
 
     private void triggerEnvoyDrop(final Location targetLoc) {
-        // Spawn the falling chest HIGH above the target — +50 blocks
-        Location dropLoc = targetLoc.clone().add(0.5, 50.0, 0.5);
-        FallingBlock fb = targetLoc.getWorld().spawnFallingBlock(dropLoc, Material.CHEST, (byte) 0);
+        int worldMax = targetLoc.getWorld().getMaxHeight() - 1;
+        int dropY = Math.min(worldMax, targetLoc.getBlockY() + 50);
+        Location dropLoc = new Location(targetLoc.getWorld(),
+                targetLoc.getBlockX() + 0.5, dropY, targetLoc.getBlockZ() + 0.5);
+
+        FallingBlock fb;
+        try {
+            fb = targetLoc.getWorld().spawnFallingBlock(dropLoc, Material.CHEST, (byte) 0);
+        } catch (Exception ex) {
+            plugin.getLogger().warning("[ENVOY] Falling crate failed, placing at ground: " + ex.getMessage());
+            spawnChestAt(targetLoc);
+            playLandEffects(targetLoc);
+            return;
+        }
         fb.setDropItem(false);
         fb.setHurtEntities(false);
         activeFallingDrops.add(fb);
+        fallingTargets.put(fb, targetLoc.clone());
 
-        // Trail particles
         final FallingBlock fallingBlock = fb;
         BukkitTask trail = new BukkitRunnable() {
             @Override public void run() {
@@ -455,13 +553,12 @@ public class ApexEnvoy implements Listener, CommandExecutor {
         }.runTaskTimer(plugin, 0L, 2L);
         particleTasks.add(trail);
 
-        // ── Fallback poller — catches EntityChangeBlockEvent misses on 1.8.9 ──
         BukkitTask poller = new BukkitRunnable() {
             @Override public void run() {
                 if (!activeFallingDrops.contains(fallingBlock)) { cancel(); return; }
                 if (fallingBlock.isDead()) {
                     activeFallingDrops.remove(fallingBlock);
-                    // The block the entity would have replaced IS targetLoc — place chest there directly
+                    fallingTargets.remove(fallingBlock);
                     spawnChestAt(targetLoc);
                     playLandEffects(targetLoc);
                     cancel();
@@ -479,11 +576,10 @@ public class ApexEnvoy implements Listener, CommandExecutor {
 
         e.setCancelled(true);
         activeFallingDrops.remove(fb);
+        Location target = fallingTargets.remove(fb);
         fb.remove();
 
-        // ── FIX: e.getBlock() IS the block the falling block lands ON.
-        // We place the chest AT that block — not above it.
-        Location chestLoc = e.getBlock().getLocation();
+        Location chestLoc = target != null ? target : e.getBlock().getLocation();
         spawnChestAt(chestLoc);
         playLandEffects(chestLoc);
     }
@@ -498,8 +594,10 @@ public class ApexEnvoy implements Listener, CommandExecutor {
     // =========================================================================
 
     private void spawnChestAt(Location loc) {
-        if (loc.getBlockY() > maxSpawnY()) {
-            plugin.getLogger().warning("[ENVOY] Rejected chest spawn above Y" + maxSpawnY() + " at " + locKey(loc));
+        if (isActiveChest(loc)) return;
+        if (aboveSpawnCap(loc.getBlockY())) {
+            plugin.getLogger().warning("[ENVOY] Rejected chest spawn above Y"
+                    + envoySettings().getMaxSpawnY() + " at " + locKey(loc));
             return;
         }
         Block block = loc.getBlock();
@@ -523,14 +621,14 @@ public class ApexEnvoy implements Listener, CommandExecutor {
     }
 
     /**
-     * Hologram — positioned 1.5 blocks above the chest block top (Y + 1.5 + 0.5 base offset = Y + 2.0).
-     * DecentHolograms renders from the bottom line upward, so we set top-Y and add lines down.
+     * Hologram sits above the chest so the spinning item and three text lines
+     * don't clip the lid. DecentHolograms origin is this Y; lines stack from it.
      */
     private void spawnHologram(Location loc, SupplyDropLoot.Rarity rarity) {
         try {
             // ── FIX: replace ':' with '_' — DHAPI only allows alphanumeric, _ and - ──
             String id = "envoy_" + locKey(loc).replace(":", "_");
-            Location holoLoc = loc.clone().add(0.5, 2.0, 0.5);
+            Location holoLoc = loc.clone().add(0.5, ENVOY_HOLO_Y, 0.5);
 
             DHAPI.createHologram(id, holoLoc);
             Hologram holo = Hologram.getCachedHologram(id);
@@ -669,6 +767,7 @@ public class ApexEnvoy implements Listener, CommandExecutor {
             }
             activeFallingDrops.clear();
         }
+        fallingTargets.clear();
         envoyRunning.set(false);
     }
 
@@ -720,10 +819,12 @@ public class ApexEnvoy implements Listener, CommandExecutor {
 
         switch (args[0].toLowerCase()) {
             case "start":
-                if (envoyRunning.get()) { sender.sendMessage(cc("&cAlready running! Use /envoy cleanup first.")); return true; }
-                lastEnvoyStartMs = 0L;
-                startEnvoyEventGuarded("admin:" + sender.getName());
-                sender.sendMessage(cc("&aSupply caches started."));
+                String startErr = forceStart("admin:" + sender.getName());
+                if (startErr != null) {
+                    sender.sendMessage(cc("&cSupply caches did not start: &7" + startErr));
+                } else {
+                    sender.sendMessage(cc("&aSupply caches started &8· &f" + totalChestsSpawned + " &7inbound."));
+                }
                 break;
 
             case "stop":
@@ -739,28 +840,37 @@ public class ApexEnvoy implements Listener, CommandExecutor {
             case "status":
                 sender.sendMessage(cc("&6&lENVOY STATUS"));
                 sender.sendMessage(cc("  &7Running: " + (envoyRunning.get() ? "&aYES" : "&cNO")));
+                sender.sendMessage(cc("  &7Region: &e" + regionName()));
                 sender.sendMessage(cc("  &7Active Chests: &e" + activeChestKeys.size()));
                 sender.sendMessage(cc("  &7Falling Blocks: &e" + activeFallingDrops.size()));
                 sender.sendMessage(cc("  &7Looted: &e" + chestsLooted + "&7/&e" + totalChestsSpawned));
+                int cap = envoySettings().getMaxSpawnY();
+                sender.sendMessage(cc("  &7Spawn Y cap: &e" + (cap <= 0 ? "region height" : String.valueOf(cap))));
                 if (envoyRunning.get()) {
-                    long rem = Math.max(0, envoyEndTimeMs - System.currentTimeMillis());
-                    sender.sendMessage(cc("  &7Expires in: &c" + (rem / 1000) + "s"));
+                    long remaining = Math.max(0, envoyEndTimeMs - System.currentTimeMillis());
+                    sender.sendMessage(cc("  &7Expires in: &c" + (remaining / 1000) + "s"));
                 }
                 break;
 
             case "setregion":
-                World world = Bukkit.getWorlds().get(0);
                 if (worldGuard == null) { sender.sendMessage(cc("&cWorldGuard not loaded!")); break; }
-                String regionId = regionName();
-                ProtectedRegion region = worldGuard.getRegionManager(world).getRegion(regionId);
-                if (region == null) {
-                    sender.sendMessage(cc("&cRegion '&e" + regionId + "&c' NOT FOUND!"));
-                    sender.sendMessage(cc("&7Create it: &e//wand &7→ select area → &e/rg define " + regionId));
+                EnvoyRegion found = findEnvoyRegion();
+                if (found == null) {
+                    sender.sendMessage(cc("&cRegion '&e" + regionName() + "&c' NOT FOUND in any world!"));
+                    sender.sendMessage(cc("&7Create it: &e//wand &7→ select warzone floor → &e/rg define " + regionName()));
                 } else {
-                    BlockVector mn = region.getMinimumPoint(), mx = region.getMaximumPoint();
-                    sender.sendMessage(cc("&aFound region '&e" + regionId + "&a'"));
+                    BlockVector mn = found.region.getMinimumPoint(), mx = found.region.getMaximumPoint();
+                    int ceiling = spawnCeiling(found.region);
+                    List<Location> spots = collectSpawnCandidates(found.world, mn, mx, 2, ceiling);
+                    sender.sendMessage(cc("&aFound region '&e" + found.region.getId() + "&a' in &e" + found.world.getName()));
                     sender.sendMessage(cc("  &7Min: &e" + mn.getBlockX() + ", " + mn.getBlockY() + ", " + mn.getBlockZ()));
                     sender.sendMessage(cc("  &7Max: &e" + mx.getBlockX() + ", " + mx.getBlockY() + ", " + mx.getBlockZ()));
+                    sender.sendMessage(cc("  &7Spawn Y ceiling: &e" + ceiling
+                            + (envoySettings().getMaxSpawnY() <= 0 ? " &7(region)" : "")));
+                    sender.sendMessage(cc("  &7Ground spots (step 2): &e" + spots.size()));
+                    if (spots.isEmpty()) {
+                        sender.sendMessage(cc("&cNo air-above-solid tiles in that volume. Expand the region Y so it covers the warzone floor."));
+                    }
                 }
                 break;
 

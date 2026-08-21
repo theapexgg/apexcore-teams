@@ -182,6 +182,8 @@ public class ApexCore extends JavaPlugin {
     private KothSetupGUI kothSetupGUI;
     private KothScheduleGUI kothScheduleGUI;
     private KothRewardsGUI kothRewardsGUI;
+    private HardpointEditorGUI hardpointEditorGUI;
+    private HardpointRewardsGUI hardpointRewardsGUI;
     private BossGUI bossGUI;
     private BossModuleEditorGUI bossModuleEditorGUI;
     private PetUpgradeGUI petUpgradeGUI;
@@ -275,7 +277,10 @@ public class ApexCore extends JavaPlugin {
         if (mongoManager != null) mongoManager.shutdown();
 
         if (jailManager != null) jailManager.saveData();
-        if (punishmentManager != null) punishmentManager.saveData();
+        if (punishmentManager != null) {
+            punishmentManager.shutdownNetworkSync();
+            punishmentManager.saveData();
+        }
         if (npcManager != null) {
             for(Player p : Bukkit.getOnlinePlayers()) npcManager.uninject(p);
         }
@@ -426,6 +431,7 @@ public class ApexCore extends JavaPlugin {
         this.punishmentManager = new PunishmentManager(this);
         this.rulesManager = new RulesManager(this);
         this.jailManager = new JailManager(this);
+        this.punishmentManager.startNetworkSync();
         this.rollbackManager = new RollbackManager(this);
         this.playerWipeManager = new PlayerWipeManager(this);
         this.seasonResetManager = new SeasonResetManager(this);
@@ -486,6 +492,8 @@ public class ApexCore extends JavaPlugin {
         this.kothSetupGUI   = new KothSetupGUI(this);
         this.kothScheduleGUI = new KothScheduleGUI(this);
         this.kothRewardsGUI = new KothRewardsGUI(this);
+        this.hardpointEditorGUI = new HardpointEditorGUI(this);
+        this.hardpointRewardsGUI = new HardpointRewardsGUI(this);
         this.bossGUI = new BossGUI(this);
         getServer().getPluginManager().registerEvents(this.bossGUI, this);
         this.bossModuleEditorGUI = new BossModuleEditorGUI(this);
@@ -695,6 +703,8 @@ public class ApexCore extends JavaPlugin {
                 kothSetupGUI,
                 kothScheduleGUI,
                 kothRewardsGUI,
+                hardpointEditorGUI,
+                hardpointRewardsGUI,
                 new CrateOpenGUI(),
                 enderChestCommand,
                 new BackLocationListener(this)
@@ -879,6 +889,10 @@ public class ApexCore extends JavaPlugin {
         reg("warn", pc);
         reg("acban", new gg.theapex.core.commands.AcBanCommand(this));
         reg("migratepunishments", new gg.theapex.core.commands.MigratePunishmentsCommand(this));
+        claimUnprefixedCommands(
+            "punish", "ban", "mute", "kick", "unban", "unmute",
+            "history", "staffhistory", "punishments", "blacklist", "unblacklist", "warn"
+        );
 
         gg.theapex.core.commands.JailCreditsCommand jailCreditsCmd = new gg.theapex.core.commands.JailCreditsCommand(this);
         reg("jailcredits", jailCreditsCmd);
@@ -892,8 +906,7 @@ public class ApexCore extends JavaPlugin {
         getCommand("vanish").setExecutor(staffCmd);
         getCommand("freeze").setExecutor(staffCmd);
         getCommand("unfreeze").setExecutor(staffCmd);
-        // /chat lock|slow|clear disabled — use NetworkCore chat filter instead.
-        // getCommand("chat").setExecutor(staffCmd);
+        getCommand("chat").setExecutor(new ChatFilterCommand(this));
 
         getCommand("report").setExecutor(new ReportCommand(this));
         getCommand("player").setExecutor(new PlayerAdminCommand(this));
@@ -929,6 +942,55 @@ public class ApexCore extends JavaPlugin {
             }
         } else {
             getLogger().warning("Command '" + label + "' could not be registered! Is it in plugin.yml?");
+        }
+    }
+
+    /**
+     * NetworkCore used to steal unprefixed /punish /ban /mute. Put Apex back on those names.
+     */
+    @SuppressWarnings("unchecked")
+    private void claimUnprefixedCommands(String... labels) {
+        try {
+            org.bukkit.command.CommandMap map;
+            try {
+                java.lang.reflect.Method method = getServer().getClass().getMethod("getCommandMap");
+                map = (org.bukkit.command.CommandMap) method.invoke(getServer());
+            } catch (NoSuchMethodException ignored) {
+                java.lang.reflect.Field field = getServer().getPluginManager().getClass().getDeclaredField("commandMap");
+                field.setAccessible(true);
+                map = (org.bukkit.command.CommandMap) field.get(getServer().getPluginManager());
+            }
+            java.lang.reflect.Field knownField = null;
+            Class<?> type = map.getClass();
+            while (type != null && knownField == null) {
+                try {
+                    knownField = type.getDeclaredField("knownCommands");
+                } catch (NoSuchFieldException ex) {
+                    type = type.getSuperclass();
+                }
+            }
+            if (knownField == null) return;
+            knownField.setAccessible(true);
+            java.util.Map<String, org.bukkit.command.Command> known =
+                    (java.util.Map<String, org.bukkit.command.Command>) knownField.get(map);
+            for (String label : labels) {
+                org.bukkit.command.PluginCommand ours = getCommand(label);
+                if (ours == null) continue;
+                org.bukkit.command.Command current = known.get(label);
+                if (current == ours) continue;
+                if (current != null) {
+                    current.unregister(map);
+                    java.util.Iterator<java.util.Map.Entry<String, org.bukkit.command.Command>> it =
+                            known.entrySet().iterator();
+                    while (it.hasNext()) {
+                        if (it.next().getValue() == current) it.remove();
+                    }
+                }
+                known.put(label, ours);
+                known.put("apexcore:" + label, ours);
+            }
+        } catch (Throwable throwable) {
+            getLogger().warning("Could not claim /punish command names: " + throwable.getMessage());
         }
     }
 
@@ -1193,6 +1255,8 @@ public class ApexCore extends JavaPlugin {
     public KothSetupGUI getKothSetupGUI() { return kothSetupGUI; }
     public KothScheduleGUI getKothScheduleGUI() { return kothScheduleGUI; }
     public KothRewardsGUI getKothRewardsGUI() { return kothRewardsGUI; }
+    public HardpointEditorGUI getHardpointEditorGUI() { return hardpointEditorGUI; }
+    public HardpointRewardsGUI getHardpointRewardsGUI() { return hardpointRewardsGUI; }
     public BossGUI getBossGUI() { return bossGUI; }
     public BossModuleEditorGUI getBossModuleEditorGUI() { return bossModuleEditorGUI; }
     public PetUpgradeGUI getPetUpgradeGUI() { return petUpgradeGUI; }

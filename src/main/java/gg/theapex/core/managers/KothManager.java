@@ -1103,6 +1103,70 @@ public class KothManager {
         }
         return KothEvent.buildDisplayName(getCitadelRegion());
     }
+
+    /** Config value with {@code &} codes, or empty if the region fallback is in use. */
+    public String getRawDisplayNameForHill(KothHill hill) {
+        if (hill == KothHill.END) {
+            return endDisplayNameOverride != null ? endDisplayNameOverride : "";
+        }
+        if (hill == KothHill.DINOSAUR) {
+            return dinosaurDisplayNameOverride != null ? dinosaurDisplayNameOverride : "";
+        }
+        return kothDisplayNameOverride != null ? kothDisplayNameOverride : "";
+    }
+
+    public String getRawConquestDisplayName() {
+        return conquestDisplayNameOverride != null ? conquestDisplayNameOverride : "";
+    }
+
+    public String getRawCitadelDisplayName() {
+        return citadelDisplayNameOverride != null ? citadelDisplayNameOverride : "";
+    }
+
+    /**
+     * Editor: persists the player-facing hill name. Blank / {@code reset} restores the stock label.
+     * Live events keep the name they started with until the next start.
+     */
+    public void setDisplayNameForHill(KothHill hill, String name) {
+        String stored = normalizeDisplayName(name);
+        if (hill == KothHill.END) {
+            if (stored == null) stored = "End KoTH";
+            this.endDisplayNameOverride = stored;
+            plugin.getConfig().set("koth.end-display-name", stored);
+        } else if (hill == KothHill.DINOSAUR) {
+            if (stored == null) stored = "Dinosaur KoTH";
+            this.dinosaurDisplayNameOverride = stored;
+            plugin.getConfig().set("koth.dinosaur-display-name", stored);
+        } else {
+            if (stored == null) stored = "Snow KoTH";
+            this.kothDisplayNameOverride = stored;
+            plugin.getConfig().set("koth.display-name", stored);
+        }
+        plugin.saveConfig();
+    }
+
+    public void setConquestDisplayName(String name) {
+        String stored = normalizeDisplayName(name);
+        if (stored == null) stored = "Conquest";
+        this.conquestDisplayNameOverride = stored;
+        plugin.getConfig().set("koth.conquest-display-name", stored);
+        plugin.saveConfig();
+    }
+
+    public void setCitadelDisplayName(String name) {
+        String stored = normalizeDisplayName(name);
+        if (stored == null) stored = "Citadel";
+        this.citadelDisplayNameOverride = stored;
+        plugin.getConfig().set("koth.citadel-display-name", stored);
+        plugin.saveConfig();
+    }
+
+    private static String normalizeDisplayName(String name) {
+        if (name == null) return null;
+        String trimmed = name.trim();
+        return trimmed.isEmpty() ? null : trimmed;
+    }
+
     public static KothManager getInstance() { return ApexCore.getInstance().getKothManager(); }
 
     // -----------------------------------------------------------------------

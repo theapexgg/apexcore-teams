@@ -100,7 +100,6 @@ public class TournamentSpecialGUI implements InventoryHolder {
         boolean ready = tm.isSpecialTeamComplete(index);
         List<String> members = tm.getSpecialTeamMemberNames(index);
         List<String> lore = new ArrayList<>();
-        lore.add(ChatUtil.color("&8apex-pure-team-" + index));
         lore.add(ChatUtil.color(ready ? "&a✔ Ready for bracket" : "&e⚠ Missing players"));
         lore.add(ChatUtil.color(""));
         for (int i = 0; i < tm.getSpecialTeamSize(); i++) {

@@ -35,8 +35,8 @@ public final class SupplyDropLoot {
      */
     public enum Rarity {
         COMMON("Common", ChatColor.WHITE, 0, 1.0),
-        RARE("Rare", ChatColor.AQUA, 2, 1.75),
-        LEGENDARY("Legendary", ChatColor.GOLD, 4, 3.0);
+        RARE("Rare", ChatColor.AQUA, 1, 1.25),
+        LEGENDARY("Legendary", ChatColor.GOLD, 2, 1.5);
 
         private final String display;
         private final ChatColor color;

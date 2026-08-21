@@ -8,6 +8,8 @@ import gg.theapex.core.managers.EventManager;
 import gg.theapex.core.managers.KothManager;
 import gg.theapex.core.sets.SetBonus;
 import gg.theapex.core.quests.QuestType;
+import gg.theapex.core.utils.ApexTheme;
+import gg.theapex.core.utils.BroadcastUtil;
 import gg.theapex.core.utils.DeathRespawnUtil;
 import gg.theapex.core.utils.PlayerVisibilityUtil;
 import gg.theapex.core.utils.StackableItemUtil;
@@ -194,6 +196,7 @@ public class KillListener implements Listener {
 
         int statTrakKills = -1;
         boolean countKill = false;
+        double killerMoney = 0;
         if (killer != null && !killer.equals(victim)) {
             if (!inDuel && !inTournament) {
                 countKill = plugin.getKillFarmGuard() == null
@@ -203,7 +206,7 @@ public class KillListener implements Listener {
                     handleKillerStats(killer);
                     int flatVanillaXp = handleVanillaKillRewards(killer);
                     handleCustomDrops(killer, victim, event);
-                    double killerMoney = handleImmediateRewards(killer, victim);
+                    killerMoney = handleImmediateRewards(killer, victim);
                     handleDeathTax(killer, victim);
                     handleAssistPayout(killer, victim, killerMoney, flatVanillaXp);
                     statTrakKills = handleStatTrakAndSetBonuses(killer, victim, killerMoney, true);
@@ -223,15 +226,15 @@ public class KillListener implements Listener {
             plugin.getKillDeathHistoryManager().logDeath(victim, killer, context, countKill, victimStreakBeforeDeath, statTrakKills);
         }
 
-        broadcastKillMessage(victim, killer, statTrakKills);
+        broadcastKillMessage(victim, killer, statTrakKills, killerMoney);
         event.setDeathMessage(null);
 
         if (countKill && !inDuel && killer != null && !killer.equals(victim) && victimStreakBeforeDeath >= 5) {
             String streakFormatted = victimStreakBeforeDeath >= 1000
                     ? ChatColor.RED + "" + ChatColor.BOLD + victimStreakBeforeDeath
                     : ChatColor.YELLOW + "" + victimStreakBeforeDeath;
-            Bukkit.broadcastMessage(ChatColor.translateAlternateColorCodes('&',
-                    "&6&l» &f" + killer.getName() + " &7ended &f" + victim.getName()
+            Bukkit.broadcastMessage(ApexTheme.prefix(
+                    "&f" + killer.getName() + " &7ended &f" + victim.getName()
                             + "&7's " + streakFormatted + ChatColor.GRAY + " killstreak."));
         }
 
@@ -430,7 +433,7 @@ public class KillListener implements Listener {
 
     private void handleDeathTax(Player killer, Player victim) {
         if (plugin.getEconomyManager() == null || killer == null || victim == null) return;
-        // Config 0 = disabled — players keep money on death (Team Points -5 is separate).
+        // Config 0 = disabled — players keep money on death (Team Points death tax is separate).
         double percent = plugin.getConfig().getDouble("economy.death-tax-percent", 0D);
         if (percent <= 0D) return;
         if (percent > 100D) percent = 100D;
@@ -490,7 +493,7 @@ public class KillListener implements Listener {
                 if (vClan == null || vClan != kClan) {
                     kClan.addKill();
                     double killPts = plugin.getClanManager().getConfiguredClanPoints("pvp-kill");
-                    if (killPts <= 0) killPts = 1.0;
+                    if (killPts <= 0) killPts = 5.0;
                     plugin.getClanManager().modifyCompetitivePoints(kClan, killPts, true,
                             "pvp-kill", killer.getName(), "KitPvP kill");
                     plugin.getClanManager().saveClan(kClan);
@@ -561,8 +564,8 @@ public class KillListener implements Listener {
                 if (plugin.getPlayerDataManager() != null) {
                     plugin.getPlayerDataManager().addAssist(assister);
                 }
-                assister.sendMessage(ChatColor.GRAY + "Assist " + ChatColor.DARK_GRAY + "» "
-                        + ChatColor.GREEN + "+$" + String.format("%.2f", assistReward));
+                assister.sendMessage(ApexTheme.prefix(
+                        "&7Assist &8· &a+$" + String.format("%.2f", assistReward)));
 
                 if (flatVanillaXp > 0 && assistPercent > 0) {
                     int assistXp = Math.max(1, (int) Math.round(flatVanillaXp * assistPercent));
@@ -621,17 +624,6 @@ public class KillListener implements Listener {
             }
         }
         return updatedStatTrakKills;
-    }
-
-    private String buildKillMessage(Player killer, Player victim) {
-        StringBuilder body = new StringBuilder("&f").append(killer.getName());
-        if (wasBowKill(victim, killer)) {
-            body.append(" &7shot &f").append(victim.getName());
-        } else {
-            body.append(" &7killed &f").append(victim.getName())
-                    .append(" &7with &f").append(resolveKillWeaponName(killer));
-        }
-        return ChatColor.translateAlternateColorCodes('&', "&6&l» " + body);
     }
 
     private String resolveKillWeaponName(Player killer) {
@@ -702,12 +694,10 @@ public class KillListener implements Listener {
             }
         }
 
-        // Broadcast
-        broadcastStreak(killer, streak);
+        broadcastStreak(killer, streak, cash, killKeys, autoBounty, tagIds);
 
-        // Personal reward notification
         StringBuilder rewardLine = new StringBuilder();
-        rewardLine.append(ChatColor.translateAlternateColorCodes('&', "&6&l» &7Streak reward: "));
+        rewardLine.append(ApexTheme.prefix("&7Streak reward: "));
         if (cash > 0) rewardLine.append(ChatColor.GREEN).append("$").append(String.format("%.0f", cash));
         if (killKeys > 0) rewardLine.append(ChatColor.GRAY).append(" + ")
                 .append(ChatColor.YELLOW).append(killKeys).append("x Kill Key").append(killKeys > 1 ? "s" : "");
@@ -715,10 +705,9 @@ public class KillListener implements Listener {
         if (tagIds != null) rewardLine.append(ChatColor.GRAY).append(" + ").append(ChatColor.AQUA).append("Tag(s) unlocked!");
         killer.sendMessage(rewardLine.toString());
         killer.playSound(killer.getLocation(), org.bukkit.Sound.LEVEL_UP, 0.9f, 1.65f);
-
     }
 
-    private void broadcastKillMessage(Player victim, Player killer, int statTrakKills) {
+    private void broadcastKillMessage(Player victim, Player killer, int statTrakKills, double killerMoney) {
         if (plugin.getDuelManager() != null
                 && (plugin.getDuelManager().isDuelBusy(victim)
                 || (killer != null && plugin.getDuelManager().isDuelBusy(killer)))) {
@@ -730,20 +719,50 @@ public class KillListener implements Listener {
             return;
         }
         if (killer != null && !killer.equals(victim)) {
+            if (killerMoney > 0) {
+                String template = plugin.getConfig().getString("economy.kill-message",
+                        "&6&l» &7You killed &e%victim% &7and received &a$%amount%&7.");
+                killer.sendMessage(ChatColor.translateAlternateColorCodes('&',
+                        template
+                                .replace("%victim%", victim.getName())
+                                .replace("%amount%", String.format("%.2f", killerMoney))));
+            }
             if (statTrakKills > 0) {
                 StatTrakKillMessages.broadcast(victim, killer, killer.getItemInHand(), statTrakKills);
             } else {
-                Bukkit.broadcastMessage(buildKillMessage(killer, victim));
+                String feed;
+                if (wasBowKill(victim, killer)) {
+                    feed = ApexTheme.prefix("&f" + killer.getName() + " &7shot &f" + victim.getName() + "&7.");
+                } else {
+                    feed = ApexTheme.prefix("&f" + killer.getName() + " &7killed &f" + victim.getName()
+                            + " &7with &f" + resolveKillWeaponName(killer) + "&7.");
+                }
+                for (Player online : Bukkit.getOnlinePlayers()) {
+                    if (!online.equals(killer)) {
+                        online.sendMessage(feed);
+                    }
+                }
+                Bukkit.getConsoleSender().sendMessage(feed);
             }
         } else {
-            Bukkit.broadcastMessage(ChatColor.translateAlternateColorCodes('&',
-                    "&6&l» &f" + victim.getName() + " &7died."));
+            Bukkit.broadcastMessage(ApexTheme.prefix("&f" + victim.getName() + " &7died."));
         }
     }
 
-    private void broadcastStreak(Player killer, int streak) {
-        Bukkit.broadcastMessage(ChatColor.translateAlternateColorCodes('&',
-                "&6&l» &f" + killer.getName() + " &7is on a &6" + streak + " &7killstreak!"));
+    private void broadcastStreak(Player killer, int streak, double cash, int killKeys,
+                                 boolean autoBounty, String[] tagIds) {
+        StringBuilder hover = new StringBuilder("&7Milestone reward");
+        if (cash > 0) hover.append("\n&a+$").append(String.format("%.0f", cash));
+        if (killKeys > 0) hover.append("\n&e+").append(killKeys).append(" Kill Key")
+                .append(killKeys > 1 ? "s" : "");
+        if (autoBounty) hover.append("\n&c$500 server bounty");
+        if (tagIds != null) hover.append("\n&bTag unlock");
+
+        BroadcastUtil.centeredStackHover(
+                "&6&l" + streak + " KILLSTREAK",
+                hover.toString(),
+                "&f" + killer.getName() + " &7is on a &6" + streak + " &7killstreak!"
+        );
     }
 
     // ─────────────────────────────────────────────

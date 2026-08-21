@@ -304,7 +304,12 @@ public class CrateManager {
                 rewards.add(reward);
             }
 
-            crates.put(id, new Crate(id, name, keyItem, glassColor, rewards, hologramLines, hologramEnabled, crateCosmetic));
+            int defaultMin = "apex".equalsIgnoreCase(id) ? 3 : 1;
+            int defaultMax = "apex".equalsIgnoreCase(id) ? 6 : 1;
+            int rewardsMin = cratesConfig.getInt(path + ".rewards-min", defaultMin);
+            int rewardsMax = cratesConfig.getInt(path + ".rewards-max", defaultMax);
+
+            crates.put(id, new Crate(id, name, keyItem, glassColor, rewards, hologramLines, hologramEnabled, crateCosmetic, rewardsMin, rewardsMax));
         }
 
         validateCrateTables();
@@ -1109,7 +1114,9 @@ public class CrateManager {
             case "power":                 return Enchantment.ARROW_DAMAGE;
             case "punch":                 return Enchantment.ARROW_KNOCKBACK;
             case "flame":                 return Enchantment.ARROW_FIRE;
-            case "infinity":              return Enchantment.ARROW_INFINITE;
+            case "infinity":
+            case "infinite":              return Enchantment.ARROW_INFINITE;
+            case "luck":
             case "luck_of_the_sea":       return Enchantment.LUCK;
             case "lure":                  return Enchantment.LURE;
             case "depth_strider":         return Enchantment.DEPTH_STRIDER;

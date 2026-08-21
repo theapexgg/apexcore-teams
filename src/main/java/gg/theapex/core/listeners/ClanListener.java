@@ -43,8 +43,12 @@ public class ClanListener implements Listener {
             victimClan.addDeath();
             // Deduct points (skip if killer is a team mate) — logged in KillListener for PvP kills
             if (killer == null || plugin.getClanManager().getClanByPlayer(killer) != victimClan) {
-                plugin.getClanManager().modifyCompetitivePoints(victimClan, -5, false,
-                        "pvp-death", victim.getName(), "clan death penalty");
+                double deathPts = plugin.getConfig().getDouble("clan-points.pvp-death", -3.0);
+                if (deathPts > 0) deathPts = -deathPts;
+                if (deathPts != 0) {
+                    plugin.getClanManager().modifyCompetitivePoints(victimClan, deathPts, false,
+                            "pvp-death", victim.getName(), "clan death penalty");
+                }
             }
             plugin.getClanManager().saveClan(victimClan);
         }

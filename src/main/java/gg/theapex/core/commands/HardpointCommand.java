@@ -110,6 +110,34 @@ public class HardpointCommand implements CommandExecutor, TabCompleter {
                 break;
             }
 
+            case "setup":
+            case "editor": {
+                if (!(sender instanceof Player)) {
+                    sender.sendMessage(cc(PREFIX + "&cPlayers only."));
+                    return true;
+                }
+                plugin.getHardpointEditorGUI().open((Player) sender);
+                break;
+            }
+
+            case "rewards": {
+                if (!(sender instanceof Player)) {
+                    sender.sendMessage(cc(PREFIX + "&cPlayers only."));
+                    return true;
+                }
+                plugin.getHardpointRewardsGUI().open((Player) sender, false);
+                break;
+            }
+
+            case "schedule": {
+                if (!(sender instanceof Player)) {
+                    sender.sendMessage(cc(PREFIX + "&cPlayers only."));
+                    return true;
+                }
+                plugin.getHardpointEditorGUI().openSchedule((Player) sender);
+                break;
+            }
+
             default:
                 sendHelp(sender);
                 break;
@@ -121,7 +149,7 @@ public class HardpointCommand implements CommandExecutor, TabCompleter {
     public List<String> onTabComplete(CommandSender sender, Command cmd, String alias, String[] args) {
         if (!sender.hasPermission(PERM)) return Collections.emptyList();
         if (args.length == 1) {
-            return Arrays.asList("start", "stop", "status", "reload", "info");
+            return Arrays.asList("start", "stop", "status", "reload", "info", "editor", "rewards", "schedule");
         }
         return Collections.emptyList();
     }
@@ -134,6 +162,9 @@ public class HardpointCommand implements CommandExecutor, TabCompleter {
         s.sendMessage(cc(" &e/hardpoint status &8» &7Live board snapshot"));
         s.sendMessage(cc(" &e/hardpoint reload &8» &7Reload &fconfig.yml"));
         s.sendMessage(cc(" &e/hardpoint info &8» &7Zone list + timings"));
+        s.sendMessage(cc(" &e/hardpoint editor &8» &7Interactive editor"));
+        s.sendMessage(cc(" &e/hardpoint rewards &8» &7Edit #1/#2/#3/MVP payouts"));
+        s.sendMessage(cc(" &e/hardpoint schedule &8» &7Edit daily start times"));
         s.sendMessage(cc(" &8» &7Path: &fhardpoint.*"));
     }
 

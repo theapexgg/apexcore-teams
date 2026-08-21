@@ -5,6 +5,7 @@ import gg.theapex.core.data.Clan;
 import gg.theapex.core.data.PlayerData;
 import gg.theapex.core.hooks.NametagHook;
 import gg.theapex.core.utils.ChatUtil;
+import gg.theapex.core.utils.HiddenItemLore;
 import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
@@ -77,6 +78,8 @@ public class JoinListener implements Listener {
         if (plugin.getStaffManager() != null) {
             try { plugin.getStaffManager().restoreCrashBackup(p); } catch (Exception ignored) {}
         }
+
+        HiddenItemLore.sanitizePlayer(p);
 
         // First-login — starter kit + welcome (see hasPlayed + Mongo returning cache).
         PlayerData data = plugin.getPlayerDataManager().getData(uuid);

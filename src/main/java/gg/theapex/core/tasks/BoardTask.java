@@ -189,7 +189,7 @@ public class BoardTask extends BukkitRunnable {
                     "value", formatActionbarStyleSeconds(combatTagMillis / 1000.0D)));
 
             lines.add("&3 ");
-            lines.add(center("&r" + layout.footer()));
+            lines.add("&r" + layout.footer());
             lines.add("&4 ");
 
             applyFlickerFree(board, obj, lines);
@@ -321,7 +321,7 @@ public class BoardTask extends BukkitRunnable {
         }
 
         lines.add("&3 ");
-        lines.add(center("&r" + layout.footer()));
+        lines.add("&r" + layout.footer());
         lines.add("&4 ");
 
         applyFlickerFree(board, obj, lines);

@@ -12,7 +12,8 @@ import java.util.List;
 /**
  * Economy item sinks:
  * - "Unrepairable" tagged items cannot be repaired (/fix, anvil) so they
- *   eventually break and leave the economy.
+ *   eventually break and leave the economy. Only disposable loot (supply
+ *   cache swords) should use this — not set armor or synergy weapons.
  * - "Starter Item" tagged gear (24/7 kits) cannot be merged/combined in anvils.
  */
 public final class ItemSinkUtil {
@@ -35,6 +36,10 @@ public final class ItemSinkUtil {
 
     public static ItemStack applyUnrepairableTag(ItemStack item) {
         return addTagLine(item, UNREPAIRABLE_TAG, UNREPAIRABLE_LINE);
+    }
+
+    public static ItemStack stripUnrepairableTag(ItemStack item) {
+        return removeTagLine(item, UNREPAIRABLE_TAG);
     }
 
     public static ItemStack applyStarterTag(ItemStack item) {
@@ -82,6 +87,22 @@ public final class ItemSinkUtil {
         List<String> lore = meta.hasLore() ? new ArrayList<>(meta.getLore()) : new ArrayList<String>();
         lore.add(line);
         meta.setLore(lore);
+        item.setItemMeta(meta);
+        return item;
+    }
+
+    private static ItemStack removeTagLine(ItemStack item, String tag) {
+        if (item == null || item.getType() == Material.AIR) return item;
+        if (!hasTag(item, tag)) return item;
+        ItemMeta meta = item.getItemMeta();
+        if (meta == null || !meta.hasLore()) return item;
+        List<String> lore = new ArrayList<String>();
+        for (String line : meta.getLore()) {
+            String clean = ChatColor.stripColor(line).trim();
+            if (clean.equals(tag) || clean.equals("\u2716 " + tag)) continue;
+            lore.add(line);
+        }
+        meta.setLore(lore.isEmpty() ? null : lore);
         item.setItemMeta(meta);
         return item;
     }

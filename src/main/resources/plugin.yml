@@ -186,7 +186,7 @@ commands:
 
   chat:
     description: Chat controls
-    usage: /chat <lock|unlock|clear>
+    usage: /chat <lock|unlock|clear|slow>
     permission: apex.staff.chat
 
   chatcolor:

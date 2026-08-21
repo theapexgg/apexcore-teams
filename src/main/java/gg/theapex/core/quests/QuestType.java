@@ -80,4 +80,21 @@ public enum QuestType {
     public String getFormatted() {
         return ChatColor.GRAY + icon + " " + ChatColor.WHITE + displayName;
     }
+
+    /**
+     * Weekly Team Points (2k) only for contested events. Kill / grind / crate / vote
+     * weeklies are alt-farmable and must not pad Top Team.
+     */
+    public boolean paysWeeklyTeamPoints() {
+        switch (this) {
+            case WIN_KOTH:
+            case WIN_HARDPOINT:
+            case PLACE_TOP_3:
+            case PARTICIPATE_EVENTS:
+            case DEAL_BOSS_DAMAGE:
+                return true;
+            default:
+                return false;
+        }
+    }
 }

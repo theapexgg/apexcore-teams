@@ -64,7 +64,7 @@ public class ClearLagCommand implements CommandExecutor {
         }
         if (args.length == 0 || args[0].equalsIgnoreCase("now")) {
             int removed = runClear(sender, true);
-            sender.sendMessage(ChatUtil.color("&7Cleared &f" + removed + "&7."));
+            sender.sendMessage(ChatUtil.color("&7Cleared &f" + removed + " entities&7."));
             return true;
         }
         if (args[0].equalsIgnoreCase("reload")) {
@@ -92,7 +92,7 @@ public class ClearLagCommand implements CommandExecutor {
             }
         }
         if (!manual && removed > 0 && plugin.getConfig().getBoolean("clearlag.broadcast", true)) {
-            Bukkit.broadcastMessage(ChatUtil.color("&7Cleared &f" + removed + "&7."));
+            Bukkit.broadcastMessage(ChatUtil.color("&7Cleared &f" + removed + "&7 entities."));
         }
         return removed;
     }

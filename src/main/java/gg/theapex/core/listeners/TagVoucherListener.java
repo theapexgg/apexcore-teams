@@ -1,5 +1,6 @@
 package gg.theapex.core.listeners;
 
+import de.tr7zw.changeme.nbtapi.NBTItem;
 import gg.theapex.core.ApexCore;
 import org.bukkit.ChatColor;
 import org.bukkit.Material;
@@ -12,13 +13,11 @@ import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
 
-import java.util.List;
-
 /**
  * Handles right-click redemption of Tag Voucher items.
- * 
+ *
  * Tag vouchers unlock chat tags without requiring in-game currency.
- * They are identified via lore string: "TagVoucher:<tagId>"
+ * Identified via NBT {@code apex_tag_id}, with lore fallback for old items.
  */
 public class TagVoucherListener implements Listener {
 
@@ -30,7 +29,7 @@ public class TagVoucherListener implements Listener {
 
     @EventHandler
     public void onVoucherRedeem(PlayerInteractEvent event) {
-        if (event.getAction() != Action.RIGHT_CLICK_AIR 
+        if (event.getAction() != Action.RIGHT_CLICK_AIR
                 && event.getAction() != Action.RIGHT_CLICK_BLOCK) return;
 
         Player player = event.getPlayer();
@@ -39,27 +38,34 @@ public class TagVoucherListener implements Listener {
         if (item == null || item.getType() != Material.NAME_TAG) return;
         if (!item.hasItemMeta()) return;
 
-        ItemMeta meta = item.getItemMeta();
-        if (!meta.hasLore()) return;
-
-        // Check lore for tag voucher identifier
         String tagId = null;
-        for (String line : meta.getLore()) {
-            String stripped = ChatColor.stripColor(line);
-            if (stripped.startsWith("TagVoucher:")) {
-                tagId = stripped.substring("TagVoucher:".length()).trim();
-                break;
+        try {
+            NBTItem nbt = new NBTItem(item);
+            if ("tag_voucher".equalsIgnoreCase(nbt.getString("apex_item_type"))) {
+                tagId = nbt.getString("apex_tag_id");
+            }
+        } catch (Exception ignored) {}
+
+        if (tagId == null || tagId.isEmpty()) {
+            ItemMeta meta = item.getItemMeta();
+            if (meta.hasLore()) {
+                for (String line : meta.getLore()) {
+                    String stripped = ChatColor.stripColor(line);
+                    if (stripped.startsWith("TagVoucher:")) {
+                        tagId = stripped.substring("TagVoucher:".length()).trim();
+                        break;
+                    }
+                }
             }
         }
 
-        if (tagId == null) return;
+        if (tagId == null || tagId.isEmpty()) return;
 
         event.setCancelled(true);
 
         boolean success = plugin.getChatTagManager().unlockTagViaVoucher(player, tagId);
 
         if (success) {
-            // Consume the voucher
             if (item.getAmount() > 1) {
                 item.setAmount(item.getAmount() - 1);
             } else {
@@ -71,4 +77,3 @@ public class TagVoucherListener implements Listener {
         }
     }
 }
-

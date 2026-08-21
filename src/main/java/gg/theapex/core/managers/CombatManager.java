@@ -212,25 +212,40 @@ public class CombatManager implements Listener {
         if (!isTagged(e.getPlayer())) return;
 
         String message = e.getMessage().toLowerCase(Locale.ROOT);
-        String command = message.trim().split("\\s+")[0];
+        String command = normalizeCommandRoot(message);
 
         if (blockedCommands.contains(command)) {
-            if (isClanCombatCommandExempt(message)) return;
+            if (isClanCombatCommandExempt(command, message)) return;
             e.setCancelled(true);
             e.getPlayer().sendMessage(ChatColor.RED + "You cannot use this command while in combat!");
         }
     }
 
     /**
+     * "/spawn", "/apexcore:spawn", "/ApexCore:EC foo" -> "/spawn" / "/ec"
+     */
+    private static String normalizeCommandRoot(String messageLower) {
+        String token = messageLower.trim().split("\\s+")[0];
+        if (token.isEmpty()) return token;
+        if (token.charAt(0) != '/') {
+            token = "/" + token;
+        }
+        int colon = token.indexOf(':');
+        if (colon >= 0) {
+            token = "/" + token.substring(colon + 1);
+        }
+        return token;
+    }
+
+    /**
      * Allow essential team communication/coordination mid-fight without opening
      * vault/bank/teleport-style exploits from the rest of /team.
      */
-    private static boolean isClanCombatCommandExempt(String messageLower) {
+    private static boolean isClanCombatCommandExempt(String normalizedRoot, String messageLower) {
+        if (!normalizedRoot.equals("/clan") && !normalizedRoot.equals("/team")
+                && !normalizedRoot.equals("/c") && !normalizedRoot.equals("/f")) return false;
         String[] parts = messageLower.trim().split("\\s+");
         if (parts.length < 2) return false;
-        String root = parts[0];
-        if (!root.equals("/clan") && !root.equals("/team")
-                && !root.equals("/c") && !root.equals("/f")) return false;
         String sub = parts[1];
         return sub.equals("ff") || sub.equals("friendlyfire")
                 || sub.equals("chat") || sub.equals("c");
@@ -409,6 +424,7 @@ public class CombatManager implements Listener {
         blockedCommands.add("/fix");
         blockedCommands.add("/repair");
         blockedCommands.add("/outpost");
+        blockedCommands.add("/outposts");
         blockedCommands.add("/ah");
         blockedCommands.add("/auction");
         blockedCommands.add("/auctions");
@@ -428,9 +444,18 @@ public class CombatManager implements Listener {
         blockedCommands.add("/hub");
         blockedCommands.add("/lobby");
         blockedCommands.add("/event");
+        blockedCommands.add("/minigame");
+        blockedCommands.add("/mg");
         blockedCommands.add("/kotl");
         blockedCommands.add("/hardpoint");
+        blockedCommands.add("/hp");
+        blockedCommands.add("/hardpointevent");
         blockedCommands.add("/boss");
+        blockedCommands.add("/warboss");
+        blockedCommands.add("/bossevent");
         blockedCommands.add("/duel");
+        blockedCommands.add("/duels");
+        blockedCommands.add("/1v1");
+        blockedCommands.add("/trash");
     }
 }
