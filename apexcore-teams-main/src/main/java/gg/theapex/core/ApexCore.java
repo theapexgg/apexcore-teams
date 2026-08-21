@@ -209,6 +209,7 @@ public class ApexCore extends JavaPlugin {
     private KillListener killListener;
     private AdminInventoryListener adminInventoryListener;
     private StaffManager staffManager;
+    private RefundManager refundManager;
     private StaffListener staffListener;
     private ReportManager reportManager;
     private ReportGUI reportGUI;
@@ -273,6 +274,7 @@ public class ApexCore extends JavaPlugin {
         if (mongoManager != null) mongoManager.shutdown();
 
         if (jailManager != null) jailManager.saveData();
+        if (refundManager != null) refundManager.shutdown();
         if (punishmentManager != null) punishmentManager.saveData();
         if (npcManager != null) {
             for(Player p : Bukkit.getOnlinePlayers()) npcManager.uninject(p);
@@ -443,6 +445,7 @@ public class ApexCore extends JavaPlugin {
         this.adminInventoryListener = new AdminInventoryListener(this);
 
         this.staffManager = new StaffManager(this);
+        this.refundManager = new RefundManager(this);
         this.reportManager = new ReportManager(this);
         this.kingOfTheLadderManager = new KingOfTheLadderManager(this);
         this.enderChestCommand = new EnderChestCommand(this);
@@ -679,6 +682,7 @@ public class ApexCore extends JavaPlugin {
                 asListener(warpManager),
                 apexPassMenu,
                 this.staffListener = new StaffListener(this),
+                refundManager,
                 kothGUI,
                 kothSetupGUI,
                 kothScheduleGUI,
@@ -871,14 +875,14 @@ public class ApexCore extends JavaPlugin {
 
         reg("ipreport", new gg.theapex.core.commands.IpReportCommand(this));
 
+        // Stable command bridge: these commands are declared by Apex, while
+        // StaffManager delegates their state changes to Pool.
         StaffModeCommand staffCmd = new StaffModeCommand(this);
         getCommand("staffmode").setExecutor(staffCmd);
-        getCommand("sm").setExecutor(staffCmd);
         getCommand("vanish").setExecutor(staffCmd);
         getCommand("freeze").setExecutor(staffCmd);
         getCommand("unfreeze").setExecutor(staffCmd);
-        // /chat lock|slow|clear disabled — use NetworkCore chat filter instead.
-        // getCommand("chat").setExecutor(staffCmd);
+        getCommand("refund").setExecutor(new RefundCommand(this));
 
         getCommand("report").setExecutor(new ReportCommand(this));
         getCommand("player").setExecutor(new PlayerAdminCommand(this));
@@ -1233,6 +1237,7 @@ public class ApexCore extends JavaPlugin {
     }
     public PetRepairGUI getPetRepairGUI() { return petRepairGUI; }
     public StaffManager getStaffManager() { return staffManager; }
+    public RefundManager getRefundManager() { return refundManager; }
     public StaffListener getStaffListener() { return staffListener; }
     public OutpostGUI getOutpostGUI() { return outpostGUI; }
     public OutpostAdminGUI getOutpostAdminGUI() { return outpostAdminGUI; }

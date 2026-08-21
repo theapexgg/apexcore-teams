@@ -15,6 +15,7 @@ import org.bukkit.Bukkit;
 import org.bukkit.ChatColor;
 import org.bukkit.entity.Player;
 import org.bukkit.scheduler.BukkitRunnable;
+import org.bukkit.scoreboard.Criterias;
 import org.bukkit.scoreboard.DisplaySlot;
 import org.bukkit.scoreboard.Objective;
 import org.bukkit.scoreboard.Scoreboard;
@@ -118,6 +119,8 @@ public class BoardTask extends BukkitRunnable {
             board = Bukkit.getScoreboardManager().getNewScoreboard();
             player.setScoreboard(board);
         }
+
+        ensureBelowNameHealth(board);
 
         Objective obj = board.getObjective("ApexBoard");
         if (obj == null) {
@@ -300,6 +303,27 @@ public class BoardTask extends BukkitRunnable {
         lines.add("&4 ");
 
         applyFlickerFree(board, obj, lines);
+    }
+
+    /**
+     * FFA-style health display. Reuse the player's active scoreboard so the
+     * sidebar and teams remain intact; the health criterion updates itself.
+     */
+    private void ensureBelowNameHealth(Scoreboard board) {
+        Objective health = board.getObjective("showhealth");
+        if (health == null) {
+            health = board.registerNewObjective("showhealth", Criterias.HEALTH);
+        }
+
+        // Do not resend identical objective packets on every sidebar tick.
+        // Reapplying the display slot/name makes the below-name text blink.
+        if (health.getDisplaySlot() != DisplaySlot.BELOW_NAME) {
+            health.setDisplaySlot(DisplaySlot.BELOW_NAME);
+        }
+        String displayName = cc("&4&l❤");
+        if (!displayName.equals(health.getDisplayName())) {
+            health.setDisplayName(displayName);
+        }
     }
 
     private void applyFlickerFree(Scoreboard board, Objective obj, List<String> lines) {

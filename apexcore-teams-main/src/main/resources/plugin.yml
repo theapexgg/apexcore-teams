@@ -5,7 +5,7 @@ author: Felix
 api-version: 1.8
 load: POSTWORLD
 depend: [Vault, Apollo-Bukkit, WorldEdit]
-softdepend: [WorldGuard, PlaceholderAPI, NetworkCore, TAB]
+softdepend: [WorldGuard, PlaceholderAPI, NetworkCore, TAB, Pool]
 
 commands:
   apexpass:
@@ -28,19 +28,20 @@ commands:
     usage: /<command>
 
   staffmode:
-    description: Toggle staff mode
-    aliases: [ sm ]
-    permission: apex.staff.mode
+    description: Toggle Pool staff mode
+    aliases: [sm, modmode, mm, mod, staff, h]
   vanish:
-    description: Toggle vanish
-    permission: apex.staff.vanish
+    description: Toggle Pool vanish
+    aliases: [v]
   freeze:
-    description: Freeze a player
-    permission: apex.staff.freeze
+    description: Freeze or unfreeze a player
+    aliases: [screenshare, ss]
   unfreeze:
     description: Unfreeze a player
-    permission: apex.staff.freeze
-
+  refund:
+    description: Restore a saved death inventory
+    usage: /<command> <player>
+    aliases: [restore]
   pet:
     description: Pet management
     usage: /pet <upgrade|info|give|clearcooldown|fixheld>
