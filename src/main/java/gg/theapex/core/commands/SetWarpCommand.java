@@ -5,9 +5,15 @@ import org.bukkit.ChatColor;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandExecutor;
 import org.bukkit.command.CommandSender;
+import org.bukkit.command.TabCompleter;
 import org.bukkit.entity.Player;
 
-public class SetWarpCommand implements CommandExecutor {
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.List;
+
+public class SetWarpCommand implements CommandExecutor, TabCompleter {
     private final ApexCore plugin;
 
     public SetWarpCommand(ApexCore plugin) {
@@ -47,5 +53,30 @@ public class SetWarpCommand implements CommandExecutor {
         }
 
         return true;
+    }
+
+    @Override
+    public List<String> onTabComplete(CommandSender sender, Command command, String alias, String[] args) {
+        if (args.length == 1) {
+            return filter(args[0], Arrays.asList("set", "create", "delete", "remove"));
+        }
+        if (args.length == 2 && (args[0].equalsIgnoreCase("delete") || args[0].equalsIgnoreCase("remove"))) {
+            List<String> out = new ArrayList<String>();
+            String lower = args[1].toLowerCase();
+            for (String name : plugin.getWarpManager().getWarpNames()) {
+                if (name.startsWith(lower)) out.add(name);
+            }
+            return out;
+        }
+        return Collections.emptyList();
+    }
+
+    private List<String> filter(String prefix, List<String> options) {
+        List<String> out = new ArrayList<String>();
+        String p = prefix == null ? "" : prefix.toLowerCase();
+        for (String o : options) {
+            if (o.toLowerCase().startsWith(p)) out.add(o);
+        }
+        return out;
     }
 }

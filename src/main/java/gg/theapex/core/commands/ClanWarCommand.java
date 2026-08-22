@@ -6,6 +6,7 @@ import gg.theapex.core.managers.ClanWarManager;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandExecutor;
 import org.bukkit.command.CommandSender;
+import org.bukkit.command.TabCompleter;
 import org.bukkit.entity.Player;
 
 import java.util.*;
@@ -32,7 +33,7 @@ import java.util.*;
  *   panel                            — open admin GUI panel
  *   reset                            — wipe all season data (IDLE)
  */
-public class ClanWarCommand implements CommandExecutor {
+public class ClanWarCommand implements CommandExecutor, TabCompleter {
 
     private static final String PREFIX = "§6§l⚔ TEAM WAR §8»";
     private static final String PERM   = "apex.admin";
@@ -228,5 +229,43 @@ public class ClanWarCommand implements CommandExecutor {
             s.sendMessage("  §c/cw panel                        §8— §7Open admin GUI panel");
         }
         s.sendMessage("§8§m                                               ");
+    }
+
+    @Override
+    public List<String> onTabComplete(CommandSender sender, Command command, String alias, String[] args) {
+        if (args.length == 1) {
+            List<String> subs = new ArrayList<String>(Arrays.asList(
+                    "register", "bracket", "standings", "leaderboard", "top", "status"));
+            if (sender.hasPermission(PERM)) {
+                subs.addAll(Arrays.asList(
+                        "open", "seed", "win", "advance", "pause", "resume",
+                        "forfeit", "setprize", "end", "panel", "reset"));
+            }
+            return filter(args[0], subs);
+        }
+        if (args.length == 2) {
+            String sub = args[0].toLowerCase();
+            if (sub.equals("register") || sub.equals("forfeit")) {
+                List<String> out = new ArrayList<String>();
+                String p = args[1].toLowerCase();
+                for (gg.theapex.core.data.Clan c : plugin.getClanManager().getAllClans()) {
+                    if (c.getName().toLowerCase().startsWith(p)) out.add(c.getName());
+                }
+                return out;
+            }
+            if (sub.equals("open")) {
+                return filter(args[1], Arrays.asList("5", "10"));
+            }
+        }
+        return Collections.emptyList();
+    }
+
+    private List<String> filter(String prefix, List<String> options) {
+        List<String> out = new ArrayList<String>();
+        String p = prefix == null ? "" : prefix.toLowerCase();
+        for (String o : options) {
+            if (o.toLowerCase().startsWith(p)) out.add(o);
+        }
+        return out;
     }
 }

@@ -40,6 +40,7 @@ public class OutpostGUI {
     }
 
     public void open(Player p) {
+        plugin.getOutpostManager().refreshRegionCoordinates();
         List<Outpost> visible = plugin.getOutpostManager().getMenuOutposts();
 
         Inventory inv = Bukkit.createInventory(null, 54, TITLE);
@@ -83,7 +84,7 @@ public class OutpostGUI {
         if (role != null) {
             lore.add(role);
         }
-        lore.add(formatCoordinatesLine(op.getId()));
+        lore.add(formatCoordinatesLine(op));
         lore.add("");
 
         Map<OutpostBuffType, BuffConfig> buffs = op.getBuffs();
@@ -362,10 +363,18 @@ public class OutpostGUI {
         return ChatColor.translateAlternateColorCodes('&', s);
     }
 
-    private String formatCoordinatesLine(String outpostId) {
-        ConfigurationSection coords = plugin.getConfig().getConfigurationSection("outposts." + outpostId + ".coords");
+    private String formatCoordinatesLine(Outpost outpost) {
+        if (outpost != null && outpost.getCenterEffectLocation() != null) {
+            org.bukkit.Location center = outpost.getCenterEffectLocation();
+            return c("&7Coords &8» &f" + center.getBlockX() + ", "
+                    + center.getBlockY() + ", " + center.getBlockZ());
+        }
+
+        String outpostId = outpost == null ? "" : outpost.getId();
+        ConfigurationSection coords = plugin.getConfig()
+                .getConfigurationSection("outposts." + outpostId + ".coords");
         if (coords == null) {
-            return c("&7Coords &8» &cNot set");
+            return c("&7Coords &8» &cRegion not found");
         }
 
         String x = valueOrDefault(coords.get("x"), "SET_X");

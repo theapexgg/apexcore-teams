@@ -8,9 +8,14 @@ import org.bukkit.ChatColor;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandExecutor;
 import org.bukkit.command.CommandSender;
+import org.bukkit.command.TabCompleter;
 import org.bukkit.entity.Player;
 
-public class KitCommand implements CommandExecutor {
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+
+public class KitCommand implements CommandExecutor, TabCompleter {
 
     private static final String PREFIX = ChatUtil.channel("KITS");
 
@@ -99,5 +104,41 @@ public class KitCommand implements CommandExecutor {
 
         plugin.getKitManager().openHubGUI(p);
         return true;
+    }
+
+    @Override
+    public List<String> onTabComplete(CommandSender sender, Command command, String alias, String[] args) {
+        if (args.length == 1) {
+            List<String> subs = new ArrayList<String>(plugin.getKitManager().getEditableKitIds());
+            subs.add("admin");
+            subs.add("reload");
+            if (sender.hasPermission("apex.admin")) subs.add("give");
+            return filter(args[0], subs);
+        }
+        if (args.length == 2 && args[0].equalsIgnoreCase("give")) {
+            return matchPlayers(args[1]);
+        }
+        if (args.length == 3 && args[0].equalsIgnoreCase("give")) {
+            return filter(args[2], plugin.getKitManager().getEditableKitIds());
+        }
+        return Collections.emptyList();
+    }
+
+    private List<String> filter(String prefix, List<String> options) {
+        List<String> out = new ArrayList<String>();
+        String p = prefix == null ? "" : prefix.toLowerCase();
+        for (String o : options) {
+            if (o.toLowerCase().startsWith(p)) out.add(o);
+        }
+        return out;
+    }
+
+    private List<String> matchPlayers(String prefix) {
+        List<String> out = new ArrayList<String>();
+        String p = prefix == null ? "" : prefix.toLowerCase();
+        for (Player pl : Bukkit.getOnlinePlayers()) {
+            if (pl.getName().toLowerCase().startsWith(p)) out.add(pl.getName());
+        }
+        return out;
     }
 }

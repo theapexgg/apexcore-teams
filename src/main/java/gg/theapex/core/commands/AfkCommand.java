@@ -8,11 +8,15 @@ import org.bukkit.Location;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandExecutor;
 import org.bukkit.command.CommandSender;
+import org.bukkit.command.TabCompleter;
 import org.bukkit.entity.Player;
 
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.List;
 import java.util.Locale;
 
-public final class AfkCommand implements CommandExecutor {
+public final class AfkCommand implements CommandExecutor, TabCompleter {
 
     private final ApexCore plugin;
 
@@ -38,6 +42,9 @@ public final class AfkCommand implements CommandExecutor {
 
         Location afkWarp = plugin.getWarpManager().getWarp("afkpool");
         if (afkWarp == null) afkWarp = plugin.getWarpManager().getWarp("afk");
+        if (afkWarp == null && plugin.getAfkPoolManager() != null) {
+            afkWarp = plugin.getAfkPoolManager().getAfkSpawnLocation();
+        }
 
         if (afkWarp == null) {
             player.sendMessage(ChatUtil.color(
@@ -75,5 +82,17 @@ public final class AfkCommand implements CommandExecutor {
     private static String formatInterval(int totalSeconds) {
         int safe = Math.max(0, totalSeconds);
         return String.format(Locale.ENGLISH, "%02d:%02d", safe / 60, safe % 60);
+    }
+
+    @Override
+    public List<String> onTabComplete(CommandSender sender, Command command, String alias, String[] args) {
+        if (args.length == 1) {
+            List<String> options = Arrays.asList("rewards");
+            String lower = args[0].toLowerCase();
+            for (String opt : options) {
+                if (opt.startsWith(lower)) return Collections.singletonList(opt);
+            }
+        }
+        return Collections.emptyList();
     }
 }

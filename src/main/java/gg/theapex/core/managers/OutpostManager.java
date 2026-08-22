@@ -1649,7 +1649,114 @@ public class OutpostManager {
             outposts.put(key, outpost);
         }
 
+        refreshRegionCoordinates();
+
         plugin.getLogger().info("[OutpostManager] Loaded " + outposts.size() + " outposts");
+    }
+
+    /**
+     * Uses each configured WorldGuard region as the source of truth for the
+     * outpost location. Changes are reflected in memory and persisted so the
+     * GUI never depends on manually maintained coords.x/y/z values.
+     */
+    public synchronized void refreshRegionCoordinates() {
+        if (wg == null || outposts.isEmpty()) return;
+
+        boolean configDirty = false;
+        boolean stateDirty = false;
+        int updated = 0;
+
+        for (Outpost outpost : outposts.values()) {
+            Location center = resolveWorldGuardRegionCenter(outpost.getRegionName());
+            if (center == null || center.getWorld() == null) continue;
+
+            Location previous = outpost.getCenterEffectLocation();
+            if (!sameBlock(previous, center)) updated++;
+            outpost.setCenterEffectLocation(center);
+            configDirty |= syncConfigCoordinates(outpost.getId(), center);
+            stateDirty |= syncStateCenter(outpost.getId(), center);
+        }
+
+        if (configDirty) plugin.saveConfig();
+        if (stateDirty) saveOutpostStateFile();
+        if (updated > 0) {
+            plugin.getLogger().info("[OutpostManager] Auto-updated "
+                    + updated + " outpost location(s) from WorldGuard regions.");
+        }
+    }
+
+    private Location resolveWorldGuardRegionCenter(String regionName) {
+        if (wg == null || regionName == null
+                || regionName.trim().isEmpty()) return null;
+
+        String id = regionName.trim();
+        for (World world : Bukkit.getWorlds()) {
+            try {
+                RegionManager manager = wg.getRegionManager(world);
+                if (manager == null) continue;
+                ProtectedRegion region = manager.getRegion(id);
+                if (region == null) {
+                    region = manager.getRegion(id.toLowerCase(Locale.ROOT));
+                }
+                if (region == null) continue;
+
+                int minX = region.getMinimumPoint().getBlockX();
+                int minY = region.getMinimumPoint().getBlockY();
+                int minZ = region.getMinimumPoint().getBlockZ();
+                int maxX = region.getMaximumPoint().getBlockX();
+                int maxY = region.getMaximumPoint().getBlockY();
+                int maxZ = region.getMaximumPoint().getBlockZ();
+                return new Location(world,
+                        (minX + maxX + 1) / 2.0D,
+                        (minY + maxY + 1) / 2.0D,
+                        (minZ + maxZ + 1) / 2.0D);
+            } catch (Throwable ignored) {
+                // Try the next loaded world.
+            }
+        }
+        return null;
+    }
+
+    private boolean syncConfigCoordinates(String outpostId, Location center) {
+        String path = "outposts." + outpostId + ".coords";
+        int x = center.getBlockX();
+        int y = center.getBlockY();
+        int z = center.getBlockZ();
+        boolean changed = !Objects.equals(plugin.getConfig().get(path + ".x"), x)
+                || !Objects.equals(plugin.getConfig().get(path + ".y"), y)
+                || !Objects.equals(plugin.getConfig().get(path + ".z"), z);
+        if (changed) {
+            plugin.getConfig().set(path + ".x", x);
+            plugin.getConfig().set(path + ".y", y);
+            plugin.getConfig().set(path + ".z", z);
+        }
+        return changed;
+    }
+
+    private boolean syncStateCenter(String outpostId, Location center) {
+        if (outpostState == null || center.getWorld() == null) return false;
+        String path = outpostId.toLowerCase(Locale.ROOT) + ".center";
+        boolean changed = !center.getWorld().getName().equals(
+                outpostState.getString(path + ".world"))
+                || Math.abs(outpostState.getDouble(path + ".x") - center.getX()) > 0.0001D
+                || Math.abs(outpostState.getDouble(path + ".y") - center.getY()) > 0.0001D
+                || Math.abs(outpostState.getDouble(path + ".z") - center.getZ()) > 0.0001D;
+        if (changed) {
+            outpostState.set(path + ".world", center.getWorld().getName());
+            outpostState.set(path + ".x", center.getX());
+            outpostState.set(path + ".y", center.getY());
+            outpostState.set(path + ".z", center.getZ());
+        }
+        return changed;
+    }
+
+    private boolean sameBlock(Location first, Location second) {
+        return first != null && second != null
+                && first.getWorld() != null && second.getWorld() != null
+                && first.getWorld().equals(second.getWorld())
+                && first.getBlockX() == second.getBlockX()
+                && first.getBlockY() == second.getBlockY()
+                && first.getBlockZ() == second.getBlockZ();
     }
 
     private void loadOutpostStateFile() {

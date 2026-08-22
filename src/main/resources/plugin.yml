@@ -31,6 +31,10 @@ commands:
     description: Toggle staff mode
     aliases: [ sm ]
     permission: apex.staff.mode
+  refund:
+    description: Restore a saved death inventory
+    usage: /<command> <player>
+    aliases: [restore]
   vanish:
     description: Toggle vanish
     permission: apex.staff.vanish
@@ -56,6 +60,12 @@ commands:
     description: View your active item and combat cooldowns
     usage: /cooldown
     aliases: [cooldowns, cd]
+
+  cooldownadmin:
+    description: Admin command to clear or set player cooldowns (pearl, godapple, combat, generic)
+    usage: /cooldownadmin <player> <pearl|godapple|combat|generic|view> [clear|set] [seconds|identifier]
+    aliases: [cda, cdadmin]
+    permission: apex.admin.cooldown
 
   setupgrade:
     description: Upgrade equipped special set
@@ -111,10 +121,11 @@ commands:
   afk:
     description: Teleport to the AFK pool
     usage: /afk [rewards]
+    aliases: [pool, afkzone]
 
   afkpool:
     description: Configure WorldEdit AFK Pool regions and rewards
-    usage: /afkpool <claim|remove|list|edit|reload>
+    usage: /afkpool <claim|remove|list|edit|settimer|setspawn|reload>
     aliases: [afkpooladmin]
     permission: apex.afkpool.admin
 
@@ -733,6 +744,12 @@ permissions:
     default: true
   apex.cooldownbypass.admin:
     description: Allows staff to toggle cooldown bypass with /cooldownbypass
+    default: op
+  apex.admin.cooldown:
+    description: Allows staff to manage player cooldowns with /cooldownadmin
+    default: op
+  apex.staff.refund:
+    description: Open death inventory refund menus with /refund
     default: op
   apex.afkpool.admin:
     description: Claim AFK Pool regions and edit their rewards

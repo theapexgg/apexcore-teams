@@ -8,9 +8,15 @@ import gg.theapex.core.utils.ChatUtil;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandExecutor;
 import org.bukkit.command.CommandSender;
+import org.bukkit.command.TabCompleter;
 import org.bukkit.entity.Player;
 
-public class CombatDebugCommand implements CommandExecutor {
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.List;
+
+public class CombatDebugCommand implements CommandExecutor, TabCompleter {
 
     private final ApexCore plugin;
 
@@ -64,5 +70,18 @@ public class CombatDebugCommand implements CommandExecutor {
             player.sendMessage(ChatUtil.color("&7Combat debug &cOFF&7."));
         }
         return true;
+    }
+
+    @Override
+    public List<String> onTabComplete(CommandSender sender, Command command, String alias, String[] args) {
+        if (args.length == 1) {
+            List<String> out = new ArrayList<String>();
+            String p = args[0].toLowerCase();
+            for (String o : Arrays.asList("death", "pearl")) {
+                if (o.startsWith(p)) out.add(o);
+            }
+            return out;
+        }
+        return Collections.emptyList();
     }
 }

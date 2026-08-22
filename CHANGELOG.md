@@ -10,6 +10,15 @@ Player- and staff-facing notes for shipped changes. Newest first.
 
 **Process:** update this file before every push / PR that ships gameplay or visible behaviour. See the Cursor rule `changelogs-on-push` (to be added under `.cursor/rules/`) — always include a Changelog section in the PR body.
 
+## 2026-08-22 — Refund, cooldown admin, tabs (other-dev port)
+
+### Added
+- **`/refund`** (`/restore`) — staff death-inventory refund menu (2-day pool). Perms: `core.command.refund` / `apex.staff.refund`.
+- **`/cooldownadmin`** (`/cda`, `/cdadmin`) — clear or set pearl, godapple, combat, or generic cooldowns. Perm: `apex.admin.cooldown`. Pearl safety listener stays.
+- **`/afkpool setspawn`** — save AFK teleport location; `/afk` still prefers the warp, then falls back to that spawn. Aliases: `pool`, `afkzone`.
+- Outpost centers auto-refresh from **WorldGuard** regions on load and when opening `/outpost`.
+- Tab completion on alts, coins, pass, AH, clan war, CE list, giveitem, player admin, AFK, bounty, clan, clearlag, coinflip, combatdebug, duel, invsee, kit, nick, pay, pet, setwarp, tags, and warp.
+
 ## 2026-08-22 — Battle Pass S3 rehaul
 
 ### Changed

@@ -141,6 +141,17 @@ public final class AFKPoolCommand implements CommandExecutor, TabCompleter {
             return true;
         }
 
+        if (args[0].equalsIgnoreCase("setspawn")) {
+            if (!(sender instanceof Player)) {
+                sender.sendMessage(color(PREFIX + "&cOnly players can set the AFK spawn."));
+                return true;
+            }
+            Player p = (Player) sender;
+            manager.setAfkSpawnLocation(p.getLocation());
+            sender.sendMessage(color(PREFIX + "&aAFK spawn set to your current location."));
+            return true;
+        }
+
         if (args[0].equalsIgnoreCase("reload")) {
             manager.reload();
             sender.sendMessage(color(PREFIX
@@ -166,6 +177,8 @@ public final class AFKPoolCommand implements CommandExecutor, TabCompleter {
         sender.sendMessage(color("&f/" + label
                 + " addkey <crate> [amount] [weight] &8- &7add a virtual key"));
         sender.sendMessage(color("&f/" + label
+                + " setspawn &8- &7set the AFK teleport location"));
+        sender.sendMessage(color("&f/" + label
                 + " reload &8- &7reload the AFK Pool system"));
         sender.sendMessage(color("&8&m--------------------------------"));
     }
@@ -177,7 +190,7 @@ public final class AFKPoolCommand implements CommandExecutor, TabCompleter {
 
         if (args.length == 1) {
             return filter(
-                    Arrays.asList("claim", "remove", "list", "edit", "addkey", "reload"),
+                    Arrays.asList("claim", "remove", "list", "edit", "addkey", "setspawn", "reload"),
                     args[0]);
         }
         if (args.length == 2 && args[0].equalsIgnoreCase("remove")) {

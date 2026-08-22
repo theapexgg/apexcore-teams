@@ -222,6 +222,7 @@ public class ApexCore extends JavaPlugin {
     private KillListener killListener;
     private AdminInventoryListener adminInventoryListener;
     private StaffManager staffManager;
+    private RefundManager refundManager;
     private StaffListener staffListener;
     private ReportManager reportManager;
     private ReportGUI reportGUI;
@@ -285,6 +286,7 @@ public class ApexCore extends JavaPlugin {
         if (mongoManager != null) mongoManager.shutdown();
 
         if (jailManager != null) jailManager.saveData();
+        if (refundManager != null) refundManager.shutdown();
         if (punishmentManager != null) {
             punishmentManager.shutdownNetworkSync();
             punishmentManager.saveData();
@@ -470,6 +472,7 @@ public class ApexCore extends JavaPlugin {
         this.adminInventoryListener = new AdminInventoryListener(this);
 
         this.staffManager = new StaffManager(this);
+        this.refundManager = new RefundManager(this);
         this.reportManager = new ReportManager(this);
         this.kingOfTheLadderManager = new KingOfTheLadderManager(this);
         this.enderChestCommand = new EnderChestCommand(this);
@@ -716,6 +719,7 @@ public class ApexCore extends JavaPlugin {
                 asListener(warpManager),
                 apexPassMenu,
                 this.staffListener = new StaffListener(this),
+                refundManager,
                 kothGUI,
                 kothSetupGUI,
                 kothScheduleGUI,
@@ -850,6 +854,7 @@ public class ApexCore extends JavaPlugin {
         reg("pet", new PetCommand(this));
         reg("cooldownbypass", new CooldownBypassCommand(this));
         reg("cooldown", new CooldownCommand(this));
+        reg("cooldownadmin", new CooldownAdminCommand(this));
         reg("setupgrade", new SetUpgradeCommand());
         reg("upgrade", new UpgradeCommand());
         reg("mobcoins", new MobCoinsCommand(this));
@@ -922,6 +927,7 @@ public class ApexCore extends JavaPlugin {
         getCommand("freeze").setExecutor(staffCmd);
         getCommand("unfreeze").setExecutor(staffCmd);
         getCommand("chat").setExecutor(new ChatFilterCommand(this));
+        reg("refund", new RefundCommand(this));
 
         getCommand("report").setExecutor(new ReportCommand(this));
         getCommand("player").setExecutor(new PlayerAdminCommand(this));
@@ -1238,6 +1244,7 @@ public class ApexCore extends JavaPlugin {
     }
     public PetRepairGUI getPetRepairGUI() { return petRepairGUI; }
     public StaffManager getStaffManager() { return staffManager; }
+    public RefundManager getRefundManager() { return refundManager; }
     public StaffListener getStaffListener() { return staffListener; }
     public OutpostGUI getOutpostGUI() { return outpostGUI; }
     public OutpostAdminGUI getOutpostAdminGUI() { return outpostAdminGUI; }

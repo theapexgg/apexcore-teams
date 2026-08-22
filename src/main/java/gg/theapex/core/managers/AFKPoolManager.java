@@ -69,6 +69,30 @@ public final class AFKPoolManager implements Listener {
         return rewardTable;
     }
 
+    public Location getAfkSpawnLocation() {
+        String worldName = plugin.getConfig().getString("afk-pool.spawn.world", "");
+        if (worldName == null || worldName.isEmpty()) return null;
+        World world = Bukkit.getWorld(worldName);
+        if (world == null) return null;
+        return new Location(world,
+                plugin.getConfig().getDouble("afk-pool.spawn.x"),
+                plugin.getConfig().getDouble("afk-pool.spawn.y"),
+                plugin.getConfig().getDouble("afk-pool.spawn.z"),
+                (float) plugin.getConfig().getDouble("afk-pool.spawn.yaw"),
+                (float) plugin.getConfig().getDouble("afk-pool.spawn.pitch"));
+    }
+
+    public void setAfkSpawnLocation(Location loc) {
+        if (loc == null || loc.getWorld() == null) return;
+        plugin.getConfig().set("afk-pool.spawn.world", loc.getWorld().getName());
+        plugin.getConfig().set("afk-pool.spawn.x", loc.getX());
+        plugin.getConfig().set("afk-pool.spawn.y", loc.getY());
+        plugin.getConfig().set("afk-pool.spawn.z", loc.getZ());
+        plugin.getConfig().set("afk-pool.spawn.yaw", (double) loc.getYaw());
+        plugin.getConfig().set("afk-pool.spawn.pitch", (double) loc.getPitch());
+        plugin.saveConfig();
+    }
+
     public Collection<String> getPoolNames() {
         return Collections.unmodifiableCollection(
                 new ArrayList<String>(pools.keySet()));

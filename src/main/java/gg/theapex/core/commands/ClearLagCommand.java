@@ -8,6 +8,7 @@ import org.bukkit.World;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandExecutor;
 import org.bukkit.command.CommandSender;
+import org.bukkit.command.TabCompleter;
 import org.bukkit.entity.Arrow;
 import org.bukkit.entity.Egg;
 import org.bukkit.entity.Entity;
@@ -21,11 +22,14 @@ import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.scheduler.BukkitTask;
 
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 
-public class ClearLagCommand implements CommandExecutor {
+public class ClearLagCommand implements CommandExecutor, TabCompleter {
 
     private final ApexCore plugin;
     private BukkitTask task;
@@ -149,5 +153,18 @@ public class ClearLagCommand implements CommandExecutor {
         if (!stack.hasItemMeta()) return false;
         ItemMeta meta = stack.getItemMeta();
         return meta.hasDisplayName() || (meta.hasLore() && !meta.getLore().isEmpty());
+    }
+
+    @Override
+    public List<String> onTabComplete(CommandSender sender, Command command, String alias, String[] args) {
+        if (args.length == 1) {
+            List<String> out = new ArrayList<String>();
+            String p = args[0].toLowerCase();
+            for (String o : Arrays.asList("now", "reload")) {
+                if (o.startsWith(p)) out.add(o);
+            }
+            return out;
+        }
+        return Collections.emptyList();
     }
 }
