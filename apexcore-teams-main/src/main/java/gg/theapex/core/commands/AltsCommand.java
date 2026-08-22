@@ -9,11 +9,15 @@ import org.bukkit.OfflinePlayer;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandExecutor;
 import org.bukkit.command.CommandSender;
+import org.bukkit.command.TabCompleter;
 import org.bukkit.entity.Player;
 
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
 import java.util.UUID;
 
-public class AltsCommand implements CommandExecutor {
+public class AltsCommand implements CommandExecutor, TabCompleter {
 
     private final ApexCore plugin;
     private final AltsGUI altsGUI;
@@ -120,5 +124,27 @@ public class AltsCommand implements CommandExecutor {
             this.uuid = uuid;
             this.name = name;
         }
+    }
+
+    @Override
+    public List<String> onTabComplete(CommandSender sender, Command command, String alias, String[] args) {
+        if (args.length == 1) {
+            List<String> out = new ArrayList<>();
+            String p = args[0].toLowerCase();
+            if ("audit".startsWith(p)) out.add("audit");
+            for (Player pl : Bukkit.getOnlinePlayers()) {
+                if (pl.getName().toLowerCase().startsWith(p)) out.add(pl.getName());
+            }
+            return out;
+        }
+        if (args.length == 2 && args[0].equalsIgnoreCase("audit")) {
+            List<String> out = new ArrayList<>();
+            String p = args[1].toLowerCase();
+            for (Player pl : Bukkit.getOnlinePlayers()) {
+                if (pl.getName().toLowerCase().startsWith(p)) out.add(pl.getName());
+            }
+            return out;
+        }
+        return Collections.emptyList();
     }
 }

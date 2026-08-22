@@ -9,17 +9,20 @@ import org.bukkit.Material;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandExecutor;
 import org.bukkit.command.CommandSender;
+import org.bukkit.command.TabCompleter;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.InventoryHolder;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
 
+import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.List;
 import java.util.UUID;
 
-public class AuctionCommand implements CommandExecutor {
+public class AuctionCommand implements CommandExecutor, TabCompleter {
 
     private final ApexCore plugin;
 
@@ -58,6 +61,20 @@ public class AuctionCommand implements CommandExecutor {
                 break;
         }
         return true;
+    }
+
+    @Override
+    public List<String> onTabComplete(CommandSender sender, Command command, String alias, String[] args) {
+        if (args.length == 1) {
+            List<String> subs = new ArrayList<>(Arrays.asList("sell", "bin", "collect", "expired"));
+            String p = args[0].toLowerCase();
+            List<String> out = new ArrayList<>();
+            for (String s : subs) {
+                if (s.startsWith(p)) out.add(s);
+            }
+            return out;
+        }
+        return Collections.emptyList();
     }
 
     private void handleSell(Player p, String[] args) {

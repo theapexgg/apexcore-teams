@@ -9,6 +9,7 @@ import org.bukkit.command.Command;
 import org.bukkit.command.CommandExecutor;
 import org.bukkit.command.CommandSender;
 import org.bukkit.command.ConsoleCommandSender;
+import org.bukkit.command.TabCompleter;
 import org.bukkit.enchantments.Enchantment;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
@@ -22,9 +23,10 @@ import org.bukkit.inventory.meta.ItemMeta;
 
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.List;
 
-public class EnchantListCommand implements CommandExecutor, Listener {
+public class EnchantListCommand implements CommandExecutor, Listener, TabCompleter {
 
     private final ApexCore plugin;
     private final EnchantAdminCommand adminGuiBridge;
@@ -443,5 +445,61 @@ public class EnchantListCommand implements CommandExecutor, Listener {
             }
         }
         return null;
+    }
+
+    @Override
+    public List<String> onTabComplete(CommandSender sender, Command command, String alias, String[] args) {
+        if (args.length == 1) {
+            List<String> subs = new ArrayList<>(Arrays.asList("give", "table"));
+            if (sender.hasPermission("apex.admin")) {
+                subs.add("admin");
+                subs.add("gui");
+            }
+            return filter(args[0], subs);
+        }
+        if (args.length == 2 && args[0].equalsIgnoreCase("give")) {
+            return matchPlayers(args[1]);
+        }
+        if (args.length == 2 && args[0].equalsIgnoreCase("table")) {
+            return filter(args[1], Arrays.asList("add", "remove", "list"));
+        }
+        if (args.length == 3 && args[0].equalsIgnoreCase("give")) {
+            List<String> out = new ArrayList<>();
+            String p = args[2].toLowerCase();
+            for (ApexEnchant ae : ApexEnchant.values()) {
+                if (ae.name().toLowerCase().startsWith(p) || ae.getName().toLowerCase().startsWith(p)) {
+                    out.add(ae.getName());
+                }
+            }
+            return out;
+        }
+        if (args.length == 4 && args[0].equalsIgnoreCase("give")) {
+            ApexEnchant ae = resolveEnchant(args[2]);
+            int maxLevel = ae != null ? ae.getMaxLevel() : 1;
+            List<String> out = new ArrayList<>();
+            for (int i = 1; i <= maxLevel; i++) {
+                out.add(String.valueOf(i));
+            }
+            return filter(args[3], out);
+        }
+        return Collections.emptyList();
+    }
+
+    private List<String> filter(String prefix, List<String> options) {
+        List<String> out = new ArrayList<>();
+        String p = prefix == null ? "" : prefix.toLowerCase();
+        for (String o : options) {
+            if (o.toLowerCase().startsWith(p)) out.add(o);
+        }
+        return out;
+    }
+
+    private List<String> matchPlayers(String prefix) {
+        List<String> out = new ArrayList<>();
+        String p = prefix == null ? "" : prefix.toLowerCase();
+        for (Player pl : Bukkit.getOnlinePlayers()) {
+            if (pl.getName().toLowerCase().startsWith(p)) out.add(pl.getName());
+        }
+        return out;
     }
 }

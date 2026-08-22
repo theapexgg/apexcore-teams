@@ -10,6 +10,7 @@ import org.bukkit.Material;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandExecutor;
 import org.bukkit.command.CommandSender;
+import org.bukkit.command.TabCompleter;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
@@ -21,6 +22,7 @@ import org.bukkit.inventory.meta.ItemMeta;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.Date;
 import java.util.List;
 import java.util.Map;
@@ -35,7 +37,7 @@ import java.util.Map;
  *   /ac grant-voucher <player> <label> <usd> <source>
  *   /ac give-payout-token <player> <usd>  — adds an award row in /ac + Paper token in inventory
  */
-public class ApexCoinsCommand implements CommandExecutor, Listener {
+public class ApexCoinsCommand implements CommandExecutor, Listener, TabCompleter {
 
     private static final String TITLE = "§6§lApex Coins  §8— §e/ac";
     private final ApexCore plugin;
@@ -62,6 +64,36 @@ public class ApexCoinsCommand implements CommandExecutor, Listener {
 
         openGUI(p);
         return true;
+    }
+
+    @Override
+    public List<String> onTabComplete(CommandSender sender, Command command, String alias, String[] args) {
+        if (!sender.hasPermission("apex.admin.ac")) return Collections.emptyList();
+        if (args.length == 1) {
+            return filter(args[0], Arrays.asList("set", "add", "grant-voucher", "give-payout-token"));
+        }
+        if (args.length == 2) {
+            return matchPlayers(args[1]);
+        }
+        return Collections.emptyList();
+    }
+
+    private List<String> filter(String prefix, List<String> options) {
+        List<String> out = new ArrayList<>();
+        String p = prefix == null ? "" : prefix.toLowerCase();
+        for (String o : options) {
+            if (o.toLowerCase().startsWith(p)) out.add(o);
+        }
+        return out;
+    }
+
+    private List<String> matchPlayers(String prefix) {
+        List<String> out = new ArrayList<>();
+        String p = prefix == null ? "" : prefix.toLowerCase();
+        for (Player pl : Bukkit.getOnlinePlayers()) {
+            if (pl.getName().toLowerCase().startsWith(p)) out.add(pl.getName());
+        }
+        return out;
     }
 
     // ── Admin sub-commands ──────────────────────────────────────────────────

@@ -9,12 +9,14 @@ import org.bukkit.Material;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandExecutor;
 import org.bukkit.command.CommandSender;
+import org.bukkit.command.TabCompleter;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.potion.Potion;
 import org.bukkit.potion.PotionType;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Random;
 
@@ -28,7 +30,7 @@ import java.util.Random;
  * - Crate keys and economy items
  * - Pets and cosmetics
  */
-public class GiveItemCommand implements CommandExecutor {
+public class GiveItemCommand implements CommandExecutor, TabCompleter {
 
     private final ApexCore plugin;
     private final AdminItemGUI gui;
@@ -713,5 +715,55 @@ public class GiveItemCommand implements CommandExecutor {
         sender.sendMessage(ChatColor.translateAlternateColorCodes('&', 
                 "&8&m─────────────────────────────────"));
         sender.sendMessage("");
+    }
+
+    @Override
+    public List<String> onTabComplete(CommandSender sender, Command command, String alias, String[] args) {
+        if (args.length == 1) {
+            List<String> subs = new ArrayList<>(java.util.Arrays.asList("give", "help", "categories", "list", "search"));
+            for (String cat : gui.getCategoryIds()) {
+                for (String id : gui.getItemIdsByCategory(cat)) {
+                    subs.add(id);
+                }
+            }
+            return filter(args[0], subs);
+        }
+        if (args.length == 2 && args[0].equalsIgnoreCase("give")) {
+            List<String> ids = new ArrayList<>();
+            for (String cat : gui.getCategoryIds()) {
+                ids.addAll(gui.getItemIdsByCategory(cat));
+            }
+            return filter(args[1], ids);
+        }
+        if (args.length == 2 && args[0].equalsIgnoreCase("list")) {
+            return filter(args[1], gui.getCategoryIds());
+        }
+        if (args.length == 3 && args[0].equalsIgnoreCase("give")) {
+            return matchPlayers(args[2]);
+        }
+        if (args.length == 2 && !args[0].equalsIgnoreCase("give") && !args[0].equalsIgnoreCase("list")
+                && !args[0].equalsIgnoreCase("search") && !args[0].equalsIgnoreCase("help")
+                && !args[0].equalsIgnoreCase("categories")) {
+            return matchPlayers(args[1]);
+        }
+        return java.util.Collections.emptyList();
+    }
+
+    private List<String> filter(String prefix, List<String> options) {
+        List<String> out = new ArrayList<>();
+        String p = prefix == null ? "" : prefix.toLowerCase();
+        for (String o : options) {
+            if (o.toLowerCase().startsWith(p)) out.add(o);
+        }
+        return out;
+    }
+
+    private List<String> matchPlayers(String prefix) {
+        List<String> out = new ArrayList<>();
+        String p = prefix == null ? "" : prefix.toLowerCase();
+        for (Player pl : Bukkit.getOnlinePlayers()) {
+            if (pl.getName().toLowerCase().startsWith(p)) out.add(pl.getName());
+        }
+        return out;
     }
 }

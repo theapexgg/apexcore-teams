@@ -13,6 +13,7 @@ import org.bukkit.OfflinePlayer;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandExecutor;
 import org.bukkit.command.CommandSender;
+import org.bukkit.command.TabCompleter;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
@@ -26,7 +27,7 @@ import java.util.UUID;
  * TheArchon/InvadedLands-style admin player-manipulation command.
  * {@code /player <target> <action> [args...]}
  */
-public class PlayerAdminCommand implements CommandExecutor {
+public class PlayerAdminCommand implements CommandExecutor, TabCompleter {
 
     private final ApexCore plugin;
 
@@ -748,5 +749,48 @@ public class PlayerAdminCommand implements CommandExecutor {
         sender.sendMessage(ChatUtil.color("&7Streak: &6" + streak + " &8(&fbest: &6" + bestStreak + "&8)"));
         sender.sendMessage(ChatUtil.color("&8&m━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"));
         return true;
+    }
+
+    @Override
+    public List<String> onTabComplete(CommandSender sender, Command command, String alias, String[] args) {
+        if (args.length == 1) {
+            List<String> out = new ArrayList<>();
+            String p = args[0].toLowerCase();
+            for (Player pl : Bukkit.getOnlinePlayers()) {
+                if (pl.getName().toLowerCase().startsWith(p)) out.add(pl.getName());
+            }
+            return out;
+        }
+        if (args.length == 2) {
+            List<String> actions = new ArrayList<>(java.util.Arrays.asList(
+                    "setlevel", "level", "setbplevel", "bplevel", "setpasslevel", "passlevel",
+                    "setxp", "xp", "setbalance", "balance", "setbal", "bal",
+                    "addmoney", "give", "takemoney", "take",
+                    "setkills", "setdeaths", "resetstats",
+                    "clearinv", "clearinventory", "clearenderchest", "clearec",
+                    "heal", "feed", "kill",
+                    "info", "stats",
+                    "pending", "storage",
+                    "gifts", "giftinbox", "cleargifts", "cleargiftinbox", "cleargift",
+                    "removegift", "deletegift",
+                    "ahbin", "collectionbin", "bin",
+                    "clearall", "cleareverything", "wipe", "clearstorage"));
+            String p = args[1].toLowerCase();
+            List<String> out = new ArrayList<>();
+            for (String a : actions) {
+                if (a.startsWith(p)) out.add(a);
+            }
+            return out;
+        }
+        if (args.length == 3) {
+            String action = args[1].toLowerCase();
+            if (action.equals("clearall") || action.equals("cleareverything") || action.equals("wipe") || action.equals("clearstorage")) {
+                List<String> out = new ArrayList<>();
+                String p = args[2].toLowerCase();
+                if ("confirm".startsWith(p)) out.add("confirm");
+                return out;
+            }
+        }
+        return java.util.Collections.emptyList();
     }
 }
