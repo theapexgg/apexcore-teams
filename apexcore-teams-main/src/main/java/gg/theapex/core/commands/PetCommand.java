@@ -10,15 +10,19 @@ import org.bukkit.Material;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandExecutor;
 import org.bukkit.command.CommandSender;
+import org.bukkit.command.TabCompleter;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
 
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
 import java.util.List;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-public class PetCommand implements CommandExecutor {
+public class PetCommand implements CommandExecutor, TabCompleter {
 
     private final ApexCore plugin;
     private static final Pattern LEVEL_PATTERN = Pattern.compile("(?i)lvl\\s*(\\d+)");
@@ -319,5 +323,52 @@ public class PetCommand implements CommandExecutor {
         }
 
         return defaultUses;
+    }
+
+    @Override
+    public List<String> onTabComplete(CommandSender sender, Command command, String alias, String[] args) {
+        if (args.length == 1) {
+            List<String> subs = new ArrayList<>(Arrays.asList("upgrade", "repair", "info"));
+            if (sender.hasPermission("apex.admin.pets")) {
+                subs.addAll(Arrays.asList("give", "clearcooldown", "fixheld", "migrate"));
+            }
+            return filter(args[0], subs);
+        }
+        if (args.length == 2) {
+            String sub = args[0].toLowerCase();
+            if (sub.equals("give") || sub.equals("clearcooldown") || sub.equals("fixheld") || sub.equals("migrate")) {
+                return matchPlayers(args[1]);
+            }
+        }
+        if (args.length == 3 && args[0].equalsIgnoreCase("give")) {
+            List<String> out = new ArrayList<>();
+            String p = args[2].toUpperCase();
+            for (PetType type : PetType.values()) {
+                if (type.name().startsWith(p)) out.add(type.name());
+            }
+            return out;
+        }
+        if (args.length == 4 && args[0].equalsIgnoreCase("give")) {
+            return filter(args[3], Arrays.asList("1", "2", "3"));
+        }
+        return Collections.emptyList();
+    }
+
+    private List<String> filter(String prefix, List<String> options) {
+        List<String> out = new ArrayList<>();
+        String p = prefix == null ? "" : prefix.toLowerCase();
+        for (String o : options) {
+            if (o.toLowerCase().startsWith(p)) out.add(o);
+        }
+        return out;
+    }
+
+    private List<String> matchPlayers(String prefix) {
+        List<String> out = new ArrayList<>();
+        String p = prefix == null ? "" : prefix.toLowerCase();
+        for (Player pl : Bukkit.getOnlinePlayers()) {
+            if (pl.getName().toLowerCase().startsWith(p)) out.add(pl.getName());
+        }
+        return out;
     }
 }

@@ -112,10 +112,11 @@ commands:
   afk:
     description: Teleport to the AFK pool
     usage: /afk [rewards]
+    aliases: [pool, afkzone]
 
   afkpool:
     description: Configure WorldEdit AFK Pool regions and rewards
-    usage: /afkpool <claim|remove|list|edit|settimer|reload>
+    usage: /afkpool <claim|remove|list|edit|settimer|setspawn|reload>
     aliases: [afkpooladmin]
     permission: apex.afkpool.admin
 

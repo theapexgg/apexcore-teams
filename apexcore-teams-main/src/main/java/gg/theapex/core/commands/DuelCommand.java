@@ -18,11 +18,15 @@ import org.bukkit.Location;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandExecutor;
 import org.bukkit.command.CommandSender;
+import org.bukkit.command.TabCompleter;
 import org.bukkit.entity.Player;
 
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
 import java.util.List;
 
-public class DuelCommand implements CommandExecutor {
+public class DuelCommand implements CommandExecutor, TabCompleter {
     private final ApexCore plugin;
 
     public DuelCommand(ApexCore plugin) {
@@ -380,5 +384,48 @@ public class DuelCommand implements CommandExecutor {
 
     private String cc(String s) {
         return ChatColor.translateAlternateColorCodes('&', s);
+    }
+
+    @Override
+    public List<String> onTabComplete(CommandSender sender, Command command, String alias, String[] args) {
+        if (args.length == 1) {
+            List<String> subs = new ArrayList<>(Arrays.asList(
+                    "accept", "deny", "spectate", "invite", "inv", "rematch", "kits"));
+            if (sender.hasPermission("apex.admin")) {
+                subs.addAll(Arrays.asList(
+                        "createarena", "setspawn", "deletearena", "renamearena",
+                        "arenas", "forcestop", "tp", "teleport", "reload", "kiteditor", "editor"));
+            }
+            return filter(args[0], subs);
+        }
+        if (args.length == 2) {
+            String sub = args[0].toLowerCase();
+            if (sub.equals("invite") || sub.equals("inv") || sub.equals("spectate")
+                    || sub.equals("forcestop") || sub.equals("tp") || sub.equals("teleport")) {
+                return matchPlayers(args[1]);
+            }
+        }
+        if (args.length == 3 && args[0].equalsIgnoreCase("setspawn")) {
+            return filter(args[2], Arrays.asList("1", "2"));
+        }
+        return Collections.emptyList();
+    }
+
+    private List<String> filter(String prefix, List<String> options) {
+        List<String> out = new ArrayList<>();
+        String p = prefix == null ? "" : prefix.toLowerCase();
+        for (String o : options) {
+            if (o.toLowerCase().startsWith(p)) out.add(o);
+        }
+        return out;
+    }
+
+    private List<String> matchPlayers(String prefix) {
+        List<String> out = new ArrayList<>();
+        String p = prefix == null ? "" : prefix.toLowerCase();
+        for (Player pl : Bukkit.getOnlinePlayers()) {
+            if (pl.getName().toLowerCase().startsWith(p)) out.add(pl.getName());
+        }
+        return out;
     }
 }

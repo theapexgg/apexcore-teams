@@ -7,10 +7,13 @@ import org.bukkit.ChatColor;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandExecutor;
 import org.bukkit.command.CommandSender;
+import org.bukkit.command.TabCompleter;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
 
+import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.List;
 
 /**
@@ -27,7 +30,7 @@ import java.util.List;
  *   /tags list                         - List all tag IDs
  *   /tags info <tagId>                 - Show tag details
  */
-public class TagsCommand implements CommandExecutor {
+public class TagsCommand implements CommandExecutor, TabCompleter {
     private final ApexCore plugin;
     private static final String PREFIX = ChatColor.translateAlternateColorCodes('&', "&6&lAPEX &8» &7");
 
@@ -184,6 +187,61 @@ public class TagsCommand implements CommandExecutor {
         sender.sendMessage(PREFIX + ChatColor.RED + "Unknown subcommand.");
         sender.sendMessage(ChatColor.GRAY + "Admin: /tags [give|voucher|reload|list|info]");
         return true;
+    }
+
+    @Override
+    public List<String> onTabComplete(CommandSender sender, Command command, String alias, String[] args) {
+        if (args.length == 1) {
+            List<String> subs = new ArrayList<>(Arrays.asList("clear"));
+            if (sender.hasPermission("apex.admin")) {
+                subs.addAll(Arrays.asList("give", "voucher", "reload", "list", "info"));
+            }
+            return filter(args[0], subs);
+        }
+        if (args.length == 2) {
+            String sub = args[0].toLowerCase();
+            if (sub.equals("give")) {
+                return matchPlayers(args[1]);
+            }
+            if (sub.equals("voucher") || sub.equals("info")) {
+                List<String> out = new ArrayList<>();
+                String p = args[1].toLowerCase();
+                for (ChatTag t : plugin.getChatTagManager().getAllTags()) {
+                    if (t.id.startsWith(p)) out.add(t.id);
+                }
+                return out;
+            }
+        }
+        if (args.length == 3 && args[0].equalsIgnoreCase("give")) {
+            List<String> out = new ArrayList<>();
+            String p = args[2].toLowerCase();
+            for (ChatTag t : plugin.getChatTagManager().getAllTags()) {
+                if (t.id.startsWith(p)) out.add(t.id);
+            }
+            return out;
+        }
+        if (args.length == 3 && args[0].equalsIgnoreCase("voucher")) {
+            return matchPlayers(args[2]);
+        }
+        return Collections.emptyList();
+    }
+
+    private List<String> filter(String prefix, List<String> options) {
+        List<String> out = new ArrayList<>();
+        String p = prefix == null ? "" : prefix.toLowerCase();
+        for (String o : options) {
+            if (o.toLowerCase().startsWith(p)) out.add(o);
+        }
+        return out;
+    }
+
+    private List<String> matchPlayers(String prefix) {
+        List<String> out = new ArrayList<>();
+        String p = prefix == null ? "" : prefix.toLowerCase();
+        for (Player pl : Bukkit.getOnlinePlayers()) {
+            if (pl.getName().toLowerCase().startsWith(p)) out.add(pl.getName());
+        }
+        return out;
     }
 }
 

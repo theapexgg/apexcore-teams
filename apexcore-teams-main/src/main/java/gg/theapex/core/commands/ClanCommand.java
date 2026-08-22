@@ -20,11 +20,12 @@ import org.bukkit.ChatColor;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandExecutor;
 import org.bukkit.command.CommandSender;
+import org.bukkit.command.TabCompleter;
 import org.bukkit.entity.Player;
 
 import java.util.*;
 
-public class ClanCommand implements CommandExecutor {
+public class ClanCommand implements CommandExecutor, TabCompleter {
 
     private final ApexCore plugin;
     private final ClanManager clanManager;
@@ -1298,6 +1299,60 @@ public class ClanCommand implements CommandExecutor {
             if (cachedName != null && cachedName.equalsIgnoreCase(name)) return id;
         }
         return null;
+    }
+
+    @Override
+    public List<String> onTabComplete(CommandSender sender, Command command, String alias, String[] args) {
+        if (args.length == 1) {
+            List<String> subs = new ArrayList<>(Arrays.asList(
+                    "create", "disband", "invite", "join", "leave", "kick",
+                    "bank", "deposit", "d", "withdraw", "w", "info", "who",
+                    "vault", "v", "perms", "permissions", "vaultperms",
+                    "upgrade", "upgrades", "tokens", "token",
+                    "challenges", "challenge", "accolades", "accolade",
+                    "ff", "friendlyfire", "promote", "demote",
+                    "chat", "c", "top", "list", "admin"));
+            return filter(args[0], subs);
+        }
+        if (args.length == 2) {
+            String sub = args[0].toLowerCase();
+            if (sub.equals("invite") || sub.equals("kick") || sub.equals("promote") || sub.equals("demote")) {
+                return matchPlayers(args[1]);
+            }
+            if (sub.equals("admin") && sender.hasPermission("apex.admin")) {
+                return filter(args[1], Arrays.asList("inspect", "list", "history", "summary"));
+            }
+        }
+        if (args.length == 3 && args[0].equalsIgnoreCase("admin") && sender.hasPermission("apex.admin")) {
+            String action = args[1].toLowerCase();
+            if (action.equals("inspect") || action.equals("summary") || action.equals("history")) {
+                List<String> out = new ArrayList<>();
+                String p = args[2].toLowerCase();
+                for (Clan c : clanManager.getAllClans()) {
+                    if (c.getName().toLowerCase().startsWith(p)) out.add(c.getName());
+                }
+                return out;
+            }
+        }
+        return Collections.emptyList();
+    }
+
+    private List<String> filter(String prefix, List<String> options) {
+        List<String> out = new ArrayList<>();
+        String p = prefix == null ? "" : prefix.toLowerCase();
+        for (String o : options) {
+            if (o.toLowerCase().startsWith(p)) out.add(o);
+        }
+        return out;
+    }
+
+    private List<String> matchPlayers(String prefix) {
+        List<String> out = new ArrayList<>();
+        String p = prefix == null ? "" : prefix.toLowerCase();
+        for (Player pl : Bukkit.getOnlinePlayers()) {
+            if (pl.getName().toLowerCase().startsWith(p)) out.add(pl.getName());
+        }
+        return out;
     }
 
 }

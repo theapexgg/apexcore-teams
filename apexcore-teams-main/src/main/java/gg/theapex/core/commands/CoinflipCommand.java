@@ -8,9 +8,15 @@ import org.bukkit.Sound;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandExecutor;
 import org.bukkit.command.CommandSender;
+import org.bukkit.command.TabCompleter;
 import org.bukkit.entity.Player;
 
-public class CoinflipCommand implements CommandExecutor {
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.List;
+
+public class CoinflipCommand implements CommandExecutor, TabCompleter {
 
     private final ApexCore plugin;
 
@@ -94,5 +100,28 @@ public class CoinflipCommand implements CommandExecutor {
         }
 
         return true;
+    }
+
+    @Override
+    public List<String> onTabComplete(CommandSender sender, Command command, String alias, String[] args) {
+        if (args.length == 1) {
+            return filter(args[0], Arrays.asList("item"));
+        }
+        if (args.length == 2 && args[0].equalsIgnoreCase("item")) {
+            return filter(args[1], Arrays.asList("create", "cancel", "join"));
+        }
+        if (args.length == 2 && !args[0].equalsIgnoreCase("item")) {
+            return filter(args[1], Arrays.asList("heads", "tails"));
+        }
+        return Collections.emptyList();
+    }
+
+    private List<String> filter(String prefix, List<String> options) {
+        List<String> out = new ArrayList<>();
+        String p = prefix == null ? "" : prefix.toLowerCase();
+        for (String o : options) {
+            if (o.toLowerCase().startsWith(p)) out.add(o);
+        }
+        return out;
     }
 }
