@@ -10,9 +10,9 @@ import gg.theapex.core.ApexCore;
 import gg.theapex.core.data.Clan;
 import gg.theapex.core.gui.LockedAirdropLootAdminGUI;
 import gg.theapex.core.util.ContestDailyScheduler;
+import gg.theapex.core.util.OnlinePopulation;
 import gg.theapex.core.util.SupplyDropLoot;
 import gg.theapex.core.utils.ApexTheme;
-import gg.theapex.core.utils.BroadcastUtil;
 import gg.theapex.core.utils.ChatUtil;
 import org.bukkit.Bukkit;
 import org.bukkit.Effect;
@@ -119,7 +119,7 @@ public class LockedAirdropManager implements Listener {
                 new Runnable() {
                     @Override
                     public void run() {
-                        beginDropSequence();
+                        beginDropSequence(false);
                     }
                 });
         dailyScheduler.start();
@@ -127,11 +127,16 @@ public class LockedAirdropManager implements Listener {
 
     /** Admin force — skips straight to the warning phase. */
     public void forceStart() {
-        beginDropSequence();
+        beginDropSequence(true);
     }
 
     public void beginDropSequence() {
+        beginDropSequence(false);
+    }
+
+    private void beginDropSequence(boolean forced) {
         if (dropInProgress || !isEnabled()) return;
+        if (!forced && !OnlinePopulation.allow(plugin, "AIRDROP")) return;
 
         final Location target = pickLandingSpot();
         if (target == null) {
@@ -143,12 +148,10 @@ public class LockedAirdropManager implements Listener {
         int warnSeconds = Math.max(5, plugin.getConfig().getInt("locked-airdrop.warn-seconds", 90));
         String coords = target.getBlockX() + ", " + target.getBlockZ();
 
-        BroadcastUtil.centeredStackHover(
-                "&5&lLocked Drop",
-                inboundHover(),
-                "&7A sealed crate is inbound",
-                "&7Warzone &f" + coords + " &8· &clands in " + formatSeconds(warnSeconds)
-        );
+        ApexTheme.announceLockedDropInbound(
+                coords,
+                formatSeconds(warnSeconds),
+                inboundHover());
         for (Player p : Bukkit.getOnlinePlayers()) {
             p.playSound(p.getLocation(), Sound.WITHER_SPAWN, 0.55f, 0.45f);
         }
@@ -259,8 +262,9 @@ public class LockedAirdropManager implements Listener {
         loc.getWorld().strikeLightningEffect(loc);
         loc.getWorld().playSound(loc, Sound.EXPLODE, 1.0f, 0.6f);
         loc.getWorld().playSound(loc, Sound.ENDERMAN_TELEPORT, 1.0f, 0.5f);
-        dropLine("&7Sealed crate down at &f" + loc.getBlockX() + ", " + loc.getBlockZ()
-                + " &8— &chold the site &7(" + formatSeconds(lockSeconds()) + ")");
+        ApexTheme.announceLockedDropLanded(
+                loc.getBlockX() + ", " + loc.getBlockZ(),
+                formatSeconds(lockSeconds()));
 
         spawnHologram(loc);
         startLockTicker();
@@ -271,7 +275,7 @@ public class LockedAirdropManager implements Listener {
         if (lootTable.hasEntries()) {
             return lootTable.rollLoot();
         }
-        // Empty editor table → envoy legendary fallback (same as before).
+        // Empty editor table → envoy jackpot-rarity fallback (same as before).
         Inventory inv = Bukkit.createInventory(null, 27);
         SupplyDropLoot.fillEnvoyChest(plugin, inv, random, 8, SupplyDropLoot.Rarity.LEGENDARY);
         List<ItemStack> loot = new ArrayList<ItemStack>();
@@ -335,8 +339,7 @@ public class LockedAirdropManager implements Listener {
                 Effect.EXPLOSION_LARGE, 0, 0, 0.4f, 0.4f, 0.4f, 0.05f, 6, 48);
         loc.getWorld().spigot().playEffect(loc.clone().add(0.5, 0.5, 0.5),
                 Effect.PORTAL, 0, 0, 0.5f, 0.6f, 0.5f, 0.2f, 40, 48);
-        dropLine("&aUnsealed &7at &f" + loc.getBlockX() + ", " + loc.getBlockZ()
-                + " &8— &7first click takes it.");
+        ApexTheme.announceLockedDropUnsealed(loc.getBlockX() + ", " + loc.getBlockZ());
         for (Player p : Bukkit.getOnlinePlayers()) {
             p.playSound(p.getLocation(), Sound.ANVIL_LAND, 0.7f, 1.6f);
         }
@@ -346,7 +349,7 @@ public class LockedAirdropManager implements Listener {
             @Override
             public void run() {
                 if (chestLocation != null && !locked) {
-                    dropLine("&7The crate faded — nobody claimed it.");
+                    ApexTheme.announceLockedDropFaded();
                     despawn(true);
                 }
             }
@@ -476,18 +479,8 @@ public class LockedAirdropManager implements Listener {
         }
 
         String teamLine = formatClaimTeamLine(clan, points, tokens);
-        if (teamLine.isEmpty()) {
-            ApexTheme.announce(
-                    "&5&lLocked Drop &8» &aClaimed",
-                    "&f" + player.getName() + " &7took the sealed crate"
-            );
-        } else {
-            ApexTheme.announce(
-                    "&5&lLocked Drop &8» &aClaimed",
-                    "&f" + player.getName() + " &7took the sealed crate",
-                    teamLine
-            );
-        }
+        String hover = teamLine.isEmpty() ? null : teamLine;
+        ApexTheme.announceLockedDropClaimed(player.getName(), hover);
     }
 
     private void despawn(boolean clearBlock) {
@@ -568,10 +561,6 @@ public class LockedAirdropManager implements Listener {
         }
         line.append(" &7for &f").append(clan.getName());
         return line.toString();
-    }
-
-    private void dropLine(String body) {
-        Bukkit.broadcastMessage(ChatUtil.color(DROP_PREFIX + body));
     }
 
     private static boolean sameBlock(Location a, Location b) {

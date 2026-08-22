@@ -229,8 +229,7 @@ public final class LunarNametagHook {
             if (eventTarget) {
                 lines.add(legacy.deserialize("\u00A74\u00A7l[TARGET]"));
             } else if (clan != null) {
-                String tag = clan.getTag();
-                String display = (tag != null && !tag.isEmpty()) ? tag.toUpperCase() : clan.getName();
+                String display = clan.getDisplayTag();
                 lines.add(legacy.deserialize("\u00A78[" + relColor + display + "\u00A78]"));
             }
             return lines;

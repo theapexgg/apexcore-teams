@@ -1,8 +1,11 @@
 package gg.theapex.core.commands;
 
 import gg.theapex.core.ApexCore;
+import gg.theapex.core.crates.Crate;
 import gg.theapex.core.gui.AFKPoolRewardAdminGUI;
 import gg.theapex.core.managers.AFKPoolManager;
+import gg.theapex.core.managers.AFKPoolRewardTable;
+import gg.theapex.core.managers.CrateManager;
 import gg.theapex.core.utils.ChatUtil;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandExecutor;
@@ -14,15 +17,18 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
+import java.util.Locale;
 
 public final class AFKPoolCommand implements CommandExecutor, TabCompleter {
 
     private static final String PERMISSION = "apex.afkpool.admin";
     private static final String PREFIX = "&b&lAFK POOL &8» &r";
 
+    private final ApexCore plugin;
     private final AFKPoolManager manager;
 
     public AFKPoolCommand(ApexCore plugin) {
+        this.plugin = plugin;
         this.manager = plugin.getAfkPoolManager();
     }
 
@@ -45,6 +51,48 @@ public final class AFKPoolCommand implements CommandExecutor, TabCompleter {
                 return true;
             }
             AFKPoolRewardAdminGUI.open((Player) sender);
+            return true;
+        }
+
+        if (args[0].equalsIgnoreCase("addkey")) {
+            if (args.length < 2) {
+                sender.sendMessage(color(PREFIX + "&cUsage: /" + label
+                        + " addkey <crate> [amount] [weight]"));
+                return true;
+            }
+            CrateManager crates = plugin.getCrateManager();
+            AFKPoolRewardTable table = manager == null ? null : manager.getRewardTable();
+            if (crates == null || table == null) {
+                sender.sendMessage(color(PREFIX + "&cAFK Pool rewards are not loaded."));
+                return true;
+            }
+            String crateId = args[1].toLowerCase(Locale.ROOT);
+            Crate crate = crates.getCrate(crateId);
+            if (crate == null) {
+                sender.sendMessage(color(PREFIX + "&cUnknown crate: &f" + crateId));
+                return true;
+            }
+            int amount = 1;
+            int weight = 10;
+            if (args.length >= 3) {
+                try {
+                    amount = Math.max(1, Integer.parseInt(args[2]));
+                } catch (NumberFormatException ex) {
+                    sender.sendMessage(color(PREFIX + "&cAmount must be a number."));
+                    return true;
+                }
+            }
+            if (args.length >= 4) {
+                try {
+                    weight = Math.max(1, Integer.parseInt(args[3]));
+                } catch (NumberFormatException ex) {
+                    sender.sendMessage(color(PREFIX + "&cWeight must be a number."));
+                    return true;
+                }
+            }
+            table.addCrateKey(crateId, amount, weight);
+            sender.sendMessage(color(PREFIX + "&aAdded virtual &f" + crate.getDisplayName()
+                    + " &akey &7x" + amount + " &8(weight &f" + weight + "&8)."));
             return true;
         }
 
@@ -114,7 +162,9 @@ public final class AFKPoolCommand implements CommandExecutor, TabCompleter {
         sender.sendMessage(color("&f/" + label
                 + " list &8- &7list claimed pools"));
         sender.sendMessage(color("&f/" + label
-                + " edit &8- &7edit minute rewards"));
+                + " edit &8- &7edit rewards"));
+        sender.sendMessage(color("&f/" + label
+                + " addkey <crate> [amount] [weight] &8- &7add a virtual key"));
         sender.sendMessage(color("&f/" + label
                 + " reload &8- &7reload the AFK Pool system"));
         sender.sendMessage(color("&8&m--------------------------------"));
@@ -127,11 +177,21 @@ public final class AFKPoolCommand implements CommandExecutor, TabCompleter {
 
         if (args.length == 1) {
             return filter(
-                    Arrays.asList("claim", "remove", "list", "edit", "reload"),
+                    Arrays.asList("claim", "remove", "list", "edit", "addkey", "reload"),
                     args[0]);
         }
         if (args.length == 2 && args[0].equalsIgnoreCase("remove")) {
             return filter(new ArrayList<String>(manager.getPoolNames()), args[1]);
+        }
+        if (args.length == 2 && args[0].equalsIgnoreCase("addkey")) {
+            List<String> ids = new ArrayList<String>();
+            CrateManager crates = plugin.getCrateManager();
+            if (crates != null) {
+                for (Crate crate : crates.getCrates()) {
+                    ids.add(crate.getId());
+                }
+            }
+            return filter(ids, args[1]);
         }
         return Collections.emptyList();
     }

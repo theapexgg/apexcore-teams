@@ -146,7 +146,7 @@ sections:
       - '&8▪ &7&lStrike 3:&7 &4Clan force-disbanded'
       - ''
       - '&7Strikes are visible on &e/clan info&7.'
-      - '&7A server-wide public announce is broadcast when a strike is issued.'
+      - '&7All online members are notified when a strike is issued.'
 
   store-chargebacks:
     title: '&5&lStore & Chargebacks'

@@ -239,12 +239,12 @@ public class ClanUpgradeGUI {
                 };
             case EXPANDED_ROSTER_I:
                 return new String[]{
-                        "Raise roster cap &f6 → 8&7 members.",
+                        "Raise roster cap &f8 → 12&7 members.",
                         "Invite more teammates this map."
                 };
             case EXPANDED_ROSTER_II:
                 return new String[]{
-                        "Raise roster cap &f8 → 12&7 members.",
+                        "Raise roster cap &f12 → 16&7 members.",
                         "Map ceiling — full war roster."
                 };
             case VAULT_EXPANSION_I:
@@ -311,7 +311,7 @@ public class ClanUpgradeGUI {
         lore.add(color("&f&lHow to earn"));
         lore.add(color(" &8» &7KoTH / Hardpoint placements"));
         lore.add(color(" &8» &7Official event wins"));
-        lore.add(color(" &8» &7Weekly Team Challenges"));
+        lore.add(color(" &8» &7Weekly Team Challenges (tokens + points)"));
         lore.add(color(" &8» &7Voting (&b+3&7)"));
         lore.add(color(" &8» &7Killstreaks 100–1000"));
         lore.add(color(""));

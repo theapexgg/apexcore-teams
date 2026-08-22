@@ -7,7 +7,7 @@ import java.util.Locale;
 /**
  * Which capture zone / display name to use for a {@link KothEvent}.
  * <ul>
- *   <li>{@link #SNOW} — standard KoTH hill ({@code koth.region})</li>
+ *   <li>{@link #SNOW} — standard KoTH hill ({@code koth.region}); config alias {@code colosseum}</li>
  *   <li>{@link #END} — second standard hill ({@code koth.end-region})</li>
  *   <li>{@link #DINOSAUR} — third standard hill ({@code koth.dinosaur-region}) with GUI teleport</li>
  *   <li>Conquest uses {@link KothEvent.KothType#CONQUEST} only (no hill)</li>
@@ -35,6 +35,8 @@ public enum KothHill {
                 return DINOSAUR;
             case "snow":
             case "snowkoth":
+            case "colosseum":
+            case "colosseumkoth":
             case "koth":
             case "standard":
             default:
@@ -45,6 +47,6 @@ public enum KothHill {
     public String scheduleTag() {
         if (this == END) return "&b[End KoTH]";
         if (this == DINOSAUR) return "&2[Dinosaur KoTH]";
-        return "&e[Snow KoTH]";
+        return "&e[Colosseum KoTH]";
     }
 }

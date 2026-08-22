@@ -10,6 +10,8 @@ import org.bukkit.command.CommandExecutor;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 
+import java.util.Locale;
+
 public final class AfkCommand implements CommandExecutor {
 
     private final ApexCore plugin;
@@ -53,21 +55,25 @@ public final class AfkCommand implements CommandExecutor {
                 manager == null ? null : manager.getRewardTable();
 
         int seconds = Math.max(
-                1, plugin.getConfig().getInt("afk-pool.reward-seconds", 60));
+                1, plugin.getConfig().getInt("afk-pool.reward-seconds", 3540));
         int entries = table == null ? 0 : table.getEntries().size();
-        double chance = table == null ? 0.0D : table.getChancePercent();
 
         player.sendMessage(ChatUtil.color("&b&lAFK POOL &8» &7Rewards info"));
         player.sendMessage(ChatUtil.color(
-                " &8• &7Reward roll every: &f" + seconds + " seconds"));
+                " &8• &7Reward every: &f" + formatInterval(seconds)));
         player.sendMessage(ChatUtil.color(
-                " &8• &7Reward chance: &b" + String.format("%.2f", chance) + "%"));
+                " &8• &7Each payout: &f1 item &7from the reward table"));
         player.sendMessage(ChatUtil.color(
-                " &8• &7Configured item rewards: &f" + entries));
+                " &8• &7Configured rewards: &f" + entries));
         player.sendMessage(ChatUtil.color(
                 " &8• &7Requirement: &fstand inside a claimed AFK Pool while in water"));
         player.sendMessage(ChatUtil.color(
                 " &8• &7Leaving the water resets your current timer"));
         player.sendMessage(ChatUtil.color(" &8• &7Use &f/afk &7to warp to the pool."));
+    }
+
+    private static String formatInterval(int totalSeconds) {
+        int safe = Math.max(0, totalSeconds);
+        return String.format(Locale.ENGLISH, "%02d:%02d", safe / 60, safe % 60);
     }
 }

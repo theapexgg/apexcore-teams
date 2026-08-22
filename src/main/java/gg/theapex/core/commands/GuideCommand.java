@@ -33,6 +33,7 @@ public class GuideCommand implements CommandExecutor, Listener {
 
     /** Must match {@link gg.theapex.core.listeners.GUIListener} protection entry. */
     public static final String GUI_MENU_TITLE = ChatUtil.color("&8▎ &6&lTHE APEX &8▎ &7Guide");
+    private static final int SLOT_RANKS = 39;
     private static final int SLOT_RULES = 41;
 
     private final ApexCore plugin;
@@ -72,6 +73,11 @@ public class GuideCommand implements CommandExecutor, Listener {
         if (e.getCurrentItem() == null || e.getCurrentItem().getType() == Material.AIR) return;
 
         player.playSound(player.getLocation(), Sound.CLICK, 0.4f, 1.25f);
+        if (e.getSlot() == SLOT_RANKS) {
+            player.closeInventory();
+            player.performCommand("ranks");
+            return;
+        }
         if (e.getSlot() == SLOT_RULES && plugin.getRulesGUI() != null) {
             plugin.getRulesGUI().openHub(player);
         }
@@ -114,7 +120,7 @@ public class GuideCommand implements CommandExecutor, Listener {
                 "&8┃ &7Fish rare drops → sell or use"));
 
         inv.setItem(22, icon(Material.FISHING_ROD, "&b&lFishing",
-                "&7Fish only in the &3WorldGuard fishing region&7.",
+                "&7Cast in any water except spawn.",
                 "&8┃ &7Sell fish: &bFish Merchant NPC &8(&7only at NPC&8)",
                 "&8┃ &e/fc &7— fishing contest (scheduled)",
                 "&8┃ &7Keys, books & gear can drop from catches"));
@@ -135,7 +141,8 @@ public class GuideCommand implements CommandExecutor, Listener {
 
         inv.setItem(25, icon(Material.BEACON, "&3&lOutposts",
                 "&7Capture plates in the warzone.",
-                "&8┃ &7Buffs for your team when held"));
+                "&8┃ &7Buffs for your team when held",
+                "&8┃ &7Held sites drop after &f1 hour"));
 
         inv.setItem(28, icon(Material.CHEST, "&6&lSupply Caches",
                 "&7Timed caches drop in the warzone envoy region.",
@@ -164,8 +171,8 @@ public class GuideCommand implements CommandExecutor, Listener {
                 "&8┃ &e/rps &7— rock paper scissors wagers"));
 
         inv.setItem(33, icon(Material.TRIPWIRE_HOOK, "&6&lCrates & Keys",
-                "&7Open &fphysical crate blocks &7with the right key in hand.",
-                "&8┃ &7Keys: fishing, events, votes, mob drops…",
+                "&7Open crate blocks with a matching key.",
+                "&8┃ &e/keys &7— your crate key balances",
                 "&8┃ &c/crate &7is &4admin &7— players do not use it to open"));
 
         inv.setItem(34, icon(Material.GOLD_NUGGET, "&e&lMobCoins",
@@ -176,7 +183,8 @@ public class GuideCommand implements CommandExecutor, Listener {
         inv.setItem(42, icon(Material.BOOK_AND_QUILL, "&f&lStats & Enchants",
                 "&8┃ &e/stats &7— your stats & leaderboards",
                 "&8┃ &e/enchants &7— browse custom enchants (roll them by enchanting!)",
-                "&8┃ &e/enchants &7— enchant list / reference"));
+                "&8┃ &e/ce recycle &7— dump leftover books for XP levels",
+                "&8┃ &e/shop &7— last-resort CE books if you need one now"));
 
         inv.setItem(37, icon(Material.RED_ROSE, "&d&lGifts & Grind",
                 "&8┃ &e/gift <player> &7— place items, send bundle",
@@ -187,6 +195,14 @@ public class GuideCommand implements CommandExecutor, Listener {
                 "&8┃ &e/quests &7— dailies & team missions",
                 "&8┃ &e/lottery &7· &e/nightvision",
                 "&8┃ &e/vote &7· &e/namemc &7(reward) · &e/outpost"));
+
+        inv.setItem(SLOT_RANKS, icon(Material.GOLD_CHESTPLATE, "&6&lRanks & Perks",
+                "&7Commands and features for each rank.",
+                "",
+                "&8┃ &7Your rank is highlighted.",
+                "&8┃ &e/ranks &7· &e/perks",
+                "",
+                "&8▸ &7Click to open"));
 
         inv.setItem(SLOT_RULES, icon(Material.BOOK, "&c&lNetwork Rules",
                 "&7Server policies & punishments.",

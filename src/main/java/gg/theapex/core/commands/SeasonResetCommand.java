@@ -15,6 +15,7 @@ import java.util.List;
 import java.util.Locale;
 
 /**
+ * /apexcore reload                    — re-read config.yml (nobody is kicked)
  * /apexcore manage                    — config GUI
  * /apexcore seasonarchive confirm     — write season_archives only (safe dry-run)
  * /apexcore seasonwebpreview on|off   — label live as S+1 so site can show archive + live
@@ -45,6 +46,13 @@ public class SeasonResetCommand implements CommandExecutor, TabCompleter {
         }
 
         String sub = args[0].toLowerCase(Locale.ROOT);
+
+        if ("reload".equals(sub)) {
+            plugin.reloadConfig();
+            sender.sendMessage(ChatUtil.color("&6&lAPEX &8» &aReloaded &fconfig.yml &afrom disk. Nobody was kicked."));
+            sender.sendMessage(ChatUtil.color("&7Mongo, Discord bind, and worlds still need a restart."));
+            return true;
+        }
 
         if ("manage".equals(sub) || "config".equals(sub)) {
             if (!(sender instanceof Player)) {
@@ -135,6 +143,7 @@ public class SeasonResetCommand implements CommandExecutor, TabCompleter {
     }
 
     private void sendUsage(CommandSender sender) {
+        sender.sendMessage(ChatUtil.color("&e/apexcore reload &8— &7Re-read config.yml (players stay)"));
         sender.sendMessage(ChatUtil.color("&e/apexcore manage &8— &7Config GUI"));
         sender.sendMessage(ChatUtil.color("&e/apexcore seasonarchive confirm &8— &aArchive only (safe test)"));
         sender.sendMessage(ChatUtil.color("&e/apexcore seasonwebpreview on|off &8— &7Site S2+S3 preview without wipe"));
@@ -150,6 +159,7 @@ public class SeasonResetCommand implements CommandExecutor, TabCompleter {
         List<String> out = new ArrayList<String>();
         if (args.length == 1) {
             String p = args[0].toLowerCase(Locale.ROOT);
+            if ("reload".startsWith(p)) out.add("reload");
             if ("manage".startsWith(p)) out.add("manage");
             if ("config".startsWith(p)) out.add("config");
             if ("seasonarchive".startsWith(p)) out.add("seasonarchive");

@@ -4,6 +4,7 @@ import de.tr7zw.changeme.nbtapi.NBTItem;
 import gg.theapex.core.ApexCore;
 import gg.theapex.core.enums.ApexEnchant;
 import gg.theapex.core.sets.SetBonus;
+import gg.theapex.core.utils.ChatUtil;
 import gg.theapex.core.utils.ItemSinkUtil;
 import gg.theapex.core.utils.StackableItemUtil;
 import gg.theapex.core.utils.XPBottleUtil;
@@ -328,14 +329,7 @@ public class ItemManager implements Listener {
      * Recognizes Apex custom enchant lore lines on gear ({@link gg.theapex.core.listeners.AnvilListener} format).
      */
     private static ApexEnchant resolveApexEnchantFromGearLoreLine(String line) {
-        if (line == null) return null;
-        String stripped = ChatColor.stripColor(line).trim().toLowerCase();
-        if (stripped.isEmpty()) return null;
-        for (ApexEnchant ae : ApexEnchant.values()) {
-            if (stripped.startsWith(ae.getDisplayName().toLowerCase())) return ae;
-            if (stripped.startsWith(ae.getName().toLowerCase())) return ae;
-        }
-        return null;
+        return gg.theapex.core.utils.CustomEnchantUtil.parseNameLine(line);
     }
 
     /**
@@ -544,6 +538,28 @@ public class ItemManager implements Listener {
         meta.setLore(lore);
         item.setItemMeta(meta);
         return item;
+    }
+
+    public ItemStack createEnchantRemovalToken() {
+        ItemStack item = new ItemStack(Material.PAPER);
+        ItemMeta meta = item.getItemMeta();
+        meta.setDisplayName(ChatColor.RED + "" + ChatColor.BOLD + "Enchant Removal Token");
+        List<String> lore = new ArrayList<>();
+        lore.add(ChatColor.GRAY + "Strip one CE or vanilla enchant");
+        lore.add(ChatColor.GRAY + "from a piece of gear.");
+        lore.add("");
+        lore.add(ChatColor.YELLOW + "Drag & Drop onto an enchanted item.");
+        meta.setLore(lore);
+        meta.addEnchant(Enchantment.DURABILITY, 1, true);
+        meta.addItemFlags(org.bukkit.inventory.ItemFlag.HIDE_ENCHANTS);
+        item.setItemMeta(meta);
+        NBTItem nbt = new NBTItem(item);
+        nbt.setString("apex_item_type", "enchant_removal");
+        return nbt.getItem();
+    }
+
+    public boolean isEnchantRemovalToken(ItemStack item) {
+        return hasApexItemType(item, "enchant_removal");
     }
 
     public int getMobcoinBoosterItemSeconds() {
@@ -996,15 +1012,15 @@ public class ItemManager implements Listener {
         return bottle;
     }
 
-    // ----- Rage Serum — Strength 2, 3-5 seconds (nerfed from Strength 3) -----
+    // ----- Rage Serum — Strength I, 3-5 seconds -----
     public ItemStack createRageSerum() {
-        // data 8265 = Strength II drinkable = orange-red bottle appearance
-        ItemStack potion = new ItemStack(Material.POTION, 1, (short) 8265);
+        // data 8201 = Strength I drinkable
+        ItemStack potion = new ItemStack(Material.POTION, 1, (short) 8201);
         ItemMeta meta = potion.getItemMeta();
         meta.setDisplayName(ChatColor.translateAlternateColorCodes('&', "&c&lRage Serum"));
         List<String> lore = new ArrayList<>();
         lore.add(ChatColor.translateAlternateColorCodes('&', "&8▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬"));
-        lore.add(ChatColor.translateAlternateColorCodes('&', "&e| &cStrength &42"));
+        lore.add(ChatColor.translateAlternateColorCodes('&', "&e| &cStrength &41"));
         lore.add(ChatColor.translateAlternateColorCodes('&', "&e| &7Duration: &f3-5 seconds"));
         lore.add(ChatColor.translateAlternateColorCodes('&', "&8▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬"));
         lore.add(ChatColor.translateAlternateColorCodes('&', "&7Drink to consume"));
@@ -1019,7 +1035,7 @@ public class ItemManager implements Listener {
     /** @deprecated use {@link #createRageSerum()} */
     public ItemStack createStrengthIIICombatPotion() { return createTitanStimulant(); }
 
-    // ----- Titan Stimulant — Strength 2, 3-5 seconds -----
+    // ----- Titan Stimulant — Strength I, 3-5 seconds -----
     public ItemStack createTitanStimulant() {
         // data 8201 = Strength I drinkable = lighter orange bottle appearance
         ItemStack potion = new ItemStack(Material.POTION, 1, (short) 8201);
@@ -1027,7 +1043,7 @@ public class ItemManager implements Listener {
         meta.setDisplayName(ChatColor.translateAlternateColorCodes('&', "&6&lTitan Stimulant"));
         List<String> lore = new ArrayList<>();
         lore.add(ChatColor.translateAlternateColorCodes('&', "&8▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬"));
-        lore.add(ChatColor.translateAlternateColorCodes('&', "&e| &6Strength &62"));
+        lore.add(ChatColor.translateAlternateColorCodes('&', "&e| &6Strength &61"));
         lore.add(ChatColor.translateAlternateColorCodes('&', "&e| &7Duration: &f3-5 seconds"));
         lore.add(ChatColor.translateAlternateColorCodes('&', "&8▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬"));
         lore.add(ChatColor.translateAlternateColorCodes('&', "&7Drink to consume"));
@@ -1051,7 +1067,7 @@ public class ItemManager implements Listener {
         List<String> lore = new ArrayList<>();
         lore.add(ChatColor.translateAlternateColorCodes('&', "&8▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬"));
         lore.add(ChatColor.translateAlternateColorCodes('&', "&e| &dRegeneration &d4"));
-        lore.add(ChatColor.translateAlternateColorCodes('&', "&e| &cStrength &c3"));
+        lore.add(ChatColor.translateAlternateColorCodes('&', "&e| &cStrength &c1"));
         lore.add(ChatColor.translateAlternateColorCodes('&', "&e| &7Resistance &f3"));
         lore.add(ChatColor.translateAlternateColorCodes('&', "&e| &8Slowness 2"));
         lore.add(ChatColor.translateAlternateColorCodes('&', "&e| &7Duration: &f3-5 seconds"));
@@ -1518,13 +1534,7 @@ public class ItemManager implements Listener {
             enchantLines.add(customEnchantLoreColor(ae) + ae.getDisplayName(ae.getMaxLevel()));
         }
 
-        List<String> extra = new ArrayList<>();
-        if (meta.hasLore()) {
-            for (String line : meta.getLore()) {
-                if (resolveApexEnchantFromGearLoreLine(line) != null) continue;
-                extra.add(line);
-            }
-        }
+        List<String> extra = gg.theapex.core.utils.CustomEnchantUtil.extractNonEnchantLore(result);
 
         List<String> newLore = new ArrayList<>(enchantLines);
         newLore.addAll(extra);
@@ -1943,8 +1953,58 @@ public class ItemManager implements Listener {
 
     @EventHandler
     public void onInventoryClick(InventoryClickEvent e) {
+        if (!(e.getWhoClicked() instanceof Player)) return;
+        Player p = (Player) e.getWhoClicked();
         ItemStack module = e.getCursor();
         ItemStack weapon = e.getCurrentItem();
+
+        if (isEnchantRemovalToken(module)) {
+            if (e.getClickedInventory() == null
+                    || !e.getClickedInventory().equals(p.getInventory())) {
+                return;
+            }
+            // Allow placing the token into empty slots / rearranging inventory.
+            if (weapon == null || weapon.getType() == Material.AIR) {
+                return;
+            }
+            e.setCancelled(true);
+
+            if (weapon.getType() == Material.ENCHANTED_BOOK
+                    || isEnchantRemovalToken(weapon)
+                    || !gg.theapex.core.gui.EnchantRemovalGUI.hasRemovableEnchants(weapon)) {
+                p.sendMessage(ChatUtil.channel("Enchant") + ChatUtil.color("&cThat item has no enchants to remove."));
+                return;
+            }
+
+            final int slot = e.getSlot();
+            if (module.getAmount() > 1) {
+                module.setAmount(module.getAmount() - 1);
+            } else {
+                e.setCursor(new ItemStack(Material.AIR));
+            }
+
+            Bukkit.getScheduler().runTask(plugin, () -> {
+                if (!p.isOnline()) {
+                    return;
+                }
+                ItemStack live = p.getInventory().getItem(slot);
+                if (live == null || !gg.theapex.core.gui.EnchantRemovalGUI.hasRemovableEnchants(live)) {
+                    Map<Integer, ItemStack> left = p.getInventory().addItem(createEnchantRemovalToken());
+                    left.values().forEach(stack ->
+                            p.getWorld().dropItemNaturally(p.getLocation(), stack));
+                    p.sendMessage(ChatUtil.channel("Enchant") + ChatUtil.color("&cThat item has no enchants to remove."));
+                    return;
+                }
+                if (plugin.getEnchantRemovalGUI() != null) {
+                    plugin.getEnchantRemovalGUI().open(p, slot, live);
+                } else {
+                    Map<Integer, ItemStack> left = p.getInventory().addItem(createEnchantRemovalToken());
+                    left.values().forEach(stack ->
+                            p.getWorld().dropItemNaturally(p.getLocation(), stack));
+                }
+            });
+            return;
+        }
 
         if (module != null && module.getType() == Material.NAME_TAG && module.hasItemMeta() &&
                 ChatColor.stripColor(module.getItemMeta().getDisplayName()).equals("StatTrak™ Module")) {
@@ -1956,7 +2016,6 @@ public class ItemManager implements Listener {
                 List<String> lore = meta.hasLore() ? new ArrayList<>(meta.getLore()) : new ArrayList<>();
 
                 if (hasStatTrak(weapon)) {
-                    Player p = (Player) e.getWhoClicked();
                     p.sendMessage(ChatColor.RED + "Weapon already has StatTrak™!");
                     return;
                 }
@@ -1971,7 +2030,6 @@ public class ItemManager implements Listener {
                     e.setCursor(new ItemStack(Material.AIR)); // SAFE CURSOR WIPE
                 }
 
-                Player p = (Player) e.getWhoClicked();
                 p.playSound(p.getLocation(), Sound.ANVIL_USE, 1f, 2f);
                 p.sendMessage(ChatColor.GOLD + "✓ StatTrak™ Module applied!");
 
@@ -2187,18 +2245,18 @@ public class ItemManager implements Listener {
     private void applySpecialPotionEffects(Player p, String potionType) {
         if ("strength3".equals(potionType) || "rage_serum".equals(potionType)) {
             int ticks = 60 + stimulantRng.nextInt(41); // 3-5s
-            applyStimulantEffect(p, PotionEffectType.INCREASE_DAMAGE, 1, ticks);
+            applyStimulantEffect(p, PotionEffectType.INCREASE_DAMAGE, 0, ticks);
             p.sendMessage(ChatColor.translateAlternateColorCodes('&',
-                    "&8[&c&lRage Serum&8] &cStrength II &7for &f" + String.format("%.1f", ticks / 20.0D) + "s&7!"));
+                    "&8[&c&lRage Serum&8] &cStrength I &7for &f" + String.format("%.1f", ticks / 20.0D) + "s&7!"));
         } else if ("strength2".equals(potionType) || "titan".equals(potionType)) {
             int ticks = 60 + stimulantRng.nextInt(41); // 3-5s
-            applyStimulantEffect(p, PotionEffectType.INCREASE_DAMAGE, 1, ticks);
+            applyStimulantEffect(p, PotionEffectType.INCREASE_DAMAGE, 0, ticks);
             p.sendMessage(ChatColor.translateAlternateColorCodes('&',
-                    "&8[&6&lTitan Stimulant&8] &6Strength II &7for &f" + String.format("%.1f", ticks / 20.0D) + "s&7!"));
+                    "&8[&6&lTitan Stimulant&8] &6Strength I &7for &f" + String.format("%.1f", ticks / 20.0D) + "s&7!"));
         } else if ("hyper".equals(potionType) || "apex_stim".equals(potionType)) {
             int ticks = 60 + stimulantRng.nextInt(41); // 3-5s
             applyStimulantEffect(p, PotionEffectType.REGENERATION, 3, ticks);
-            applyStimulantEffect(p, PotionEffectType.INCREASE_DAMAGE, 1, ticks);
+            applyStimulantEffect(p, PotionEffectType.INCREASE_DAMAGE, 0, ticks);
             applyStimulantEffect(p, PotionEffectType.DAMAGE_RESISTANCE, 2, ticks);
             applyStimulantEffect(p, PotionEffectType.SLOW, 1, ticks);
             p.sendMessage(ChatColor.translateAlternateColorCodes('&',

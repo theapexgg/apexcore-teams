@@ -12,7 +12,6 @@ events:
     time-limit-seconds: 1800
     start-radius: 150
     final-radius: 15
-    # Season-finale host LMS: scatter radius around the admin who starts it
     host-scatter-radius: 8.0
     host-spawn-points: 12
     shrink:
@@ -54,7 +53,6 @@ events:
     daily-times:
     - '14:00'
     - '20:00'
-    # Rare daily event — prize is a win bonus on top of fish sells (common fish ~$50–140).
     placement-rewards:
     - 2500
     - 1500
@@ -74,7 +72,6 @@ events:
     daily-times:
     - '11:00'
     - '19:00'
-    # Rare daily event — slightly under fishing (pit farming is easier).
     placement-rewards:
     - 2000
     - 1200
@@ -94,9 +91,9 @@ events:
       mobcoins: 8
     spawn:
       world: world
-      x: 2017.8734704627038
-      y: 8.0
-      z: 2003.2875460671519
+      x: 3983.9130755785113
+      y: 52.0
+      z: 4776.466329088506
     schedule:
       daily-min: 8
       daily-max: 12
@@ -123,7 +120,6 @@ crates:
   virtual-keys:
     enabled: true
     auto-convert-physical: true
-
 mobcoins:
   booster-item-seconds: 600
   global-earn-multiplier: 0.5
@@ -136,13 +132,6 @@ mobcoins:
     SILVERFISH:
       min: 0
       max: 0
-
-# ─────────────────────────────────────────────────────────────────────────────
-# BOOSTER ITEMS — consumables (crates / mobshop / giveitem).
-# kill-money: personal 2x kill payouts (does not stack with Mint — 2x cap).
-# team-points / team-tokens: clutch team-wide boosters, one of each type active
-# per team at a time. Rare and expensive on purpose.
-# ─────────────────────────────────────────────────────────────────────────────
 boosters:
   kill-money:
     item-seconds: 600
@@ -152,17 +141,10 @@ boosters:
   team-tokens:
     multiplier: 2.0
     minutes: 15
-
-# ─────────────────────────────────────────────────────────────────────────────
-# BLOODBATH — 10-minute "most player damage in the warzone" event.
-# Rotates with the Target event (never both at once, strict alternation).
-# Same-team and same-IP damage never counts.
-# ─────────────────────────────────────────────────────────────────────────────
 bloodbath:
   enabled: true
   duration-seconds: 600
   min-players: 3
-  # Minimum damage (half-hearts) dealt to appear on the podium.
   min-damage-to-place: 40
   rewards:
     money:
@@ -173,12 +155,6 @@ bloodbath:
     - 100
     - 60
     - 35
-
-# ─────────────────────────────────────────────────────────────────────────────
-# LOCKED DROP — rare sealed crate (not a Supply Cache wave).
-# times are real-world HH:mm in timezone (Europe/Berlin). Do NOT use Minecraft
-# day ticks — that used to fire every ~20 minutes.
-# ─────────────────────────────────────────────────────────────────────────────
 locked-airdrop:
   enabled: true
   timezone: Europe/Berlin
@@ -186,14 +162,11 @@ locked-airdrop:
   - '20:15'
   - '22:45'
   warn-seconds: 90
-  # Seal duration after landing — short fight window, then first click explodes loot.
   lock-seconds: 45
   despawn-seconds: 600
-  # Claimer's team — contested warzone fight, below Target / Bloodbath.
   unlock-clan-points: 75
-  # Editable via /airdrop edit. Empty entries = envoy legendary fallback.
   loot:
-    rolls: 8
+    rolls: 5
     entries: []
 clans:
   strikes:
@@ -218,11 +191,8 @@ clan-points:
   fishing-rare: 5
   fishing-super-rare: 15
   fishing-legendary: 40
-  # Aggression rewarded: +5 kill vs soft death tax. KillFarmGuard gates kill eligibility.
   pvp-kill: 5
-  # Soft death tax (was -5). Negative amount; ClanListener also accepts a positive and negates.
   pvp-death: -3
-  # Baseline silvermite kills: 0 (safe PvE must not pad Top Team). Contest placements still pay.
   silvermite-kill: 0
   kotl-win: 200
   chat-game-win: 50
@@ -230,82 +200,48 @@ clan-points:
   quest-easy: 25
   quest-normal: 100
   quest-hard: 300
-  # Weekly 2k only on contested events (KoTH, Hardpoint, top 3, join events, bosses).
-  # Kill / grind / crate / vote weeklies pay $ and Pass XP, not Team Points.
   quest-weekly: 2000
 clan-points-chance:
   fishing-catch: 0.25
   silvermite-kill: 0
-
-# ─────────────────────────────────────────────────────────────────────────────
-# TEAM TOKENS — spendable upgrade currency.
-#
-# Deliberately separate from clan-points above: Team Points are the Top Team
-# leaderboard score and are never spendable, so buying an upgrade can never cost
-# a team its standing. Tokens live on the clan document and are therefore wiped
-# by a map reset along with the rest of the `clans` collection.
-#
-# Tokens are only awarded for monitored competitive activity. Do NOT add reward
-# keys for raw player kills, outpost captures, outpost defenses, or deaths —
-# those are farmable with alts. High killstreak milestones (below) are OK because
-# they reuse the KillFarmGuard counted-kill gate and are rare.
-# ─────────────────────────────────────────────────────────────────────────────
 team-tokens:
   enabled: true
-  # Announce earns to the team's online members.
   notify-on-earn: true
-  # Audit entries kept per team (also time-pruned to 30 days).
   history-limit: 200
   rewards:
-    # S3: every hill pays top 3 (second/third by hold time).
     koth-win: 40
     koth-second: 15
     koth-third: 10
-    # Citadel weekend hold event placements
     citadel-win: 100
     citadel-second: 50
     citadel-third: 25
-    # Awarded once per team per event, even for team minigames with many winners.
     event-win: 50
     target-win: 25
-    # Bloodbath podium (damage event — anti-farmed, same-team/IP hits never count).
     bloodbath-first: 25
     bloodbath-second: 15
     bloodbath-third: 8
-    # Hardpoint placement (team scoreboard) — separate from hardpoint.rewards.*.tokens (MobCoins).
     hardpoint-first: 30
     hardpoint-second: 15
     hardpoint-third: 10
-    # Tiny drip to the voter's team. Not weekend-doubled (anti-alt).
     vote: 3
-    # Rare locked drop claim (scheduled, contested — not farmable like outposts).
-    locked-airdrop: 15
-    # Boss team placements (rarity multiplier applied in BossRewardService)
+    locked-airdrop: 5
     boss-team-first: 40
     boss-team-second: 25
     boss-team-third: 15
     boss-team-fourth: 5
     boss-team-fifth: 5
-    # Weekly Team Challenges pay their own per-challenge value (see team-challenges).
-  # Exact streak hits only (100, 200, … 1000). Awarded to the killer's team.
   streak-milestones:
-    100: 10
-    200: 15
-    300: 20
-    400: 25
-    500: 35
-    600: 40
-    700: 45
-    800: 50
-    900: 55
-    1000: 75
-
-# ─────────────────────────────────────────────────────────────────────────────
-# TEAM UPGRADES — spendable Team Token tree (total default cost: 2550)
-# Bank + Vault page 1 stay free. Claim Stabilizer was dropped (already free).
-# ─────────────────────────────────────────────────────────────────────────────
+    '100': 10
+    '200': 15
+    '300': 20
+    '400': 25
+    '500': 35
+    '600': 40
+    '700': 45
+    '800': 50
+    '900': 55
+    '1000': 75
 team-upgrades:
-  # Bank access is free; balance capacity is not infinite.
   bank:
     base-capacity: 15000
     capacity:
@@ -326,28 +262,18 @@ team-upgrades:
     vault-expansion-iii: 325
     bank-storage-iii: 250
   outpost-alarm:
-    # Per-site cooldown so stepping in/out cannot spam alerts.
     cooldown-ms: 60000
     officers-only: false
   garrison:
-    # Idle-neutralize window while this upgrade is owned (default global is 2h).
     idle-neutralize-ms: 10800000
   entrenchment:
-    # Enemies need this many MORE bodies than defenders to push the bar down.
     body-advantage: 2
   outpost-recovery:
-    # Neutral last-held sites recover toward this percent, then stop.
     target-percent: 50
-
-# ─────────────────────────────────────────────────────────────────────────────
-# TEAM CHALLENGES — 3 offered / 2 claimable per week
-# Kill progress hooks KillListener's existing countKill anti-farm gate only.
-# ─────────────────────────────────────────────────────────────────────────────
 team-challenges:
   enabled: true
   offered: 3
   max-claimable: 2
-  # Contributor eligibility floors (zero per-kill DB cost).
   min-playtime-seconds: 7200
   min-roster-tenure-ms: 86400000
   pool:
@@ -363,6 +289,7 @@ team-challenges:
       description: Score 50 eligible team kills.
       target: 50
       tokens: 70
+      points: 35
     unique-15:
       type: UNIQUE_OPPONENTS
       name: Wide Net
@@ -375,6 +302,7 @@ team-challenges:
       description: Eliminate 25 unique opponents.
       target: 25
       tokens: 80
+      points: 45
     contributors-3:
       type: UNIQUE_CONTRIBUTORS
       name: Squad Work
@@ -399,6 +327,7 @@ team-challenges:
       description: 5 unique members each score a kill.
       target: 5
       tokens: 75
+      points: 40
     online-4:
       type: MEMBERS_ONLINE
       name: Full Muster
@@ -411,25 +340,50 @@ team-challenges:
       description: Have 6 eligible members online at once.
       target: 6
       tokens: 60
-
+    koth-1:
+      type: KOTH_WINS
+      name: Hill Taken
+      description: Win 1 KoTH as a team.
+      target: 1
+      tokens: 20
+      points: 100
+    koth-2:
+      type: KOTH_WINS
+      name: Hill Dynasty
+      description: Win 2 KoTH as a team.
+      target: 2
+      tokens: 30
+      points: 175
+    hardpoint-1:
+      type: HARDPOINT_WINS
+      name: Point Control
+      description: Win 1 Hardpoint as a team.
+      target: 1
+      tokens: 20
+      points: 100
+    outpost-2:
+      type: OUTPOST_CAPTURES
+      name: Flag Run
+      description: Capture 2 outposts as a team.
+      target: 2
+      tokens: 25
+      points: 60
 accolades:
   notify-on-earn: true
-
-# Explicit kill anti-farm defaults (KillFarmGuard already used these code defaults).
 kill-anti-farm:
   enabled: true
-  same-victim-cooldown-seconds: 300
+  same-victim-cooldown-seconds: 150
   max-kills-per-victim: 3
-  victim-window-minutes: 60
+  victim-window-minutes: 1
   block-same-ip: true
   block-same-clan: true
   notify-killer: false
-
 filter:
   blacklist:
   - hitler
   - suicide
   - kys
+  - nigger
   whitelist-domains:
   - discord.gg
   - youtube.com
@@ -480,34 +434,28 @@ discord-link:
     kit: ''
     keys: 1
     crate: vote
-# Website account verify (/website <code>) — allow-verify: false on Hub
 website-verify:
   enabled: true
   allow-verify: true
   api-url: https://api.theapex.gg
   api-secret: change-me
 season:
-  # Bumped automatically by /apexcore seasonend confirm (archive + wipe)
-  number: 3
+  number: 4
   map-end-date: '2026-09-21'
   map-end-label: 21st September
-
-# Season 3 Team Sprint calendar (Weekly Team Top). Week 1 = SOTW → first-reset.
 team-sprints:
   timezone: Europe/Berlin
-  start: '2026-08-21T20:00'
-  first-reset: '2026-08-31T00:00'
-
-# Tebex Plugin API gift cards (store credit). Use game-server secret, NOT Checkout private key.
+  start: 2026-08-21T20:00
+  first-reset: 2026-08-31T00:00
 tebex:
   enabled: true
-  secret: '87e18db8cca928333351236e05c5f944fe07e919'
+  secret: 87e18db8cca928333351236e05c5f944fe07e919
   give-item: true
-  store-url: 'https://store.theapex.gg'
+  store-url: https://store.theapex.gg
 settings:
   data-save-interval: 1h
   double-vote-rewards-weekend:
-    enabled: false
+    enabled: true
     timezone: Europe/Berlin
     multiplier: 2
   double-event-rewards-weekend:
@@ -529,19 +477,56 @@ kits:
     check-interval-seconds: 60
 afk-pool:
   enabled: true
-  # Players must be inside a /afkpool claim selection and physically in water.
-  reward-seconds: 60
+  # 59 minutes. 60s was a leftover from the old per-minute miss-roll table.
+  reward-seconds: 3540
+  daily-key-caps:
+    vote: 2
+    kill: 1
   actionbar:
     enabled: true
-    # %time% is the countdown until the next reward (MM:SS).
-    format: '&fAFK Pool: &b%time%'
+    format: '&7AFK Pool: &e%time%'
   messages:
     enter: true
     leave: true
+  # Total weight 200. Filler dominates; books / keys / signals are the rare hits.
+  # ~24 rolls per 24h of AFK. Vote/Kill keys still respect daily-key-caps above.
   reward-table:
-    # Overall chance that a completed minute gives one weighted item below.
-    chance-percent: 100.0
-    entries: []
+    entries:
+    - weight: 42
+      item: ENDER_PEARL 4
+    - weight: 28
+      item: EXP_BOTTLE 16
+    - weight: 24
+      item: NETHER_STAR 1 name:&6&lNether_Star lore:&7You_can_sell_this_valuable_star|&7at_the_&eStar_Merchant&7!
+    - weight: 20
+      item: WEB 2 name:&cCombat_Web lore:&7Place_anywhere_to_temporarily|&7trap_enemies.
+    - weight: 16
+      item: EXP_BOTTLE 32
+    - weight: 12
+      item: POTION:8201 1 name:&6&lTitan_Stimulant lore:&8▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬|&e|_&6Strength_&61|&e|_&7Duration:_&f3-5_seconds|&8▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬|&7Drink_to_consume
+    - weight: 12
+      item: ENDER_CHEST 1 name:&a&lSmall_Money_Pouch lore:&8&m─────────────────|__&7A_sealed_&5ender_pouch_&7holding|__&7mystery_currency._Open_it_to|__&7reveal_your_balance_reward.|&a|_&7Small_tier_&8-_&aquick_cash_drops||__&7Possible_payout:|__&a&l$250_&8»_&a&l$1,000||__&7Result_&emay_broadcast_&7to_chat.|&8&m─────────────────|__&eRight-click_&7to_open
+        DURABILITY:1
+    - weight: 10
+      item: BOOK 1 name:&f&lCommon_Enchantment_Book lore:&7Right-Click_to_reveal_a_random|&7Common_tier_enchantment.
+    - weight: 8
+      item: NETHER_STAR 2 name:&6&lNether_Star lore:&7You_can_sell_this_valuable_star|&7at_the_&eStar_Merchant&7!
+    - weight: 8
+      crate-key: vote
+      amount: 1
+    - weight: 6
+      item: BOOK 1 name:&b&lRare_Enchantment_Book lore:&7Right-Click_to_reveal_a_random|&7Rare_tier_enchantment.
+    - weight: 4
+      item: PAPER 1 name:&b&lRename_Token lore:&7Right-click_to_rename_your_held_item.|&7Supports_color_codes_(&e,_&a,_etc).
+    - weight: 4
+      item: REDSTONE_TORCH_ON 1 name:&6&lSupply_Signal lore:&7Place_on_open_ground_in_the_warzone.|&7Calls_a_supply_cache_—_you_get_7s_first_claim.
+    - weight: 3
+      item: NETHER_STAR 3 name:&6&lNether_Star lore:&7You_can_sell_this_valuable_star|&7at_the_&eStar_Merchant&7!
+    - weight: 2
+      crate-key: kill
+      amount: 1
+    - weight: 1
+      item: BOOK 1 name:&6&lLegendary_Enchantment_Book lore:&7Right-Click_to_reveal_a_random|&7Legendary_tier_enchantment.
 progression-xp:
   global-grant-multiplier: 1.0
   curve:
@@ -587,19 +572,18 @@ vanilla-xp:
   actionbar-feedback: true
   death-keep-xp: true
   pvp-kill:
-    flat-min: 5
-    flat-max: 12
+    flat-min: 4
+    flat-max: 13
     assist-percent: 0.25
-    exp-bottle-chance: 0.2
+    exp-bottle-chance: 0.15
     exp-bottle-min: 2
     exp-bottle-max: 4
   silvermite-kill:
-    min: 3
-    max: 8
+    min: 1
+    max: 4
     drop-orbs: false
   playtime-hour: 12
   afk-pool-hour: 5
-  # Small green-bar XP from activities (/shop bottles stay the rich bailout).
   outpost-capture: 12
   koth-capture: 25
   minigame-win: 15
@@ -646,34 +630,28 @@ vanilla-xp:
       max: 8
   duel-win: 8
 economy:
-  initial-balance: 150.0
-  season-reset-starting-balance: 150.0
+  initial-balance: 250.0
+  season-reset-starting-balance: 250.0
   min-reward: 9.45
   max-reward: 18.05
-  kill-message: '&6&l» &7You killed &e%victim% &7and received &a$%amount%&7.'
+  kill-message: '&6&l» &7You killed &e%victim% &7and received &a$%amount%&7'
   nether-star-sell-price: 12
   fishing-sell-multiplier: 1.32
   auction-listing-fee-percent: 7.0
   gambling-house-percent: 3.0
-  # Legacy fallback seed for koth.rewards defaults — the /koth reward editor
-  # keeps this synced to the Snow #1 payout. Live payouts live in koth.rewards.
   koth-win-payout: 2500.0
   lottery-ticket-price: 500.0
   emerald-sell-price: 50
-  # Death tax OFF (0) — players keep money. Team Points death tax is clan-points.pvp-death.
   death-tax-percent: 0
   death-tax-max: 2500.0
   death-tax-killer-share: 0.5
-# Per piece (helm/chest/legs/boots). Full L2 set = 4× level2; L3 is a second pass.
 set-upgrades:
   costs:
     level2: 13500.0
     level3: 16500.0
-# Per +1% PvP damage. Cap is combat-balance.weapon-damage-cap-percent (5).
-# plus5-to-plus10 is unused — the GUI always charges per-level.
 sword-upgrades:
   costs:
-    plus5-to-plus10: 12000.0
+    plus5-to-plus10: 15000.0
     per-level: 12000.0
 pets:
   activation-particles: true
@@ -692,9 +670,6 @@ xp-withdraw:
   max-levels-per-command: 50000
   block-in-combat: true
 combat-balance:
-  # Competitive KitPvP: gear % stays small; Prot/potting matter more than set stacking.
-  pvp-melee-damage-multiplier: 1.28
-  strength-2-damage-multiplier: 1.18
   max-combined-offense-percent: 6
   weapon-damage-cap-percent: 5
   offense-set-insulation-effectiveness: 0.5
@@ -705,14 +680,12 @@ combat-balance:
   set-bonuses:
     level-bonus-percent-per-level: 0.5
     dr-cap-percent: 8
-    # Base set band ~3–5% (upgradeable via set level)
     blackbeard-percent: 3
     barbossa-percent: 4
     aether-percent: 4
     oblivion-percent: 5
     immortal-percent: 4
   synergy-weapons:
-    # Tiny matching-set identity — not a second DPS ladder
     blackbeard-percent: 2
     immortal-percent: 2
   life-leech:
@@ -722,7 +695,6 @@ combat-balance:
     heal-half-hearts-level-2: 0.5
     cooldown-ms: 4000
   plasma:
-    # Armor-respecting bonus on the same hit (no true damage / Prot skip)
     proc-chance-base: 0.02
     proc-chance-per-level: 0.01
     bonus-damage-hearts-level-1: 0.5
@@ -741,7 +713,6 @@ combat-balance:
   thunderstrike:
     proc-chance-base: 0.025
     proc-chance-per-level: 0.01
-    # No Blind — brief Slow I only (FX still plays)
     slow-ticks-per-level: 15
     cooldown-ms: 10000
   repulse:
@@ -759,9 +730,22 @@ combat-balance:
   insulation:
     max-percent: 4.0
     full-set-multiplier: 1.1
+  pvp-melee-damage-multiplier: 1.28
+  strength-2-damage-multiplier: 1.18
 enchanting:
-  # Chance any custom enchant applies on a vanilla enchant table roll
-  ce-on-vanilla-chance: 0.12
+  # Level-30 table stamp rate (EnchantSettings). Lower slots scale down.
+  ce-on-vanilla-chance: 0.35
+  recycle:
+    # XP levels added to the player per CE level on a named book (Poison II = 2 × rate).
+    xp-per-level:
+      common: 4
+      rare: 8
+      legendary: 14
+    # Flat XP levels for unopened mystery / Enchantment Books.
+    mystery-xp:
+      common: 3
+      rare: 6
+      legendary: 10
 exp-bottles:
   right-click-redeem: true
   xp-min-per-bottle: 3
@@ -814,8 +798,6 @@ money-pouches:
       broadcast-framed: true
       broadcast-message: '&f%player% &7received &a&l$%amount% &7from a &6&lLarge Money
         Pouch&7!'
-
-# Verified-team starter bundles (enderchest item → team vault → claim once at 75% online).
 team-bundles:
   enabled: true
   min-online-percent: 75
@@ -824,24 +806,24 @@ team-bundles:
     season3:
       display-name: '&d&lSeason 3 Team Bundle'
       lore:
-        - '&7Click in the &fteam vault &7to claim.'
-        - '&7Requires &e75%&7 of roster online.'
-        - '&7One claim per team.'
-        - ''
-        - '&81× Top Rank (Leader) · Keys · Medium Pouch'
+      - '&7Click in the &fteam vault &7to claim.'
+      - '&7Requires &e75%&7 of roster online.'
+      - '&7One claim per team.'
+      - ''
+      - '&81× Top Rank (Leader) · Keys · Medium Pouch'
       rewards:
-        # LP group: change "apex" to your Top Rank group name if different.
-        - 'money_pouch medium 1'
-        - 'key vote 8'
-        - 'key apex 2'
-        - 'command lp user %leader% parent addtemp apex 30d'
-        - 'message &dSeason 3 Team Bundle &7claimed — check the vault!'
-
-# Silvermite pit: XP + personal quests + light star side-cash.
-# No Team Points / MobCoins on baseline kills (contest placements still pay).
-# Star rates kept well under fishing chill $/hr (was 60% @ $19 — inflation printer).
+      - money_pouch medium 1
+      - key vote 8
+      - key apex 2
+      - command lp user %leader% parent addtemp apex 30d
+      - message &dSeason 3 Team Bundle &7claimed — check the vault!
 silvermite:
   nether-star-drop-chance-percent: 15.0
+  # Each living silverfish is a stack (nametag xN). Caps are entity counts, not logical mites.
+  stack-size-min: 5
+  stack-size-max: 10
+  min-entities: 4
+  max-entities: 8
 fishing:
   region: arena
   time-range:
@@ -859,6 +841,27 @@ fishing:
     force-wait-override-enabled: true
   mobcoins:
     enabled: false
+  rare-loot:
+    entries:
+    - weight: 20
+      item: DIAMOND_CHESTPLATE:290 1 PROTECTION_ENVIRONMENTAL:2
+    - weight: 10
+      item: DIAMOND_LEGGINGS:272 1 PROTECTION_ENVIRONMENTAL:3
+    - weight: 12
+      item: DIAMOND_BOOTS:215 1 DEPTH_STRIDER:3
+    - weight: 15
+      item: DIAMOND_SWORD:937 1 DAMAGE_ALL:4
+    - weight: 6
+      item: DIAMOND_SWORD 1 DAMAGE_ALL:4
+    - weight: 15
+      item: BOW:192 1 ARROW_KNOCKBACK:2
+    - weight: 25
+      item: DIAMOND 3
+    - weight: 12
+      item: DIAMOND_AXE 1 DAMAGE_ALL:4
+    - weight: 5
+      item: DIAMOND_AXE 1 DAMAGE_ALL:5
+    chance-percent: 1.5
 spawn:
   world: world
   x: -1026.5
@@ -875,11 +878,13 @@ parkour:
     yaw: -51.745235
     pitch: 6.271097
   end-block: world,-833,229,1817
+  daily-claims: 3
+  claim-window-hours: 24
+  ip-lock: true
 koth:
-  # Auto-cancel a standard KoTH if nobody completes a capture within this many minutes (0 = never).
   auto-cancel-minutes: 55
-  region: koth1_cap
-  display-name: Snow KoTH
+  region: koth_colosseum
+  display-name: Colosseum KoTH
   end-region: koth_end_cap
   end-display-name: End KoTH
   dinosaur-region: koth_dinosaur_cap
@@ -888,10 +893,10 @@ koth:
   conquest-display-name: Conquest
   conquest-region: end_koth_zone
   start-announce:
-    title: "&6&lKOTH HAS BEGUN"
-    subtitle: "&f{name} &8| &7{x}, {y}, {z}"
+    title: '&6&lKOTH HAS BEGUN'
+    subtitle: '&f{name} &8| &7{x}, {y}, {z}'
     chat-coords: true
-    coords-line: ""
+    coords-line: ''
   conquest-duration-minutes: 30
   conquest-win-points: 250
   conquest-capture-seconds: 30
@@ -913,8 +918,6 @@ koth:
   reward-key-scaling:
     enabled: true
     max-online-present: 4
-  # S3 payout pass: daily hills pay modestly, Dino is the weekend bump,
-  # Citadel (Saturday only) is the weekly headline. Top 3 all get paid.
   rewards:
     snow:
       first:
@@ -973,8 +976,6 @@ koth:
         max-keys: 1
         clan-points: 150
         key-type: koth
-    # Conquest is off the S3 calendar (Citadel owns Saturday). Admin-run only —
-    # pays like Citadel so a force-start can't dump half a set upgrade.
     conquest:
       first:
         money: 8000
@@ -1013,9 +1014,28 @@ koth:
         max-keys: 1
         clan-points: 400
         key-type: conquest
+    colosseum:
+      first:
+        money: 2500
+        min-keys: 1
+        max-keys: 2
+        clan-points: 400
+        key-type: koth
+      second:
+        money: 1200
+        min-keys: 1
+        max-keys: 1
+        clan-points: 150
+        key-type: koth
+      third:
+        money: 600
+        min-keys: 0
+        max-keys: 1
+        clan-points: 75
+        key-type: koth
   schedules:
   - time: '11:00'
-    hill: snow
+    hill: colosseum
     days:
     - MONDAY
     - TUESDAY
@@ -1035,7 +1055,7 @@ koth:
     - SATURDAY
     - SUNDAY
   - time: '17:00'
-    hill: snow
+    hill: colosseum
     days:
     - MONDAY
     - TUESDAY
@@ -1060,7 +1080,7 @@ koth:
     - SATURDAY
     - SUNDAY
   - time: '22:00'
-    hill: snow
+    hill: colosseum
     days:
     - MONDAY
     - TUESDAY
@@ -1079,7 +1099,6 @@ koth:
     - FRIDAY
     - SATURDAY
     - SUNDAY
-  # S3: Citadel is the Saturday-night headline event only.
   - time: '21:00'
     type: CITADEL
     days:
@@ -1095,27 +1114,25 @@ hardpoint:
   - '15:30'
   - '17:30'
   - '20:30'
+  - '22:30'
+  - '23:59'
   zones:
-  - hp_big_tree
-  - hp_ice
-  - hp_grass
-  - hp_stones
+  - hp_castle
   zone-display-names:
     hp_big_tree: Big Tree
     hp_ice: Ice
     hp_grass: Grass
     hp_stones: Stones
-  event-duration-seconds: 600
-  zone-duration-seconds: 55
+    hp_castle: Castle
+  event-duration-seconds: 330
+  zone-duration-seconds: 60
   points-per-second: 1
   max-points-per-zone: 60
   warning-seconds: 180
-  # S3 ladder mirrors daily KoTH (2500/1200/600). MVP is a personal bonus and
-  # must never out-earn the #1 team placement.
   rewards:
     first:
       clan-points: 400
-      money: 2500
+      money: 2400
       key: event
       key-count: 2
       tokens: 40
@@ -1123,10 +1140,10 @@ hardpoint:
       clan-points: 225
       money: 1200
       key: kill
-      key-count: 2
+      key-count: 3
       tokens: 20
     third:
-      clan-points: 125
+      clan-points: 135
       money: 600
       key: kill
       key-count: 2
@@ -1139,37 +1156,29 @@ hardpoint:
       tokens: 25
 custom-anvil:
   use-vanilla-xp-cost: true
-  show-cost-lore: true
+  show-cost-lore: false
   money:
-    enabled: true
+    enabled: false
     base: 50
     per-xp-level: 50
-    result-lore: "&7Anvil Cost: &6{money}"
+    result-lore: '&7Anvil Cost: &6{money}'
   tokens:
     enabled: false
     base: 0
     per-xp-level: 0
-    result-lore: "&7Token Cost: &e{tokens}"
-
+    result-lore: '&7Token Cost: &e{tokens}'
 clearlag:
   enabled: true
-  interval-seconds: 300
+  interval-seconds: 600
   broadcast: true
   remove-dropped-items: true
   remove-projectiles: true
   remove-xp-orbs: true
   remove-hostile-mobs: false
   protect-named-items: true
-  # Dropped items/orbs younger than this are skipped on automatic sweeps so
-  # loot from a fresh kill never vanishes right as the timer fires. Ignored
-  # for manual "/clearlag now" runs, which always force a full clear.
   min-item-age-seconds: 10
-  # Broadcast a heads-up this many seconds before an automatic sweep so
-  # players can grab their drops. Set to 0 to disable the warning.
   warning-seconds-before: 10
-  # Worlds listed here are skipped entirely by both automatic and manual clears.
   excluded-worlds: []
-
 outposts:
   lock-duration-ms: 900000
   reward-lock-skip-within-ms: 900000
@@ -1177,11 +1186,13 @@ outposts:
   solo-hint-interval-ms: 10000
   lock-actionbar-interval-ms: 4000
   idle-neutralize-ms: 7200000
+  max-hold-minutes: 60
   reward-upcoming-warn-ms: 300000
   arsenal:
     name: The Arsenal
-    region: thearsenal_cap
+    region: thearsenal
     capture-time: 45
+    max-hold-minutes: 60
     coords:
       x: -1000
       y: 50
@@ -1193,8 +1204,6 @@ outposts:
       damage_boost:
         percent: 5.0
     rewards:
-      # S3: consumable war-supply bundle every 20-30 min (first at 10 min).
-      # Never sets / god heads / keys / P5U3 — the 5% damage buff is the prize.
       loot_drop:
         interval: 300
         picks: 3
@@ -1209,6 +1218,7 @@ outposts:
     name: The Forge
     region: theforge_cap
     capture-time: 45
+    max-hold-minutes: 60
     coords:
       x: 2097
       y: 11
@@ -1245,6 +1255,7 @@ outposts:
     name: The Shrine
     region: outpostshrine_cap
     capture-time: 45
+    max-hold-minutes: 60
     coords:
       x: 1898
       y: 9
@@ -1253,7 +1264,6 @@ outposts:
     lock-duration-ms: 600000
     post-capture-lock-mode: none
     owner: 5bcbd397-697d-4f1c-ac1a-ab228e761ad5
-    # S3: Shrine is the utility hold — XP + damage reduction only, no points income.
     buffs:
       xp_boost:
         percent: 25.0
@@ -1263,6 +1273,7 @@ outposts:
     name: The Mint
     region: outpost_mint
     capture-time: 45
+    max-hold-minutes: 60
     coords:
       x: 2178
       y: 13
@@ -1270,7 +1281,6 @@ outposts:
     hidden: false
     post-capture-lock-mode: reward-aware
     owner: e287ef81-a188-4f2a-8a15-20fed58c3268
-    # S3: Mint is the coin hold — buff only, no bank money or points drips.
     buffs:
       coin_boost:
         percent: 20.0
@@ -1282,8 +1292,6 @@ outposts:
   drip:
     name: The Drip
     max-hold-minutes: 45
-    # S3: +75 team points once on capture, then +8 every 2 min (team chat only).
-    # ~251 points over a full 45-minute hold; auto-neutral warning ~2 min ahead.
     capture-points: 75
     region: outpost_drip
     capture-time: 45
@@ -1503,7 +1511,7 @@ vote:
     mobcoins-max: 6
 autobroadcast:
   enabled: true
-  interval: 500
+  interval: 180
   messages:
   - '&6&lVOTE REWARDS &8» &7Support the server and get paid! Receive &a$125 &7plus
     a &aVote Key &7for every link clicked. &e/vote'
@@ -1519,8 +1527,8 @@ autobroadcast:
     duels. &d/cf &7or &d/rps'
   - '&e&lAUCTION HOUSE &8» &7Looking for cheap gear or selling rare loot? Browse the
     player market today. &e/ah'
-  - '&f&lSILVERFISH &8» &7XP farm + quests in &fSilverfish Arena&7. Light star drops —
-    watch for &econtests&7 for real payouts.'
+  - '&f&lSILVERFISH &8» &7XP farm + quests in &fSilverfish Arena&7. Light star drops
+    — watch for &econtests&7 for real payouts.'
   - '&b&lDAILY PARKOUR &8» &7Test your skills in the daily parkour! Complete it for
     a chance to win a &bPARKOUR&7, &beSpring&7, or &6&lAPEX Key&7! &e/parkour'
   - '&6&lMOB SHOP &8» &7Earn &6MobCoins &7from &fPvP kills&7, &fplaytime&7, and &fevents&7.
@@ -1561,15 +1569,11 @@ jail-scaling:
   permanent-credits: 25000
 reclaim:
   enabled: true
-  # Change this every map/season to let ranked players claim once again.
-  map-id: map-1
-  # Legacy gate list (still checked if packs are missing). Prefer packs.*.permission.
+  map-id: map-3
   permissions:
   - apex.rank.vanguard
   - apex.rank.serpent
   - apex.rank.apex
-  # One pack per paid rank. Highest priority the player qualifies for wins.
-  # Crate ids are case-insensitive and are read from crates.yml.
   packs:
     vanguard:
       permission: apex.rank.vanguard
@@ -1608,8 +1612,15 @@ reclaim:
     disabled: '&cReclaim is currently disabled.'
     no-permission: '&cOnly &fVANGUARD&c, &fSERPENT&c and &fAPEX&c ranks can use /reclaim.'
     already-claimed: '&cYou already claimed your reclaim for this map.'
-    claimed-header: '&6&lRECLAIM &8» &aYou claimed your &f%pack% &apack!'
+    claimed-header: '&6&lRECLAIM &8» &aYou claimed your Starter Keys Pack!'
     claimed-footer: '&7This reclaim is now locked for the current map.'
+  keys:
+  - crate: vote
+    amount: 5
+  - crate: event
+    amount: 2
+  - crate: apex
+    amount: 1
 mongodb:
   uri: mongodb://172.18.0.1:27017
   database: apexcore
@@ -1623,14 +1634,10 @@ staff-logs:
 punishments:
   storage: mongo
   anticheat-issuer: AntiCheat
-  # Apex /punish is the staff UX. NetworkCore is only the network bus
-  # (shared records, Redis apply, Velocity blacklist).
   networkcore:
     enabled: true
-    # Keep writing punishments.json while cutting over (set false after migrate).
     apex-legacy-punish-store: false
     legacy-fallback: true
-    # When NetworkCore is present, Velocity owns blacklist deny-at-proxy.
     proxy-owns-blacklist: true
     source-server: colosseum
 boss:
@@ -1642,16 +1649,35 @@ boss:
     elite: 1.5
     apex: 2.0
   team-rewards:
-    first: { min-percent: 10, clan-points: 75, team-tokens: 40 }
-    second: { min-percent: 7, clan-points: 45, team-tokens: 25 }
-    third: { min-percent: 5, clan-points: 25, team-tokens: 15 }
-    fourth: { min-percent: 3, clan-points: 0, team-tokens: 5 }
-    fifth: { min-percent: 3, clan-points: 0, team-tokens: 5 }
+    first:
+      min-percent: 10
+      clan-points: 75
+      team-tokens: 40
+    second:
+      min-percent: 7
+      clan-points: 45
+      team-tokens: 25
+    third:
+      min-percent: 5
+      clan-points: 25
+      team-tokens: 15
+    fourth:
+      min-percent: 3
+      clan-points: 0
+      team-tokens: 5
+    fifth:
+      min-percent: 3
+      clan-points: 0
+      team-tokens: 5
   individual-rewards:
-    first: { min-percent: 5 }
-    second: { min-percent: 3 }
-    third: { min-percent: 2 }
-    eligible: { min-percent: 1 }
+    first:
+      min-percent: 5
+    second:
+      min-percent: 3
+    third:
+      min-percent: 2
+    eligible:
+      min-percent: 1
   bosses:
     colosseum-warlord:
       display-name: '&a&lColosseum Warlord'
@@ -1663,9 +1689,21 @@ boss:
       timeout-seconds: 1500
       announce-warning-seconds: 0
       enabled: true
-      schedule: ['13:00', '17:00', '21:00']
+      schedule:
+      - '13:00'
+      - '17:00'
+      - '21:00'
       spawn-rotation-index: 0
-      abilities: { slam: true, rage: true, guards: true, shield: false, lightning: false, pull: false, phases: true, enrage: false, hazard: false }
+      abilities:
+        slam: true
+        rage: true
+        guards: true
+        shield: false
+        lightning: false
+        pull: false
+        phases: true
+        enrage: false
+        hazard: false
       use-global-rewards: true
       spawns: {}
     pantheon-sentinel:
@@ -1678,9 +1716,20 @@ boss:
       timeout-seconds: 1500
       announce-warning-seconds: 300
       enabled: true
-      schedule: ['12:00', '20:00']
+      schedule:
+      - '12:00'
+      - '20:00'
       spawn-rotation-index: 0
-      abilities: { slam: true, rage: false, guards: false, shield: true, lightning: true, pull: true, phases: true, enrage: false, hazard: false }
+      abilities:
+        slam: true
+        rage: false
+        guards: false
+        shield: true
+        lightning: true
+        pull: true
+        phases: true
+        enrage: false
+        hazard: false
       use-global-rewards: true
       spawns: {}
     apex-titan:
@@ -1694,9 +1743,19 @@ boss:
       announce-warning-seconds: 300
       koth-cooldown-minutes: 30
       enabled: true
-      schedule: ['21:00']
+      schedule:
+      - '21:00'
       spawn-rotation-index: 0
-      abilities: { slam: true, rage: false, guards: true, shield: false, lightning: true, pull: false, phases: true, enrage: true, hazard: true }
+      abilities:
+        slam: true
+        rage: false
+        guards: true
+        shield: false
+        lightning: true
+        pull: false
+        phases: true
+        enrage: true
+        hazard: true
       use-global-rewards: true
       spawns: {}
 portals:
@@ -1727,20 +1786,16 @@ portals:
       - portal_to_spawn
       destination:
         world: world
-        x: 1802.573655881438
-        y: 8.0
-        z: 2038.772182624384
+        x: 3936.5
+        y: 60.5
+        z: 4639.5
         yaw: 258.13311767578125
         pitch: 6.738236427307129
   debug: true
 combat:
   god-apple-cooldown-seconds: 105
-  # WorldGuard regions where bow-boosting (self-arrow knockback) is disabled.
-  # Active boss zones are always covered automatically.
   no-bow-boost-regions:
-  - koth_mesa_cap
-  - mesa_special
-  # Instant god apple in cage pet traps (no eat animation — hits cannot cancel).
+  - citadel_nobowboost
   cage-instant-god-apple: true
 rollback:
   auto-rollback: false
@@ -1750,3 +1805,4 @@ rollback:
   keep-snapshots-hours: 72
   max-player-backups: 150
 quests: {}
+clanwar: {}

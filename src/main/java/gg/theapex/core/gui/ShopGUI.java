@@ -25,7 +25,7 @@ import java.util.logging.Level;
 
 /**
  * Player-facing dollar shop GUI.
- * Page 1 = items; page 2 = mid-tier vanilla enchant books.
+ * Page 1 = items; page 2 = mid-tier vanilla books plus last-resort custom enchants.
  */
 public final class ShopGUI implements Listener {
 
@@ -99,7 +99,7 @@ public final class ShopGUI implements Listener {
         inv.setItem(SLOT_PAGE_ENCHANTS, navItem(Material.ENCHANTED_BOOK, page == 2,
                 "&e&lEnchant Shop",
                 "&7Mid-tier vanilla books",
-                "&7(Prot/Sharp I–III, etc.).",
+                "&7and last-resort custom enchants.",
                 "",
                 page == 2 ? "&aYou are here" : "&eClick to open"));
 
@@ -198,9 +198,13 @@ public final class ShopGUI implements Listener {
             player.sendMessage(ChatUtil.channel("SHOP") + ChatUtil.color("&aPurchase complete &8(&f$"
                     + (int) finalPrice + "&8)&a."));
         } else if (shopItem.getMysteryTier() != null) {
-            StackableItemUtil.giveToPlayer(player, shop.resolveMysteryBook(shopItem.getMysteryTier()));
-            player.sendMessage(ChatUtil.channel("SHOP") + ChatUtil.color("&d" + shopItem.getMysteryTier()
-                    + " &7mystery book added."));
+            ItemStack revealed = shop.resolveMysteryBook(shopItem.getMysteryTier());
+            StackableItemUtil.giveToPlayer(player, revealed);
+            String revealedName = revealed.hasItemMeta() && revealed.getItemMeta().hasDisplayName()
+                    ? revealed.getItemMeta().getDisplayName()
+                    : shopItem.getMysteryTier() + " CE";
+            player.sendMessage(ChatUtil.channel("SHOP") + ChatUtil.color("&7Last-resort roll: ")
+                    + revealedName + ChatUtil.color("&7."));
         } else {
             StackableItemUtil.giveToPlayer(player, shopItem.getRealItem());
             player.sendMessage(ChatUtil.channel("SHOP") + ChatUtil.color("&aPurchased for &f$"

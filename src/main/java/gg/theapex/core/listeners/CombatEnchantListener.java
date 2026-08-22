@@ -8,6 +8,7 @@ import gg.theapex.core.managers.CombatManager;
 import gg.theapex.core.sets.SetBonus;
 import gg.theapex.core.utils.ChatUtil;
 import gg.theapex.core.utils.CustomEnchantUtil;
+import gg.theapex.core.utils.DamageUtil;
 import gg.theapex.core.utils.TitleUtils;
 import net.minecraft.server.v1_8_R3.EntityLightning;
 import net.minecraft.server.v1_8_R3.PacketPlayOutSpawnEntityWeather;
@@ -45,8 +46,6 @@ public class CombatEnchantListener implements Listener {
     // Combo tracker per attacker
     private final Map<UUID, ComboTracker> combos = new ConcurrentHashMap<>();
 
-    private double pvpMeleeDamageMultiplier = 1.28D;
-    private double strengthTwoDamageMultiplier = 1.18D;
     private double maxCombinedOffensePercent = 6.0D;
     private int weaponDamageCapPercent = 5;
     private double offenseSetInsulationEffectiveness = 0.5D;
@@ -82,6 +81,18 @@ public class CombatEnchantListener implements Listener {
     private long repulseCooldownMs = 10000L;
     private double insulationMaxPercent = 4.0D;
     private double insulationFullSetMultiplier = 1.10D;
+
+    private double crippleProcChanceBase = 0.08D;
+    private double crippleProcChancePerLevel = 0.03D;
+    private long crippleCooldownMs = 4000L;
+    private double webProcChanceBase = 0.05D;
+    private double webProcChancePerLevel = 0.025D;
+    private long webCooldownMs = 10000L;
+    private double explosiveProcChanceBase = 0.06D;
+    private double explosiveProcChancePerLevel = 0.02D;
+    private long explosiveCooldownMs = 3000L;
+    private double multiCatchProcChanceBase = 0.12D;
+    private double multiCatchProcChancePerLevel = 0.05D;
 
     private int comboWindowMs = 2500;
     private int comboStartHits = 3;
@@ -296,46 +307,35 @@ public class CombatEnchantListener implements Listener {
             // Cooldown on VICTIM: 4000ms
             int cripple = getEnchantLevel(bow, ApexEnchant.CRIPPLE);
             if (cripple > 0 && !onCooldown(victim, "cripple")) {
-                double chance = 0.08 + cripple * 0.03;
+                double chance = crippleProcChanceBase + cripple * crippleProcChancePerLevel;
                 if (roll(chance)) {
                     int ticks = cripple * 20;
                     victim.addPotionEffect(new PotionEffect(PotionEffectType.SLOW, ticks, 0, true));
-                    setCooldown(victim, "cripple", 4000);
+                    setCooldown(victim, "cripple", crippleCooldownMs);
                 }
             }
 
             // ── WEB ─────────────────────────────────────────────────────────
-            // Chance: 7.5%/10%/12.5% | Duration: 4s/5s/6s
-            // Cooldown on VICTIM: 10000ms — cobweb trap is very strong in bow fights
-            // Only places if BOTH feet AND head blocks are air (prevents griefing builds)
+            // Floor only (1 block high): 3x3 / 4x4 / 5x5. Never stacks to head height.
             int web = getEnchantLevel(bow, ApexEnchant.WEB);
             if (web > 0 && !onCooldown(victim, "web")) {
-                double chance = 0.05 + web * 0.025;
+                double chance = webProcChanceBase + web * webProcChancePerLevel;
                 if (roll(chance)) {
                     // Always start CD on a successful roll so failed places don't re-roll every hit
-                    setCooldown(victim, "web", 10000);
-                    org.bukkit.block.Block feet = victim.getLocation().getBlock();
-                    org.bukkit.block.Block head = feet.getRelative(0, 1, 0);
-                    if (feet.getType() == Material.AIR && head.getType() == Material.AIR) {
-                        feet.setType(Material.WEB);
-                        head.setType(Material.WEB);
-                        int removeTick = (3 + web) * 20;
-                        new BukkitRunnable() {
-                            @Override public void run() {
-                                if (feet.getType() == Material.WEB) feet.setType(Material.AIR);
-                                if (head.getType() == Material.WEB) head.setType(Material.AIR);
-                            }
-                        }.runTaskLater(plugin, removeTick);
+                    setCooldown(victim, "web", webCooldownMs);
+                    int size = ApexEnchant.getWebFloorSize(web);
+                    Set<Location> placed = plugin.getCombatWebManager().placeWebFloor(
+                            victim.getLocation().getBlock().getLocation(), size, false);
+                    if (!placed.isEmpty()) {
+                        plugin.getCombatWebManager().scheduleWebRemoval(placed, (3 + web) * 20L);
                     }
                 }
             }
 
             // ── EXPLOSIVE ───────────────────────────────────────────────────
-            // Chance: 8%/10%/12% | Visual only explosion + launch Y: 0.7/0.8/0.9
-            // Cooldown on VICTIM: 3000ms
             int explosive = getEnchantLevel(bow, ApexEnchant.EXPLOSIVE);
             if (explosive > 0 && !onCooldown(victim, "explosive")) {
-                double chance = 0.06 + explosive * 0.02;
+                double chance = explosiveProcChanceBase + explosive * explosiveProcChancePerLevel;
                 if (roll(chance)) {
                     victim.getWorld().createExplosion(
                             victim.getLocation().getX(),
@@ -343,7 +343,7 @@ public class CombatEnchantListener implements Listener {
                             victim.getLocation().getZ(),
                             0F, false, false);
                     victim.setVelocity(new Vector(0, 0.6 + explosive * 0.1, 0));
-                    setCooldown(victim, "explosive", 3000);
+                    setCooldown(victim, "explosive", explosiveCooldownMs);
                 }
             }
             } // end valid bow
@@ -429,27 +429,10 @@ public class CombatEnchantListener implements Listener {
             finalDamage *= (1.0D + prestigeDmgPct / 100.0D);
         }
 
-        if (!isBow && pvpMeleeDamageMultiplier > 1.0D) {
-            finalDamage *= pvpMeleeDamageMultiplier;
-        }
-
-        // 1.8 Strength II can push burst damage too high. Normalize the vanilla/custom
-        // Strength II+ contribution down to a configurable Apex multiplier.
-        int strengthAmp = getStrengthAmplifier(attacker);
-        if (!isBow && strengthAmp >= 1) {
-            finalDamage = (finalDamage / 1.30D) * strengthTwoDamageMultiplier;
-        }
-
-        e.setDamage(finalDamage);
-        maybeSendCombatDebug(attacker, victim, vanillaBaseDamage, finalDamage, weaponDamageBonus, isBow);
-    }
-
-    private int getStrengthAmplifier(Player player) {
-        if (player == null) return -1;
-        for (PotionEffect pe : player.getActivePotionEffects()) {
-            if (pe.getType().equals(PotionEffectType.INCREASE_DAMAGE)) return pe.getAmplifier();
-        }
-        return -1;
+        // Scale BASE + ARMOR/MAGIC/… so percent bonuses never leak as true damage on
+        // forks that freeze modifiers when only aggregate setDamage(double) is used.
+        DamageUtil.setBaseDamage(e, finalDamage);
+        maybeSendCombatDebug(attacker, victim, vanillaBaseDamage, finalDamage, weaponDamageBonus, isBow, e);
     }
 
     public boolean toggleCombatDebug(UUID playerId) {
@@ -462,7 +445,8 @@ public class CombatEnchantListener implements Listener {
     }
 
     private void maybeSendCombatDebug(Player attacker, Player victim, double vanillaBase,
-                                      double finalPreArmor, int weaponBonus, boolean isBow) {
+                                      double finalPreArmor, int weaponBonus, boolean isBow,
+                                      EntityDamageByEntityEvent event) {
         boolean debugAttacker = combatDebugPlayers.contains(attacker.getUniqueId());
         boolean debugVictim = combatDebugPlayers.contains(victim.getUniqueId());
         if (!debugAttacker && !debugVictim) return;
@@ -475,13 +459,14 @@ public class CombatEnchantListener implements Listener {
             }
         }
         String strLabel = strAmp < 0 ? "none" : strAmp == 0 ? "Str I" : "Str II+";
-        double hearts = finalPreArmor / 2.0D;
-        String line = ChatUtil.color("&6Combat &8» &7pre-armor &f" + String.format("%.2f", finalPreArmor)
-                + " &7(~" + String.format("%.2f", hearts) + " hearts) &8| &7vanilla base &f"
-                + String.format("%.2f", vanillaBase)
+        double postArmor = event.getFinalDamage();
+        String line = ChatUtil.color("&6Combat &8» &7base &f" + String.format("%.2f", finalPreArmor)
+                + " &8| &7final &f" + String.format("%.2f", postArmor)
+                + " &7(~" + String.format("%.2f", postArmor / 2.0D) + " hearts)"
+                + " &8| &7vanilla &f" + String.format("%.2f", vanillaBase)
                 + " &8| &7wpn% &f" + weaponBonus
                 + " &8| &7" + strLabel
-                + (isBow ? " &8(bow)" : " &8(x" + String.format("%.2f", pvpMeleeDamageMultiplier) + " melee)"));
+                + (isBow ? " &8(bow)" : " &8(melee)"));
 
         if (debugAttacker) attacker.sendMessage(line);
         if (debugVictim && !attacker.getUniqueId().equals(victim.getUniqueId())) {
@@ -752,8 +737,6 @@ public class CombatEnchantListener implements Listener {
 
     public void reloadCombatBalanceSettings() {
         String root = "combat-balance.";
-        pvpMeleeDamageMultiplier = plugin.getConfig().getDouble(root + "pvp-melee-damage-multiplier", 1.28D);
-        strengthTwoDamageMultiplier = plugin.getConfig().getDouble(root + "strength-2-damage-multiplier", 1.18D);
         maxCombinedOffensePercent = plugin.getConfig().getDouble(root + "max-combined-offense-percent", 6.0D);
         weaponDamageCapPercent = plugin.getConfig().getInt(root + "weapon-damage-cap-percent", 5);
         offenseSetInsulationEffectiveness = plugin.getConfig().getDouble(root + "offense-set-insulation-effectiveness", 0.5D);
@@ -800,7 +783,88 @@ public class CombatEnchantListener implements Listener {
         comboWindowMs = Math.max(500, comboWindowMs);
         weaponDamageCapPercent = Math.max(1, weaponDamageCapPercent);
         maxCombinedOffensePercent = Math.max(0.0D, maxCombinedOffensePercent);
-        pvpMeleeDamageMultiplier = Math.max(1.0D, pvpMeleeDamageMultiplier);
+    }
+
+    /**
+     * Apply live proc overrides from {@link gg.theapex.core.managers.EnchantSettings}
+     * (enchants.yml /ce editor). Called after combat-balance reload and on editor saves.
+     */
+    public void applyEnchantSettings(gg.theapex.core.managers.EnchantSettings settings) {
+        if (settings == null) return;
+        applyProc(settings, ApexEnchant.LIFE_LEECH);
+        applyProc(settings, ApexEnchant.PLASMA);
+        applyProc(settings, ApexEnchant.POISON);
+        applyProc(settings, ApexEnchant.WITHER);
+        applyProc(settings, ApexEnchant.THUNDERSTRIKE);
+        applyProc(settings, ApexEnchant.REPULSE);
+        applyProc(settings, ApexEnchant.CRIPPLE);
+        applyProc(settings, ApexEnchant.WEB);
+        applyProc(settings, ApexEnchant.EXPLOSIVE);
+        applyProc(settings, ApexEnchant.MULTI_CATCH);
+    }
+
+    private void applyProc(gg.theapex.core.managers.EnchantSettings settings, ApexEnchant ae) {
+        gg.theapex.core.managers.EnchantSettings.ProcSettings p = settings.getProc(ae);
+        if (p == null) return;
+        switch (ae) {
+            case LIFE_LEECH:
+                lifeLeechProcChanceBase = p.chanceBase;
+                lifeLeechProcChancePerLevel = p.chancePerLevel;
+                lifeLeechCooldownMs = p.cooldownMs;
+                break;
+            case PLASMA:
+                plasmaProcChanceBase = p.chanceBase;
+                plasmaProcChancePerLevel = p.chancePerLevel;
+                plasmaCooldownMs = p.cooldownMs;
+                break;
+            case POISON:
+                poisonProcChanceBase = p.chanceBase;
+                poisonProcChancePerLevel = p.chancePerLevel;
+                poisonCooldownMs = p.cooldownMs;
+                break;
+            case WITHER:
+                witherProcChanceBase = p.chanceBase;
+                witherProcChancePerLevel = p.chancePerLevel;
+                witherCooldownMs = p.cooldownMs;
+                break;
+            case THUNDERSTRIKE:
+                thunderProcChanceBase = p.chanceBase;
+                thunderProcChancePerLevel = p.chancePerLevel;
+                thunderCooldownMs = p.cooldownMs;
+                break;
+            case REPULSE:
+                repulseProcChanceBase = p.chanceBase;
+                repulseProcChancePerLevel = p.chancePerLevel;
+                repulseCooldownMs = p.cooldownMs;
+                break;
+            case CRIPPLE:
+                crippleProcChanceBase = p.chanceBase;
+                crippleProcChancePerLevel = p.chancePerLevel;
+                crippleCooldownMs = p.cooldownMs;
+                break;
+            case WEB:
+                webProcChanceBase = p.chanceBase;
+                webProcChancePerLevel = p.chancePerLevel;
+                webCooldownMs = p.cooldownMs;
+                break;
+            case EXPLOSIVE:
+                explosiveProcChanceBase = p.chanceBase;
+                explosiveProcChancePerLevel = p.chancePerLevel;
+                explosiveCooldownMs = p.cooldownMs;
+                break;
+            case MULTI_CATCH:
+                multiCatchProcChanceBase = p.chanceBase;
+                multiCatchProcChancePerLevel = p.chancePerLevel;
+                break;
+            default:
+                break;
+        }
+    }
+
+    /** Multi-Catch proc chance from live settings (falls back to enum formula). */
+    public double getMultiCatchProcChance(int level) {
+        if (level <= 0) return 0.0D;
+        return Math.max(0.0D, multiCatchProcChanceBase + level * multiCatchProcChancePerLevel);
     }
 
     /** @deprecated use {@link #reloadCombatBalanceSettings()} */

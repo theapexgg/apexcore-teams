@@ -32,11 +32,12 @@ public final class SupplyDropLoot {
     /**
      * Per-chest drop rarity. Higher rarities roll extra loot and multiply the
      * odds of the high-value tiers (lucky / jackpot / strength8).
+     * Top hologram label is Jackpot — Legendary is reserved for sets / CE books.
      */
     public enum Rarity {
         COMMON("Common", ChatColor.WHITE, 0, 1.0),
         RARE("Rare", ChatColor.AQUA, 1, 1.25),
-        LEGENDARY("Legendary", ChatColor.GOLD, 2, 1.5);
+        LEGENDARY("Jackpot", ChatColor.GOLD, 2, 1.5);
 
         private final String display;
         private final ChatColor color;
@@ -80,7 +81,7 @@ public final class SupplyDropLoot {
         }
     }
 
-    /** Weighted rarity roll for a supply chest (supply.yml {@code rarity-weights}, default 60/30/10). */
+    /** Weighted rarity roll for a supply chest (supply.yml {@code rarity-weights}). Top weight key is {@code legendary} (hologram: Jackpot). */
     public static Rarity rollRarity(ApexCore plugin, Random random) {
         SupplyCacheManager mgr = manager(plugin);
         return mgr != null ? mgr.rollDropRarity(random) : Rarity.COMMON;

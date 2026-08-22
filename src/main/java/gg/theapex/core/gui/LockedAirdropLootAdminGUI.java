@@ -191,7 +191,7 @@ public final class LockedAirdropLootAdminGUI implements Listener {
         lore.add(color("&7Configured items: &f" + entryCount));
         lore.add("");
         if (entryCount == 0) {
-            lore.add(color("&7Empty table &8» &fenvoy legendary"));
+            lore.add(color("&7Empty table &8» &fenvoy jackpot"));
             lore.add(color("&7fallback until you add items."));
         } else {
             lore.add(color("&7Weighted pulls fill the drop."));

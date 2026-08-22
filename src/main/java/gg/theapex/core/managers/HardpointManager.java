@@ -2,6 +2,7 @@ package gg.theapex.core.managers;
 
 import gg.theapex.core.ApexCore;
 import gg.theapex.core.hardpoint.HardpointEvent;
+import gg.theapex.core.util.OnlinePopulation;
 import gg.theapex.core.util.WeekendRewardBoost;
 import gg.theapex.core.utils.BroadcastUtil;
 import org.bukkit.Bukkit;
@@ -86,11 +87,15 @@ public class HardpointManager {
                 String hhmm = String.format("%02d:%02d", now.getHour(), now.getMinute());
                 if (!hhmm.equals(lastMinute) && scheduledTimes.contains(hhmm)) {
                     lastMinute = hhmm;
-                    if (activeEvent == null || !activeEvent.isActive()) {
+                    if ((activeEvent == null || !activeEvent.isActive())
+                            && OnlinePopulation.allow(plugin, "HARDPOINT")) {
                         int warnMin = Math.max(1, warningSeconds / 60);
                         announceUpcoming(warnMin);
                         Bukkit.getScheduler().runTaskLater(plugin, new Runnable() {
-                            @Override public void run() { startEvent(Bukkit.getConsoleSender()); }
+                            @Override public void run() {
+                                if (!OnlinePopulation.allow(plugin, "HARDPOINT")) return;
+                                startEvent(Bukkit.getConsoleSender());
+                            }
                         }, 20L * warningSeconds);
                     }
                 }
@@ -384,7 +389,7 @@ public class HardpointManager {
     /** Pre-start broadcast with section headers, spacing, and reward bullets. */
     public void announceUpcoming(int warnMinutes) {
         BroadcastUtil.centeredStackHover(
-                "&6&lHardpoint",
+                "&6&lHARDPOINT",
                 "&7Zones rotate &8» &e" + zoneDuration + "s\n"
                         + "&7#1 Reward &8» &f" + formatTierRewardSummary("first"),
                 "&eStarts in " + warnMinutes + " minutes",
@@ -395,7 +400,7 @@ public class HardpointManager {
     /** Live-start broadcast. */
     public void announceLive() {
         BroadcastUtil.centeredStackHover(
-                "&6&lHardpoint",
+                "&6&lHARDPOINT",
                 "&7Zones rotate &8» &e" + zoneDuration + "s &8| &e" + pointsPerSecond + " &7pt/s\n"
                         + "&7#1 &8» &f" + formatTierRewardSummary("first") + "\n"
                         + "&7MVP &8» &f" + formatTierRewardSummary("mvp"),

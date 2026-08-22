@@ -90,12 +90,19 @@ public enum SetBonus {
         }
     }
 
-    /** Parses set id from {@code giveitem set_blackbeard_random %player%} style commands. */
+    /**
+     * Parses set id from {@code giveitem set_blackbeard_random %player%} or
+     * {@code giveitem setp4u3_arsenal_random %player%} style commands.
+     */
     public static SetBonus fromRandomSetCommand(String command) {
         if (command == null) return null;
         String lower = command.trim().toLowerCase(Locale.ROOT);
-        if (!lower.startsWith("giveitem set_") || !lower.contains("_random")) return null;
-        int start = "giveitem set_".length();
+        if (!lower.startsWith("giveitem ") || !lower.contains("_random")) return null;
+        boolean p4u3 = lower.startsWith("giveitem setp4u3_");
+        boolean legacy = lower.startsWith("giveitem set_");
+        if (!p4u3 && !legacy) return null;
+        String prefix = p4u3 ? "giveitem setp4u3_" : "giveitem set_";
+        int start = prefix.length();
         int end = lower.indexOf("_random");
         if (end <= start) return null;
         return fromAlias(lower.substring(start, end));

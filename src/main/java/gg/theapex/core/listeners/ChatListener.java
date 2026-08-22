@@ -9,6 +9,9 @@ import net.md_5.bungee.api.chat.*;
 import org.bukkit.Bukkit;
 import org.bukkit.ChatColor;
 import org.bukkit.Material;
+import org.bukkit.command.Command;
+import org.bukkit.command.CommandExecutor;
+import org.bukkit.command.CommandSender;
 import org.bukkit.enchantments.Enchantment;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
@@ -26,14 +29,22 @@ import java.util.concurrent.atomic.AtomicLong;
 
 /**
  * Apex public chat formatting (tag, level, clan, rank, name) plus
- * {@code [item]} / {@code [inv]} showcase tokens.
+ * {@code [item]} / {@code [inv]} / {@code [inventory]} showcase tokens.
+ *
+ * Runs at {@link EventPriority#HIGHEST} so NetworkCore can lock/slow/filter first
+ * without sending the line. NetworkCore must not own public chat when ApexCore is loaded.
  */
-public class ChatListener implements Listener {
+public class ChatListener implements Listener, CommandExecutor {
+
+    private static final String SHOWCASE_CLICK = "/apexshowcase ";
+    private static final String SHOWCASE_LEGACY = "/#showcase ";
+    private static final String COLOR_CODES = "0123456789abcdefklmnorABCDEFKLMNOR";
 
     private final ApexCore plugin;
 
     private final Map<String, String> enchantNames = new HashMap<>();
     private final ConcurrentHashMap<UUID, AtomicLong> lastInvShowcase = new ConcurrentHashMap<>();
+    private final ConcurrentHashMap<UUID, String> rawChat = new ConcurrentHashMap<UUID, String>();
     private final TreeMap<Integer, String> romanMap = new TreeMap<>();
 
     public ChatListener(ApexCore plugin) {
@@ -42,12 +53,22 @@ public class ChatListener implements Listener {
         initRomanMap();
     }
 
-    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    @EventHandler(priority = EventPriority.LOWEST, ignoreCancelled = true)
+    public void captureRawChat(AsyncPlayerChatEvent e) {
+        if (e.getPlayer() == null || e.getMessage() == null) return;
+        rawChat.put(e.getPlayer().getUniqueId(), e.getMessage());
+    }
+
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void onChat(final AsyncPlayerChatEvent e) {
         final Player sender = e.getPlayer();
         if (sender == null) return;
 
-        final String originalMsg = e.getMessage() == null ? "" : e.getMessage();
+        String captured = rawChat.remove(sender.getUniqueId());
+        // Prefer the post-filter body NetworkCore set at HIGH; fall back to the raw capture.
+        String originalMsg = e.getMessage() != null && !e.getMessage().isEmpty()
+                ? e.getMessage()
+                : (captured != null ? captured : "");
 
         if (plugin.getPunishmentManager() != null && plugin.getPunishmentManager().isMuted(sender)) {
             e.setCancelled(true);
@@ -60,14 +81,15 @@ public class ChatListener implements Listener {
         final Set<Player> recipients = new HashSet<>(e.getRecipients());
         e.setCancelled(true);
 
+        final String pendingMsg = originalMsg;
         final boolean networkCoreChat = Bukkit.getPluginManager().isPluginEnabled("NetworkCore");
 
         Bukkit.getScheduler().runTask(plugin, () -> {
             if (!sender.isOnline()) return;
 
-            String finalMsg = originalMsg;
+            String finalMsg = pendingMsg;
             if (!networkCoreChat && plugin.getChatFilterManager() != null) {
-                ChatFilterManager.FilterResult filtered = plugin.getChatFilterManager().process(sender, originalMsg);
+                ChatFilterManager.FilterResult filtered = plugin.getChatFilterManager().process(sender, pendingMsg);
                 if (filtered.isBlocked()) {
                     if (filtered.getReason() != null) {
                         sender.sendMessage(ChatColor.translateAlternateColorCodes('&', filtered.getReason()));
@@ -93,47 +115,55 @@ public class ChatListener implements Listener {
 
     @EventHandler
     public void onQuit(PlayerQuitEvent e) {
-        lastInvShowcase.remove(e.getPlayer().getUniqueId());
+        UUID id = e.getPlayer().getUniqueId();
+        lastInvShowcase.remove(id);
+        rawChat.remove(id);
     }
 
     private void sendJsonChat(Player sender, Set<Player> recipients, String message) {
-        final String prefix = ChatColor.DARK_GRAY + " \u00BB "
-                + ChatColor.translateAlternateColorCodes('&', resolveMessageColorLegacy(sender));
+        final String bodyColor = ChatColor.translateAlternateColorCodes('&', resolveMessageColorLegacy(sender));
+        final String prefix = ChatColor.DARK_GRAY + " \u00BB " + bodyColor;
 
         String snapshotId = null;
-        final boolean needsInv = containsToken(message, "[inv]") || containsToken(message, "[inventory]");
-
-        if (needsInv && plugin.getShowcaseManager() != null) {
+        if (containsInvToken(message) && plugin.getShowcaseManager() != null) {
             long now = System.currentTimeMillis();
             AtomicLong stamp = lastInvShowcase.computeIfAbsent(
                     sender.getUniqueId(), k -> new AtomicLong(0L));
 
             long prev = stamp.get();
             if (now - prev >= 7000L && stamp.compareAndSet(prev, now)) {
-                snapshotId = plugin.getShowcaseManager().createSnapshot(sender);
+                try {
+                    snapshotId = plugin.getShowcaseManager().createSnapshot(sender);
+                } catch (Exception ex) {
+                    plugin.getLogger().warning("[Chat] Inventory showcase failed: " + ex.getMessage());
+                }
             }
         }
 
         TextComponent root = buildChatPrefixComponent(sender);
-        for (BaseComponent b : TextComponent.fromLegacyText(prefix)) {
-            root.addExtra(b);
+        appendLegacy(root, prefix);
+
+        List<ShowcaseToken> tokens = findShowcaseTokens(message);
+        int last = 0;
+        for (int t = 0; t < tokens.size(); t++) {
+            ShowcaseToken token = tokens.get(t);
+            if (token.start > last) {
+                appendLegacy(root, bodyColor + message.substring(last, token.start));
+            }
+            try {
+                if ("item".equals(token.kind)) {
+                    root.addExtra(buildItemComponent(sender));
+                } else {
+                    root.addExtra(buildInventoryComponent(sender, snapshotId));
+                }
+            } catch (Exception ex) {
+                appendLegacy(root, bodyColor + message.substring(token.start, token.end));
+                plugin.getLogger().warning("[Chat] Showcase token failed: " + ex.getMessage());
+            }
+            last = token.end;
         }
-
-        String[] parts = message.split(" ");
-        for (int i = 0; i < parts.length; i++) {
-            String word = parts[i];
-
-            if (word.equalsIgnoreCase("[inv]") || word.equalsIgnoreCase("[inventory]")) {
-                root.addExtra(buildInventoryComponent(sender, snapshotId));
-            } else if (word.equalsIgnoreCase("[item]")) {
-                root.addExtra(buildItemComponent(sender));
-            } else {
-                root.addExtra(new TextComponent(word));
-            }
-
-            if (i < parts.length - 1) {
-                root.addExtra(new TextComponent(" "));
-            }
+        if (last < message.length()) {
+            appendLegacy(root, bodyColor + message.substring(last));
         }
 
         for (Player r : recipients) {
@@ -142,6 +172,13 @@ public class ChatListener implements Listener {
             }
         }
         Bukkit.getConsoleSender().sendMessage(root.toLegacyText());
+    }
+
+    private static void appendLegacy(TextComponent root, String legacy) {
+        if (legacy == null || legacy.isEmpty()) return;
+        for (BaseComponent b : TextComponent.fromLegacyText(legacy)) {
+            root.addExtra(b);
+        }
     }
 
     private BaseComponent buildInventoryComponent(Player sender, String snapshotId) {
@@ -153,7 +190,7 @@ public class ChatListener implements Listener {
             btn.setHoverEvent(new HoverEvent(HoverEvent.Action.SHOW_TEXT,
                     new ComponentBuilder(ChatColor.YELLOW + "Click to view "
                             + sender.getName() + "'s inventory").create()));
-            btn.setClickEvent(new ClickEvent(ClickEvent.Action.RUN_COMMAND, "/#showcase " + snapshotId));
+            btn.setClickEvent(new ClickEvent(ClickEvent.Action.RUN_COMMAND, SHOWCASE_CLICK + snapshotId));
         } else {
             btn.setColor(net.md_5.bungee.api.ChatColor.DARK_GRAY);
             btn.setBold(false);
@@ -215,15 +252,34 @@ public class ChatListener implements Listener {
         return combined;
     }
 
-    @EventHandler
+    @EventHandler(priority = EventPriority.LOWEST)
     public void onShadowCommand(PlayerCommandPreprocessEvent e) {
-        if (e.getMessage() == null || !e.getMessage().startsWith("/#showcase ")) return;
+        if (e.getMessage() == null) return;
+        String msg = e.getMessage();
+        String id = null;
+        if (startsWithIgnoreCase(msg, SHOWCASE_CLICK)) {
+            id = msg.substring(SHOWCASE_CLICK.length()).trim();
+        } else if (startsWithIgnoreCase(msg, SHOWCASE_LEGACY)) {
+            id = msg.substring(SHOWCASE_LEGACY.length()).trim();
+        } else {
+            return;
+        }
 
         e.setCancelled(true);
-        String id = e.getMessage().substring("/#showcase ".length()).trim();
-        Player p = e.getPlayer();
+        openShowcase(e.getPlayer(), id);
+    }
 
-        if (id.isEmpty()) {
+    @Override
+    public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
+        if (!(sender instanceof Player)) return true;
+        if (args.length < 1) return true;
+        openShowcase((Player) sender, args[0]);
+        return true;
+    }
+
+    private void openShowcase(Player p, String id) {
+        if (p == null) return;
+        if (id == null || id.isEmpty()) {
             p.sendMessage(ChatColor.RED + "Invalid showcase ID.");
             return;
         }
@@ -262,8 +318,7 @@ public class ChatListener implements Listener {
         Clan clan = plugin.getClanManager() != null
                 ? plugin.getClanManager().getClanByPlayer(p) : null;
         if (clan != null) {
-            String clanColor = clan.getNametagColorCode() != null ? "&" + clan.getNametagColorCode() : "&7";
-            sb.append("&8[").append(clanColor).append(clan.getName()).append("&8] ");
+            sb.append(clan.getChatPrefix());
         }
 
         String rankPart = plugin.getChatTagManager() != null
@@ -366,9 +421,95 @@ public class ChatListener implements Listener {
         return String.format(Locale.US, "%,d", n);
     }
 
-    private boolean containsToken(String msg, String token) {
-        if (msg == null || token == null) return false;
-        return msg.toLowerCase(Locale.ROOT).contains(token.toLowerCase(Locale.ROOT));
+    private boolean containsInvToken(String msg) {
+        if (msg == null) return false;
+        List<ShowcaseToken> tokens = findShowcaseTokens(msg);
+        for (int i = 0; i < tokens.size(); i++) {
+            String kind = tokens.get(i).kind;
+            if ("inv".equals(kind) || "inventory".equals(kind)) return true;
+        }
+        return false;
+    }
+
+    private static List<ShowcaseToken> findShowcaseTokens(String message) {
+        List<ShowcaseToken> found = new ArrayList<ShowcaseToken>();
+        if (message == null || message.isEmpty()) return found;
+
+        int i = 0;
+        while (i < message.length()) {
+            int open = indexOfOpenBracket(message, i);
+            if (open < 0) break;
+            int close = indexOfCloseBracket(message, open + 1);
+            if (close < 0) break;
+
+            String inner = stripColorCodes(message.substring(open + 1, close)).trim();
+            String kind = inner.toLowerCase(Locale.ROOT);
+            if ("item".equals(kind) || "inv".equals(kind) || "inventory".equals(kind)) {
+                found.add(new ShowcaseToken(open, close + 1, kind));
+                i = close + 1;
+            } else {
+                i = open + 1;
+            }
+        }
+        return found;
+    }
+
+    private static int indexOfOpenBracket(String message, int from) {
+        for (int i = from; i < message.length(); i++) {
+            if (isColorCode(message, i)) {
+                i++;
+                continue;
+            }
+            if (message.charAt(i) == '[') return i;
+        }
+        return -1;
+    }
+
+    private static int indexOfCloseBracket(String message, int from) {
+        for (int i = from; i < message.length(); i++) {
+            if (isColorCode(message, i)) {
+                i++;
+                continue;
+            }
+            if (message.charAt(i) == ']') return i;
+        }
+        return -1;
+    }
+
+    private static boolean isColorCode(String message, int index) {
+        if (index + 1 >= message.length()) return false;
+        char marker = message.charAt(index);
+        if (marker != '&' && marker != ChatColor.COLOR_CHAR) return false;
+        return COLOR_CODES.indexOf(message.charAt(index + 1)) >= 0;
+    }
+
+    private static String stripColorCodes(String value) {
+        StringBuilder out = new StringBuilder(value.length());
+        for (int i = 0; i < value.length(); i++) {
+            if (isColorCode(value, i)) {
+                i++;
+                continue;
+            }
+            out.append(value.charAt(i));
+        }
+        return out.toString();
+    }
+
+    private static final class ShowcaseToken {
+        final int start;
+        final int end;
+        final String kind;
+
+        ShowcaseToken(int start, int end, String kind) {
+            this.start = start;
+            this.end = end;
+            this.kind = kind;
+        }
+    }
+
+    private static boolean startsWithIgnoreCase(String value, String prefix) {
+        return value.length() >= prefix.length()
+                && value.regionMatches(true, 0, prefix, 0, prefix.length());
     }
 
     private String getLevelColor(int level) {

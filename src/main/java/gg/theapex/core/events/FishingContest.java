@@ -83,13 +83,13 @@ public class FishingContest {
         leaderScore = 0;
         leaderboard.clear();
 
-        ApexTheme.announceFishingStart(maxTime);
+        ApexTheme.announceFishingStart(maxTime, scaledPlacementRewards(), scaledPlacementClanPoints());
         playGlobalSound(Sound.NOTE_PLING, 1.0f, 1.5f);
 
         for (Player p : Bukkit.getOnlinePlayers()) {
             TitleUtils.sendTitle(p,
-                    "&a&lFISHING",
-                    "&7Catch the most fish at the pond",
+                    "&a&lFISHING CONTEST",
+                    "&7Head to a lake and start catching fish!",
                     TITLE_FADE_IN, TITLE_STAY, TITLE_FADE_OUT);
         }
 
@@ -264,6 +264,22 @@ public class FishingContest {
         if (clan == null) return 0;
         return plugin.getClanManager().modifyCompetitivePoints(clan, amount, true,
                 "fishing-contest", score.getName(), "Fishing Contest placement");
+    }
+
+    private double[] scaledPlacementRewards() {
+        double[] scaled = new double[rewards.length];
+        for (int i = 0; i < rewards.length; i++) {
+            scaled[i] = scaledReward(i);
+        }
+        return scaled;
+    }
+
+    private double[] scaledPlacementClanPoints() {
+        double[] scaled = new double[clanPointRewards.length];
+        for (int i = 0; i < clanPointRewards.length; i++) {
+            scaled[i] = scaledClanPointReward(i);
+        }
+        return scaled;
     }
 
     private double scaledClanPointReward(int index) {

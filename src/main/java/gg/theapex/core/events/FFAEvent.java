@@ -109,6 +109,7 @@ public class FFAEvent extends GameEvent implements Listener {
      * the global EventListener or EventManager.endEvent.
      */
     private void removePlayer(Player p) {
+        eliminatedSpectators.remove(p.getUniqueId());
         if (!alivePlayers.contains(p.getUniqueId())) return;
         alivePlayers.remove(p.getUniqueId());
         checkWin();
@@ -149,10 +150,8 @@ public class FFAEvent extends GameEvent implements Listener {
 
         Location spec = spawns.get(ThreadLocalRandom.current().nextInt(spawns.size()));
         Bukkit.getScheduler().runTaskLater(plugin, () -> {
-            if (!p.isOnline() || ended || !manager.isEventRunning()) return;
-            p.teleport(spec);
-            p.setGameMode(GameMode.SPECTATOR);
-            p.sendMessage(ChatUtil.color("&cYou have been eliminated! &7Spectating..."));
+            if (ended) return;
+            manager.applyEliminatedSpectator(p, spec);
         }, 1L);
     }
 

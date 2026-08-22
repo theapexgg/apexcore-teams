@@ -9,7 +9,7 @@ public enum ApexEnchant {
     // TIER 1: COMMON
     // ===================================
     POISON("Poison", "poison", 3, EnchantType.WEAPON, EnchantRarity.COMMON,
-            "Has a chance to poison enemies on hit.", 80),
+            "Has a chance to poison enemies on hit.", 45),
     CRIPPLE("Cripple", "cripple", 3, EnchantType.BOW, EnchantRarity.COMMON,
             "Has a chance to slow enemies hit by your arrows.", 70),
     AUTOSPEED("AutoSpeed", "autospeed", 2, EnchantType.BOOTS, EnchantRarity.COMMON,
@@ -23,12 +23,12 @@ public enum ApexEnchant {
     // TIER 2: RARE
     // ===================================
     WITHER("Wither", "wither", 3, EnchantType.WEAPON, EnchantRarity.RARE,
-            "Has a chance to wither enemies on hit.", 55),
+            "Has a chance to wither enemies on hit.", 42),
     /** Legacy — no longer rolls or applies combat effects. Kept so old gear lore still parses. */
     EXECUTE("Execute", "execute", 2, EnchantType.WEAPON, EnchantRarity.RARE,
             "Retired. No longer applies in combat.", 0),
     WEB("Web", "web", 3, EnchantType.BOW, EnchantRarity.RARE,
-            "Has a chance to trap enemies in cobwebs on arrow hit.", 45),
+            "Has a chance to trap enemies in a cobweb floor on arrow hit.", 45),
     BLAZE("Blaze", "blaze", 1, EnchantType.ARMOR, EnchantRarity.RARE,
             "Grants Fire Resistance while equipped.", 60),
     REPULSE("Repulse", "repulse", 3, EnchantType.ARMOR, EnchantRarity.RARE,
@@ -40,11 +40,11 @@ public enum ApexEnchant {
     // TIER 3: LEGENDARY
     // ===================================
     LIFE_LEECH("Life Leech", "life_leech", 2, EnchantType.WEAPON, EnchantRarity.LEGENDARY,
-            "Steals a small amount of health from enemies you hit.", 8),
+            "Steals a small amount of health from enemies you hit.", 16),
     PLASMA("Plasma", "plasma", 2, EnchantType.WEAPON, EnchantRarity.LEGENDARY,
-            "Has a rare chance to deal bonus damage on hit (armor still applies).", 6),
+            "Has a rare chance to deal bonus damage on hit (armor still applies).", 12),
     THUNDERSTRIKE("Thunderstrike", "thunderstrike", 3, EnchantType.WEAPON, EnchantRarity.LEGENDARY,
-            "Has a rare chance to strike lightning and briefly slow foes.", 8),
+            "Has a rare chance to strike lightning and briefly slow foes.", 16),
     EXPLOSIVE("Explosive", "explosive", 3, EnchantType.BOW, EnchantRarity.LEGENDARY,
             "Has a chance to explode when your arrow lands.", 30),
     /** Legacy — no longer rolls or applies Strength. Kept so old gear lore still parses. */
@@ -55,7 +55,7 @@ public enum ApexEnchant {
     QUICK_BITE("QuickBite", "quickbite", 3, EnchantType.FISHING_ROD, EnchantRarity.LEGENDARY,
             "Shortens how long you wait for a bite.", 40),
     COMBO("Combo", "combo", 2, EnchantType.WEAPON, EnchantRarity.LEGENDARY,
-            "Bonus damage when you land 3 or more hits in a row on the same target.", 20);
+            "Bonus damage when you land 3 or more hits in a row on the same target.", 30);
 
     // ===================================
     // FIELDS
@@ -115,7 +115,7 @@ public enum ApexEnchant {
     }
 
     public String[] getDescriptionLines() {
-        return wrapLore(description, 34);
+        return wrapLore(description, 40);
     }
 
     /** Word-wrap for item lore (client line length). */
@@ -174,6 +174,15 @@ public enum ApexEnchant {
             case LOOTER:        return 0.5 + safeLevel * 0.25;
             case QUICK_BITE:    return safeLevel * 0.10;
             default:            return 0;
+        }
+    }
+
+    /** Web CE cobweb floor width (1 block high): I=3x3, II=4x4, III=5x5. */
+    public static int getWebFloorSize(int level) {
+        switch (level) {
+            case 1:  return 3;
+            case 2:  return 4;
+            default: return 5;
         }
     }
 

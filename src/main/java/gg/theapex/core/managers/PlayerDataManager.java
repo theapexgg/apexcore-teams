@@ -42,6 +42,8 @@ public class PlayerDataManager {
     private final Map<UUID, Integer>          tokensMap          = new ConcurrentHashMap<>();
     private final Map<UUID, Integer>          mobCoinsMap        = new ConcurrentHashMap<>();
     private final Map<UUID, String>           chatColorMap       = new ConcurrentHashMap<>();
+    /** Legacy code e.g. "&c"; empty/absent = use LuckPerms rank color as-is. */
+    private final Map<UUID, String>           rankColorMap       = new ConcurrentHashMap<>();
     private final Map<UUID, String>           nicknameMap        = new ConcurrentHashMap<>();
     private final Map<UUID, Integer>          targetProgressMap  = new ConcurrentHashMap<>();
     private final Map<UUID, Integer>          targetKillsMap     = new ConcurrentHashMap<>();
@@ -127,6 +129,16 @@ public class PlayerDataManager {
         return defaultValue;
     }
 
+    private static List<Long> getDocLongList(Document doc, String key) {
+        List<Long> out = new ArrayList<Long>();
+        Object raw = doc.get(key);
+        if (!(raw instanceof List)) return out;
+        for (Object o : (List<?>) raw) {
+            if (o instanceof Number) out.add(((Number) o).longValue());
+        }
+        return out;
+    }
+
     private void initEmpty(UUID uuid, String name, boolean returning) {
         PlayerData data = new PlayerData(uuid, name);
         double balance = plugin.getConfig().getDouble("economy.season-reset-starting-balance", 150.0);
@@ -139,6 +151,7 @@ public class PlayerDataManager {
         tokensMap.putIfAbsent(uuid, 0);
         mobCoinsMap.putIfAbsent(uuid, 0);
         chatColorMap.putIfAbsent(uuid, "&f");
+        rankColorMap.putIfAbsent(uuid, "");
         targetProgressMap.putIfAbsent(uuid, 0);
         apexXpMap.putIfAbsent(uuid, 0);
         apexPlusMap.putIfAbsent(uuid, false);
@@ -248,6 +261,22 @@ public class PlayerDataManager {
                 // AFK pool
                 data.setAfkPoolRewardDay(doc.getString("afkPoolRewardDay") != null ? doc.getString("afkPoolRewardDay") : "");
                 data.setAfkPoolRewardsToday(doc.getInteger("afkPoolRewardsToday", 0));
+                data.clearAfkPoolKeysToday();
+                Object afkKeysRaw = doc.get("afkPoolKeysToday");
+                if (afkKeysRaw instanceof Document) {
+                    for (Map.Entry<String, Object> entry : ((Document) afkKeysRaw).entrySet()) {
+                        if (entry.getValue() instanceof Number) {
+                            data.setAfkPoolKeysToday(entry.getKey(), ((Number) entry.getValue()).intValue());
+                        }
+                    }
+                } else if (afkKeysRaw instanceof Map) {
+                    for (Map.Entry<?, ?> entry : ((Map<?, ?>) afkKeysRaw).entrySet()) {
+                        if (entry.getValue() instanceof Number) {
+                            data.setAfkPoolKeysToday(String.valueOf(entry.getKey()),
+                                    ((Number) entry.getValue()).intValue());
+                        }
+                    }
+                }
 
                 // Discord link
                 data.setDiscordLinked(doc.getBoolean("discordLinked", false));
@@ -258,6 +287,12 @@ public class PlayerDataManager {
 
                 // Misc
                 data.setClaimedNameMC(doc.getBoolean("claimedNameMC", false));
+                data.setParkourClaimTimes(getDocLongList(doc, "parkourClaims"));
+                Object lpc = doc.get("lastParkourClaim");
+                if (data.getParkourClaimTimes().isEmpty() && lpc instanceof Number) {
+                    long lastClaim = ((Number) lpc).longValue();
+                    if (lastClaim > 0L) data.addParkourClaim(lastClaim);
+                }
                 data.addPlaytime(doc.getInteger("playtimeSeconds", 0));
                 data.setDailyStreak(doc.getInteger("dailyStreak", 0));
 
@@ -267,6 +302,9 @@ public class PlayerDataManager {
                 if (doc.containsKey("claimedPlaytime")) {
                     for (String s : (List<String>) doc.get("claimedPlaytime"))
                         data.addClaimedPlaytime(s);
+                }
+                if (plugin.getRetentionManager() != null) {
+                    plugin.getRetentionManager().migrateLegacyPlaytimeClaims(data);
                 }
                 if (doc.containsKey("claimedReclaims")) {
                     for (String s : (List<String>) doc.get("claimedReclaims"))
@@ -366,6 +404,8 @@ public class PlayerDataManager {
                 tokensMap.put(uuid, doc.getInteger("tokens", 0));
                 mobCoinsMap.put(uuid, doc.getInteger("mobCoins", 0));
                 chatColorMap.put(uuid, doc.getString("chatColor") != null ? doc.getString("chatColor") : "&f");
+                String loadedRankColor = doc.getString("rankColor");
+                rankColorMap.put(uuid, loadedRankColor != null ? loadedRankColor : "");
                 String loadedNick = doc.getString("nickname");
                 if (loadedNick != null && !loadedNick.trim().isEmpty()) {
                     nicknameMap.put(uuid, loadedNick.trim());
@@ -538,11 +578,14 @@ public class PlayerDataManager {
 
         final String  afkPoolRewardDay            = data.getAfkPoolRewardDay();
         final int     afkPoolRewardsToday         = data.getAfkPoolRewardsToday();
+        final Map<String, Integer> afkPoolKeysTodaySnap =
+                new LinkedHashMap<String, Integer>(data.getAfkPoolKeysToday());
         final boolean discordLinked               = data.isDiscordLinked();
         final long    discordLinkedAt            = data.getDiscordLinkedAt();
         final boolean discordVerifyRewardClaimed = data.isDiscordVerifyRewardClaimed();
         final String  discordIdSnap              = data.getDiscordId();
         final boolean claimedNameMC              = data.hasClaimedNameMC();
+        final List<Long> parkourClaimsSnap       = new ArrayList<Long>(data.getParkourClaimTimes());
         final int     playtimeSeconds = data.getPlaytimeSeconds();
         final int     dailyStreak     = data.getDailyStreak();
         final long    lastDailyClaim  = data.getLastDailyClaim();
@@ -551,6 +594,7 @@ public class PlayerDataManager {
         final int     tokens          = tokensMap.getOrDefault(uuid, 0);
         final int     mobCoins        = mobCoinsMap.getOrDefault(uuid, 0);
         final String  chatColor       = chatColorMap.getOrDefault(uuid, "&f");
+        final String  rankColor       = rankColorMap.getOrDefault(uuid, "");
         final String  nickname        = nicknameMap.get(uuid);
         final int     targetProgress  = targetProgressMap.getOrDefault(uuid, 0);
         final int     targetKills     = targetKillsMap.getOrDefault(uuid, data.getTargetKills());
@@ -661,14 +705,17 @@ public class PlayerDataManager {
                         .append("tebexGiftCards",      tebexGiftCardsSnap)
                         .append("afkPoolRewardDay",     afkPoolRewardDay)
                         .append("afkPoolRewardsToday",  afkPoolRewardsToday)
+                        .append("afkPoolKeysToday",     afkPoolKeysTodaySnap)
                         .append("discordLinked",   discordLinked)
                         .append("discordLinkedAt", discordLinkedAt)
                         .append("discordVerifyRewardClaimed", discordVerifyRewardClaimed)
                         .append("discordId",       discordIdSnap)
                         .append("claimedNameMC",   claimedNameMC)
+                        .append("parkourClaims",   parkourClaimsSnap)
                         .append("tokens",          tokens)
                         .append("mobCoins",        mobCoins)
                         .append("chatColor",       chatColor)
+                        .append("rankColor",       rankColor)
                         .append("nickname",        nickname)
                         .append("targetProgress",  targetProgress)
                         .append("targetKills",     targetKills)
@@ -866,6 +913,7 @@ public class PlayerDataManager {
         tokensMap.remove(uuid);
         mobCoinsMap.remove(uuid);
         chatColorMap.remove(uuid);
+        rankColorMap.remove(uuid);
         nicknameMap.remove(uuid);
         targetProgressMap.remove(uuid);
         targetKillsMap.remove(uuid);
@@ -894,6 +942,7 @@ public class PlayerDataManager {
         tokensMap.clear();
         mobCoinsMap.clear();
         chatColorMap.clear();
+        rankColorMap.clear();
         nicknameMap.clear();
         targetProgressMap.clear();
         targetKillsMap.clear();
@@ -1220,6 +1269,20 @@ public class PlayerDataManager {
 
     public String   getChatColor(UUID uuid)                  { return chatColorMap.getOrDefault(uuid, "&f"); }
     public void     setChatColor(UUID uuid, String color)    { chatColorMap.put(uuid, (color == null || color.isEmpty()) ? "&f" : color); }
+
+    /** Empty string = use LuckPerms prefix color as-is. */
+    public String   getRankColor(UUID uuid) {
+        String c = rankColorMap.get(uuid);
+        return c == null ? "" : c;
+    }
+
+    public void     setRankColor(UUID uuid, String color) {
+        if (color == null || color.isEmpty()) {
+            rankColorMap.put(uuid, "");
+        } else {
+            rankColorMap.put(uuid, color);
+        }
+    }
 
     public String   getNickname(UUID uuid) {
         String nick = nicknameMap.get(uuid);

@@ -4,8 +4,11 @@ import gg.theapex.core.ApexCore;
 import gg.theapex.core.crates.Crate;
 import gg.theapex.core.crates.CrateReward;
 import gg.theapex.core.managers.CrateManager;
+import gg.theapex.core.pets.PetManager;
+import gg.theapex.core.pets.PetType;
 import gg.theapex.core.sets.SetBonus;
 import gg.theapex.core.utils.ItemHoverChatUtil;
+import gg.theapex.core.utils.SkullTextureUtil;
 import org.bukkit.Bukkit;
 import org.bukkit.ChatColor;
 import org.bukkit.Material;
@@ -17,6 +20,7 @@ import org.bukkit.inventory.InventoryHolder;
 import org.bukkit.inventory.ItemFlag;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
+import org.bukkit.inventory.meta.SkullMeta;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -147,6 +151,8 @@ public class CratePreviewGUI {
         boolean randomSetPiece = isRandomSetPieceReward(reward);
         SetBonus randomSet = randomSetPiece ? resolveRandomSetBonus(reward) : null;
         ItemStack item = resolveBaseDisplayItem(reward);
+        // 1.8 setItemMeta drops baked skull GameProfiles — keep a copy to reapply.
+        ItemStack skullProfileSource = item.getType() == Material.SKULL_ITEM ? item.clone() : null;
 
         if (reward.getDisplayMaterial() == Material.GOLDEN_APPLE
                 && item.getType() == Material.GOLDEN_APPLE
@@ -176,6 +182,10 @@ public class CratePreviewGUI {
         if (meta == null) return item;
 
         String displayName = buildDisplayName(reward, meta);
+        // Random set grants a helm/chest/legs/boots — never label the preview as "Chestplate".
+        if (randomSetPiece && randomSet != null) {
+            displayName = color(randomSet.getPrimaryColor() + "&l" + randomSet.getShortName() + " Piece");
+        }
 
         List<String> lore = new ArrayList<>();
         appendUniqueLore(lore, enchantLines);
@@ -227,6 +237,10 @@ public class CratePreviewGUI {
                 meta.addItemFlags(ItemFlag.HIDE_ENCHANTS);
             }
         } catch (Throwable ignored) {}
+        if (skullProfileSource != null && meta instanceof SkullMeta
+                && skullProfileSource.getItemMeta() instanceof SkullMeta) {
+            SkullTextureUtil.copyProfile((SkullMeta) skullProfileSource.getItemMeta(), (SkullMeta) meta);
+        }
         item.setItemMeta(meta);
         return item;
     }
@@ -440,7 +454,7 @@ public class CratePreviewGUI {
             icon = new ItemStack(Material.TRIPWIRE_HOOK);
             addGlow(icon);
         } else if (cmdStr.contains("kit") || cmdStr.contains("kittoken")) icon = new ItemStack(Material.MAGMA_CREAM);
-        else if (cmdStr.contains("pet give")) icon = new ItemStack(Material.SKULL_ITEM, 1, (short) 3);
+        else if (cmdStr.contains("pet give")) icon = resolvePetCommandIcon(reward);
         else if (cmdStr.contains("money_pouch")) icon = new ItemStack(Material.ENDER_CHEST);
         else if (cmdStr.contains("set_")) icon = new ItemStack(Material.DIAMOND_CHESTPLATE);
         else if (cmdStr.contains("book_")) icon = new ItemStack(Material.ENCHANTED_BOOK);
@@ -451,6 +465,8 @@ public class CratePreviewGUI {
         else if (cmdStr.contains("mobcoin")) icon = new ItemStack(Material.GOLD_NUGGET);
         else if (cmdStr.contains("vault_unlocker")) icon = new ItemStack(Material.PAPER);
         else if (cmdStr.contains("stattrak")) icon = new ItemStack(Material.NAME_TAG);
+        else if (cmdStr.contains("enchant_removal") || cmdStr.contains("ceremoval") || cmdStr.contains("disenchant"))
+            icon = new ItemStack(Material.PAPER);
         else if (cmdStr.contains("rename")) icon = new ItemStack(Material.PAPER);
         else if (cmdStr.contains("apexpass") || cmdStr.contains("pass")) icon = new ItemStack(Material.BLAZE_ROD);
         else icon = new ItemStack(Material.CHEST);
@@ -459,14 +475,40 @@ public class CratePreviewGUI {
         return icon;
     }
 
+    /** Real pet skull (baked skin) instead of a blank Steve head. */
+    private static ItemStack resolvePetCommandIcon(CrateReward reward) {
+        PetManager pets = ApexCore.getInstance().getPetManager();
+        if (pets != null && reward.getCommands() != null) {
+            for (String cmd : reward.getCommands()) {
+                if (cmd == null) continue;
+                String lower = cmd.trim().toLowerCase(Locale.ROOT);
+                if (!lower.startsWith("pet give ")) continue;
+                String[] parts = lower.split("\\s+");
+                if (parts.length < 4) continue;
+                try {
+                    PetType type = PetType.valueOf(parts[3].toUpperCase(Locale.ROOT));
+                    int level = parts.length >= 5 ? Integer.parseInt(parts[4]) : 1;
+                    return pets.createPetItem(type, Math.max(1, level));
+                } catch (Exception ignored) {
+                }
+            }
+        }
+        return new ItemStack(Material.SKULL_ITEM, 1, (short) 3);
+    }
+
     private static void addGlow(ItemStack item) {
         if (item == null) return;
+        ItemStack skullProfileSource = item.getType() == Material.SKULL_ITEM ? item.clone() : null;
         ItemMeta meta = item.getItemMeta();
         if (meta == null) return;
         meta.addEnchant(Enchantment.DURABILITY, 1, true);
         try {
             meta.addItemFlags(ItemFlag.HIDE_ENCHANTS);
         } catch (Throwable ignored) {}
+        if (skullProfileSource != null && meta instanceof SkullMeta
+                && skullProfileSource.getItemMeta() instanceof SkullMeta) {
+            SkullTextureUtil.copyProfile((SkullMeta) skullProfileSource.getItemMeta(), (SkullMeta) meta);
+        }
         item.setItemMeta(meta);
     }
 

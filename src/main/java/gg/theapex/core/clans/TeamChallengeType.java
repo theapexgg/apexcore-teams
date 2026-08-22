@@ -24,7 +24,16 @@ public enum TeamChallengeType {
     FISH_CATCHES,
 
     /** Rare or better fish landed as a team. Fed from {@code FishingManager.handleCatch}. */
-    RARE_FISH;
+    RARE_FISH,
+
+    /** Clan placed #1 in a KoTH / Citadel / Conquest. */
+    KOTH_WINS,
+
+    /** Clan placed #1 in a Hardpoint. */
+    HARDPOINT_WINS,
+
+    /** Clan captured an outpost. */
+    OUTPOST_CAPTURES;
 
     public static TeamChallengeType fromString(String raw) {
         if (raw == null) return null;

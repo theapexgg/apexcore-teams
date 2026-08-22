@@ -12,7 +12,7 @@ import java.util.concurrent.ThreadLocalRandom;
 
 /**
  * Editable locked-airdrop loot table ({@code locked-airdrop.loot} in config.yml).
- * Edited in-game via {@code /airdrop edit}. Empty table falls back to envoy legendary fill.
+ * Edited in-game via {@code /airdrop edit}. Empty table falls back to envoy jackpot fill.
  */
 public final class LockedAirdropLootTable {
 

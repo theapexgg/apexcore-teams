@@ -3,6 +3,7 @@ package gg.theapex.core.managers;
 import gg.theapex.core.ApexCore;
 import gg.theapex.core.data.ChatTag;
 import gg.theapex.core.data.PlayerData;
+import gg.theapex.core.utils.RankPrefixUtil;
 import net.milkbowl.vault.chat.Chat;
 import org.bukkit.Bukkit;
 import org.bukkit.ChatColor;
@@ -86,7 +87,12 @@ public class ChatTagManager {
         RegisteredServiceProvider<Chat> rsp = Bukkit.getServicesManager().getRegistration(Chat.class);
         if (rsp == null || rsp.getProvider() == null) return "";
         String prefix = rsp.getProvider().getPlayerPrefix(player);
-        return prefix != null ? ChatColor.translateAlternateColorCodes('&', prefix) : "";
+        if (prefix == null) return "";
+        String translated = ChatColor.translateAlternateColorCodes('&', prefix);
+        if (player == null || plugin.getPlayerDataManager() == null) return translated;
+        String override = plugin.getPlayerDataManager().getRankColor(player.getUniqueId());
+        if (override == null || override.isEmpty()) return translated;
+        return RankPrefixUtil.recolorInner(translated, override);
     }
 
     /**

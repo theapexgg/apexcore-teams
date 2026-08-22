@@ -3,26 +3,35 @@ package gg.theapex.core.gui;
 import gg.theapex.core.ApexCore;
 import gg.theapex.core.data.Clan;
 import gg.theapex.core.data.Outpost;
-import gg.theapex.core.data.Outpost.*;
+import gg.theapex.core.data.Outpost.BuffConfig;
+import gg.theapex.core.data.Outpost.OutpostBuffType;
+import gg.theapex.core.data.Outpost.OutpostRewardType;
+import gg.theapex.core.data.Outpost.RewardConfig;
 import gg.theapex.core.utils.ChatUtil;
+import gg.theapex.core.utils.GuiTitles;
+import gg.theapex.core.utils.ItemBuilder;
 import org.bukkit.Bukkit;
 import org.bukkit.ChatColor;
 import org.bukkit.Material;
 import org.bukkit.configuration.ConfigurationSection;
-import org.bukkit.enchantments.Enchantment;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.ItemFlag;
 import org.bukkit.inventory.ItemStack;
-import org.bukkit.inventory.meta.ItemMeta;
 
-import java.util.*;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
 
+/**
+ * Player outpost overview. Title must stay in sync with {@link #TITLE}.
+ */
 public class OutpostGUI {
 
-    public static final String TITLE = ChatUtil.color("&8&l✦ &6&lOutposts &8&l✦");
+    public static final String TITLE = GuiTitles.action("OUTPOSTS");
 
-    private static final String SEPARATOR = ChatColor.DARK_GRAY + "▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬";
+    private static final String RULE = ChatUtil.color("&8&m--------------------");
 
     private final ApexCore plugin;
 
@@ -30,20 +39,14 @@ public class OutpostGUI {
         this.plugin = plugin;
     }
 
-    // =========================================================================
-    // OPEN
-    // =========================================================================
-
     public void open(Player p) {
         List<Outpost> visible = plugin.getOutpostManager().getMenuOutposts();
 
         Inventory inv = Bukkit.createInventory(null, 54, TITLE);
-        fillBackground(inv);
+        fillFrame(inv);
 
-        // Header item — slot 4
         inv.setItem(4, buildHeaderItem());
 
-        // Outpost items centered in row 2 (inner slots 19–25)
         int[] slots = centeredSlots(visible.size());
         Clan playerClan = plugin.getClanManager() != null
                 ? plugin.getClanManager().getClanByPlayer(p) : null;
@@ -52,7 +55,6 @@ public class OutpostGUI {
             inv.setItem(slots[i], buildOutpostItem(visible.get(i), playerClan));
         }
 
-        // Info item — slot 49
         inv.setItem(49, buildInfoItem());
 
         p.openInventory(inv);
@@ -69,21 +71,14 @@ public class OutpostGUI {
         return out;
     }
 
-    // =========================================================================
-    // OUTPOST ITEM
-    // =========================================================================
-
     private ItemStack buildOutpostItem(Outpost op, Clan viewerClan) {
-        Clan owner  = plugin.getOutpostManager().getOutpostOwner(op.getId());
-        int  pct    = op.getPercentage();
+        Clan owner = plugin.getOutpostManager().getOutpostOwner(op.getId());
+        int pct = op.getPercentage();
         boolean contested = pct > 0 && pct < 100;
-        boolean secured   = owner != null && !contested;
-        boolean isYours   = secured && viewerClan != null && owner.getId().equals(viewerClan.getId());
+        boolean secured = owner != null && !contested;
+        boolean isYours = secured && viewerClan != null && owner.getId().equals(viewerClan.getId());
 
         List<String> lore = new ArrayList<String>();
-        lore.add(SEPARATOR);
-
-        // Role tagline
         String role = roleTagline(op.getId());
         if (role != null) {
             lore.add(role);
@@ -91,146 +86,147 @@ public class OutpostGUI {
         lore.add(formatCoordinatesLine(op.getId()));
         lore.add("");
 
-        // Buffs
         Map<OutpostBuffType, BuffConfig> buffs = op.getBuffs();
         if (!buffs.isEmpty()) {
-            lore.add(c("&6&lPassive Buff" + (buffs.size() > 1 ? "s" : "")));
+            lore.add(c("&fBuffs"));
             for (BuffConfig buff : buffs.values()) {
-                lore.add(c("  &8\u25b8 " + formatBuff(buff)));
+                lore.add(c(" &8» " + formatBuff(buff)));
             }
             lore.add("");
         }
 
-        // Rewards
         Map<OutpostRewardType, RewardConfig> rewards = op.getRewards();
         if (!rewards.isEmpty()) {
-            lore.add(c("&6&lPeriodic Reward"));
+            lore.add(c("&fRewards"));
             for (Map.Entry<OutpostRewardType, RewardConfig> e : rewards.entrySet()) {
-                lore.add(c("  &8\u25b8 " + formatReward(op, e.getValue())));
+                lore.add(c(" &8» " + formatReward(op, e.getValue())));
                 if (secured) {
                     String timer = plugin.getOutpostManager().getNextRewardTime(op.getId(), e.getKey());
                     if (timer != null && !timer.isEmpty() && !timer.equals("N/A")) {
-                        lore.add(c("  &8\u25b8 &7Next &8\u00bb &e" + timer));
+                        lore.add(c("    &7Next &8» &e" + timer));
                     }
                 }
             }
             lore.add("");
         }
 
-        // Lock rule
-        String lockLine = lockSummary(op);
-        lore.add(c("&6&lLock Rule"));
-        lore.add(c("  &8\u25b8 " + lockLine));
+        lore.add(c("&fHold"));
+        lore.add(c(" &8» " + lockSummary(op)));
+        int holdCap = plugin.getOutpostManager().getMaxHoldMinutes(op);
+        if (holdCap > 0) {
+            lore.add(c(" &8» &f" + holdCap + "m &7max hold, then neutral"));
+        }
         lore.add("");
+        lore.add(RULE);
 
-        lore.add(SEPARATOR);
-
-        // Status
         if (contested && owner == null) {
-            lore.add(c("  &fStatus   &8\u00bb &e&lCAPTURING"));
-            lore.add(c("  &fProgress &8\u00bb " + progressBar(pct)));
+            lore.add(c("&7Status &8» &e&lCAPTURING"));
+            lore.add(c("&7Progress &8» " + progressBar(pct)));
         } else if (contested) {
-            lore.add(c("  &fStatus   &8\u00bb &c&lCONTESTED"));
-            lore.add(c("  &fHeld by  &8\u00bb &6" + owner.getName()));
-            lore.add(c("  &fProgress &8\u00bb " + progressBar(pct)));
+            lore.add(c("&7Status &8» &c&lCONTESTED"));
+            lore.add(c("&7Held by &8» &6" + owner.getName()));
+            lore.add(c("&7Progress &8» " + progressBar(pct)));
+            String holdLeft = plugin.getOutpostManager().getMaxHoldRemainingCompact(op.getId());
+            if (holdLeft != null) {
+                lore.add(c("&7Drops in &8» &e" + holdLeft));
+            }
         } else if (secured) {
             String statusLabel = isYours ? "&a&lYOURS" : "&a&lSECURED";
-            lore.add(c("  &fStatus   &8\u00bb " + statusLabel));
-            lore.add(c("  &fHeld by  &8\u00bb &6" + owner.getName()));
+            lore.add(c("&7Status &8» " + statusLabel));
+            lore.add(c("&7Held by &8» &6" + owner.getName()));
+            String holdLeft = plugin.getOutpostManager().getMaxHoldRemainingCompact(op.getId());
+            if (holdLeft != null) {
+                lore.add(c("&7Drops in &8» &e" + holdLeft));
+            }
         } else {
-            lore.add(c("  &fStatus   &8\u00bb &7NEUTRAL"));
-            lore.add(c("  &fHeld by  &8\u00bb &7None"));
+            lore.add(c("&7Status &8» &7NEUTRAL"));
+            lore.add(c("&7Held by &8» &7None"));
         }
 
-        lore.add(SEPARATOR);
-
-        // Hidden ID for GUIListener lookup
+        lore.add(RULE);
         lore.add(ChatColor.DARK_GRAY + op.getId());
 
-        // Name color based on ownership
         String prefix;
-        if (isYours)          prefix = "&a&l";
-        else if (secured)     prefix = "&c&l";
-        else if (contested)   prefix = "&e&l";
-        else                  prefix = "&7&l";
+        if (isYours) prefix = "&a&l";
+        else if (secured) prefix = "&c&l";
+        else if (contested) prefix = "&e&l";
+        else prefix = "&7&l";
 
-        Material mat = iconMaterial(op.getId());
-        ItemStack item = new ItemStack(mat);
-        ItemMeta meta = item.getItemMeta();
-        meta.setDisplayName(c(prefix + op.getDisplayName()));
-        meta.setLore(lore);
+        ItemBuilder builder = new ItemBuilder(iconMaterial(op.getId()))
+                .setName(prefix + op.getDisplayName())
+                .setLore(lore)
+                .addItemFlag(ItemFlag.HIDE_ATTRIBUTES);
         if (owner != null) {
-            meta.addEnchant(Enchantment.DURABILITY, 1, true);
-            meta.addItemFlags(ItemFlag.HIDE_ENCHANTS);
+            builder.addGlow();
         }
-        meta.addItemFlags(ItemFlag.HIDE_ATTRIBUTES);
-        item.setItemMeta(meta);
-        return item;
+        return builder.build();
     }
 
-    // =========================================================================
-    // PER-OUTPOST METADATA  (keyed on config id, not display name)
-    // =========================================================================
-
-    /** Thematic icon per config outpost ID. */
     private Material iconMaterial(String id) {
         switch (id.toLowerCase(Locale.ROOT)) {
-            case "arsenal": return Material.IRON_SWORD;
-            case "forge":   return Material.NETHER_STAR;   // Shrine outpost
-            case "shrine":  return Material.COMPASS;        // Drip outpost
-            case "mint":    return Material.EMERALD;
-            case "vault":   return Material.EXP_BOTTLE;    // Forge outpost
-            default:        return Material.BEACON;
+            case "arsenal":
+                return Material.IRON_SWORD;
+            case "forge":
+                return Material.ANVIL;
+            case "shrine":
+                return Material.ENCHANTMENT_TABLE;
+            case "mint":
+                return Material.EMERALD;
+            case "drip":
+                return Material.WATCH;
+            default:
+                return Material.BEACON;
         }
     }
 
-    /** Short role description per config outpost ID. */
     private String roleTagline(String id) {
         switch (id.toLowerCase(Locale.ROOT)) {
-            case "arsenal": return c("&c\u2694 &7Combat Advantage &8\u2014 &7makes your team hit harder");
-            case "forge":   return c("&e\u2726 &7Team Progression &8\u2014 &7accelerates season ranking");
-            case "shrine":  return c("&a\u21ba &7Constant Conflict &8\u2014 &7always capturable, pure pts");
-            case "mint":    return c("&2$ &7Economic Edge &8\u2014 &7money multiplier outpost");
-            case "vault":   return c("&b\u2605 &7Utility &8& &7Sustain &8\u2014 &7XP, comfort, defence");
-            default:        return null;
+            case "arsenal":
+                return c("&8Combat &8· &7hit harder");
+            case "forge":
+                return c("&8Team points &8· &7season ranking");
+            case "shrine":
+                return c("&8XP & defence &8· &7always open");
+            case "mint":
+                return c("&8Kill money &8· &7coin multiplier");
+            case "drip":
+                return c("&8Points drip &8· &7always open");
+            default:
+                return null;
         }
     }
 
     private String lockSummary(Outpost op) {
         switch (op.getPostCaptureLockMode()) {
             case NONE:
-                return c("&aNone &8\u2014 &7always contestable after capture");
+                return c("&aNone &8· &7contestable after capture");
             case REWARD_AWARE: {
                 long skipMs = op.getLockSkipRewardWithinMs() >= 0L
                         ? op.getLockSkipRewardWithinMs()
                         : plugin.getConfig().getLong("outposts.reward-lock-skip-within-ms", 900000L);
-                return c("&eSkipped &7if next payout is within &f" + (skipMs / 60000L) + "m");
+                return c("&eSkipped &7if payout is within &f" + (skipMs / 60000L) + "m");
             }
             case NORMAL:
             default: {
                 long globalLock = plugin.getConfig().getLong("outposts.lock-duration-ms", 900000L);
                 long lockMs = op.resolvePostCaptureLockMs(globalLock);
-                return c("&f" + (lockMs / 60000L) + "min &7post-capture, then contestable");
+                return c("&f" + (lockMs / 60000L) + "m &7post-capture, then open");
             }
         }
     }
 
-    // =========================================================================
-    // BUFF / REWARD FORMATTING
-    // =========================================================================
-
     private String formatBuff(BuffConfig buff) {
         switch (buff.getType()) {
             case DAMAGE_BOOST:
-                return c("&c+" + buff.getDouble("percent", 0) + "% Damage Dealt");
+                return c("&c+" + fmtPct(buff.getDouble("percent", 0)) + "% Damage Dealt");
             case DAMAGE_REDUCTION:
-                return c("&b-" + buff.getDouble("percent", 0) + "% Damage Taken");
+                return c("&b-" + fmtPct(buff.getDouble("percent", 0)) + "% Damage Taken");
             case COIN_BOOST: {
                 double pct = buff.getDouble("percent", 0);
                 return c("&6" + String.format(Locale.US, "%.2fx", 1.0 + pct / 100.0) + " Kill Money");
             }
             case POINTS_BOOST:
-                return c("&e+" + buff.getDouble("percent", 0) + "% Team Points");
+                return c("&e+" + fmtPct(buff.getDouble("percent", 0)) + "% Team Points");
             case XP_BOOST: {
                 double pct = buff.getDouble("percent", 0);
                 return c("&b" + String.format(Locale.US, "%.1fx", 1.0 + pct / 100.0) + " Vanilla XP");
@@ -250,24 +246,31 @@ public class OutpostGUI {
         }
     }
 
+    private String fmtPct(double percent) {
+        if (Math.abs(percent - Math.rint(percent)) < 0.001) {
+            return String.valueOf((int) Math.rint(percent));
+        }
+        return String.format(Locale.US, "%.1f", percent);
+    }
+
     private String formatReward(Outpost op, RewardConfig reward) {
         String cadence = plugin.getOutpostManager().describeRewardCadence(reward);
         switch (reward.getType()) {
             case MONEY_PERIODIC:
                 return c("&a$" + String.format("%,d", reward.getInt("amount", 1000))
-                        + " &7\u2192 team bank " + cadence);
+                        + " &7to team bank " + cadence);
             case CRATE_KEYS:
                 if (reward.getBoolean("use-weighted-keys", false)) {
-                    int bk   = reward.getInt("base-keys", 1);
+                    int bk = reward.getInt("base-keys", 1);
                     double ch = reward.getDouble("bonus-third-chance", 0.0) * 100.0;
                     return c("&e" + bk + " weighted key" + (bk != 1 ? "s" : "")
-                            + " &8(+" + String.format("%.0f", ch) + "% bonus) &7\u2192 vault " + cadence);
+                            + " &8(+" + String.format("%.0f", ch) + "% bonus) &7to vault " + cadence);
                 }
                 return c("&e" + reward.getInt("amount", 1) + "x "
                         + reward.getString("crate", "vote").toUpperCase()
-                        + " key &7\u2192 vault " + cadence);
+                        + " key &7to vault " + cadence);
             case LOOT_DROP:
-                return c("&6Combat supply &7\u2192 vault " + cadence);
+                return c("&6Combat supply &7to vault " + cadence);
             case CLAN_POINTS_DRIP: {
                 String next = plugin.getOutpostManager().getClanPointsDripNextAmountColored(op.getId());
                 return c(next + " &7team pts " + cadence);
@@ -277,91 +280,83 @@ public class OutpostGUI {
         }
     }
 
-    // =========================================================================
-    // PROGRESS BAR
-    // =========================================================================
-
     private String progressBar(int percent) {
-        int total  = 16;
-        int filled = (int) ((percent / 100.0) * total);
+        int total = 10;
+        int filled = (int) Math.round((percent / 100.0) * total);
+        if (filled > total) filled = total;
+        if (filled < 0) filled = 0;
         StringBuilder sb = new StringBuilder();
-        for (int i = 0; i < total; i++) {
-            sb.append(i < filled ? ChatColor.YELLOW : ChatColor.DARK_GRAY).append("\u258c");
-        }
+        sb.append(ChatColor.YELLOW);
+        for (int i = 0; i < filled; i++) sb.append("|");
+        sb.append(ChatColor.DARK_GRAY);
+        for (int i = filled; i < total; i++) sb.append("|");
         sb.append(ChatColor.WHITE).append(" ").append(percent).append("%");
         return sb.toString();
     }
 
-    // =========================================================================
-    // HEADER / INFO ITEMS
-    // =========================================================================
-
     private ItemStack buildHeaderItem() {
-        ItemStack item = new ItemStack(Material.NETHER_STAR);
-        ItemMeta meta = item.getItemMeta();
-        meta.setDisplayName(c("&e&lOutpost Control"));
         List<String> lore = new ArrayList<String>();
-        lore.add(SEPARATOR);
-        lore.add(c("&7Capture outposts to grant your team"));
-        lore.add(c("&7passive buffs, bank rewards, and points."));
+        lore.add(c("&8Season 3 sites"));
         lore.add("");
-        lore.add(c("&8┃ &eHold territory to secure long-term value."));
-        lore.add(c("&8┃ &7Outposts neutralize after inactivity."));
-        lore.add(c("&8┃ &7Rewards route to team vault/bank."));
-        lore.add(SEPARATOR);
-        meta.setLore(lore);
-        meta.addItemFlags(ItemFlag.HIDE_ATTRIBUTES);
-        item.setItemMeta(meta);
-        return item;
+        lore.add(c("&7Capture a site to grant your team"));
+        lore.add(c("&7buffs while you hold it."));
+        lore.add("");
+        lore.add(c("&7Held sites drop after &f1 hour"));
+        lore.add(c("&7Drip drops after &f45 minutes"));
+        lore.add(c("&7Rewards go to the team vault or bank."));
+        lore.add(RULE);
+
+        return new ItemBuilder(Material.BEACON)
+                .setName("&6&lOutposts")
+                .setLore(lore)
+                .addGlow()
+                .addItemFlag(ItemFlag.HIDE_ATTRIBUTES)
+                .build();
     }
 
     private ItemStack buildInfoItem() {
-        ItemStack item = new ItemStack(Material.BOOK);
-        ItemMeta meta = item.getItemMeta();
-        meta.setDisplayName(c("&6&lCapture Guide"));
         List<String> lore = new ArrayList<String>();
-        lore.add(SEPARATOR);
-        lore.add(c("&e1. &7Stand in the capture zone."));
-        lore.add(c("&e2. &7Bring teammates to speed up progress."));
-        lore.add(c("&e3. &7Reach &a100% &7to secure control."));
+        lore.add(c("&8How to take a site"));
+        lore.add(RULE);
         lore.add("");
-        lore.add(c("&8┃ &7Solo players cannot capture."));
-        lore.add(c("&8┃ &7Enemy teams contest and slow progress."));
-        lore.add(c("&8┃ &7Set coordinates in &fconfig.yml &7under each"));
-        lore.add(c("&8┃ &7outpost &8→ &fcoords.x/y/z"));
-        lore.add(SEPARATOR);
-        meta.setLore(lore);
-        item.setItemMeta(meta);
-        return item;
+        lore.add(c("&61. &7Stand in the capture zone."));
+        lore.add(c("&62. &7Bring teammates &8— &7solo cannot cap."));
+        lore.add(c("&63. &7Reach &a100% &7to take control."));
+        lore.add("");
+        lore.add(c("&7Enemies in the zone contest the bar."));
+        lore.add(c("&7Click a site to refresh this menu."));
+        lore.add(RULE);
+
+        return new ItemBuilder(Material.EMPTY_MAP)
+                .setName("&e&lCapture")
+                .setLore(lore)
+                .build();
     }
 
-    // =========================================================================
-    // BACKGROUND
-    // =========================================================================
+    private void fillFrame(Inventory inv) {
+        ItemStack inner = pane((short) 8);
+        ItemStack edge = pane((short) 15);
 
-    private void fillBackground(Inventory inv) {
-        ItemStack dark = borderPane((short) 15); // black
-        ItemStack gold = borderPane((short) 1);  // orange
-        ItemStack fill = borderPane((short) 7);  // gray
+        for (int i = 0; i < 54; i++) {
+            inv.setItem(i, inner);
+        }
 
-        for (int i = 0; i < 54; i++) inv.setItem(i, fill);
-        for (int i = 0; i < 9; i++) inv.setItem(i, gold);         // top row
-        for (int i = 45; i < 54; i++) inv.setItem(i, gold);       // bottom row
-        for (int i = 9; i < 45; i += 9) inv.setItem(i, dark);     // left col
-        for (int i = 17; i < 54; i += 9) inv.setItem(i, dark);    // right col
+        int[] edges = {
+                0, 1, 2, 3, 5, 6, 7, 8,
+                9, 17,
+                18, 26,
+                27, 35,
+                36, 37, 38, 39, 40, 41, 42, 43, 44,
+                45, 46, 47, 48, 50, 51, 52, 53
+        };
+        for (int s : edges) {
+            inv.setItem(s, edge);
+        }
     }
 
-    private ItemStack borderPane(short data) {
-        ItemStack pane = new ItemStack(Material.STAINED_GLASS_PANE, 1, data);
-        ItemMeta meta = pane.getItemMeta();
-        meta.setDisplayName(" ");
-        pane.setItemMeta(meta);
-        return pane;
+    private ItemStack pane(short data) {
+        return new ItemBuilder(Material.STAINED_GLASS_PANE, 1, data).setName(" ").build();
     }
-
-    // =========================================================================
-    // HELPERS
-    // =========================================================================
 
     private String c(String s) {
         return ChatColor.translateAlternateColorCodes('&', s);
@@ -370,7 +365,7 @@ public class OutpostGUI {
     private String formatCoordinatesLine(String outpostId) {
         ConfigurationSection coords = plugin.getConfig().getConfigurationSection("outposts." + outpostId + ".coords");
         if (coords == null) {
-            return c("&8┃ &7Coords: &cNot set");
+            return c("&7Coords &8» &cNot set");
         }
 
         String x = valueOrDefault(coords.get("x"), "SET_X");
@@ -380,7 +375,7 @@ public class OutpostGUI {
                 || y.startsWith("SET_")
                 || z.startsWith("SET_");
 
-        return c("&8┃ &7Coords: " + (hasPlaceholder ? "&c" : "&a") + x + ", " + y + ", " + z);
+        return c("&7Coords &8» " + (hasPlaceholder ? "&c" : "&f") + x + ", " + y + ", " + z);
     }
 
     private String valueOrDefault(Object raw, String fallback) {
@@ -393,20 +388,20 @@ public class OutpostGUI {
 
     private String roman(int n) {
         switch (n) {
-            case 1: return "I";
-            case 2: return "II";
-            case 3: return "III";
-            default: return String.valueOf(n);
+            case 1:
+                return "I";
+            case 2:
+                return "II";
+            case 3:
+                return "III";
+            default:
+                return String.valueOf(n);
         }
     }
 
-    // =========================================================================
-    // STATIC — ID RESOLVER  (used by GUIListener to map clicked item → outpost)
-    // =========================================================================
-
     public static String getOutpostIdFromItem(ApexCore plugin, ItemStack item) {
         if (item == null || !item.hasItemMeta()) return null;
-        ItemMeta meta = item.getItemMeta();
+        org.bukkit.inventory.meta.ItemMeta meta = item.getItemMeta();
         if (meta.hasLore()) {
             List<String> lore = meta.getLore();
             for (int i = lore.size() - 1; i >= 0; i--) {

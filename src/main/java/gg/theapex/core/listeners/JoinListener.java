@@ -42,6 +42,9 @@ public class JoinListener implements Listener {
                 if (plugin.getAltManager() != null) {
                     plugin.getAltManager().recordLogin(e.getUniqueId(), e.getName(), ip);
                 }
+                if (plugin.getParkourManager() != null) {
+                    plugin.getParkourManager().loadIpClaims(ip);
+                }
             }
         }
     }

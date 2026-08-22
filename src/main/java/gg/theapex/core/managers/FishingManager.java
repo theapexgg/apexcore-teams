@@ -3,6 +3,7 @@ package gg.theapex.core.managers;
 import gg.theapex.core.ApexCore;
 import gg.theapex.core.events.FishingContest;
 import gg.theapex.core.util.ContestDailyScheduler;
+import gg.theapex.core.util.OnlinePopulation;
 import gg.theapex.core.quests.QuestType;
 import gg.theapex.core.listeners.FishingCaptchaListener;
 import gg.theapex.core.sets.SetBonus;
@@ -132,7 +133,9 @@ public class FishingManager {
 
         dailyScheduler = new ContestDailyScheduler(plugin, zone,
                 ContestDailyScheduler.parseTimes(times),
-                () -> startContest(duration));
+                () -> {
+                    if (OnlinePopulation.allow(plugin, "FISHING")) startContest(duration);
+                });
         dailyScheduler.start();
     }
 
@@ -487,7 +490,7 @@ public class FishingManager {
         pm.setLore(Arrays.asList(
                 ChatUtil.color("&8"),
                 ChatUtil.color("&5&l✦ &5Very Rare Special Catch"),
-                ChatUtil.color("&7Caught from the special fishing table.")
+                ChatUtil.color("&7Caught from the lakes")
         ));
         pot.setItemMeta(pm);
         return pot;

@@ -59,7 +59,7 @@ public class PunishmentManager {
         loadBlacklistedIps();
         reconcileBlacklistedIps();
         if (this.networkCore.isUsingNetworkCore()) {
-            plugin.getLogger().info("Apex punish is the staff UX; NetworkCore carries records network-wide.");
+            plugin.getLogger().info("Punishment records sync through NetworkCore. Staff /punish lives on NetworkCore.");
         }
     }
 
@@ -382,7 +382,9 @@ public class PunishmentManager {
             punishment.setOriginalDurationMs(duration);
         }
 
-        if (this.networkCore.isUsingNetworkCore()) {
+        // BAN = Teams jail only. Publishing BAN to NetworkCore makes Velocity deny Hub.
+        // BLACKLIST / MUTE still sync network-wide.
+        if (this.networkCore.isUsingNetworkCore() && type != Punishment.Type.BAN) {
             this.networkCore.create(
                 type,
                 targetUUID,
@@ -502,7 +504,10 @@ public class PunishmentManager {
         }
 
         if (found) {
-            if (!this.networkCore.isUsingNetworkCore() || this.networkCore.dualWriteLegacy()) {
+            // BAN is Teams-local jail — always persist. Other types follow NetworkCore dual-write rules.
+            if (type == Punishment.Type.BAN
+                    || !this.networkCore.isUsingNetworkCore()
+                    || this.networkCore.dualWriteLegacy()) {
                 saveData();
             }
             issuer.sendMessage(ChatUtil.color(staffRevokeMessage(type, targetName, countsTowardLadder)));
@@ -544,15 +549,24 @@ public class PunishmentManager {
 
     /** Reduces active ban expiry by {@code reduceMs}; returns remaining ms or -1 for permanent. */
     public long reduceActiveBanExpiry(UUID uuid, long reduceMs) {
+        // Jail BANs are Teams-local. Only touch NetworkCore if a leftover network BAN exists.
         if (this.networkCore.isUsingNetworkCore()) {
-            Punishment ban = this.networkCore.getActive(uuid, Punishment.Type.BAN);
-            if (ban == null) return 0L;
-            if (ban.getExpiry() == -1L) return -1L;
-            this.networkCore.reduceDuration(uuid, Math.max(0L, reduceMs), "Jail credits/labor");
-            Punishment updated = this.networkCore.getActive(uuid, Punishment.Type.BAN);
-            if (updated == null) return 0L;
-            if (updated.getExpiry() == -1L) return -1L;
-            return Math.max(0L, updated.getExpiry() - System.currentTimeMillis());
+            Punishment remote = this.networkCore.getActive(uuid, Punishment.Type.BAN);
+            if (remote != null) {
+                if (remote.getExpiry() == -1L) return -1L;
+                this.networkCore.reduceDuration(uuid, Math.max(0L, reduceMs), "Jail credits/labor");
+                Punishment updated = this.networkCore.getActive(uuid, Punishment.Type.BAN);
+                if (updated == null) return 0L;
+                if (updated.getExpiry() == -1L) return -1L;
+                long remaining = Math.max(0L, updated.getExpiry() - System.currentTimeMillis());
+                // Mirror onto local jail ban so Teams history stays accurate.
+                Punishment local = getActivePunishment(uuid, Punishment.Type.BAN);
+                if (local != null && local.getExpiry() != -1L) {
+                    local.setExpiry(updated.getExpiry());
+                    saveData();
+                }
+                return remaining;
+            }
         }
 
         Punishment ban = getActivePunishment(uuid, Punishment.Type.BAN);
@@ -583,6 +597,86 @@ public class PunishmentManager {
         active.sort((a, b) -> Long.compare(b.getAddedAt(), a.getAddedAt()));
         saveData();
         return active;
+    }
+
+    /**
+     * Staff active list: NetworkCore BLACKLIST / MUTE (and leftover network BANs),
+     * plus Teams-local jail BANs. Safe to call off the main thread for the NC fetch.
+     */
+    public List<Punishment> listNetworkAwareActives(Punishment.Type filter) {
+        if (!this.networkCore.isUsingNetworkCore()) {
+            return collectLocalActive(filter);
+        }
+
+        List<Punishment> out = new ArrayList<Punishment>();
+        Set<String> seen = new HashSet<String>();
+
+        if (filter == null || filter == Punishment.Type.BLACKLIST) {
+            addUniqueActives(out, seen, this.networkCore.listActive(Punishment.Type.BLACKLIST, 5000));
+        }
+        if (filter == null || filter == Punishment.Type.MUTE) {
+            addUniqueActives(out, seen, this.networkCore.listActive(Punishment.Type.MUTE, 5000));
+        }
+        // Leftover NetworkCore BANs still block Hub until /unban — show them.
+        if (filter == null || filter == Punishment.Type.BAN) {
+            addUniqueActives(out, seen, this.networkCore.listActive(Punishment.Type.BAN, 5000));
+        }
+
+        if (filter == null || filter == Punishment.Type.BAN) {
+            for (Punishment local : collectLocalActive(Punishment.Type.BAN)) {
+                addUniqueActive(out, seen, local);
+            }
+        }
+
+        if (filter != null
+                && filter != Punishment.Type.BAN
+                && filter != Punishment.Type.MUTE
+                && filter != Punishment.Type.BLACKLIST) {
+            return collectLocalActive(filter);
+        }
+
+        out.sort(new Comparator<Punishment>() {
+            @Override
+            public int compare(Punishment a, Punishment b) {
+                return Long.compare(b.getAddedAt(), a.getAddedAt());
+            }
+        });
+        return out;
+    }
+
+    /** Local actives only — no NetworkCore fetch, no save. Safe for async reads. */
+    private List<Punishment> collectLocalActive(Punishment.Type filter) {
+        List<Punishment> active = new ArrayList<Punishment>();
+        for (List<Punishment> list : historyCache.values()) {
+            for (Punishment p : list) {
+                if (!p.isActive()) continue;
+                if (p.getExpiry() != -1L && System.currentTimeMillis() > p.getExpiry()) continue;
+                if (filter != null && p.getType() != filter) continue;
+                active.add(p);
+            }
+        }
+        active.sort(new Comparator<Punishment>() {
+            @Override
+            public int compare(Punishment a, Punishment b) {
+                return Long.compare(b.getAddedAt(), a.getAddedAt());
+            }
+        });
+        return active;
+    }
+
+    private void addUniqueActives(List<Punishment> out, Set<String> seen, List<Punishment> incoming) {
+        if (incoming == null) return;
+        for (Punishment p : incoming) {
+            addUniqueActive(out, seen, p);
+        }
+    }
+
+    private void addUniqueActive(List<Punishment> out, Set<String> seen, Punishment p) {
+        if (p == null || p.getTargetID() == null || !p.isActive()) return;
+        if (p.getExpiry() != -1L && System.currentTimeMillis() > p.getExpiry()) return;
+        String key = p.getType().name() + ":" + p.getTargetID().toString();
+        if (!seen.add(key)) return;
+        out.add(p);
     }
 
     public String getBlacklistDenyMessage(Punishment bl) {
@@ -803,12 +897,19 @@ public class PunishmentManager {
     public void updateActiveExpiry(Punishment p, long newExpiry) {
         if (p == null) return;
         p.setExpiry(newExpiry);
-        if (this.networkCore.isUsingNetworkCore() && p.getTargetID() != null) {
+        // Jail BANs are Teams-local; only push expiry to NetworkCore for leftover remote BANs.
+        if (p.getType() != Punishment.Type.BAN
+                && this.networkCore.isUsingNetworkCore()
+                && p.getTargetID() != null) {
+            this.networkCore.updateExpiry(p.getTargetID(), newExpiry, "Jail labor update");
+        } else if (p.getType() == Punishment.Type.BAN
+                && this.networkCore.isUsingNetworkCore()
+                && p.getTargetID() != null
+                && this.networkCore.getActive(p.getTargetID(), Punishment.Type.BAN) != null) {
             this.networkCore.updateExpiry(p.getTargetID(), newExpiry, "Jail labor update");
         }
-        if (!this.networkCore.isUsingNetworkCore() || this.networkCore.dualWriteLegacy()) {
-            saveData();
-        }
+        // Always persist local jail/mute expiry (BAN no longer lives on NetworkCore).
+        saveData();
     }
 
     public String formatDuration(long millis) {

@@ -1,6 +1,7 @@
 package gg.theapex.core.managers;
 
 import gg.theapex.core.ApexCore;
+import gg.theapex.core.utils.ApexTheme;
 import gg.theapex.core.utils.ChatUtil;
 import gg.theapex.core.utils.VanillaXpUtil;
 import eu.decentsoftware.holograms.api.DHAPI;
@@ -61,10 +62,10 @@ public class SupplySignalManager {
     public boolean startSignal(final Location loc, final Player owner) {
         final Location blockLoc = toBlockLocation(loc);
         final SupplyCacheManager.SignalSettings ss = settings();
-        Bukkit.broadcastMessage(ChatUtil.color("&6&lAPEX &8» &7"
-                + owner.getName() + " &7called a &6supply cache &7at &c"
-                + blockLoc.getBlockX() + ", " + blockLoc.getBlockZ() + "&7. &e"
-                + ss.getDropDelaySeconds() + "s&7."));
+        ApexTheme.announceSupplySignalCalled(
+                owner.getName(),
+                blockLoc.getBlockX() + ", " + blockLoc.getBlockZ(),
+                ss.getDropDelaySeconds());
 
         new BukkitRunnable() {
             int seconds = ss.getDropDelaySeconds();
@@ -100,8 +101,7 @@ public class SupplySignalManager {
         createSupplyHologram(chestLoc, owner.getName(), ss.getOwnerLockSeconds());
 
         chestLoc.getWorld().strikeLightningEffect(chestLoc);
-        Bukkit.broadcastMessage(ChatUtil.color("&6&lAPEX &8» &7Supply cache landed. &f"
-                + owner.getName() + " &7has &e" + ss.getOwnerLockSeconds() + "s &7first claim."));
+        ApexTheme.announceSupplySignalLanded(owner.getName(), ss.getOwnerLockSeconds());
 
         long lockTicks = ss.getOwnerLockSeconds() * 20L;
         if (lockTicks > 0) {

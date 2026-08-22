@@ -4,6 +4,7 @@ import gg.theapex.core.ApexCore;
 import gg.theapex.core.data.Clan;
 import gg.theapex.core.data.PlayerData;
 import gg.theapex.core.gui.ClanTopGUI;
+import gg.theapex.core.utils.SkullTextureUtil;
 import org.bukkit.Bukkit;
 import org.bukkit.OfflinePlayer;
 import org.bukkit.entity.Player;
@@ -66,8 +67,9 @@ public class ClanTopCache extends BukkitRunnable {
             Clan clan = sorted.get(i);
             int rank = i + 1;
             String leaderName = resolveLeaderName(clan);
-            ItemStack skull = ClanTopGUI.buildClanSkullItem(clan, leaderName, rank, mode);
-            newCache.add(new CachedClan(clan, leaderName, rank, skull));
+            SkullTextureUtil.Skin skin = SkullTextureUtil.resolve(clan.getLeader(), leaderName);
+            ItemStack skull = ClanTopGUI.buildClanSkullItem(clan, leaderName, rank, mode, skin);
+            newCache.add(new CachedClan(clan, leaderName, rank, skull, skin));
         }
         return newCache;
     }
@@ -133,12 +135,15 @@ public class ClanTopCache extends BukkitRunnable {
         public final int rank;
         /** Pre-built on async cache tick — opening the GUI only clones this stack. */
         public final ItemStack skullItem;
+        /** Baked leader skin — GUI clones the skull; podium NPCs reuse texture+signature. */
+        public final SkullTextureUtil.Skin skin;
 
-        public CachedClan(Clan clan, String leaderName, int rank, ItemStack skullItem) {
+        public CachedClan(Clan clan, String leaderName, int rank, ItemStack skullItem, SkullTextureUtil.Skin skin) {
             this.clan = clan;
             this.leaderName = leaderName;
             this.rank = rank;
             this.skullItem = skullItem;
+            this.skin = skin;
         }
     }
 }

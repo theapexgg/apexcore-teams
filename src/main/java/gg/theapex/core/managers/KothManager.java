@@ -3,6 +3,7 @@ package gg.theapex.core.managers;
 import gg.theapex.core.ApexCore;
 import gg.theapex.core.events.GameEvent;
 import gg.theapex.core.events.KothEvent;
+import gg.theapex.core.util.OnlinePopulation;
 import gg.theapex.core.utils.ChatUtil;
 import gg.theapex.core.utils.KothRegionUtil;
 import org.bukkit.*;
@@ -744,6 +745,9 @@ public class KothManager {
 
         ConfigurationSection legacyKoth = rewardsRoot.getConfigurationSection("koth");
         ConfigurationSection snowSection = rewardsRoot.getConfigurationSection("snow");
+        if (snowSection == null) {
+            snowSection = rewardsRoot.getConfigurationSection("colosseum");
+        }
         if (snowSection == null && legacyKoth != null) {
             snowSection = legacyKoth;
         }
@@ -866,7 +870,9 @@ public class KothManager {
 
                 for (KothSchedule schedule : schedules) {
                     if (schedule.shouldStart(now, today)) {
-                        startEvent(schedule.getType(), schedule.getHill());
+                        if (OnlinePopulation.allow(plugin, "KOTH")) {
+                            startEvent(schedule.getType(), schedule.getHill());
+                        }
                         break;
                     }
                 }

@@ -569,7 +569,7 @@ public class AnvilListener implements Listener {
             int lvl             = targetEnchants.get(primary);
             meta.setDisplayName(getRarityColor(primary) + primary.getDisplayName(lvl) + " Book");
             newLore.add(ChatColor.DARK_GRAY + "" + ChatColor.STRIKETHROUGH + "------------------");
-            for (String line : primary.getDescriptionLines()) newLore.add(ChatColor.GOLD + line);
+            newLore.addAll(gg.theapex.core.utils.CustomEnchantUtil.descriptionBulletLines(primary));
             newLore.add("");
             newLore.add(ChatColor.YELLOW + "Drag & Drop to Apply!");
             newLore.add(ChatColor.DARK_GRAY + "" + ChatColor.STRIKETHROUGH + "------------------");
@@ -579,7 +579,11 @@ public class AnvilListener implements Listener {
                 newLore.add(getRarityColor(ae) + ae.getDisplayName(targetEnchants.get(ae)));
             }
             // Preserve non-enchant lore (kill counters, item names, etc.)
-            newLore.addAll(extractExtraLore(target));
+            List<String> extra = extractExtraLore(target);
+            if (!extra.isEmpty()) {
+                newLore.add("");
+                newLore.addAll(extra);
+            }
         }
 
         if (meta instanceof Repairable) ((Repairable) meta).setRepairCost(0); // Keep anvil reuse cheap
@@ -822,16 +826,13 @@ public class AnvilListener implements Listener {
     }
 
     private List<String> extractExtraLore(ItemStack item) {
-        List<String> extra = new ArrayList<>();
-        if (!item.hasItemMeta() || !item.getItemMeta().hasLore()) return extra;
-        for (String line : item.getItemMeta().getLore()) {
-            if (isTemporaryAnvilCostLore(line)) continue;
-            if (parseEnchantFromLore(line) != null) continue;
-            if (item.getType() == Material.ENCHANTED_BOOK) {
+        List<String> extra = gg.theapex.core.utils.CustomEnchantUtil.extractNonEnchantLore(item);
+        extra.removeIf(this::isTemporaryAnvilCostLore);
+        if (item.getType() == Material.ENCHANTED_BOOK) {
+            extra.removeIf(line -> {
                 String s = ChatColor.stripColor(line).trim();
-                if (s.contains("Drag") || s.contains("-----") || s.isEmpty()) continue;
-            }
-            extra.add(line);
+                return s.contains("Drag") || s.contains("-----") || s.isEmpty();
+            });
         }
         return extra;
     }

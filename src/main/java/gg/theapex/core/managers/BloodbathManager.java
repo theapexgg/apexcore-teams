@@ -3,6 +3,7 @@ package gg.theapex.core.managers;
 import gg.theapex.core.ApexCore;
 import gg.theapex.core.data.Clan;
 import gg.theapex.core.util.WeekendRewardBoost;
+import gg.theapex.core.util.OnlinePopulation;
 import gg.theapex.core.utils.ApexTheme;
 import gg.theapex.core.utils.BroadcastUtil;
 import gg.theapex.core.utils.ChatUtil;
@@ -94,6 +95,7 @@ public class BloodbathManager implements Listener {
                 if (plugin.getTargetEventManager() != null && plugin.getTargetEventManager().isActive()) return;
                 if (!bloodbathTurn) return;
                 if (System.currentTimeMillis() - lastWarzoneEventEndMs < sharedCooldownMs()) return;
+                if (!OnlinePopulation.allow(plugin, "BLOODBATH")) return;
 
                 if (countWarzonePlayers() >= minPlayers()) {
                     startEvent(false);
@@ -156,14 +158,13 @@ public class BloodbathManager implements Listener {
         hover.append("&6#1 &8» &a$").append(moneyFormat.format(money.get(0))).append("\n");
         hover.append("&e#2 &8» &a$").append(moneyFormat.format(money.get(1))).append("\n");
         hover.append("&f#3 &8» &a$").append(moneyFormat.format(money.get(2))).append("\n");
-        hover.append("\n&7Also pays Team Points + Tokens.\n");
-        hover.append("&8Same-team hits never count.");
+        hover.append("\n&7Bonus: Team Points + Tokens.\n");
 
         BroadcastUtil.centeredStackHover(
                 "&4&lBloodbath",
                 hover.toString(),
                 "&7Deal the most player damage in the warzone",
-                "&7" + durationMin + " minutes &8· &7same-team hits never count"
+                "&7" + durationMin + " minutes &8· &7Win Money, Team Points and Tokens"
         );
         for (Player p : Bukkit.getOnlinePlayers()) {
             p.playSound(p.getLocation(), Sound.WITHER_SPAWN, 0.6f, 1.4f);

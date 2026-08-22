@@ -5,6 +5,7 @@ import gg.theapex.core.boss.BossDefinition;
 import gg.theapex.core.boss.BossEvent;
 import gg.theapex.core.boss.BossRarity;
 import gg.theapex.core.boss.BossRewardService;
+import gg.theapex.core.util.OnlinePopulation;
 import gg.theapex.core.utils.ApexTheme;
 import gg.theapex.core.utils.ChatUtil;
 import org.bukkit.Bukkit;
@@ -370,13 +371,15 @@ public class BossManager {
                 for (BossDefinition def : definitions.values()) {
                     if (!def.isEnabled()) continue;
                     if (def.getSchedule().contains(hhmm)) {
-                        handleScheduledTrigger(def, hhmm);
+                        if (OnlinePopulation.allow(plugin, "BOSS")) {
+                            handleScheduledTrigger(def, hhmm);
+                        }
                     }
                     int warnSecs = def.getAnnounceWarningSeconds();
                     if (warnSecs > 0) {
                         java.time.LocalTime warnTime = now.plusSeconds(warnSecs);
                         String warnHhmm = String.format("%02d:%02d", warnTime.getHour(), warnTime.getMinute());
-                        if (def.getSchedule().contains(warnHhmm)) {
+                        if (def.getSchedule().contains(warnHhmm) && OnlinePopulation.enough(plugin)) {
                             broadcastPreAnnounce(def, warnSecs / 60);
                         }
                     }

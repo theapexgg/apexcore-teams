@@ -174,7 +174,10 @@ public class KillListener implements Listener {
         }
         // ─────────────────────────────────────────────────────
 
-        boolean inDuel = plugin.getDuelManager() != null && plugin.getDuelManager().isInDuel(victim);
+        boolean inDuel = plugin.getDuelManager() != null
+                && (plugin.getDuelManager().isActiveFightDeath(victim, killer)
+                || plugin.getDuelManager().isDuelBusy(victim)
+                || (killer != null && plugin.getDuelManager().isDuelBusy(killer)));
         boolean inTournament = plugin.getTournamentManager() != null && plugin.getTournamentManager().isFighting(victim);
 
         if (!inDuel && !inTournament) {

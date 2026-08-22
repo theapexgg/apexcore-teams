@@ -6,6 +6,7 @@ import com.sk89q.worldguard.protection.managers.RegionManager;
 import com.sk89q.worldguard.protection.regions.ProtectedRegion;
 import com.sk89q.worldedit.Vector;
 import gg.theapex.core.ApexCore;
+import gg.theapex.core.clans.TeamChallengeType;
 import gg.theapex.core.data.Clan;
 import gg.theapex.core.managers.KothHill;
 import gg.theapex.core.managers.KothRewards;
@@ -22,6 +23,7 @@ import org.bukkit.GameMode;
 import org.bukkit.Location;
 import org.bukkit.Sound;
 import org.bukkit.entity.Player;
+import org.bukkit.inventory.ItemStack;
 
 import java.util.*;
 
@@ -408,9 +410,8 @@ public class KothEvent extends GameEvent {
                     rep = Bukkit.getPlayer(UUID.fromString(clanKey.substring(5)));
                 } catch (IllegalArgumentException ignored) { }
             }
-            List<Player> keyRecipients = resolvePresentRewardPlayers(clan, rep, regionName);
-            int keyAmount = keyRecipients.size();
 
+            int keyAmount = 0;
             if (clan != null) {
                 clan.deposit(deposit, "Citadel " + placements[rank]);
                 if (pts > 0) {
@@ -420,28 +421,26 @@ public class KothEvent extends GameEvent {
                 }
                 if (rank == 0) {
                     clan.addKothWin();
+                    if (plugin.getTeamChallengeManager() != null) {
+                        plugin.getTeamChallengeManager().onEventProgress(clan, TeamChallengeType.KOTH_WINS);
+                    }
                 }
                 awardKothTokens(clan, rank, rep);
+                keyAmount = depositCitadelKeysToVault(clan, null, tier);
                 plugin.getClanManager().saveClan(clan);
             } else if (rep != null) {
                 plugin.getEconomyManager().deposit(rep, deposit);
+                keyAmount = depositCitadelKeysToVault(null, rep, tier);
             }
 
-            if (!keyRecipients.isEmpty()) {
-                for (Player recipient : keyRecipients) {
-                    plugin.getCrateManager().giveKey(recipient, tier.getKeyType(), 1);
-                }
-                if (rank == 0 && rep != null && rep.isOnline()) {
-                    int xp = scaleEventReward(plugin.getConfig().getInt("progression-xp.koth-capture", 180));
-                    plugin.getPlayerDataManager().addProgressionXp(rep, xp);
-                    awardScaledVanillaXp(rep, "vanilla-xp.koth-capture");
-                    VanillaXpUtil.giveBottles(plugin, rep, "koth-capture");
-                }
+            String keyBit = "";
+            if (keyAmount > 0) {
+                keyBit = " &8+ &e" + keyAmount + (keyAmount == 1 ? " Key" : " Keys");
+                if (clan != null) keyBit += " &7(vault)";
             }
-
             payoutLines.add(medals[rank] + " &f" + clanName + " &8» &a$"
                     + String.format("%,.0f", deposit)
-                    + (keyAmount > 0 ? " &8+ &e" + keyAmount + (keyAmount == 1 ? " Key" : " Keys") : "")
+                    + keyBit
                     + (pts > 0 ? " &8+ &6" + (int) pts + " Pts" : ""));
         }
 
@@ -547,6 +546,9 @@ public class KothEvent extends GameEvent {
                 }
                 if (rank == 0) {
                     clan.addKothWin();
+                    if (plugin.getTeamChallengeManager() != null) {
+                        plugin.getTeamChallengeManager().onEventProgress(clan, TeamChallengeType.KOTH_WINS);
+                    }
                 }
                 awardKothTokens(clan, rank, rep);
                 plugin.getClanManager().saveClan(clan);
@@ -704,6 +706,9 @@ public class KothEvent extends GameEvent {
                 }
                 if (captureWin) {
                     clan.addKothWin();
+                    if (plugin.getTeamChallengeManager() != null) {
+                        plugin.getTeamChallengeManager().onEventProgress(clan, TeamChallengeType.KOTH_WINS);
+                    }
                     awardKothTokens(clan, 0, rep);
                 } else if (rank > 0) {
                     awardKothTokens(clan, rank, rep);
@@ -849,6 +854,33 @@ public class KothEvent extends GameEvent {
         for (Player p : Bukkit.getOnlinePlayers()) {
             p.playSound(p.getLocation(), sound, 0.9f, pitch);
         }
+    }
+
+    /**
+     * Citadel keys go to the team item vault (overflow queued as pending).
+     * Solo holders still receive keys on the player.
+     */
+    private int depositCitadelKeysToVault(Clan clan, Player solo, KothRewards.Tier tier) {
+        if (tier == null || plugin.getCrateManager() == null) return 0;
+        int keys = Math.max(0, tier.rollKeyCount());
+        if (keys <= 0) return 0;
+        gg.theapex.core.crates.Crate crate = plugin.getCrateManager().getCrate(tier.getKeyType());
+        if (crate == null || crate.getKeyItem() == null) return 0;
+
+        if (clan != null) {
+            ItemStack stack = crate.getKeyItem().clone();
+            stack.setAmount(keys);
+            List<ItemStack> leftovers = clan.depositItems(Collections.singletonList(stack));
+            for (ItemStack left : leftovers) {
+                clan.addPendingReward(left);
+            }
+            return keys;
+        }
+        if (solo != null && solo.isOnline()) {
+            plugin.getCrateManager().giveKey(solo, tier.getKeyType(), keys, true);
+            return keys;
+        }
+        return 0;
     }
 
     /**

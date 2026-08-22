@@ -38,12 +38,6 @@ public class KitManager {
     private final Map<UUID, String> kitReminderSignature = new ConcurrentHashMap<>();
     private BukkitTask kitReminderTask;
 
-    /**
-     * Players who have already received their always-on (247/default) kit this life.
-     * Cleared when autoEquipRespawnKit runs (i.e. on respawn), marking the start of a new life.
-     */
-    private final Set<UUID> claimedDefaultThisLife = Collections.newSetFromMap(new ConcurrentHashMap<>());
-
     // ── GUI titles & layout (player-facing) ───────────────────────────────────
     public static final String HUB_TITLE      = ChatUtil.color("&8&l✦ &6&lKits &8&l✦");
     public static final String PREVIEW_PREFIX = ChatUtil.color("&8Preview » &f");
@@ -91,7 +85,7 @@ public class KitManager {
     };
 
     /** Bump when default/rank/special seed loadouts change so live kits.yml migrates. */
-    private static final int KIT_SEED_VERSION = 4;
+    private static final int KIT_SEED_VERSION = 5;
 
     private static final String[] REMOVED_MONTHLY_KIT_IDS = {
             "defaultmonthly", "warriormonthly", "vanguardmonthly", "serpentmonthly", "apexmonthly"
@@ -134,12 +128,6 @@ public class KitManager {
             kitReminderTask = null;
         }
         kitReminderSignature.clear();
-        claimedDefaultThisLife.clear();
-    }
-
-    /** Returns true for always-on (no-timer) kits that are gated once-per-life. */
-    private boolean isAlwaysOnKit(String id) {
-        return isStarterKitId(id);
     }
 
     /** 24/7 / default kits — their gear is tagged as Starter (un-mergeable in anvils). */
@@ -168,7 +156,6 @@ public class KitManager {
     public void giveFirstLoginKit(Player p) {
         firstLoginLoadout.equip(p);
         gg.theapex.core.utils.ItemSinkUtil.tagStarterGear(p);
-        claimedDefaultThisLife.add(p.getUniqueId());
         p.sendMessage(ChatUtil.color("&8&m----------------------------------"));
         p.sendMessage(ChatUtil.color("  &6&lTHE APEX &8» &fWelcome"));
         p.sendMessage(ChatUtil.color(""));
@@ -196,8 +183,6 @@ public class KitManager {
     /**
      * Silently clears the inventory and equips the player's best respawn kit.
      * Does NOT consume cooldown and fires no GUI messages — purely a respawn restore.
-     * Also resets the once-per-life tracker (new life begins) and marks the kit as
-     * claimed so the player cannot immediately re-claim the same kit via /kit.
      */
     public void autoEquipRespawnKit(Player p) {
         if (!p.isOnline()) return;
@@ -205,9 +190,6 @@ public class KitManager {
         p.getInventory().setArmorContents(new ItemStack[4]);
         Kit kit = getKit(getBestRespawnKitId(p));
         if (kit != null) kit.applyFresh(p);
-        // New life: clear previous life's claim, then mark the auto-given kit claimed.
-        claimedDefaultThisLife.remove(p.getUniqueId());
-        claimedDefaultThisLife.add(p.getUniqueId());
     }
 
     // ==========================================================================
@@ -1285,13 +1267,6 @@ public class KitManager {
                 return false;
             }
 
-            if (isAlwaysOnKit(kit.getId()) && claimedDefaultThisLife.contains(uuid)) {
-                p.sendMessage(PREFIX + ChatUtil.color("&eYou already claimed your kit this life. &7It refreshes on respawn."));
-                TitleUtils.sendTitle(p, "&e&lONCE PER LIFE", "&7Refreshes on respawn", 10, 40, 10);
-                sound(p, Sound.ANVIL_BREAK);
-                return false;
-            }
-
             if (isKitOnCooldown(p, kit.getId())) {
                 long left = getCooldownSecondsLeft(p, kit.getId());
                 String time = formatTime(left);
@@ -1304,7 +1279,6 @@ public class KitManager {
             p.setItemOnCursor(null);
             kit.applyVoucher(p);
             setKitCooldown(p, kit.getId(), kit.getCooldownSeconds());
-            if (isAlwaysOnKit(kit.getId())) claimedDefaultThisLife.add(uuid);
 
             p.sendMessage(PREFIX + ChatUtil.color("&aAdded &f" + kit.getDisplayName() + " &ato your inventory."));
             TitleUtils.sendTitle(p, "&a&lCLAIMED", "&f" + ChatColor.stripColor(kit.getDisplayName()), 10, 40, 10);
@@ -1328,7 +1302,6 @@ public class KitManager {
         if (kit == null) return false;
         if (!hasKitPermission(p, kit)) return false;
         if (isKitOnCooldown(p, kit.getId())) return false;
-        if (isAlwaysOnKit(kit.getId()) && claimedDefaultThisLife.contains(p.getUniqueId())) return false;
         return true;
     }
 
@@ -1402,9 +1375,6 @@ public class KitManager {
         boolean hasPerm     = hasKitPermission(p, kit);
         boolean locked      = !hasPerm;
         boolean onCd        = !locked && isKitOnCooldown(p, kit.getId());
-        boolean usedThisLife = !locked && !onCd
-                && isAlwaysOnKit(kit.getId())
-                && claimedDefaultThisLife.contains(p.getUniqueId());
 
         ItemStack item = new ItemStack(kit.getIcon());
         ItemMeta meta = item.getItemMeta();
@@ -1412,7 +1382,7 @@ public class KitManager {
 
         String cleanName = ChatColor.stripColor(kit.getDisplayName());
         if (locked)         meta.setDisplayName(ChatUtil.color("&c" + cleanName + " &8[Locked]"));
-        else if (onCd || usedThisLife) meta.setDisplayName(ChatUtil.color("&e" + cleanName));
+        else if (onCd)      meta.setDisplayName(ChatUtil.color("&e" + cleanName));
         else                meta.setDisplayName(ChatUtil.color("&a" + cleanName));
 
         List<String> lore = new ArrayList<>();
@@ -1425,8 +1395,6 @@ public class KitManager {
 
         if (locked) {
             lore.add(ChatUtil.color("&cNeeds rank &8— &fstore.theapex.gg"));
-        } else if (usedThisLife) {
-            lore.add(ChatUtil.color("&eClaimed &8— &7refreshes on respawn"));
         } else if (onCd) {
             long left = getCooldownSecondsLeft(p, kit.getId());
             lore.add(ChatUtil.color("&eReady in &f" + formatTime(left)));
@@ -1434,7 +1402,7 @@ public class KitManager {
             lore.add(ChatUtil.color("&aReady to claim"));
         }
 
-        if (!locked && !onCd && !usedThisLife) lore.add(ChatUtil.color("&eLeft-click &7to claim"));
+        if (!locked && !onCd) lore.add(ChatUtil.color("&eLeft-click &7to claim"));
         if (kit.hasPreview()) lore.add(ChatUtil.color("&7Right-click &7to preview"));
 
         meta.setLore(lore);
@@ -1532,12 +1500,7 @@ public class KitManager {
             lore.add(ChatUtil.color("&7Access: " + (has ? "&aUnlocked" : "&cRank required")));
         }
         long left = getCooldownSecondsLeft(p, kit.getId());
-        boolean usedThisLife = hasKitPermission(p, kit) && left <= 0
-                && isAlwaysOnKit(kit.getId())
-                && claimedDefaultThisLife.contains(p.getUniqueId());
-        if (usedThisLife) {
-            lore.add(ChatUtil.color("&7Status: &eClaimed &8— &7refreshes on respawn"));
-        } else if (left > 0) {
+        if (left > 0) {
             lore.add(ChatUtil.color("&7Status: &eReady in " + formatCooldown(left)));
         } else if (hasKitPermission(p, kit)) {
             lore.add(ChatUtil.color("&7Status: &aReady to claim"));
@@ -1549,13 +1512,10 @@ public class KitManager {
     }
 
     private ItemStack buildClaimButton(Player p, Kit kit) {
-        boolean permOk       = hasKitPermission(p, kit);
-        boolean cdOk         = !isKitOnCooldown(p, kit.getId());
-        boolean usedThisLife = permOk && cdOk
-                && isAlwaysOnKit(kit.getId())
-                && claimedDefaultThisLife.contains(p.getUniqueId());
+        boolean permOk = hasKitPermission(p, kit);
+        boolean cdOk   = !isKitOnCooldown(p, kit.getId());
 
-        if (permOk && cdOk && !usedThisLife) {
+        if (permOk && cdOk) {
             return new ItemBuilder(Material.EMERALD_BLOCK).addGlow()
                     .setName("&a&lClaim Kit")
                     .setLore(ChatUtil.color("&7Adds items to your inventory."),
@@ -1569,13 +1529,6 @@ public class KitManager {
                     .setName("&c&lRank Locked")
                     .setLore(ChatUtil.color("&7Purchase a rank at"),
                              ChatUtil.color("&fstore.theapex.gg"))
-                    .build();
-        }
-        if (usedThisLife) {
-            return new ItemBuilder(Material.GOLD_BLOCK)
-                    .setName("&e&lAlready Claimed")
-                    .setLore(ChatUtil.color("&7You've used this kit this life."),
-                             ChatUtil.color("&7It refreshes when you respawn."))
                     .build();
         }
         long left = getCooldownSecondsLeft(p, kit.getId());
@@ -1925,9 +1878,9 @@ public class KitManager {
         }
 
         /**
-         * Compact hotbar, left-to-right, skipping missing items so spawn kits have no holes:
-         * sword, rod, pearls (if any), gapples, steak, bow, arrows, speed, heals.
-         * Leftover heals then speeds pack the first inventory row as a block.
+         * Spawn hotbar: sword, gapples, bow, rod, then health pots for the rest.
+         * Arrows, steak, leftover pots, and misc sit in inventory. Pearls stay on
+         * the hotbar after the rod when a kit actually has them.
          */
         private void layoutContents(Inventory inv) {
             List<ItemStack> heals = new ArrayList<ItemStack>();
@@ -1955,28 +1908,18 @@ public class KitManager {
 
             List<ItemStack> hotbar = new ArrayList<ItemStack>(9);
             appendHotbar(hotbar, weapon);
-            appendHotbar(hotbar, rod);
-            appendHotbar(hotbar, pearlStack);
             if (gappleStack != null) {
                 appendHotbar(hotbar, gappleStack);
             } else if (!godAppleStacks.isEmpty()) {
                 appendHotbar(hotbar, godAppleStacks.remove(0));
             }
-            appendHotbar(hotbar, food);
             appendHotbar(hotbar, bow);
-            appendHotbar(hotbar, arrowStack);
-
-            int speedIdx = 0;
-            if (speedIdx < speeds.size()) {
-                appendHotbar(hotbar, speeds.get(speedIdx++));
-            }
+            appendHotbar(hotbar, rod);
+            appendHotbar(hotbar, pearlStack);
 
             int healIdx = 0;
             while (healIdx < heals.size() && hotbar.size() < 9) {
                 appendHotbar(hotbar, heals.get(healIdx++));
-            }
-            while (speedIdx < speeds.size() && hotbar.size() < 9) {
-                appendHotbar(hotbar, speeds.get(speedIdx++));
             }
 
             for (int i = 0; i < hotbar.size(); i++) {
@@ -1984,10 +1927,12 @@ public class KitManager {
             }
 
             int nextSlot = 9;
+            nextSlot = placeStackInInventory(inv, nextSlot, arrowStack);
+            nextSlot = placeStackInInventory(inv, nextSlot, food);
             for (; healIdx < heals.size(); healIdx++) {
                 nextSlot = placeStackInInventory(inv, nextSlot, heals.get(healIdx));
             }
-            for (; speedIdx < speeds.size(); speedIdx++) {
+            for (int speedIdx = 0; speedIdx < speeds.size(); speedIdx++) {
                 nextSlot = placeStackInInventory(inv, nextSlot, speeds.get(speedIdx));
             }
             for (ItemStack god : godAppleStacks) {

@@ -40,8 +40,7 @@ public class NametagHook {
             }
 
             else if (clan != null) {
-                String tag = clan.getTag();
-                String display = (tag != null && !tag.isEmpty()) ? tag : clan.getName();
+                String display = clan.getDisplayTag();
                 // Apply team nametag colour if purchased
                 String clanColor = clan.getNametagColorCode() != null
                         ? "§" + clan.getNametagColorCode()

@@ -15,6 +15,71 @@ public class ChatUtil {
     }
 
     /**
+     * Pixel width used by {@link #center(String)} (Minecraft default font + 1px kerning).
+     */
+    public static int pxWidth(String message) {
+        if (message == null || message.isEmpty()) return 0;
+        String colored = color(message);
+        int messagePxSize = 0;
+        boolean previousCode = false;
+        boolean isBold = false;
+
+        for (char c : colored.toCharArray()) {
+            if (c == '§') {
+                previousCode = true;
+                continue;
+            } else if (previousCode) {
+                previousCode = false;
+                if (c == 'l' || c == 'L') {
+                    isBold = true;
+                    continue;
+                } else isBold = false;
+            } else {
+                DefaultFontInfo dFI = DefaultFontInfo.getDefaultFontInfo(c);
+                messagePxSize += isBold ? dFI.getBoldLength() : dFI.getLength();
+                messagePxSize++;
+            }
+        }
+        return messagePxSize;
+    }
+
+    /**
+     * Prefix the same leading spaces on every line so a {@code »} list lines up,
+     * while the block as a whole sits centered in chat.
+     */
+    public static String[] indentBlockCentered(String... lines) {
+        if (lines == null || lines.length == 0) return lines;
+        int maxPx = 0;
+        for (int i = 0; i < lines.length; i++) {
+            if (lines[i] == null || lines[i].isEmpty()) continue;
+            int w = pxWidth(lines[i]);
+            if (w > maxPx) maxPx = w;
+        }
+        String[] out = new String[lines.length];
+        for (int i = 0; i < lines.length; i++) {
+            if (lines[i] == null || lines[i].isEmpty()) {
+                out[i] = lines[i];
+            } else {
+                out[i] = leadingSpacesForWidth(maxPx) + lines[i];
+            }
+        }
+        return out;
+    }
+
+    private static String leadingSpacesForWidth(int messagePxSize) {
+        int toCompensate = CENTER_PX - (messagePxSize / 2);
+        if (toCompensate <= 0) return "";
+        int spaceLength = DefaultFontInfo.SPACE.getLength() + 1;
+        int compensated = 0;
+        StringBuilder sb = new StringBuilder();
+        while (compensated < toCompensate) {
+            sb.append(" ");
+            compensated += spaceLength;
+        }
+        return sb.toString();
+    }
+
+    /**
      * Standard chat line prefix: bold gold channel tag + chevron + gray body reset,
      * e.g. {@code PAY »}, {@code SPAWN »}, {@code PM »} ({@code &6&lPAY &8» &7}).
      * Append {@link #color(String)} for the visible message so the first {@code &} in the body
@@ -34,39 +99,7 @@ public class ChatUtil {
 
     public static String center(String message) {
         if (message == null || message.equals("")) return "";
-        message = color(message);
-
-        int messagePxSize = 0;
-        boolean previousCode = false;
-        boolean isBold = false;
-
-        for (char c : message.toCharArray()) {
-            if (c == '§') {
-                previousCode = true;
-                continue;
-            } else if (previousCode) {
-                previousCode = false;
-                if (c == 'l' || c == 'L') {
-                    isBold = true;
-                    continue;
-                } else isBold = false;
-            } else {
-                DefaultFontInfo dFI = DefaultFontInfo.getDefaultFontInfo(c);
-                messagePxSize += isBold ? dFI.getBoldLength() : dFI.getLength();
-                messagePxSize++;
-            }
-        }
-
-        int halvedMessageSize = messagePxSize / 2;
-        int toCompensate = CENTER_PX - halvedMessageSize;
-        int spaceLength = DefaultFontInfo.SPACE.getLength() + 1;
-        int compensated = 0;
-        StringBuilder sb = new StringBuilder();
-        while (compensated < toCompensate) {
-            sb.append(" ");
-            compensated += spaceLength;
-        }
-        return sb.toString() + message;
+        return leadingSpacesForWidth(pxWidth(message)) + color(message);
     }
 
     /**

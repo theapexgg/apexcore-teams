@@ -8,6 +8,7 @@ import gg.theapex.core.ApexCore;
 import gg.theapex.core.data.Clan;
 import gg.theapex.core.data.PlayerData;
 import gg.theapex.core.util.WeekendRewardBoost;
+import gg.theapex.core.util.OnlinePopulation;
 import gg.theapex.core.hooks.LunarTargetHook;
 import gg.theapex.core.hooks.NametagHook;
 import gg.theapex.core.utils.ApexTheme;
@@ -130,6 +131,8 @@ public class TargetEventManager implements Listener {
                 && !plugin.getBloodbathManager().mayTargetStart()) {
             return;
         }
+
+        if (!force && !OnlinePopulation.allow(plugin, "TARGET")) return;
 
         List<Player> eligible = getCachedWarzonePlayers();
         if (eligible.size() >= MIN_PLAYERS) {

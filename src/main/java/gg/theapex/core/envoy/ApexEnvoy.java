@@ -8,6 +8,7 @@ import eu.decentsoftware.holograms.api.DHAPI;
 import eu.decentsoftware.holograms.api.holograms.Hologram;
 import gg.theapex.core.ApexCore;
 import gg.theapex.core.managers.SupplyCacheManager;
+import gg.theapex.core.util.OnlinePopulation;
 import gg.theapex.core.util.SupplyDropLoot;
 import gg.theapex.core.utils.ApexTheme;
 import gg.theapex.core.utils.BroadcastUtil;
@@ -209,7 +210,7 @@ public class ApexEnvoy implements Listener, CommandExecutor {
 
         if (remaining <= 0) {
             Bukkit.getScheduler().runTaskLater(plugin, () -> {
-                ApexTheme.announce("&6&lSupply Caches", "&7All caches claimed");
+                ApexTheme.announceSupplyCachesCleared();
                 envoyRunning.set(false);
             }, 20L);
         }
@@ -355,6 +356,10 @@ public class ApexEnvoy implements Listener, CommandExecutor {
             envoyRunning.set(false);
             return "Too soon after the last drop (min-gap " + envoySettings().getMinGapSeconds() + "s).";
         }
+        if (isScheduledSource(source) && !OnlinePopulation.allow(plugin, "ENVOY")) {
+            envoyRunning.set(false);
+            return "Not enough players online.";
+        }
         lastEnvoyStartMs = now;
         envoyEndTimeMs   = now + durationMs();
 
@@ -366,6 +371,10 @@ public class ApexEnvoy implements Listener, CommandExecutor {
             e.printStackTrace();
             return "Internal error: " + e.getMessage();
         }
+    }
+
+    private static boolean isScheduledSource(String source) {
+        return "interval".equals(source) || (source != null && source.startsWith("time:"));
     }
 
     /**
@@ -473,11 +482,10 @@ public class ApexEnvoy implements Listener, CommandExecutor {
 
     private void broadcastEnvoyStart(int count) {
         int minutes = Math.max(1, envoySettings().getDurationSeconds() / 60);
-        BroadcastUtil.centeredStackHover(
-                "&6&lSupply Caches",
-                "&7Caches land across the warzone.\n&7Punch to claim — expire in &f" + minutes + " &7minutes.",
-                "&f" + count + " &7landing in &cWarzone",
-                "&7Expire in &f" + minutes + " minutes"
+        ApexTheme.announceSupplyCachesStart(
+                count,
+                minutes,
+                "&7Caches land across the warzone.\n&7Punch to claim — expire in &f" + minutes + " &7minutes."
         );
 
         for (Player p : Bukkit.getOnlinePlayers())
@@ -489,8 +497,7 @@ public class ApexEnvoy implements Listener, CommandExecutor {
         scheduledTasks.add(new BukkitRunnable() {
             @Override public void run() {
                 if (envoyRunning.get())
-                    ApexTheme.line("&6&lSupply &8» &f" + activeChestKeys.size()
-                            + " &7caches left &8· &7expire in &f3 minutes");
+                    ApexTheme.announceSupplyCachesWarning(activeChestKeys.size(), "3 minutes");
             }
         }.runTaskLater(plugin, (durationMs() - 180_000L) / 50L));
 
@@ -498,8 +505,7 @@ public class ApexEnvoy implements Listener, CommandExecutor {
         scheduledTasks.add(new BukkitRunnable() {
             @Override public void run() {
                 if (envoyRunning.get())
-                    ApexTheme.line("&6&lSupply &8» &f" + activeChestKeys.size()
-                            + " &7caches left &8· &7expire in &c1 minute");
+                    ApexTheme.announceSupplyCachesWarning(activeChestKeys.size(), "1 minute");
             }
         }.runTaskLater(plugin, (durationMs() - 60_000L) / 50L));
 
@@ -508,10 +514,7 @@ public class ApexEnvoy implements Listener, CommandExecutor {
             @Override public void run() {
                 if (envoyRunning.get()) {
                     int left = activeChestKeys.size();
-                    ApexTheme.announce(
-                            "&6&lSupply Caches &8| &7Expired",
-                            "&f" + left + " &7uncollected cache" + (left == 1 ? "" : "s") + " removed"
-                    );
+                    ApexTheme.announceSupplyCachesExpired(left);
                     cleanupChests();
                     envoyRunning.set(false);
                 }
@@ -611,7 +614,7 @@ public class ApexEnvoy implements Listener, CommandExecutor {
         int rMax = es.getLootRollsMax();
         if (rMax < rMin) rMax = rMin;
         int rolls = rMin + random.nextInt(rMax - rMin + 1);
-        // Per-chest rarity: Legendary/Rare chests roll extra loot with boosted jackpot odds.
+        // Per-chest rarity: Jackpot/Rare chests roll extra loot with boosted jackpot odds.
         SupplyDropLoot.Rarity rarity = SupplyDropLoot.rollRarity(plugin, random);
         SupplyDropLoot.fillEnvoyChest(plugin, chest.getInventory(), random, rolls, rarity);
         chest.update(true);

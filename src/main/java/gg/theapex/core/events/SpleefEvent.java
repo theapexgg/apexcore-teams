@@ -271,6 +271,7 @@ public class SpleefEvent extends GameEvent implements Listener {
     public void onPlayerJoin(Player p) {
         p.setGameMode(GameMode.SPECTATOR);
         if (specSpawn != null) p.teleport(specSpawn);
+        manager.offerSpectatorExit(p, false);
     }
 
     @Override

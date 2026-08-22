@@ -47,7 +47,7 @@ public class ReclaimCommand implements CommandExecutor {
         RankPack pack = resolvePack(player, cfg);
         if (pack == null) {
             player.sendMessage(ChatUtil.color(cfg.getString("reclaim.messages.no-permission",
-                    "&cOnly &fVANGUARD&c, &fSERPENT&c and &fAPEX&c ranks can use /reclaim.")));
+                    "&cOnly &fWARRIOR&c, &fVANGUARD&c, &fSERPENT&c and &fAPEX&c ranks can use /reclaim.")));
             return true;
         }
 
@@ -138,7 +138,8 @@ public class ReclaimCommand implements CommandExecutor {
         if (player.hasPermission("apex.reclaim")) return true;
         List<String> permissions = cfg.getStringList("reclaim.permissions");
         if (permissions == null || permissions.isEmpty()) {
-            return player.hasPermission("apex.rank.vanguard")
+            return player.hasPermission("apex.rank.warrior")
+                    || player.hasPermission("apex.rank.vanguard")
                     || player.hasPermission("apex.rank.serpent")
                     || player.hasPermission("apex.rank.apex");
         }

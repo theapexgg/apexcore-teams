@@ -25,7 +25,7 @@ import java.util.*;
  *  - announcement (String)             – clan MOTD shown on member login
  *  - tag (String, max 4 chars)         – short prefix e.g. [APEX]
  *  - kothWins (int)                    – KoTH captures credited to clan
- *  - maxMembers (int)                  – base 6, expandable via Team Token roster nodes
+ *  - maxMembers (int)                  – base 8, expandable via Team Token roster nodes
  *  - vaultPermissions (Map)            – per-role vault access flags
  *  - chatToggled (Set<UUID>)           – players with team chat locked on (/cc)
  *  - teamTokens / upgradeLevels        – Team Upgrade tree currency + purchases
@@ -35,7 +35,7 @@ import java.util.*;
 public class Clan {
 
     /** Current Clan document schema; bumped when a one-shot migration is required. */
-    public static final int CURRENT_SCHEMA_VERSION = 3;
+    public static final int CURRENT_SCHEMA_VERSION = 4;
 
     // ─── Identity ───────────────────────────────────────────────────────────
     private final String id;
@@ -48,7 +48,7 @@ public class Clan {
     // ─── Roster ─────────────────────────────────────────────────────────────
     private Map<UUID, ClanRole> members = new LinkedHashMap<>();
     private UUID leader;
-    private int maxMembers = 6;   // expandable via Team Token roster upgrades
+    private int maxMembers = 8;   // expandable via Team Token roster upgrades
 
     /**
      * Epoch-ms when each member joined. Used for the 24h roster-tenure challenge
@@ -157,7 +157,7 @@ public class Clan {
         this.publicUpdatedAt = this.createdAt;
         this.memberJoinedAt.put(leader, this.createdAt);
         this.schemaVersion = CURRENT_SCHEMA_VERSION;
-        this.maxMembers = 6;
+        this.maxMembers = 8;
         this.vaultLevel = 1;
         initDefaultVaultPermissions();
         initDefaultTeamPermissions();
@@ -734,6 +734,29 @@ public class Clan {
 
     public String getTag()                    { return tag != null ? tag : ""; }
     public void   setTag(String tag)          { this.tag = tag; }
+
+    /**
+     * Short prefix for chat / nametags: {@link #tag} when set, otherwise {@link #name}.
+     */
+    public String getDisplayTag() {
+        if (tag != null && !tag.trim().isEmpty()) {
+            return tag.trim().toUpperCase(Locale.ROOT);
+        }
+        return name != null ? name : "";
+    }
+
+    /**
+     * Public-chat segment between profile level and rank, including a trailing space.
+     * Empty when this team has nothing to show.
+     */
+    public String getChatPrefix() {
+        String display = getDisplayTag();
+        if (display == null || display.trim().isEmpty()) return "";
+        String color = nametagColorCode != null && !nametagColorCode.isEmpty()
+                ? "&" + nametagColorCode
+                : "&7";
+        return "&8[" + color + display.trim() + "&8] ";
+    }
 
     public String getAnnouncement()           { return announcement != null ? announcement : ""; }
     public long   getCreatedAt()              { return createdAt; }

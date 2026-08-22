@@ -2,6 +2,7 @@ package gg.theapex.core.managers;
 
 import com.sk89q.worldguard.bukkit.WorldGuardPlugin;
 import gg.theapex.core.ApexCore;
+import gg.theapex.core.util.OnlinePopulation;
 import gg.theapex.core.util.WorldGuardLocationUtil;
 import gg.theapex.core.utils.ApexTheme;
 import gg.theapex.core.utils.ChatUtil;
@@ -467,7 +468,7 @@ public class KingOfTheLadderManager implements Listener {
             }
             lastAutoStartSlot = now;
             lastAutoStartDayOfYear = doy;
-            startNow();
+            if (OnlinePopulation.allow(plugin, "KOTL")) startNow();
         }, 20L, 20L);
     }
 

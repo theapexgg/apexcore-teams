@@ -6,6 +6,7 @@ import com.sk89q.worldguard.protection.managers.RegionManager;
 import com.sk89q.worldguard.protection.regions.ProtectedRegion;
 import com.sk89q.worldguard.protection.ApplicableRegionSet;
 import gg.theapex.core.ApexCore;
+import gg.theapex.core.clans.TeamChallengeType;
 import gg.theapex.core.data.Clan;
 import gg.theapex.core.managers.HardpointManager;
 import gg.theapex.core.util.WeekendRewardBoost;
@@ -165,7 +166,7 @@ public class HardpointEvent implements Listener {
                 Clan clan = plugin.getClanManager().getClanById(clanId);
                 if (clan != null) {
                     String zone = buildDisplayName(activeZoneName);
-                    broadcast(cc(PREFIX + "&f" + clan.getName() + " &7secured &6" + zone));
+                    ApexTheme.announceHardpointSecured(clan.getName(), zone);
                 }
             }
         } else if (clansInZone.isEmpty() && !soloPlayersInZone.isEmpty()) {
@@ -262,7 +263,9 @@ public class HardpointEvent implements Listener {
         contested = false;
 
         String displayName = buildDisplayName(activeZoneName);
-        broadcast(cc(PREFIX + "&6" + displayName + " &7is now active &8| &7Rotates in &e" + formatTime(zoneTimeRemaining)));
+        ApexTheme.announceHardpointZoneActive(
+                displayName,
+                "&7Rotates in &e" + formatTime(zoneTimeRemaining));
         for (Player p : Bukkit.getOnlinePlayers()) {
             TitleUtils.sendTitle(p, cc("&6&lHARDPOINT"), cc("&7Zone &8| &f" + displayName), 10, 45, 15);
             p.playSound(p.getLocation(), Sound.NOTE_PLING, 1f, 1.4f);
@@ -285,7 +288,7 @@ public class HardpointEvent implements Listener {
         ended = true;
         active = false;
         cleanup();
-        broadcast(cc(PREFIX + "&cEvent force-ended &8| &7" + reason));
+        ApexTheme.announceHardpointForceEnd(reason);
         manager.onEventEnd();
     }
 
@@ -314,12 +317,11 @@ public class HardpointEvent implements Listener {
         });
 
         List<String> resultLines = new ArrayList<String>();
+        StringBuilder rewardsHover = new StringBuilder("&6&lHardpoint Rewards");
 
         if (sortedClans.isEmpty()) {
             resultLines.add("&7No points scored");
         } else {
-            resultLines.add(null);
-            resultLines.add("&7Placements:");
             int rank = 1;
             for (Map.Entry<String, Integer> entry : sortedClans) {
                 if (rank > 3) break;
@@ -328,16 +330,20 @@ public class HardpointEvent implements Listener {
                 String tier = manager.tierKeyForRank(rank);
                 String medal = manager.formatPlacementTag(rank);
                 if (rank == 1) {
-                    resultLines.add(medal + " &f" + clanName + " &8» &6&lWINNER &8| &e" + entry.getValue() + " pts");
+                    resultLines.add(medal + " &f" + clanName + " &7has won with &e" + entry.getValue() + " &7pts!");
                 } else {
                     resultLines.add(medal + " &f" + clanName + " &8» &e" + entry.getValue() + " pts");
                 }
                 if (tier != null) {
-                    resultLines.add("&7" + manager.formatTierRewardSummary(tier));
+                    rewardsHover.append("\n").append(medal).append(" &8» &f")
+                            .append(manager.formatTierRewardSummary(tier));
                 }
 
                 if (clan != null && tier != null) {
                     rewardClan(clan, tier);
+                    if (rank == 1 && plugin.getTeamChallengeManager() != null) {
+                        plugin.getTeamChallengeManager().onEventProgress(clan, TeamChallengeType.HARDPOINT_WINS);
+                    }
                     if (plugin.getCompetitiveQuestManager() != null) {
                         for (UUID uid : clan.getMembers().keySet()) {
                             Player member = Bukkit.getPlayer(uid);
@@ -366,9 +372,8 @@ public class HardpointEvent implements Listener {
                 Player mvpPlayer = Bukkit.getPlayer(mvp.getKey());
                 String mvpName = mvpPlayer != null ? mvpPlayer.getName() : Bukkit.getOfflinePlayer(mvp.getKey()).getName();
                 if (mvpName == null) mvpName = "Unknown";
-                resultLines.add(null);
                 resultLines.add("&eMVP &8» &f" + mvpName + " &8| &e" + mvp.getValue() + " pts");
-                resultLines.add("&7" + manager.formatTierRewardSummary("mvp"));
+                rewardsHover.append("\n&eMVP &8» &f").append(manager.formatTierRewardSummary("mvp"));
                 if (mvpPlayer != null && mvpPlayer.isOnline()) {
                     giveReward(mvpPlayer, "mvp");
                     TitleUtils.sendTitle(mvpPlayer, cc("&e&lMVP"), cc("&f" + mvp.getValue() + " pts"), 10, 70, 15);
@@ -376,8 +381,10 @@ public class HardpointEvent implements Listener {
             }
         }
 
-        ApexTheme.announce("&6&lHARDPOINT &8» &7Results",
-                resultLines.toArray(new String[0]));
+        String hover = rewardsHover.length() > "&6&lHardpoint Rewards".length()
+                ? rewardsHover.toString()
+                : null;
+        ApexTheme.announceHardpointResults(hover, resultLines.toArray(new String[0]));
 
         for (Player p : Bukkit.getOnlinePlayers()) {
             p.playSound(p.getLocation(), Sound.LEVEL_UP, 1f, 1.5f);
@@ -639,7 +646,6 @@ public class HardpointEvent implements Listener {
         return sb.toString().trim();
     }
 
-    private void broadcast(String msg) { Bukkit.broadcastMessage(cc(msg)); }
     private static String cc(String s) { return ChatUtil.color(s); }
 
     private void broadcastStart() {

@@ -54,6 +54,11 @@ public final class MigratePunishmentsCommand implements CommandExecutor {
                     skipped++;
                     continue;
                 }
+                // BAN = Teams jail only; migrating it as a network BAN blocks Hub.
+                if (punishment.getType() == Punishment.Type.BAN) {
+                    skipped++;
+                    continue;
+                }
                 if (punishment.getExpiry() != -1L && punishment.getExpiry() <= System.currentTimeMillis()) {
                     skipped++;
                     continue;

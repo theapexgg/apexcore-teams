@@ -254,6 +254,7 @@ public class BlockPartyEvent extends GameEvent implements Listener {
                 p.setGameMode(GameMode.SPECTATOR);
                 if (specSpawn != null) p.teleport(specSpawn);
                 p.playSound(p.getLocation(), Sound.HURT_FLESH, 1f, 1f);
+                manager.offerSpectatorExit(p, true);
             }
         }
         alivePlayers.removeAll(eliminated);

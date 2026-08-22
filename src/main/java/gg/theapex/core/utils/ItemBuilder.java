@@ -11,6 +11,7 @@ import org.bukkit.inventory.meta.SkullMeta;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.UUID;
 
 public class ItemBuilder {
     private final ItemStack item;
@@ -101,6 +102,13 @@ public class ItemBuilder {
             SkullMeta skullMeta = (SkullMeta) meta;
             skullMeta.setOwner(skullOwner);
             meta = (ItemMeta) skullMeta;
+        }
+        return this;
+    }
+
+    public ItemBuilder setSkullTexture(UUID uuid, String name, String texture) {
+        if (meta instanceof SkullMeta && item.getType() == Material.SKULL_ITEM) {
+            SkullTextureUtil.apply((SkullMeta) meta, uuid, name, texture);
         }
         return this;
     }

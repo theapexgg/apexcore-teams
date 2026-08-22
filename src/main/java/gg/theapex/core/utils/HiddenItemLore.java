@@ -55,12 +55,13 @@ public final class HiddenItemLore {
 
     public static ItemStack sanitize(ItemStack item) {
         if (item == null || item.getType() == Material.AIR) return item;
+        item = restyleSupplyArmorName(item);
         if (!item.hasItemMeta() || item.getItemMeta() == null || !item.getItemMeta().hasLore()) {
-            return item;
+            return CustomEnchantUtil.refreshGearLore(item);
         }
 
         List<String> lore = item.getItemMeta().getLore();
-        if (lore == null || lore.isEmpty()) return item;
+        if (lore == null || lore.isEmpty()) return CustomEnchantUtil.refreshGearLore(item);
 
         boolean lucky = false;
         boolean jackpot = false;
@@ -211,10 +212,10 @@ public final class HiddenItemLore {
             cleaned.remove(cleaned.size() - 1);
         }
         ItemMeta meta = item.getItemMeta();
-        if (meta == null) return item;
+        if (meta == null) return CustomEnchantUtil.refreshGearLore(item);
         meta.setLore(cleaned.isEmpty() ? null : cleaned);
         item.setItemMeta(meta);
-        return item;
+        return CustomEnchantUtil.refreshGearLore(item);
     }
 
     public static boolean isLucky(ItemStack item) {
@@ -244,6 +245,39 @@ public final class HiddenItemLore {
             item = nbt.getItem();
         } catch (Exception ignored) {}
         return sanitize(item);
+    }
+
+    /**
+     * Supply-cache diamond was briefly named {@code P# Supply Helmet} or
+     * {@code Legendary Loot}. Fold those back to {@code Supply Helmet} etc.
+     */
+    private static ItemStack restyleSupplyArmorName(ItemStack item) {
+        String piece = supplyArmorLabel(item.getType());
+        if (piece == null) return item;
+        ItemMeta meta = item.getItemMeta();
+        if (meta == null || !meta.hasDisplayName()) return item;
+        String plain = ChatColor.stripColor(meta.getDisplayName()).trim();
+        if (!shouldRestyleSupplyArmorName(plain)) return item;
+        ItemStack copy = item.clone();
+        ItemMeta copyMeta = copy.getItemMeta();
+        if (copyMeta == null) return item;
+        copyMeta.setDisplayName(ChatColor.translateAlternateColorCodes('&', "&bSupply " + piece));
+        copy.setItemMeta(copyMeta);
+        return copy;
+    }
+
+    private static boolean shouldRestyleSupplyArmorName(String plain) {
+        String lower = plain.toLowerCase(Locale.ENGLISH);
+        if ("legendary loot".equals(lower)) return true;
+        return plain.matches("(?i)P\\d+\\s+Supply\\s+(Helmet|Chestplate|Leggings|Boots)");
+    }
+
+    private static String supplyArmorLabel(Material type) {
+        if (type == Material.DIAMOND_HELMET) return "Helmet";
+        if (type == Material.DIAMOND_CHESTPLATE) return "Chestplate";
+        if (type == Material.DIAMOND_LEGGINGS) return "Leggings";
+        if (type == Material.DIAMOND_BOOTS) return "Boots";
+        return null;
     }
 
     private static boolean hasLoreLine(ItemStack item, String plainTarget) {

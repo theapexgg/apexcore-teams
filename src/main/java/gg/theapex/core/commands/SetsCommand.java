@@ -70,7 +70,6 @@ public class SetsCommand implements CommandExecutor, Listener {
                 "&7standalone synergy weapons.",
                 "&8",
                 "&8┃ &7Wear &f4 matching &7pieces to activate.",
-                "&8┃ &7Upgrade pieces: &e/setupgrade",
                 "&8┃ &7Axes shred armor &c2x &7faster than swords.",
                 "&8"));
 
@@ -121,10 +120,7 @@ public class SetsCommand implements CommandExecutor, Listener {
                 "",
                 "&7Synergy swords/axes add their &f+%",
                 "&7on top when you also wear the",
-                "&7matching set (see weapon lore).",
-                "",
-                "&7Set level upgrades raise the %",
-                "&7via &e/setupgrade&7."));
+                "&7matching set (see weapon lore)."));
 
         player.openInventory(inv);
         player.playSound(player.getLocation(), Sound.CLICK, 0.5f, 1.1f);

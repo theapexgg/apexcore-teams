@@ -1,38 +1,85 @@
 package gg.theapex.core.managers;
 
 import gg.theapex.core.ApexCore;
+import gg.theapex.core.crates.Crate;
 import org.bukkit.Material;
 import org.bukkit.inventory.ItemStack;
 
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.ThreadLocalRandom;
 
 /**
- * Editable item reward table for AFK pool minute rewards.
+ * Editable weighted reward table for AFK pool payouts.
+ * Always grants exactly one entry when the timer completes (no miss chance).
+ * Supports physical items and virtual crate-key grants.
  */
 public final class AFKPoolRewardTable {
 
     private static final String BASE = "afk-pool.reward-table";
-    private static final double DEFAULT_CHANCE_PERCENT = 100.0D;
 
     public static final class Entry {
         private int weight;
         private final ItemStack item;
+        private final String crateKeyId;
+        private final int crateKeyAmount;
 
         public Entry(int weight, ItemStack item) {
             this.weight = Math.max(1, weight);
             this.item = item;
+            this.crateKeyId = null;
+            this.crateKeyAmount = 0;
+        }
+
+        public Entry(int weight, String crateKeyId, int crateKeyAmount) {
+            this.weight = Math.max(1, weight);
+            this.item = null;
+            this.crateKeyId = crateKeyId == null
+                    ? null : crateKeyId.toLowerCase(Locale.ROOT);
+            this.crateKeyAmount = Math.max(1, crateKeyAmount);
         }
 
         public int getWeight() {
             return weight;
         }
 
+        public boolean isCrateKey() {
+            return crateKeyId != null && !crateKeyId.isEmpty();
+        }
+
+        public String getCrateKeyId() {
+            return crateKeyId;
+        }
+
+        public int getCrateKeyAmount() {
+            return crateKeyAmount;
+        }
+
+        /** Physical item clone, or null for crate-key entries. */
         public ItemStack getItem() {
-            return item;
+            return item == null ? null : item.clone();
+        }
+
+        public ItemStack getDisplayItem(CrateManager crates) {
+            if (isCrateKey()) {
+                ItemStack key;
+                if (crates != null) {
+                    Crate crate = crates.getCrate(crateKeyId);
+                    if (crate != null && crate.getKeyItem() != null) {
+                        key = crate.getKeyItem().clone();
+                    } else {
+                        key = new ItemStack(Material.TRIPWIRE_HOOK, crateKeyAmount);
+                    }
+                } else {
+                    key = new ItemStack(Material.TRIPWIRE_HOOK, crateKeyAmount);
+                }
+                key.setAmount(crateKeyAmount);
+                return key;
+            }
+            return item == null ? new ItemStack(Material.AIR) : item.clone();
         }
 
         private void adjustWeight(int delta) {
@@ -53,16 +100,44 @@ public final class AFKPoolRewardTable {
         CrateManager crates = plugin.getCrateManager();
         if (crates == null) return;
 
+        boolean migrated = false;
         for (Map<?, ?> map : plugin.getConfig().getMapList(BASE + ".entries")) {
             Object weightObject = map.get("weight");
             int weight = weightObject instanceof Number ? ((Number) weightObject).intValue() : 1;
+
+            Object crateKeyObject = map.get("crate-key");
+            if (crateKeyObject != null && !String.valueOf(crateKeyObject).trim().isEmpty()) {
+                String crateId = String.valueOf(crateKeyObject).trim().toLowerCase(Locale.ROOT);
+                Object amountObject = map.get("amount");
+                int amount = amountObject instanceof Number
+                        ? ((Number) amountObject).intValue() : 1;
+                if (crates.getCrate(crateId) != null) {
+                    entries.add(new Entry(weight, crateId, amount));
+                }
+                continue;
+            }
+
             String serialized = map.get("item") == null ? "" : String.valueOf(map.get("item"));
             if (serialized.isEmpty()) continue;
 
             ItemStack item = crates.parseItem(serialized);
-            if (item != null && item.getType() != Material.AIR) {
+            if (item == null || item.getType() == Material.AIR) continue;
+
+            Crate matched = crates.getCrateByKey(item);
+            if (matched != null) {
+                entries.add(new Entry(weight, matched.getId(), Math.max(1, item.getAmount())));
+                migrated = true;
+            } else {
                 entries.add(new Entry(weight, item));
             }
+        }
+
+        if (plugin.getConfig().contains(BASE + ".chance-percent")) {
+            plugin.getConfig().set(BASE + ".chance-percent", null);
+            migrated = true;
+        }
+        if (migrated) {
+            save();
         }
     }
 
@@ -74,33 +149,23 @@ public final class AFKPoolRewardTable {
         for (Entry entry : entries) {
             Map<String, Object> value = new LinkedHashMap<String, Object>();
             value.put("weight", entry.getWeight());
-            value.put("item", crates.itemToString(entry.getItem()));
+            if (entry.isCrateKey()) {
+                value.put("crate-key", entry.getCrateKeyId());
+                value.put("amount", entry.getCrateKeyAmount());
+            } else {
+                value.put("item", crates.itemToString(entry.getItem()));
+            }
             serialized.add(value);
         }
 
         plugin.getConfig().set(BASE + ".entries", serialized);
-        if (!plugin.getConfig().isSet(BASE + ".chance-percent")) {
-            plugin.getConfig().set(BASE + ".chance-percent", DEFAULT_CHANCE_PERCENT);
-        }
+        plugin.getConfig().set(BASE + ".chance-percent", null);
         plugin.saveConfig();
     }
 
-    public double getChancePercent() {
-        return plugin.getConfig().getDouble(
-                BASE + ".chance-percent", DEFAULT_CHANCE_PERCENT);
-    }
-
-    public void setChancePercent(double percent) {
-        plugin.getConfig().set(
-                BASE + ".chance-percent", Math.max(0.0D, Math.min(100.0D, percent)));
-        plugin.saveConfig();
-    }
-
-    public ItemStack maybeRoll() {
+    /** Always picks one weighted entry, or null if the table is empty. */
+    public Entry roll() {
         if (entries.isEmpty()) return null;
-        if (ThreadLocalRandom.current().nextDouble(100.0D) >= getChancePercent()) {
-            return null;
-        }
 
         int totalWeight = 0;
         for (Entry entry : entries) totalWeight += entry.getWeight();
@@ -109,9 +174,34 @@ public final class AFKPoolRewardTable {
         int cumulative = 0;
         for (Entry entry : entries) {
             cumulative += entry.getWeight();
-            if (roll < cumulative) return entry.getItem().clone();
+            if (roll < cumulative) return entry;
         }
-        return entries.get(0).getItem().clone();
+        return entries.get(0);
+    }
+
+    /** Weighted pick among non-key filler items only. */
+    public Entry rollFiller() {
+        int totalWeight = 0;
+        for (Entry entry : entries) {
+            if (!entry.isCrateKey()) totalWeight += entry.getWeight();
+        }
+        if (totalWeight <= 0) return null;
+
+        int roll = ThreadLocalRandom.current().nextInt(totalWeight);
+        int cumulative = 0;
+        for (Entry entry : entries) {
+            if (entry.isCrateKey()) continue;
+            cumulative += entry.getWeight();
+            if (roll < cumulative) return entry;
+        }
+        return null;
+    }
+
+    /** @deprecated use {@link #roll()} — kept for any leftover callers. */
+    public ItemStack maybeRoll() {
+        Entry entry = roll();
+        if (entry == null || entry.isCrateKey()) return null;
+        return entry.getItem();
     }
 
     public List<Entry> getEntries() {
@@ -120,7 +210,23 @@ public final class AFKPoolRewardTable {
 
     public void addEntry(ItemStack item, int weight) {
         if (item == null || item.getType() == Material.AIR) return;
+        CrateManager crates = plugin.getCrateManager();
+        if (crates != null) {
+            Crate matched = crates.getCrateByKey(item);
+            if (matched != null) {
+                addCrateKey(matched.getId(), Math.max(1, item.getAmount()), weight);
+                return;
+            }
+        }
         entries.add(new Entry(weight, item.clone()));
+        save();
+    }
+
+    public void addCrateKey(String crateId, int amount, int weight) {
+        if (crateId == null || crateId.trim().isEmpty()) return;
+        CrateManager crates = plugin.getCrateManager();
+        if (crates == null || crates.getCrate(crateId) == null) return;
+        entries.add(new Entry(weight, crateId.trim().toLowerCase(Locale.ROOT), amount));
         save();
     }
 

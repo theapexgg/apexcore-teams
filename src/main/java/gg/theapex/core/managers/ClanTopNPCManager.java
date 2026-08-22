@@ -22,6 +22,7 @@ public class ClanTopNPCManager {
     private final ApexCore plugin;
     private final Map<String, String> appliedClanByNpc = new HashMap<>();
     private final Map<String, String> appliedSkinByNpc = new HashMap<>();
+    private final Map<String, String> appliedTextureByNpc = new HashMap<>();
 
     public ClanTopNPCManager(ApexCore plugin) {
         this.plugin = plugin;
@@ -129,10 +130,17 @@ public class ClanTopNPCManager {
                 String skinOwner = cached.leaderName;
                 String previousClan = appliedClanByNpc.get(npcId);
                 String previousSkin = appliedSkinByNpc.get(npcId);
+                String previousTexture = appliedTextureByNpc.get(npcId);
                 boolean changedClan = previousClan == null || !previousClan.equalsIgnoreCase(clanName);
                 boolean changedSkin = previousSkin == null || !previousSkin.equalsIgnoreCase(skinOwner);
+                String texture = cached.skin != null ? cached.skin.texture : null;
+                boolean changedTexture = texture != null && (previousTexture == null || !previousTexture.equals(texture));
 
-                if (skinOwner != null && !skinOwner.trim().isEmpty() && !"Unknown".equalsIgnoreCase(skinOwner)
+                if (cached.skin != null && cached.skin.hasSignedTexture()
+                        && (changedClan || changedSkin || changedTexture)) {
+                    npcManager.applySkin(npc, cached.skin.texture, cached.skin.signature);
+                    appliedTextureByNpc.put(npcId, cached.skin.texture);
+                } else if (skinOwner != null && !skinOwner.trim().isEmpty() && !"Unknown".equalsIgnoreCase(skinOwner)
                         && (changedClan || changedSkin)) {
                     npcManager.updateSkinAsync(npc, skinOwner, null);
                 }
@@ -147,6 +155,7 @@ public class ClanTopNPCManager {
                 npcManager.refreshSubtitle(npc);
                 appliedClanByNpc.remove(id);
                 appliedSkinByNpc.remove(id);
+                appliedTextureByNpc.remove(id);
             }
         }
         npcManager.saveData();

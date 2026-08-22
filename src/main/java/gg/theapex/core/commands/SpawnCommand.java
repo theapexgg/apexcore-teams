@@ -1,6 +1,9 @@
 package gg.theapex.core.commands;
 
 import gg.theapex.core.ApexCore;
+import gg.theapex.core.managers.DuelManager;
+import gg.theapex.core.managers.EventManager;
+import gg.theapex.core.managers.TournamentManager;
 import gg.theapex.core.utils.ChatUtil;
 import gg.theapex.core.utils.TitleUtils;
 import org.bukkit.Location;
@@ -57,6 +60,13 @@ public class SpawnCommand implements CommandExecutor {
         if (pendingTasks.containsKey(uuid)) {
             cancelWarmup(uuid);
             player.sendMessage(ChatUtil.channel("SPAWN") + ChatUtil.color("&cWarmup cancelled."));
+            return true;
+        }
+
+        // Spectator (minigame / duel / tournament): flying cancels warmup, and
+        // combat tag often lingers after a death — let them out immediately.
+        if (shouldSkipSpawnWarmup(player)) {
+            doTeleport(player);
             return true;
         }
 
@@ -120,6 +130,15 @@ public class SpawnCommand implements CommandExecutor {
 
         pendingTasks.put(uuid, task);
         return true;
+    }
+
+    private boolean shouldSkipSpawnWarmup(Player player) {
+        EventManager em = plugin.getEventManager();
+        if (em != null && em.isPassiveSpectator(player)) return true;
+        TournamentManager tm = plugin.getTournamentManager();
+        if (tm != null && (tm.isSpectator(player) || tm.isMatchSpectator(player))) return true;
+        DuelManager dm = plugin.getDuelManager();
+        return dm != null && dm.isSpectating(player);
     }
 
     private void doTeleport(Player player) {

@@ -183,7 +183,7 @@ public class PlayerData {
 
     // ── Tags ─────────────────────────────────────────────────────────────────
     private boolean claimedNameMC    = false;
-    private long    lastParkourClaim = 0;
+    private List<Long> parkourClaimTimes = new ArrayList<>();
 
     private Set<String> ownedTags = new HashSet<>();
     private String      activeTag;
@@ -257,6 +257,8 @@ public class PlayerData {
     // ── AFK pool claim tracking ──────────────────────────────────────────────
     private String afkPoolRewardDay   = "";   // YYYY-MM-DD of last claim day
     private int    afkPoolRewardsToday = 0;   // claims made today (stats / display)
+    /** Virtual crate keys granted from AFK Pool today (crateId -> count). */
+    private final Map<String, Integer> afkPoolKeysToday = new LinkedHashMap<String, Integer>();
 
     // ── Crate cosmetic (permission-driven, 15s cache) ────────────────────────
     private long              ccCooldown    = -1L;
@@ -296,6 +298,7 @@ public class PlayerData {
         if (dailyQuests            == null) dailyQuests            = new ArrayList<>();
         if (awardedBalances        == null) awardedBalances        = new CopyOnWriteArrayList<>();
         if (tebexGiftCards         == null) tebexGiftCards         = new CopyOnWriteArrayList<>();
+        if (parkourClaimTimes      == null) parkourClaimTimes      = new ArrayList<>();
     }
 
     // ─────────────────────────────────────────────────────────────────────────
@@ -606,8 +609,42 @@ public class PlayerData {
 
     public boolean hasClaimedNameMC()          { return claimedNameMC; }
     public void    setClaimedNameMC(boolean v) { claimedNameMC = v; }
-    public long    getLastParkourClaim()       { return lastParkourClaim; }
-    public void    setLastParkourClaim(long t) { lastParkourClaim = t; }
+
+    public List<Long> getParkourClaimTimes() {
+        if (parkourClaimTimes == null) parkourClaimTimes = new ArrayList<>();
+        return parkourClaimTimes;
+    }
+
+    public void setParkourClaimTimes(List<Long> times) {
+        parkourClaimTimes = new ArrayList<>();
+        if (times == null) return;
+        for (Long t : times) {
+            if (t != null && t > 0L) parkourClaimTimes.add(t);
+        }
+    }
+
+    public void addParkourClaim(long time) {
+        if (parkourClaimTimes == null) parkourClaimTimes = new ArrayList<>();
+        parkourClaimTimes.add(time);
+    }
+
+    public void pruneParkourClaims(long now, long windowMs) {
+        if (parkourClaimTimes == null || parkourClaimTimes.isEmpty()) return;
+        Iterator<Long> it = parkourClaimTimes.iterator();
+        while (it.hasNext()) {
+            Long t = it.next();
+            if (t == null || now - t >= windowMs) it.remove();
+        }
+    }
+
+    public long getOldestParkourClaim() {
+        long oldest = Long.MAX_VALUE;
+        if (parkourClaimTimes == null) return 0L;
+        for (Long t : parkourClaimTimes) {
+            if (t != null && t > 0L && t < oldest) oldest = t;
+        }
+        return oldest == Long.MAX_VALUE ? 0L : oldest;
+    }
 
     // ─────────────────────────────────────────────────────────────────────────
     // Jail
@@ -771,6 +808,34 @@ public class PlayerData {
     public void   setAfkPoolRewardDay(String d) { afkPoolRewardDay = d; }
     public int    getAfkPoolRewardsToday()      { return afkPoolRewardsToday; }
     public void   setAfkPoolRewardsToday(int n) { afkPoolRewardsToday = n; }
+
+    public Map<String, Integer> getAfkPoolKeysToday() {
+        return afkPoolKeysToday;
+    }
+
+    public int getAfkPoolKeysToday(String crateId) {
+        if (crateId == null) return 0;
+        Integer value = afkPoolKeysToday.get(crateId.toLowerCase(Locale.ROOT));
+        return value == null ? 0 : value;
+    }
+
+    public void setAfkPoolKeysToday(String crateId, int amount) {
+        if (crateId == null) return;
+        String key = crateId.toLowerCase(Locale.ROOT);
+        if (amount <= 0) afkPoolKeysToday.remove(key);
+        else afkPoolKeysToday.put(key, amount);
+    }
+
+    public void clearAfkPoolKeysToday() {
+        afkPoolKeysToday.clear();
+    }
+
+    public void addAfkPoolKeyToday(String crateId, int amount) {
+        if (crateId == null || amount <= 0) return;
+        String key = crateId.toLowerCase(Locale.ROOT);
+        Integer current = afkPoolKeysToday.get(key);
+        afkPoolKeysToday.put(key, (current == null ? 0 : current) + amount);
+    }
 
     // ─────────────────────────────────────────────────────────────────────────
     // Crate cosmetic (permission-driven, 15s cache)

@@ -1,0 +1,48 @@
+# DecentHolograms — Season 3 weekly sprint board (spawn)
+# Copy to: plugins/DecentHolograms/holograms/teams-sprint.yml
+# Requires PlaceholderAPI + ApexCore (%apex_*%)
+#
+# Replaces the S2 "CLANS" prize hologram. Weekly standings pay Monday 00:00 CEST
+# ($110 / $40). Season #1 is a footer only — map-end prizes live on /team top.
+#
+# Placeholders:
+#   %apex_top_weekly_clan_name_N% / %apex_top_weekly_clan_value_N%
+#   %apex_sprint_week%  %apex_sprint_reset%
+#   %apex_top_clan_name_1% / %apex_top_clan_value_1%  (season)
+#   %apex_season_end_date%  %apex_season_days_left%
+location: world:3994.500:184.500:4739.500
+enabled: true
+display-range: 48
+update-range: 48
+update-interval: 1000
+facing: 0.0
+down-origin: false
+pages:
+- lines:
+  - content: '&b&l✦ <#ANIM:wave:&b&l,&3&l>WEEKLY SPRINT</#ANIM> &b&l✦'
+    height: 0.42
+  - content: '&7Week &e%apex_sprint_week% &8&l| &7Pays &fMonday 00:00 CEST'
+    height: 0.28
+  - content: '&7Next payout &8&l| %apex_sprint_reset%'
+    height: 0.28
+  - content: '&8&m                              '
+    height: 0.22
+  - content: '&6&l#1 &e&l%apex_top_weekly_clan_name_1%'
+    height: 0.34
+  - content: '&e%apex_top_weekly_clan_value_1% &7pts &8| &a$110'
+    height: 0.30
+  - content: '&8&m                              '
+    height: 0.20
+  - content: '&e&l#2 &f%apex_top_weekly_clan_name_2%'
+    height: 0.30
+  - content: '&f%apex_top_weekly_clan_value_2% &7pts &8| &a$40'
+    height: 0.28
+  - content: '&7#3 &f%apex_top_weekly_clan_name_3% &8· &7%apex_top_weekly_clan_value_3%'
+    height: 0.28
+  - content: '&8&m                              '
+    height: 0.20
+  - content: '&6Season &8| &f%apex_top_clan_name_1% &8· &e%apex_top_clan_value_1%'
+    height: 0.28
+  - content: '&7Map end &8&l| &e%apex_season_end_date% &8· &f%apex_season_days_left%d &8| &e/team top'
+    height: 0.26
+  actions: {}

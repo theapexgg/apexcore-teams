@@ -95,36 +95,76 @@ public final class BroadcastUtil {
     }
 
     /**
+     * Header + flavor lines are centered independently. {@code alignedBody} is sent
+     * as-is so a padded {@code »} block stays lined up (see {@link ChatUtil#indentBlockCentered}).
+     */
+    public static void centeredStackHoverAligned(String header, String hoverAmpersand,
+                                                 String[] centeredBody, String[] alignedBody) {
+        HoverEvent hover = hoverEvent(hoverAmpersand);
+
+        TextComponent headerLine = chatLine(header, true);
+        applyInteraction(headerLine, null, hover);
+
+        int count = countNonEmpty(centeredBody) + countNonEmpty(alignedBody);
+        TextComponent[] bodyComponents = count == 0 ? null : new TextComponent[count];
+        int i = 0;
+        i = fillLines(bodyComponents, i, centeredBody, true, hover);
+        fillLines(bodyComponents, i, alignedBody, false, hover);
+
+        sendStack(headerLine, bodyComponents);
+    }
+
+    /**
      * Centered stack with optional hover + click on every line
      * (e.g. minigame join button).
      */
     public static void centeredStackInteractive(String header, String hoverAmpersand,
                                                 ClickEvent click, String... bodyLines) {
-        HoverEvent hover = null;
-        if (hoverAmpersand != null && !hoverAmpersand.isEmpty()) {
-            hover = new HoverEvent(HoverEvent.Action.SHOW_TEXT,
-                    new ComponentBuilder(ChatUtil.color(hoverAmpersand)).create());
-        }
+        HoverEvent hover = hoverEvent(hoverAmpersand);
 
-        TextComponent headerLine = centeredChatLine(header);
+        TextComponent headerLine = chatLine(header, true);
         applyInteraction(headerLine, click, hover);
 
-        TextComponent[] bodyComponents = null;
-        if (bodyLines != null && bodyLines.length > 0) {
-            int count = 0;
-            for (String line : bodyLines) {
-                if (line != null && !line.isEmpty()) count++;
-            }
-            bodyComponents = new TextComponent[count];
-            int i = 0;
-            for (String line : bodyLines) {
-                if (line == null || line.isEmpty()) continue;
-                TextComponent c = centeredChatLine(line);
-                applyInteraction(c, click, hover);
-                bodyComponents[i++] = c;
-            }
-        }
+        int count = countNonEmpty(bodyLines);
+        TextComponent[] bodyComponents = count == 0 ? null : new TextComponent[count];
+        fillLines(bodyComponents, 0, bodyLines, true, hover, click);
 
+        sendStack(headerLine, bodyComponents);
+    }
+
+    private static HoverEvent hoverEvent(String hoverAmpersand) {
+        if (hoverAmpersand == null || hoverAmpersand.isEmpty()) return null;
+        return new HoverEvent(HoverEvent.Action.SHOW_TEXT,
+                new ComponentBuilder(ChatUtil.color(hoverAmpersand)).create());
+    }
+
+    private static int countNonEmpty(String[] lines) {
+        if (lines == null) return 0;
+        int count = 0;
+        for (String line : lines) {
+            if (line != null && !line.isEmpty()) count++;
+        }
+        return count;
+    }
+
+    private static int fillLines(TextComponent[] dest, int index, String[] lines,
+                                 boolean center, HoverEvent hover) {
+        return fillLines(dest, index, lines, center, hover, null);
+    }
+
+    private static int fillLines(TextComponent[] dest, int index, String[] lines,
+                                 boolean center, HoverEvent hover, ClickEvent click) {
+        if (dest == null || lines == null) return index;
+        for (String line : lines) {
+            if (line == null || line.isEmpty()) continue;
+            TextComponent c = chatLine(line, center);
+            applyInteraction(c, click, hover);
+            dest[index++] = c;
+        }
+        return index;
+    }
+
+    private static void sendStack(TextComponent headerLine, TextComponent[] bodyComponents) {
         for (Player p : Bukkit.getOnlinePlayers()) {
             p.sendMessage("");
             p.spigot().sendMessage(headerLine);
@@ -144,9 +184,10 @@ public final class BroadcastUtil {
         }
     }
 
-    private static TextComponent centeredChatLine(String ampersandLegacy) {
+    private static TextComponent chatLine(String ampersandLegacy, boolean center) {
+        String text = center ? ChatUtil.center(ampersandLegacy) : ChatUtil.color(ampersandLegacy);
         TextComponent line = new TextComponent("");
-        for (BaseComponent part : TextComponent.fromLegacyText(ChatUtil.center(ChatUtil.color(ampersandLegacy)))) {
+        for (BaseComponent part : TextComponent.fromLegacyText(text)) {
             line.addExtra(part);
         }
         return line;

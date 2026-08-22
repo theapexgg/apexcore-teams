@@ -286,7 +286,7 @@ public class OITCEvent extends GameEvent implements Listener {
                 p2.teleport(spawnPoints.get(ThreadLocalRandom.current().nextInt(spawnPoints.size())));
                 giveKit(p2);
                 clearRespawnProtection(p2);
-            }, 2L);
+            }, 1L);
         }, (long) DeathRespawnUtil.getOitcAutoRespawnDelayTicks(plugin));
     }
 

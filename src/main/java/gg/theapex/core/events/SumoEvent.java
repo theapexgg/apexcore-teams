@@ -177,7 +177,7 @@ public class SumoEvent extends GameEvent implements Listener {
             loserP.setGameMode(GameMode.SPECTATOR);
             loserP.setHealth(20.0);
             if (specSpawn != null) loserP.teleport(specSpawn);
-            loserP.sendMessage(ChatUtil.color("&c&lEliminated! &7Better luck next time."));
+            manager.offerSpectatorExit(loserP, true);
         }
 
         if (winnerP != null) {
@@ -300,6 +300,7 @@ public class SumoEvent extends GameEvent implements Listener {
         p.setGameMode(GameMode.SPECTATOR);
         if (specSpawn != null) p.teleport(specSpawn);
         p.sendMessage(ChatUtil.color("&6&lSUMO &8» &7Tournament in progress. You are spectating."));
+        manager.offerSpectatorExit(p, false);
     }
 
     @Override

@@ -16,7 +16,7 @@ import org.bukkit.potion.Potion;
 import org.bukkit.potion.PotionType;
 
 import java.util.List;
-import java.util.Random;
+import java.util.concurrent.ThreadLocalRandom;
 
 /**
  * APEX GiveItem Command — Admin item distribution system
@@ -257,25 +257,30 @@ public class GiveItemCommand implements CommandExecutor {
             return moneyPouch;
         }
 
+        // Random set pieces before GUI clone — AdminItemGUI registers _random as a chestplate icon.
+        if (type.startsWith("setp4u3_")) {
+            ItemStack randomP4 = resolveSetP4U3RandomItem(type);
+            if (randomP4 != null) {
+                return randomP4;
+            }
+        } else if (type.startsWith("set_")) {
+            ItemStack randomItem = resolveSetRandomItem(type);
+            if (randomItem != null) {
+                return randomItem;
+            }
+        }
+
         // ─── Priority 1: GUI Items ───────────────────────────────────────────
         ItemStack guiItem = gui.createGiveItem(type);
         if (guiItem != null) {
             return guiItem;
         }
 
-        // ─── Priority 2: Set Items (P5U5 default, setp4u3_ = standard P4U3) ─
+        // ─── Priority 2: Named set pieces (P5U5 default, setp4u3_ = P4U3) ─
         if (type.startsWith("setp4u3_")) {
-            ItemStack randomP4 = resolveSetP4U3RandomItem(type);
-            if (randomP4 != null) {
-                return randomP4;
-            }
             return resolveSetP4U3Item(type);
         }
         if (type.startsWith("set_")) {
-            ItemStack randomItem = resolveSetRandomItem(type);
-            if (randomItem != null) {
-                return randomItem;
-            }
             return resolveSetItem(type);
         }
 
@@ -303,6 +308,10 @@ public class GiveItemCommand implements CommandExecutor {
             case "rename":
             case "token":
                 return plugin.getItemManager().getRenameToken();
+            case "enchant_removal":
+            case "ceremoval":
+            case "disenchant":
+                return plugin.getItemManager().createEnchantRemovalToken();
 
             // ── Rank Redeems ──────────────────────────────────────────────
             case "redeemvanguard":
@@ -530,7 +539,7 @@ public class GiveItemCommand implements CommandExecutor {
         if (validPieces.isEmpty()) {
             return null;
         }
-        Material randomPiece = validPieces.get(new Random().nextInt(validPieces.size()));
+        Material randomPiece = validPieces.get(ThreadLocalRandom.current().nextInt(validPieces.size()));
         if (p4u3) {
             return plugin.getItemManager().createSetPieceP4U3(set, randomPiece);
         }
@@ -601,7 +610,7 @@ public class GiveItemCommand implements CommandExecutor {
                 Material.IRON_LEGGINGS,
                 Material.IRON_BOOTS
         };
-        return createP5IronArmor(pieces[new Random().nextInt(pieces.length)]);
+        return createP5IronArmor(pieces[ThreadLocalRandom.current().nextInt(pieces.length)]);
     }
 
     private ItemStack createP5IronArmor(Material type) {

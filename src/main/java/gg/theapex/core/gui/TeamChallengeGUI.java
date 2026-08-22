@@ -68,6 +68,7 @@ public class TeamChallengeGUI {
         infoLore.add(color("&7Claim up to &f" + maxClaim + " &7of &f" + challenges.size() + " &7this week."));
         infoLore.add(color("&7Claimed: &f" + claimed + "/" + maxClaim));
         infoLore.add(color(""));
+        infoLore.add(color("&7Tokens buy upgrades. Points score Top Team."));
         infoLore.add(color("&8Kill progress uses the live anti-farm gate."));
         infoMeta.setLore(infoLore);
         info.setItemMeta(infoMeta);
@@ -101,7 +102,16 @@ public class TeamChallengeGUI {
         lore.add(color("&7" + challenge.getDescription()));
         lore.add(color(""));
         lore.add(color("&fProgress: &b" + challenge.progressLabel()));
-        lore.add(color("&fReward: &b" + challenge.getTokenReward() + " Team Tokens"));
+        if (challenge.getTokenReward() > 0) {
+            lore.add(color("&fReward: &b" + challenge.getTokenReward() + " Team Tokens"));
+        }
+        if (challenge.getPointsReward() > 0) {
+            lore.add(color((challenge.getTokenReward() > 0 ? "&f        " : "&fReward: ")
+                    + "&6" + challenge.getPointsReward() + " Team Points"));
+        }
+        if (challenge.getTokenReward() <= 0 && challenge.getPointsReward() <= 0) {
+            lore.add(color("&fReward: &7none"));
+        }
         lore.add(color(""));
         if (claimedAlready) {
             lore.add(color("&a&lCLAIMED"));

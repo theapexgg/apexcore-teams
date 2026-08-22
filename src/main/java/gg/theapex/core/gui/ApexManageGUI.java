@@ -36,12 +36,10 @@ public final class ApexManageGUI implements Listener {
     public static final String SEASON_TITLE = color("&8» &e&lSEASON CONFIG &8«");
     public static final String LMS_TITLE = color("&8» &6&lLMS CONFIG &8«");
     public static final String ECO_TITLE = color("&8» &a&lECONOMY CONFIG &8«");
-    public static final String RECLAIM_TITLE = color("&8» &b&lRECLAIM CONFIG &8«");
 
     private enum ChatField {
         MAP_END_DATE,
-        MAP_END_LABEL,
-        RECLAIM_MAP_ID
+        MAP_END_LABEL
     }
 
     private final ApexCore plugin;
@@ -64,10 +62,6 @@ public final class ApexManageGUI implements Listener {
     }
 
     public static class EconomyHolder implements InventoryHolder {
-        @Override public Inventory getInventory() { return null; }
-    }
-
-    public static class ReclaimHolder implements InventoryHolder {
         @Override public Inventory getInventory() { return null; }
     }
 
@@ -100,7 +94,7 @@ public final class ApexManageGUI implements Listener {
                 "&eClick to edit"));
 
         inv.setItem(25, item(Material.CHEST, "&b&lReclaim",
-                "&7map-id + enabled toggle",
+                "&7packs, keys, map-id",
                 "&7Map: &f" + cfgString("reclaim.map-id", "map-1"),
                 "",
                 "&eClick to edit"));
@@ -111,7 +105,8 @@ public final class ApexManageGUI implements Listener {
                 "&eClick to open"));
 
         inv.setItem(40, item(Material.REDSTONE, "&c&lReload config.yml",
-                "&7Re-read from disk.",
+                "&7Re-read from disk. Players stay.",
+                "&7Same as &f/apexcore reload&7.",
                 "&7Overwrites unsaved in-memory",
                 "&7edits if the file changed.",
                 "",
@@ -207,28 +202,9 @@ public final class ApexManageGUI implements Listener {
     }
 
     public void openReclaim(Player player) {
-        Inventory inv = Bukkit.createInventory(new ReclaimHolder(), 45, RECLAIM_TITLE);
-        fillFrame(inv);
-
-        boolean enabled = plugin.getConfig().getBoolean("reclaim.enabled", true);
-        inv.setItem(4, item(Material.BOOK, "&b&lReclaim Settings",
-                "&7map-id bumps automatically on wipe.",
-                "&7Ranks reclaim once per map-id."));
-
-        inv.setItem(21, item(enabled ? Material.EMERALD_BLOCK : Material.REDSTONE_BLOCK,
-                enabled ? "&a&lReclaim Enabled" : "&c&lReclaim Disabled",
-                "&7Current: " + (enabled ? "&aON" : "&cOFF"),
-                "",
-                "&eClick to toggle"));
-
-        inv.setItem(23, item(Material.NAME_TAG, "&b&lReclaim Map ID",
-                "&7Current: &f" + cfgString("reclaim.map-id", "map-1"),
-                "",
-                "&7Example: &fmap-2",
-                "&eClick &7→ type in chat"));
-
-        inv.setItem(36, backItem());
-        player.openInventory(inv);
+        if (plugin.getReclaimEditorGUI() != null) {
+            plugin.getReclaimEditorGUI().openHub(player);
+        }
     }
 
     @EventHandler
@@ -264,10 +240,6 @@ public final class ApexManageGUI implements Listener {
         }
         if (holder instanceof EconomyHolder) {
             handleEconomy(player, slot, click);
-            return;
-        }
-        if (holder instanceof ReclaimHolder) {
-            handleReclaim(player, slot);
         }
     }
 
@@ -287,7 +259,7 @@ public final class ApexManageGUI implements Listener {
             }
         } else if (slot == 40) {
             plugin.reloadConfig();
-            player.sendMessage(ChatUtil.color("&aReloaded config.yml from disk."));
+            player.sendMessage(ChatUtil.color("&6&lAPEX &8» &aReloaded &fconfig.yml &afrom disk. Nobody was kicked."));
             player.playSound(player.getLocation(), Sound.LEVEL_UP, 1f, 1.4f);
             openMain(player);
         }
@@ -370,26 +342,6 @@ public final class ApexManageGUI implements Listener {
         }
     }
 
-    private void handleReclaim(Player player, int slot) {
-        if (slot == 36) {
-            openMain(player);
-            return;
-        }
-        if (slot == 21) {
-            boolean next = !plugin.getConfig().getBoolean("reclaim.enabled", true);
-            plugin.getConfig().set("reclaim.enabled", next);
-            plugin.saveConfig();
-            player.playSound(player.getLocation(), Sound.CLICK, 1f, 1.2f);
-            openReclaim(player);
-            return;
-        }
-        if (slot == 23) {
-            beginChat(player, ChatField.RECLAIM_MAP_ID,
-                    "&7Type the new &freclaim.map-id&7 (e.g. &fmap-2&7)",
-                    "&7or &fcancel");
-        }
-    }
-
     @EventHandler
     public void onDrag(InventoryDragEvent e) {
         if (isOurs(e.getInventory().getHolder())) {
@@ -426,9 +378,6 @@ public final class ApexManageGUI implements Listener {
                 case MAP_END_LABEL:
                     plugin.getConfig().set("season.map-end-label", input);
                     break;
-                case RECLAIM_MAP_ID:
-                    plugin.getConfig().set("reclaim.map-id", input);
-                    break;
                 default:
                     break;
             }
@@ -440,11 +389,7 @@ public final class ApexManageGUI implements Listener {
     }
 
     private void reopenForField(Player player, ChatField field) {
-        if (field == ChatField.RECLAIM_MAP_ID) {
-            openReclaim(player);
-        } else {
-            openSeason(player);
-        }
+        openSeason(player);
     }
 
     private void beginChat(Player player, ChatField field, String... lines) {
@@ -536,8 +481,7 @@ public final class ApexManageGUI implements Listener {
         return holder instanceof MainHolder
                 || holder instanceof SeasonHolder
                 || holder instanceof LmsHolder
-                || holder instanceof EconomyHolder
-                || holder instanceof ReclaimHolder;
+                || holder instanceof EconomyHolder;
     }
 
     private static ItemStack item(Material mat, String name, String... lore) {

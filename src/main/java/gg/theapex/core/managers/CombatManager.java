@@ -216,6 +216,7 @@ public class CombatManager implements Listener {
 
         if (blockedCommands.contains(command)) {
             if (isClanCombatCommandExempt(command, message)) return;
+            if (isSpectatorExitCommand(e.getPlayer(), command)) return;
             e.setCancelled(true);
             e.getPlayer().sendMessage(ChatColor.RED + "You cannot use this command while in combat!");
         }
@@ -249,6 +250,21 @@ public class CombatManager implements Listener {
         String sub = parts[1];
         return sub.equals("ff") || sub.equals("friendlyfire")
                 || sub.equals("chat") || sub.equals("c");
+    }
+
+    /** Dead/spectating players can still return to spawn while the tag lingers. */
+    private boolean isSpectatorExitCommand(Player p, String command) {
+        if (p == null || command == null) return false;
+        EventManager em = plugin.getEventManager();
+        boolean eventSpec = em != null && em.isPassiveSpectator(p);
+        TournamentManager tm = plugin.getTournamentManager();
+        boolean tourneySpec = tm != null && (tm.isSpectator(p) || tm.isMatchSpectator(p));
+        DuelManager dm = plugin.getDuelManager();
+        boolean duelSpec = dm != null && dm.isSpectating(p);
+        if (!eventSpec && !tourneySpec && !duelSpec) return false;
+        return command.equals("/spawn") || command.equals("/home") || command.equals("/hub")
+                || command.equals("/event") || command.equals("/minigame") || command.equals("/mg")
+                || command.equals("/leave") || command.equals("/unspec") || command.equals("/unspectate");
     }
 
     @EventHandler(priority = EventPriority.LOWEST)
@@ -362,6 +378,7 @@ public class CombatManager implements Listener {
         if (bypassNextTeleport.remove(p.getUniqueId())) return true;
         if (p.hasPermission("apex.staff")) return true;
         if (plugin.getEventManager() != null && plugin.getEventManager().isPlayerInEvent(p)) return true;
+        if (plugin.getEventManager() != null && plugin.getEventManager().isSpectating(p)) return true;
         // Death/respawn: tag is cleared on death; allow any respawn-related cause just in case
         PlayerTeleportEvent.TeleportCause cause = e.getCause();
         if (cause == PlayerTeleportEvent.TeleportCause.SPECTATE) return true;

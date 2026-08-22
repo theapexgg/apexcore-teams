@@ -97,6 +97,201 @@ public final class ApexTheme {
         }
     }
 
+    // ── Outpost chat broadcasts (centered stack, killstreak style) ───────────
+
+    /** Capture announce — lock / bonus details on hover. */
+    public static void announceOutpostCaptured(String clanName, String outpostName, String hoverAmpersand) {
+        BroadcastUtil.centeredStackHover(
+                "&a&lOUTPOST CAPTURED",
+                hoverAmpersand,
+                "&6" + clanName + " &7has captured &f" + outpostName + "&7."
+        );
+    }
+
+    /** Neutralize announce — optional reason on hover. */
+    public static void announceOutpostNeutralized(String outpostName, String previousOwnerName,
+                                                  String hoverAmpersand) {
+        String body;
+        if (previousOwnerName != null && !previousOwnerName.isEmpty()) {
+            body = "&f" + outpostName + " &7has been neutralized from &6" + previousOwnerName + "&7.";
+        } else {
+            body = "&f" + outpostName + " &7has been neutralized.";
+        }
+        BroadcastUtil.centeredStackHover(
+                "&c&lOUTPOST NEUTRALIZED",
+                hoverAmpersand,
+                body
+        );
+    }
+
+    /** Clan holds 3+ outposts. */
+    public static void announceOutpostDominance(String clanName, int ownedCount) {
+        BroadcastUtil.centeredStack(
+                "&6&lOUTPOST DOMINANCE",
+                "&6" + clanName + " &7controls &f" + ownedCount + " &7outposts."
+        );
+    }
+
+    /** Contested site (throttled by caller). */
+    public static void announceOutpostContested(String bodyLine) {
+        BroadcastUtil.centeredStack(
+                "&6&lOUTPOST CONTESTED",
+                bodyLine
+        );
+    }
+
+    /** Max-hold warning ~2 minutes before auto-neutralize. */
+    public static void announceOutpostMaxHoldWarning(String outpostName, String holderName) {
+        String hover = (holderName != null && !holderName.isEmpty())
+                ? "&7Held by &6" + holderName
+                : null;
+        BroadcastUtil.centeredStackHover(
+                "&e&lOUTPOST",
+                hover,
+                "&f" + outpostName + " &7goes &eneutral &7in about &c2 minutes&7."
+        );
+    }
+
+    // ── Hardpoint chat broadcasts (centered stack, killstreak style) ─────────
+
+    /** Zone rotate / first zone active. */
+    public static void announceHardpointZoneActive(String zoneDisplayName, String rotateHover) {
+        BroadcastUtil.centeredStackHover(
+                "&6&lHARDPOINT",
+                rotateHover,
+                "&f" + zoneDisplayName + " &7is now active"
+        );
+    }
+
+    /** Clan secured the active zone. */
+    public static void announceHardpointSecured(String clanName, String zoneDisplayName) {
+        BroadcastUtil.centeredStack(
+                "&6&lHARDPOINT",
+                "&f" + clanName + " &7secured &6" + zoneDisplayName
+        );
+    }
+
+    /** Staff force-end. */
+    public static void announceHardpointForceEnd(String reason) {
+        BroadcastUtil.centeredStack(
+                "&c&lHARDPOINT",
+                "&7Force-ended &8· &f" + (reason != null && !reason.isEmpty() ? reason : "Ended by staff")
+        );
+    }
+
+    /**
+     * Results board — placement rows as body; rewards summary on hover.
+     * {@code bodyLines} should already include winner / #2 / #3 / MVP sentences.
+     */
+    public static void announceHardpointResults(String hoverAmpersand, String... bodyLines) {
+        BroadcastUtil.centeredStackHover(
+                "&6&lHARDPOINT",
+                hoverAmpersand,
+                bodyLines
+        );
+    }
+
+    // ── Supply / Locked Drop chat (centered stack, killstreak style) ─────────
+
+    /** Envoy start — caches landing in warzone. */
+    public static void announceSupplyCachesStart(int count, int expireMinutes, String hoverAmpersand) {
+        BroadcastUtil.centeredStackHover(
+                "&6&lSUPPLY CACHES",
+                hoverAmpersand,
+                "&f" + count + " &7landing in &cWarzone",
+                "&7Expire in &f" + expireMinutes + " minutes"
+        );
+    }
+
+    /** All envoy caches claimed. */
+    public static void announceSupplyCachesCleared() {
+        BroadcastUtil.centeredStack(
+                "&6&lSUPPLY CACHES",
+                "&7All caches claimed"
+        );
+    }
+
+    /** Envoy timer expired with leftovers. */
+    public static void announceSupplyCachesExpired(int uncollected) {
+        BroadcastUtil.centeredStack(
+                "&6&lSUPPLY CACHES",
+                "&f" + uncollected + " &7uncollected cache"
+                        + (uncollected == 1 ? "" : "s") + " removed"
+        );
+    }
+
+    /** Mid-event countdown (3m / 1m). */
+    public static void announceSupplyCachesWarning(int remaining, String timeLeft) {
+        BroadcastUtil.centeredStack(
+                "&6&lSUPPLY CACHES",
+                "&f" + remaining + " &7caches left &8· &7expire in &f" + timeLeft
+        );
+    }
+
+    /** Player Supply Signal called. */
+    public static void announceSupplySignalCalled(String ownerName, String coords, int delaySeconds) {
+        BroadcastUtil.centeredStackHover(
+                "&6&lSUPPLY SIGNAL",
+                "&7Player-called cache\n&7Lands in &e" + delaySeconds + "s",
+                "&f" + ownerName + " &7called a supply cache",
+                "&7Warzone &f" + coords + " &8· &elands in " + delaySeconds + "s"
+        );
+    }
+
+    /** Player Supply Signal landed / owner lock. */
+    public static void announceSupplySignalLanded(String ownerName, int ownerLockSeconds) {
+        BroadcastUtil.centeredStack(
+                "&6&lSUPPLY SIGNAL",
+                "&7Supply cache landed",
+                "&f" + ownerName + " &7has &e" + ownerLockSeconds + "s &7first claim"
+        );
+    }
+
+    /** Locked airdrop inbound warning. */
+    public static void announceLockedDropInbound(String coords, String landsIn, String hoverAmpersand) {
+        BroadcastUtil.centeredStackHover(
+                "&5&lLOCKED DROP",
+                hoverAmpersand,
+                "&7A sealed crate is inbound",
+                "&7Warzone &f" + coords + " &8· &clands in " + landsIn
+        );
+    }
+
+    /** Locked airdrop touched down. */
+    public static void announceLockedDropLanded(String coords, String lockDuration) {
+        BroadcastUtil.centeredStack(
+                "&5&lLOCKED DROP",
+                "&7Sealed crate down at &f" + coords,
+                "&chold the site &7(" + lockDuration + ")"
+        );
+    }
+
+    /** Locked airdrop claimed — team points/tokens on hover. */
+    public static void announceLockedDropClaimed(String playerName, String hoverAmpersand) {
+        BroadcastUtil.centeredStackHover(
+                "&5&lLOCKED DROP",
+                hoverAmpersand,
+                "&f" + playerName + " &7took the sealed crate"
+        );
+    }
+
+    /** Lock timer ended — first click wins. */
+    public static void announceLockedDropUnsealed(String coords) {
+        BroadcastUtil.centeredStack(
+                "&5&lLOCKED DROP",
+                "&aUnsealed &7at &f" + coords,
+                "&7First click takes it"
+        );
+    }
+
+    /** Despawned unclaimed. */
+    public static void announceLockedDropFaded() {
+        BroadcastUtil.centeredStack(
+                "&5&lLOCKED DROP",
+                "&7The crate faded — nobody claimed it"
+        );
+    }
+
     // ── KoTH role HUD (zone-only; hill name lives on scoreboard) ─────────────
 
     /** Viewer is the active capper. */
@@ -525,22 +720,111 @@ public final class ApexTheme {
 
     private static final String[] CONTEST_MEDALS = {"&6&l#1", "&e&l#2", "&f&l#3", "&7#4", "&7#5"};
 
-    public static void announceFishingStart(int durationSeconds) {
-        BroadcastUtil.centeredStackHover(
-                "&a&lFISHING",
-                "&7Catch the most fish at the pond.\n&7Top finishes pay &a$ &7+ &6team points",
-                "&7Contest is &aNow Live",
-                "&7Duration &8» &f" + formatOgClock(durationSeconds)
+    /**
+     * Contest begin — centered hook + duration, then a lined-up {@code »} payout list.
+     * Hover lists all five places.
+     */
+    public static void announceFishingStart(int durationSeconds, double[] cashRewards, double[] clanPointRewards) {
+        announceContestStart(
+                "&a&lFISHING CONTEST",
+                "&7Head to a lake and start catching fish!",
+                durationSeconds, cashRewards, clanPointRewards);
+    }
+
+    public static void announceSilverfishStart(int durationSeconds, double[] cashRewards, double[] clanPointRewards) {
+        announceContestStart(
+                "&7&lSILVERFISH CONTEST",
+                "&7Head to the pit and start slaying silvermites!",
+                durationSeconds, cashRewards, clanPointRewards);
+    }
+
+    private static void announceContestStart(String header, String activityLine, int durationSeconds,
+                                             double[] cashRewards, double[] clanPointRewards) {
+        BroadcastUtil.centeredStackHoverAligned(
+                header,
+                buildContestStartHover(activityLine, cashRewards, clanPointRewards),
+                new String[] {
+                        activityLine,
+                        "&7The contest runs for &f" + formatHumanDuration(durationSeconds) + "&7!"
+                },
+                ChatUtil.indentBlockCentered(contestBoardPrizes(cashRewards, clanPointRewards))
         );
     }
 
-    public static void announceSilverfishStart(int durationSeconds) {
-        BroadcastUtil.centeredStackHover(
-                "&7&lSILVERFISH",
-                "&7Slay the most silvermites in the pit.\n&7Top finishes pay &a$ &7+ &6team points",
-                "&7Contest is &aNow Live",
-                "&7Duration &8» &f" + formatOgClock(durationSeconds)
-        );
+    private static String[] contestBoardPrizes(double[] cashRewards, double[] clanPointRewards) {
+        int count = Math.min(3, contestPrizeCount(cashRewards, clanPointRewards));
+        String[] rows = new String[count];
+        int n = 0;
+        for (int i = 0; i < count; i++) {
+            String row = formatContestPlacementPrize(i, cashRewards, clanPointRewards);
+            if (row != null) {
+                rows[n++] = row;
+            }
+        }
+        if (n == rows.length) return rows;
+        String[] trimmed = new String[n];
+        System.arraycopy(rows, 0, trimmed, 0, n);
+        return trimmed;
+    }
+
+    private static String buildContestStartHover(String activityLine, double[] cashRewards, double[] clanPointRewards) {
+        StringBuilder hover = new StringBuilder();
+        if (activityLine != null && !activityLine.isEmpty()) {
+            hover.append(activityLine).append("\n\n");
+        }
+        int count = contestPrizeCount(cashRewards, clanPointRewards);
+        if (count == 0) {
+            hover.append("&7Top five pay &a$ &7and &6Team Points");
+            return hover.toString();
+        }
+        for (int i = 0; i < count; i++) {
+            String row = formatContestPlacementPrize(i, cashRewards, clanPointRewards);
+            if (row != null) {
+                hover.append(row).append("\n");
+            }
+        }
+        return hover.toString();
+    }
+
+    private static int contestPrizeCount(double[] cashRewards, double[] clanPointRewards) {
+        int n = 0;
+        if (cashRewards != null) n = Math.max(n, cashRewards.length);
+        if (clanPointRewards != null) n = Math.max(n, clanPointRewards.length);
+        return Math.min(n, CONTEST_MEDALS.length);
+    }
+
+    /** e.g. {@code » 1st Place: $2,500 and 1,000 Team Points} */
+    private static String formatContestPlacementPrize(int index, double[] cashRewards, double[] clanPointRewards) {
+        boolean hasCash = cashRewards != null && index < cashRewards.length && cashRewards[index] > 0;
+        boolean hasPts = clanPointRewards != null && index < clanPointRewards.length && clanPointRewards[index] > 0;
+        if (!hasCash && !hasPts) return null;
+        StringBuilder sb = new StringBuilder("&8» &7");
+        sb.append(contestOrdinal(index)).append(" Place: ");
+        if (hasCash) {
+            sb.append("&a$").append(formatContestMoney(cashRewards[index]));
+        }
+        if (hasPts) {
+            if (hasCash) sb.append(" &7and ");
+            sb.append("&6").append(formatContestMoney(clanPointRewards[index])).append(" Team Points");
+        }
+        return sb.toString();
+    }
+
+    private static String contestOrdinal(int index) {
+        switch (index) {
+            case 0:
+                return "1st";
+            case 1:
+                return "2nd";
+            case 2:
+                return "3rd";
+            default:
+                return (index + 1) + "th";
+        }
+    }
+
+    private static String formatContestMoney(double amount) {
+        return String.format(Locale.US, "%,.0f", amount);
     }
 
     public static void broadcastFishing(String body) {

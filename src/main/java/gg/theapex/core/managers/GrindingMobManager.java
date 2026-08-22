@@ -3,6 +3,7 @@ package gg.theapex.core.managers;
 import gg.theapex.core.ApexCore;
 import gg.theapex.core.events.SilverfishContest;
 import gg.theapex.core.util.ContestDailyScheduler;
+import gg.theapex.core.util.OnlinePopulation;
 import gg.theapex.core.quests.QuestType;
 import gg.theapex.core.sets.SetBonus;
 import gg.theapex.core.utils.ChatUtil;
@@ -28,6 +29,7 @@ import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.metadata.FixedMetadataValue;
 import org.bukkit.potion.PotionEffect;
 import org.bukkit.potion.PotionEffectType;
+import org.bukkit.projectiles.ProjectileSource;
 import org.bukkit.scheduler.BukkitRunnable;
 import org.bukkit.scheduler.BukkitTask;
 
@@ -44,9 +46,13 @@ public class GrindingMobManager implements Listener {
     private volatile boolean active = false;
 
     // --- CONFIGURATION ---
-    private static final String METAKEY    = "ApexSilvermite";
-    private static final int    MAX_MOBS   = 32;
-    private static final int    MIN_MOBS   = 20;
+    private static final String METAKEY      = "ApexSilvermite";
+    private static final String STACK_META   = "ApexSilvermiteStack";
+    /** Fallback entity caps when config is missing (stacked mites — not 1:1 kill entities). */
+    private static final int    DEFAULT_MIN_ENTITIES = 4;
+    private static final int    DEFAULT_MAX_ENTITIES = 8;
+    private static final int    DEFAULT_STACK_MIN = 5;
+    private static final int    DEFAULT_STACK_MAX = 10;
     private static final long   SPAWN_RATE = 40L;
     private static final long   MAX_LIFETIME_MS = 60_000L;
 
@@ -56,7 +62,7 @@ public class GrindingMobManager implements Listener {
     private static final double CHANCE_SUPPLY_SIGNAL = 0.25;  // 2.55% cumulative
     private static final double CHANCE_COMBAT_WEB    = 1.00;  // 3.55% cumulative
     private static final double CHANCE_STRENGTH_3MIN = 0.15;  // per-kill roll (standalone)
-    // ~96.53% = no bonus drop. MobCoins and Team Points are NOT paid on baseline silvermite kills.
+    // ~96.53% = no bonus drop. Team Points are NOT paid on baseline silvermite kills.
 
     // --- STATE ---
     private Location fallbackCorner1;
@@ -94,7 +100,9 @@ public class GrindingMobManager implements Listener {
 
         silverfishScheduler = new ContestDailyScheduler(plugin, zone,
                 ContestDailyScheduler.parseTimes(times),
-                () -> startSilverfishContest(duration));
+                () -> {
+                    if (OnlinePopulation.allow(plugin, "SILVERFISH")) startSilverfishContest(duration);
+                });
         silverfishScheduler.start();
     }
 
@@ -190,10 +198,12 @@ public class GrindingMobManager implements Listener {
 
                 int current = activeMobs.size();
                 int toSpawn = 0;
+                int minEntities = getMinEntities();
+                int maxEntities = getMaxEntities();
 
-                if (current < MIN_MOBS) {
-                    toSpawn = Math.min(5, MIN_MOBS - current);
-                } else if (current < MAX_MOBS) {
+                if (current < minEntities) {
+                    toSpawn = Math.min(5, minEntities - current);
+                } else if (current < maxEntities) {
                     if (ThreadLocalRandom.current().nextInt(100) < 30) toSpawn = 1;
                 }
 
@@ -305,7 +315,9 @@ public class GrindingMobManager implements Listener {
         Silverfish mite = (Silverfish) loc.getWorld().spawnEntity(loc, EntityType.SILVERFISH);
         mite.setMaxHealth(20.0);
         mite.setHealth(20.0);
-        mite.setCustomName(ChatColor.GRAY + "Silvermite");
+        int stack = rollStackSize();
+        setStackSize(mite, stack);
+        applyStackName(mite, stack);
         mite.setCustomNameVisible(true);
         mite.setCanPickupItems(false);
         mite.setRemoveWhenFarAway(false);
@@ -330,17 +342,61 @@ public class GrindingMobManager implements Listener {
         activeMobs.add(mite.getUniqueId());
         spawnedAtMs.put(mite.getUniqueId(), System.currentTimeMillis());
 
-        // Safety: force-remove if still alive after 70 s regardless of grinder state
+        // Safety: force-remove if idle past ~70s (lifetime refreshes on stack peel)
         final org.bukkit.entity.Silverfish spawnedMite = mite;
         Bukkit.getScheduler().runTaskLater(plugin, new Runnable() {
             @Override public void run() {
-                if (spawnedMite.isValid() && !spawnedMite.isDead()) {
-                    spawnedMite.remove();
-                    activeMobs.remove(spawnedMite.getUniqueId());
-                    spawnedAtMs.remove(spawnedMite.getUniqueId());
+                if (!spawnedMite.isValid() || spawnedMite.isDead()) return;
+                UUID id = spawnedMite.getUniqueId();
+                Long born = spawnedAtMs.get(id);
+                long ageMs = born == null ? Long.MAX_VALUE : (System.currentTimeMillis() - born);
+                if (ageMs < 70_000L) {
+                    long delayTicks = Math.max(20L, (70_000L - ageMs) / 50L);
+                    Bukkit.getScheduler().runTaskLater(plugin, this, delayTicks);
+                    return;
                 }
+                spawnedMite.remove();
+                activeMobs.remove(id);
+                spawnedAtMs.remove(id);
             }
         }, 20L * 70);
+    }
+
+    private int getMinEntities() {
+        return Math.max(1, plugin.getConfig().getInt("silvermite.min-entities", DEFAULT_MIN_ENTITIES));
+    }
+
+    private int getMaxEntities() {
+        int max = Math.max(1, plugin.getConfig().getInt("silvermite.max-entities", DEFAULT_MAX_ENTITIES));
+        return Math.max(getMinEntities(), max);
+    }
+
+    private int rollStackSize() {
+        int min = Math.max(1, plugin.getConfig().getInt("silvermite.stack-size-min", DEFAULT_STACK_MIN));
+        int max = Math.max(min, plugin.getConfig().getInt("silvermite.stack-size-max", DEFAULT_STACK_MAX));
+        if (max <= min) return min;
+        return min + ThreadLocalRandom.current().nextInt(max - min + 1);
+    }
+
+    private int getStackSize(Entity e) {
+        if (e == null || !e.hasMetadata(STACK_META)) return 1;
+        try {
+            return Math.max(1, e.getMetadata(STACK_META).get(0).asInt());
+        } catch (Exception ignored) {
+            return 1;
+        }
+    }
+
+    private void setStackSize(Entity e, int stack) {
+        e.setMetadata(STACK_META, new FixedMetadataValue(plugin, Math.max(1, stack)));
+    }
+
+    private void applyStackName(LivingEntity mite, int stack) {
+        if (stack <= 1) {
+            mite.setCustomName(ChatColor.GRAY + "Silvermite");
+        } else {
+            mite.setCustomName(ChatColor.GRAY + "Silvermite " + ChatColor.DARK_GRAY + "x" + stack);
+        }
     }
 
     private Player findNearestPlayer(Location loc) {
@@ -432,6 +488,45 @@ public class GrindingMobManager implements Listener {
         }
     }
 
+    /**
+     * Stack peel: lethal hit on a stacked mite heals + decrements instead of dying.
+     * Awards exactly one logical kill. Last mite (stack 1) dies normally via {@link #onDeath}.
+     */
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onSilvermiteStackDamage(EntityDamageByEntityEvent event) {
+        if (!active) return;
+        Entity victim = event.getEntity();
+        if (!isApexSilvermite(victim)) return;
+        if (!(victim instanceof LivingEntity)) return;
+
+        LivingEntity mite = (LivingEntity) victim;
+        if (!activeMobs.contains(mite.getUniqueId())) return;
+
+        int stack = getStackSize(mite);
+        if (stack <= 1) return;
+
+        double finalDamage;
+        try {
+            finalDamage = event.getFinalDamage();
+        } catch (Throwable t) {
+            finalDamage = event.getDamage();
+        }
+        if (mite.getHealth() - finalDamage > 0.0D) return;
+
+        event.setCancelled(true);
+        mite.setHealth(mite.getMaxHealth());
+
+        int next = stack - 1;
+        setStackSize(mite, next);
+        applyStackName(mite, next);
+        spawnedAtMs.put(mite.getUniqueId(), System.currentTimeMillis());
+
+        Player killer = resolveDamagerPlayer(event.getDamager());
+        if (killer != null) {
+            awardSilvermiteKill(killer, true);
+        }
+    }
+
     @EventHandler
     public void onDeath(EntityDeathEvent e) {
         if (!active) return;
@@ -449,7 +544,18 @@ public class GrindingMobManager implements Listener {
         Player killer = e.getEntity().getKiller();
         if (killer == null) return;
 
-        if (!dropOrbs) {
+        awardSilvermiteKill(killer, !dropOrbs);
+    }
+
+    /**
+     * One logical silvermite kill — shared by stack peels and final entity death.
+     *
+     * @param awardVanillaXp when true, grant config vanilla XP (skip if death already dropped orbs)
+     */
+    private void awardSilvermiteKill(Player killer, boolean awardVanillaXp) {
+        if (killer == null) return;
+
+        if (awardVanillaXp) {
             int min = plugin.getConfig().getInt("vanilla-xp.silvermite-kill.min", 3);
             int max = plugin.getConfig().getInt("vanilla-xp.silvermite-kill.max", 8);
             VanillaXpUtil.award(plugin, killer, min, max);
@@ -469,7 +575,7 @@ public class GrindingMobManager implements Listener {
         }
 
         // No Team Points on baseline kills — contest placements still award CP.
-        // MobCoins stay config-gated at 0 for SILVERFISH (PvP/events/playtime only).
+        // MobCoins: chance-gated (config mobcoins.per-mob.SILVERFISH).
 
         handleMobCoinReward(killer);
         grantGrindNetherStar(killer);
@@ -477,6 +583,19 @@ public class GrindingMobManager implements Listener {
         if (silverfishContest != null && silverfishContest.isActive() && isInSilvermiteRegion(killer.getLocation())) {
             silverfishContest.addKill(killer);
         }
+    }
+
+    private Player resolveDamagerPlayer(Entity damager) {
+        if (damager instanceof Player) {
+            return (Player) damager;
+        }
+        if (damager instanceof Projectile) {
+            ProjectileSource shooter = ((Projectile) damager).getShooter();
+            if (shooter instanceof Player) {
+                return (Player) shooter;
+            }
+        }
+        return null;
     }
 
     public void startSilverfishContest(int durationSeconds) {
@@ -503,10 +622,17 @@ public class GrindingMobManager implements Listener {
     // =========================================================
 
     private void handleMobCoinReward(Player killer) {
+        double chance = plugin.getConfig().getDouble("mobcoins.per-mob.SILVERFISH.chance-percent",
+                plugin.getConfig().getDouble("silvermite.mobcoins.chance-percent", 15.0));
+        if (chance <= 0.0) return;
+        if (chance < 100.0 && ThreadLocalRandom.current().nextDouble(100.0) >= chance) {
+            return;
+        }
+
         int min = Math.max(0, plugin.getConfig().getInt("mobcoins.per-mob.SILVERFISH.min",
-                plugin.getConfig().getInt("silvermite.mobcoins.amount-min", 0)));
+                plugin.getConfig().getInt("silvermite.mobcoins.amount-min", 1)));
         int max = Math.max(min, plugin.getConfig().getInt("mobcoins.per-mob.SILVERFISH.max",
-                plugin.getConfig().getInt("silvermite.mobcoins.amount-max", 0)));
+                plugin.getConfig().getInt("silvermite.mobcoins.amount-max", 1)));
         if (min <= 0 && max <= 0) return;
         if (max <= 0) return;
         int base = min + ThreadLocalRandom.current().nextInt(max - min + 1);

@@ -4,6 +4,7 @@ import gg.theapex.core.ApexCore;
 import gg.theapex.core.managers.GrindingMobManager;
 import gg.theapex.core.quests.QuestType;
 import gg.theapex.core.sets.SetBonus;
+import gg.theapex.core.utils.DamageUtil;
 import org.bukkit.Bukkit;
 import org.bukkit.Material;
 import org.bukkit.Sound;
@@ -168,6 +169,7 @@ public class CombatMechanicsListener implements Listener {
 
         // ── Outpost combat buffs ──────────────────────────────────────────────
         // Applied BEFORE getFinalDamage() is used for rewards/quests.
+        // DamageUtil scales ARMOR/MAGIC too so the boost never leaks as true damage.
         if (attacker != null && !attacker.equals(victim)
                 && plugin.getOutpostManager().shouldApplyCombatBuffs(attacker, victim)) {
             double damage = e.getDamage();
@@ -178,7 +180,9 @@ public class CombatMechanicsListener implements Listener {
             double reduction = plugin.getOutpostManager().getDamageReduction(victim);
             if (reduction > 0) damage *= (1.0 - (reduction / 100.0));
 
-            e.setDamage(damage);
+            if (damage != e.getDamage()) {
+                DamageUtil.setBaseDamage(e, damage);
+            }
         }
     }
 

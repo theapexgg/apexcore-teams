@@ -280,7 +280,7 @@ public class SupplyCacheManager {
 
     /**
      * @param luckMult scales the high-value tier weights (strength8/jackpot/lucky) —
-     *                 used by Rare/Legendary rarity supply chests.
+     *                 used by Rare/Jackpot rarity supply chests.
      */
     public SupplyDropLoot.RollOutcome roll(Random random, Profile profile, double luckMult) {
         SupplyProfileData data = profiles.get(profile);
@@ -328,7 +328,7 @@ public class SupplyCacheManager {
         return (int) Math.min(333, Math.round(weight * luckMult));
     }
 
-    /** Weighted Common/Rare/Legendary rarity roll (supply.yml {@code rarity-weights}, default 60/30/10). */
+    /** Weighted Common/Rare/Jackpot rarity roll (supply.yml {@code rarity-weights.legendary} is the top key). */
     public SupplyDropLoot.Rarity rollDropRarity(Random random) {
         int common = Math.max(0, supplyConfig.getInt("rarity-weights.common", 60));
         int rare = Math.max(0, supplyConfig.getInt("rarity-weights.rare", 30));
@@ -633,8 +633,7 @@ public class SupplyCacheManager {
                 return rollSupplySword(random, tier.equalsIgnoreCase("jackpot"));
             }
             case "diamond_piece": {
-                int prot = parts.length > 1 ? parseInt(parts[1], 2) : 2;
-                return createDiamondPiece(random, prot);
+                return createDiamondPiece(random);
             }
             case "punch_bow": {
                 int punch = parts.length > 1 ? parseInt(parts[1], 2) : 2;
@@ -655,15 +654,16 @@ public class SupplyCacheManager {
         return key;
     }
 
-    private ItemStack createDiamondPiece(Random random, int prot) {
+    private ItemStack createDiamondPiece(Random random) {
         Material[] armor = {
                 Material.DIAMOND_HELMET, Material.DIAMOND_CHESTPLATE,
                 Material.DIAMOND_LEGGINGS, Material.DIAMOND_BOOTS
         };
         Material type = armor[random.nextInt(armor.length)];
+        int prot = random.nextInt(100) < 20 ? 2 : 1;
         ItemStack piece = new ItemStack(type);
         piece.addUnsafeEnchantment(Enchantment.PROTECTION_ENVIRONMENTAL, prot);
-        piece.addUnsafeEnchantment(Enchantment.DURABILITY, prot >= 3 ? 3 : 2);
+        piece.addUnsafeEnchantment(Enchantment.DURABILITY, prot);
         ItemMeta meta = piece.getItemMeta();
         meta.setDisplayName(color("&bSupply " + armorPieceLabel(type)));
         piece.setItemMeta(meta);

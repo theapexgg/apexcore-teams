@@ -3,6 +3,7 @@ package gg.theapex.core.gui;
 import gg.theapex.core.ApexCore;
 import gg.theapex.core.managers.AFKPoolManager;
 import gg.theapex.core.managers.AFKPoolRewardTable;
+import gg.theapex.core.managers.CrateManager;
 import gg.theapex.core.utils.ApexTheme;
 import org.bukkit.Bukkit;
 import org.bukkit.ChatColor;
@@ -21,6 +22,7 @@ import org.bukkit.inventory.meta.ItemMeta;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 
 /**
  * In-game editor for AFK Pool item rewards.
@@ -50,6 +52,7 @@ public final class AFKPoolRewardAdminGUI implements Listener {
 
         Inventory inventory = Bukkit.createInventory(new Holder(), 54, TITLE);
         List<AFKPoolRewardTable.Entry> entries = table.getEntries();
+        CrateManager crates = ApexCore.getInstance().getCrateManager();
 
         int totalWeight = 0;
         for (AFKPoolRewardTable.Entry entry : entries) {
@@ -57,12 +60,12 @@ public final class AFKPoolRewardAdminGUI implements Listener {
         }
 
         for (int slot = 0; slot < entries.size() && slot < MAX_ENTRIES; slot++) {
-            inventory.setItem(slot, displayItem(entries.get(slot), totalWeight));
+            inventory.setItem(slot, displayItem(entries.get(slot), totalWeight, crates));
         }
         for (int slot = 45; slot < 54; slot++) {
             inventory.setItem(slot, glassPane());
         }
-        inventory.setItem(INFO_SLOT, infoItem(table, entries.size()));
+        inventory.setItem(INFO_SLOT, infoItem(entries.size()));
 
         player.openInventory(inventory);
         player.playSound(player.getLocation(), Sound.CHEST_OPEN, 0.6F, 1.2F);
@@ -112,16 +115,17 @@ public final class AFKPoolRewardAdminGUI implements Listener {
         ClickType click = event.getClick();
 
         if (slot == INFO_SLOT) {
-            double chance = table.getChancePercent();
-            if (click == ClickType.LEFT) chance += 0.25D;
-            else if (click == ClickType.RIGHT) chance -= 0.25D;
-            else if (click == ClickType.SHIFT_LEFT) chance += 1.0D;
-            else if (click == ClickType.SHIFT_RIGHT) chance -= 1.0D;
+            ApexCore plugin = ApexCore.getInstance();
+            int seconds = Math.max(1, plugin.getConfig().getInt("afk-pool.reward-seconds", 3540));
+            if (click == ClickType.LEFT) seconds += 60;
+            else if (click == ClickType.RIGHT) seconds = Math.max(60, seconds - 60);
+            else if (click == ClickType.SHIFT_LEFT) seconds += 300;
+            else if (click == ClickType.SHIFT_RIGHT) seconds = Math.max(60, seconds - 300);
             else return;
 
-            table.setChancePercent(chance);
-            player.sendMessage(ApexTheme.prefix("&7Reward chance per minute: &b"
-                    + String.format("%.2f", table.getChancePercent()) + "%"));
+            plugin.getConfig().set("afk-pool.reward-seconds", seconds);
+            plugin.saveConfig();
+            player.sendMessage(ApexTheme.prefix("&7Reward interval: &b" + formatInterval(seconds)));
             open(player);
             return;
         }
@@ -133,9 +137,13 @@ public final class AFKPoolRewardAdminGUI implements Listener {
         boolean existingEntry = slot < table.getEntries().size();
 
         if (cursorItem && !existingEntry) {
+            CrateManager crates = ApexCore.getInstance().getCrateManager();
+            boolean key = crates != null && crates.getCrateByKey(cursor) != null;
             table.addEntry(cursor, 10);
             event.setCursor(null);
-            player.sendMessage(ApexTheme.prefix("&aAdded AFK reward &7(weight 10)."));
+            player.sendMessage(ApexTheme.prefix(key
+                    ? "&aAdded virtual crate key &7(weight 10)."
+                    : "&aAdded AFK reward &7(weight 10)."));
             player.playSound(player.getLocation(), Sound.ORB_PICKUP, 1.0F, 1.6F);
             open(player);
             return;
@@ -160,8 +168,8 @@ public final class AFKPoolRewardAdminGUI implements Listener {
     }
 
     private static ItemStack displayItem(
-            AFKPoolRewardTable.Entry entry, int totalWeight) {
-        ItemStack display = entry.getItem().clone();
+            AFKPoolRewardTable.Entry entry, int totalWeight, CrateManager crates) {
+        ItemStack display = entry.getDisplayItem(crates);
         ItemMeta meta = display.getItemMeta();
         if (meta == null) return display;
 
@@ -170,8 +178,12 @@ public final class AFKPoolRewardAdminGUI implements Listener {
         List<String> lore = meta.hasLore()
                 ? new ArrayList<String>(meta.getLore()) : new ArrayList<String>();
         lore.add("");
+        if (entry.isCrateKey()) {
+            lore.add(color("&bVirtual key &8» &f" + entry.getCrateKeyId()
+                    + " &7x" + entry.getCrateKeyAmount()));
+        }
         lore.add(color("&7Weight: &b" + entry.getWeight()
-                + " &8(&7" + String.format("%.1f", share) + "% of rewards&8)"));
+                + " &8(&7" + String.format(Locale.ENGLISH, "%.1f", share) + "% of rewards&8)"));
         lore.add("");
         lore.add(color("&eLeft/Right: &7weight ±1"));
         lore.add(color("&eShift ±: &7weight ±5"));
@@ -181,26 +193,34 @@ public final class AFKPoolRewardAdminGUI implements Listener {
         return display;
     }
 
-    private static ItemStack infoItem(
-            AFKPoolRewardTable table, int entryCount) {
+    private static ItemStack infoItem(int entryCount) {
         ItemStack item = new ItemStack(Material.WATCH);
         ItemMeta meta = item.getItemMeta();
         if (meta == null) return item;
 
-        meta.setDisplayName(color("&b&lReward Chance"));
+        int seconds = Math.max(1, ApexCore.getInstance().getConfig()
+                .getInt("afk-pool.reward-seconds", 3540));
+
+        meta.setDisplayName(color("&b&lReward Interval"));
         List<String> lore = new ArrayList<String>();
-        lore.add(color("&7Chance each minute: &b"
-                + String.format("%.2f", table.getChancePercent()) + "%"));
-        lore.add(color("&7Configured items: &f" + entryCount));
+        lore.add(color("&7Reward every: &b" + formatInterval(seconds)));
+        lore.add(color("&7Configured rewards: &f" + entryCount));
+        lore.add(color("&7Always grants &f1 &7item when the timer hits."));
         lore.add("");
-        lore.add(color("&eLeft/Right: &7±0.25%"));
-        lore.add(color("&eShift ±: &7±1%"));
+        lore.add(color("&eLeft/Right: &7±1 minute"));
+        lore.add(color("&eShift ±: &7±5 minutes"));
         lore.add("");
         lore.add(color("&7Place an item from your cursor"));
         lore.add(color("&7on an empty slot to add it."));
+        lore.add(color("&7Crate keys become virtual grants."));
         meta.setLore(lore);
         item.setItemMeta(meta);
         return item;
+    }
+
+    private static String formatInterval(int totalSeconds) {
+        int safe = Math.max(0, totalSeconds);
+        return String.format(Locale.ENGLISH, "%02d:%02d", safe / 60, safe % 60);
     }
 
     private static ItemStack glassPane() {

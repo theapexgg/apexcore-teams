@@ -3,10 +3,13 @@ package gg.theapex.core.managers;
 import com.sk89q.worldedit.bukkit.WorldEditPlugin;
 import com.sk89q.worldedit.bukkit.selections.Selection;
 import gg.theapex.core.ApexCore;
+import gg.theapex.core.crates.Crate;
+import gg.theapex.core.data.PlayerData;
 import gg.theapex.core.gui.AFKPoolRewardAdminGUI;
 import gg.theapex.core.utils.ActionBar;
 import gg.theapex.core.utils.ChatUtil;
 import org.bukkit.Bukkit;
+import org.bukkit.ChatColor;
 import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.Sound;
@@ -34,7 +37,7 @@ import java.util.Map;
 import java.util.UUID;
 
 /**
- * WorldEdit-defined water regions that award an editable item reward every minute.
+ * WorldEdit-defined water regions that award one editable reward every interval.
  */
 public final class AFKPoolManager implements Listener {
 
@@ -179,7 +182,7 @@ public final class AFKPoolManager implements Listener {
         }
 
         int rewardSeconds = Math.max(
-                1, plugin.getConfig().getInt("afk-pool.reward-seconds", 60));
+                1, plugin.getConfig().getInt("afk-pool.reward-seconds", 3540));
 
         for (Player player : Bukkit.getOnlinePlayers()) {
             PoolRegion pool = findPool(player.getLocation());
@@ -268,26 +271,139 @@ public final class AFKPoolManager implements Listener {
     }
 
     private void reward(Player player) {
-        ItemStack reward = rewardTable.maybeRoll();
-        if (reward == null) {
-            if (rewardTable.getEntries().isEmpty()) {
-                player.sendMessage(color(PREFIX
-                        + "&cNo AFK Pool rewards have been configured yet."));
-            } else {
-                player.sendMessage(color(PREFIX
-                        + "&7This minute's reward roll did not drop an item."));
-            }
+        AFKPoolRewardTable.Entry entry = rewardTable.roll();
+        if (entry == null) {
+            player.sendMessage(color(PREFIX
+                    + "&cNo AFK Pool rewards have been configured yet."));
             return;
         }
 
-        Map<Integer, ItemStack> overflow = player.getInventory().addItem(reward);
+        if (entry.isCrateKey()) {
+            if (!tryGrantCrateKey(player, entry.getCrateKeyId(), entry.getCrateKeyAmount())) {
+                AFKPoolRewardTable.Entry filler = rewardTable.rollFiller();
+                if (filler == null) {
+                    player.sendMessage(color(PREFIX
+                            + "&7Daily key cap reached — no filler reward available."));
+                    return;
+                }
+                giveItemReward(player, filler.getItem());
+                recordAfkClaim(player);
+                return;
+            }
+            recordAfkClaim(player);
+            return;
+        }
+
+        giveItemReward(player, entry.getItem());
+        recordAfkClaim(player);
+    }
+
+    /**
+     * @return true if the key was granted; false if the daily cap blocked it
+     */
+    private boolean tryGrantCrateKey(Player player, String crateId, int amount) {
+        CrateManager crates = plugin.getCrateManager();
+        if (crates == null || crates.getCrate(crateId) == null) return false;
+
+        ensureAfkDay(player);
+        int cap = plugin.getConfig().getInt("afk-pool.daily-key-caps." + crateId, -1);
+        PlayerData data = plugin.getPlayerDataManager() == null
+                ? null : plugin.getPlayerDataManager().getData(player.getUniqueId());
+        if (cap >= 0 && data != null) {
+            int already = data.getAfkPoolKeysToday(crateId);
+            if (already + amount > cap) {
+                return false;
+            }
+            data.addAfkPoolKeyToday(crateId, amount);
+        }
+
+        crates.giveKey(player, crateId, amount, true);
+        Crate crate = crates.getCrate(crateId);
+        String label = crate != null ? crate.getDisplayName() + " Key" : crateId + " Key";
+        player.sendMessage(color(PREFIX + "&aYou received &f"
+                + amount + "x " + label + "&a!"));
+        player.playSound(player.getLocation(), Sound.ORB_PICKUP, 1.0F, 1.25F);
+        return true;
+    }
+
+    private void giveItemReward(Player player, ItemStack reward) {
+        ItemStack live = toLiveReward(reward);
+        if (live == null || live.getType() == Material.AIR) return;
+
+        Map<Integer, ItemStack> overflow = player.getInventory().addItem(live);
         for (ItemStack item : overflow.values()) {
             player.getWorld().dropItemNaturally(player.getLocation(), item);
         }
 
         player.sendMessage(color(PREFIX + "&aYou received &f"
-                + reward.getAmount() + "x " + displayName(reward) + "&a!"));
+                + live.getAmount() + "x " + displayName(live) + "&a!"));
         player.playSound(player.getLocation(), Sound.ORB_PICKUP, 1.0F, 1.25F);
+    }
+
+    /**
+     * Serialized table items are display-only. Pouches need a rolled cash NBT
+     * amount, and Titan Stimulant needs special-potion NBT or it becomes a
+     * vanilla 3-minute Strength drink.
+     */
+    private ItemStack toLiveReward(ItemStack reward) {
+        if (reward == null || reward.getType() == Material.AIR) return reward;
+        ItemMeta meta = reward.getItemMeta();
+        if (meta == null || !meta.hasDisplayName()) return reward;
+
+        String plain = ChatColor.stripColor(meta.getDisplayName()).trim().toLowerCase(Locale.ROOT);
+        if (plain.isEmpty()) return reward;
+
+        if (reward.getType() == Material.ENDER_CHEST) {
+            String tier = null;
+            if (plain.contains("small") && plain.contains("money pouch")) tier = "small";
+            else if (plain.contains("medium") && plain.contains("money pouch")) tier = "medium";
+            else if (plain.contains("large") && plain.contains("money pouch")) tier = "large";
+            if (tier != null && plugin.getMoneyPouchManager() != null) {
+                ItemStack pouch = plugin.getMoneyPouchManager().createPouch(tier);
+                if (pouch != null) return pouch;
+            }
+        }
+
+        if (reward.getType() == Material.POTION && plugin.getItemManager() != null) {
+            if (plain.contains("titan stimulant")) {
+                ItemStack stim = plugin.getItemManager().createTitanStimulant();
+                stim.setAmount(Math.max(1, reward.getAmount()));
+                return stim;
+            }
+            if (plain.contains("rage serum")) {
+                ItemStack stim = plugin.getItemManager().createRageSerum();
+                stim.setAmount(Math.max(1, reward.getAmount()));
+                return stim;
+            }
+            if (plain.contains("apex stim")) {
+                ItemStack stim = plugin.getItemManager().createApexStim();
+                stim.setAmount(Math.max(1, reward.getAmount()));
+                return stim;
+            }
+        }
+
+        return reward;
+    }
+
+    private void recordAfkClaim(Player player) {
+        if (plugin.getPlayerDataManager() == null) return;
+        PlayerData data = plugin.getPlayerDataManager().getData(player.getUniqueId());
+        if (data == null) return;
+        ensureAfkDay(player);
+        data.setAfkPoolRewardsToday(data.getAfkPoolRewardsToday() + 1);
+    }
+
+    private void ensureAfkDay(Player player) {
+        if (plugin.getPlayerDataManager() == null) return;
+        PlayerData data = plugin.getPlayerDataManager().getData(player.getUniqueId());
+        if (data == null) return;
+        String today = new java.text.SimpleDateFormat("yyyy-MM-dd", Locale.ENGLISH)
+                .format(new java.util.Date());
+        if (!today.equals(data.getAfkPoolRewardDay())) {
+            data.setAfkPoolRewardDay(today);
+            data.setAfkPoolRewardsToday(0);
+            data.clearAfkPoolKeysToday();
+        }
     }
 
     private PoolRegion findPool(Location location) {

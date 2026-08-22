@@ -138,7 +138,7 @@ public final class ScoreboardConfig {
         put("lms.top", "{detail}&7#1: &e{name} &8- &c{kills}");
         put("lms.top-empty", "{detail}&7#1: &8---");
         put("lms.you-alive", "{detail}&7You: &e{kills} &7kills");
-        put("lms.you-spectating", "{detail}&7You: &7Spectating");
+        put("lms.you-spectating", "{detail}&7You: &7Spec &8(/leave)");
     }
 
     private void put(String path, String value) {

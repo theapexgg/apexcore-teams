@@ -21,7 +21,7 @@ import java.util.logging.Level;
 
 /**
  * Reflective NetworkCore punishment client (Java 8 safe).
- * Apex owns the staff UX; NetworkCore is the network bus (Mongo + Redis + Velocity).
+ * NetworkCore owns staff /punish; Apex keeps jail gameplay and anticheat /acban.
  */
 public final class NetworkCorePunishmentBridge {
 

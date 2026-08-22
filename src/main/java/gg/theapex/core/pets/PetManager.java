@@ -1,5 +1,7 @@
 package gg.theapex.core.pets;
 
+import com.mojang.authlib.GameProfile;
+import com.mojang.authlib.properties.Property;
 import de.tr7zw.changeme.nbtapi.NBTItem;
 import gg.theapex.core.ApexCore;
 import gg.theapex.core.managers.CombatManager;
@@ -21,13 +23,17 @@ import org.bukkit.event.block.Action;
 import org.bukkit.event.entity.EntityDamageByEntityEvent;
 import org.bukkit.event.entity.ProjectileLaunchEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
+import org.bukkit.event.player.PlayerJoinEvent;
+import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.ItemStack;
+import org.bukkit.inventory.PlayerInventory;
 import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.inventory.meta.SkullMeta;
 import org.bukkit.potion.PotionEffect;
 import org.bukkit.potion.PotionEffectType;
 import org.bukkit.scheduler.BukkitRunnable;
 
+import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
@@ -162,7 +168,7 @@ public class PetManager implements Listener {
     public ItemStack createPetItem(PetType type, int level, int uses) {
         ItemStack skull = new ItemStack(Material.SKULL_ITEM, 1, (short) 3);
         SkullMeta meta  = (SkullMeta) skull.getItemMeta();
-        meta.setOwner(type.getSkullOwner());
+        applyPetSkullMeta(meta, type);
         meta.setDisplayName(ChatUtil.color(
                 type.getDisplayColor() + "&l" + type.name() + " Pet &8| &7Lvl " + level));
         meta.setLore(buildLore(type, level, uses));
@@ -173,7 +179,86 @@ public class PetManager implements Listener {
         nbt.setInteger("apex_pet_lvl", level);
         nbt.setInteger("apex_pet_uses", uses);
         nbt.setInteger("apex_pet_max_uses", type.getMaxUses(level));
-        return nbt.getItem();
+        ItemStack item = nbt.getItem();
+        ItemMeta outMeta = item.getItemMeta();
+        if (outMeta instanceof SkullMeta) {
+            applyPetSkullMeta((SkullMeta) outMeta, type);
+            item.setItemMeta(outMeta);
+        }
+        return item;
+    }
+
+    /**
+     * Bake the skin into the skull so 1.8 clients do not wait on a Mojang username
+     * lookup ({@code setOwner} was showing Steve once the account renamed or NBT-API
+     * cloned the item before the texture arrived).
+     */
+    private static void applyPetSkullMeta(SkullMeta meta, PetType type) {
+        if (meta == null || type == null) return;
+        GameProfile profile = new GameProfile(type.getSkullId(), type.getSkullOwner());
+        profile.getProperties().put("textures", new Property("textures", type.getSkullTexture()));
+        Class<?> clazz = meta.getClass();
+        while (clazz != null) {
+            Field[] fields = clazz.getDeclaredFields();
+            for (int i = 0; i < fields.length; i++) {
+                Field field = fields[i];
+                if (!GameProfile.class.isAssignableFrom(field.getType())) continue;
+                field.setAccessible(true);
+                try {
+                    field.set(meta, profile);
+                    return;
+                } catch (Exception ignored) {
+                }
+            }
+            clazz = clazz.getSuperclass();
+        }
+        meta.setOwner(type.getSkullOwner());
+    }
+
+    /** Rewrite existing pet items so baked skins apply on login. */
+    public void refreshPlayerPets(Player player) {
+        if (player == null) return;
+        PlayerInventory inv = player.getInventory();
+        for (int i = 0; i < inv.getSize(); i++) {
+            ItemStack refreshed = refreshPetStack(inv.getItem(i));
+            if (refreshed != null) inv.setItem(i, refreshed);
+        }
+        Inventory ender = player.getEnderChest();
+        if (ender != null) {
+            for (int i = 0; i < ender.getSize(); i++) {
+                ItemStack refreshed = refreshPetStack(ender.getItem(i));
+                if (refreshed != null) ender.setItem(i, refreshed);
+            }
+        }
+    }
+
+    @EventHandler
+    public void onJoinRefreshPets(PlayerJoinEvent event) {
+        final Player player = event.getPlayer();
+        Bukkit.getScheduler().runTask(plugin, new Runnable() {
+            @Override
+            public void run() {
+                if (player.isOnline()) refreshPlayerPets(player);
+            }
+        });
+    }
+
+    private ItemStack refreshPetStack(ItemStack stack) {
+        if (!isPetStack(stack)) return null;
+        NBTItem nbt = new NBTItem(stack);
+        PetType type;
+        try {
+            type = PetType.valueOf(nbt.getString("apex_pet"));
+        } catch (Exception ignored) {
+            return null;
+        }
+        int level = nbt.getInteger("apex_pet_lvl");
+        int uses = nbt.hasKey("apex_pet_uses")
+                ? nbt.getInteger("apex_pet_uses")
+                : type.getMaxUses(level);
+        ItemStack fresh = createPetItem(type, level, uses);
+        fresh.setAmount(stack.getAmount());
+        return fresh;
     }
 
     private List<String> buildLore(PetType type, int level, int uses) {

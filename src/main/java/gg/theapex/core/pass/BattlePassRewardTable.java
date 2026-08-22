@@ -14,7 +14,9 @@ import java.util.Locale;
 
 /**
  * Builds battle pass payout commands (YAML + default tiers).
- * Tuned for scarce loot: low eco, consumables/keys on filler tiers, rare gear only at sparse milestones.
+ * S3: scarce free track, premium feels like a paid Spring-tier pass —
+ * P4U3 set pieces, weekly vouchers only, L1 pets sparse, APEX key at 100/200.
+ * Keep in sync with {@code scripts/battlepass_reward_logic.mjs}.
  */
 public final class BattlePassRewardTable {
 
@@ -114,7 +116,8 @@ public final class BattlePassRewardTable {
         if (level == MAX_LEVEL) {
             return bundle("&6&lAPEX+ Ultimate Grand Prize", Material.NETHER_STAR,
                     "crate key %player% apex 1",
-                    "giveitem set_immortal_random %player%",
+                    "giveitem setp4u3_immortal_random %player%",
+                    "giveitem setp4u3_oblivion_random %player%",
                     "giveitem voucher_apex_weekly %player%",
                     "eco give %player% 2000",
                     "mobcoins give %player% 250");
@@ -122,6 +125,7 @@ public final class BattlePassRewardTable {
         if (level == 100) {
             return bundle("&6&lAPEX+ Grand Prize", Material.NETHER_STAR,
                     "crate key %player% apex 1",
+                    "giveitem setp4u3_blackbeard_random %player%",
                     "giveitem voucher_apex_weekly %player%",
                     "eco give %player% 1500",
                     "mobcoins give %player% 120");
@@ -129,15 +133,26 @@ public final class BattlePassRewardTable {
         if (level % 50 == 0) {
             int eco = level == 50 ? 800 : 900;
             int mob = level == 50 ? 70 : 90;
-            return bundle("&6&lTier " + level + " Premium Cache", Material.TRIPWIRE_HOOK,
+            if (level == 50) {
+                return bundle("&6&lTier 50 Premium Cache", Material.TRIPWIRE_HOOK,
+                        "crate key %player% event 1",
+                        "crate key %player% spring 1",
+                        "giveitem vault_unlocker %player%",
+                        "mobcoins give %player% " + mob,
+                        "eco give %player% " + eco);
+            }
+            // 150 — Shrine Piece (decade-50 would never fire under %50)
+            return bundle("&6&lTier 150 Premium Cache", Material.TRIPWIRE_HOOK,
                     "crate key %player% event 1",
                     "crate key %player% spring 1",
+                    "giveitem setp4u3_aether_random %player%",
                     "mobcoins give %player% " + mob,
                     "eco give %player% " + eco);
         }
         if (level % 25 == 0) {
             return bundle("&6&lTier " + level + " Premium Bundle", Material.TRIPWIRE_HOOK,
                     "crate key %player% kill 1",
+                    "crate key %player% vote 1",
                     "mobcoins give %player% " + (50 + level / 5),
                     "eco give %player% " + Math.min(500, 300 + level / 2));
         }
@@ -190,6 +205,10 @@ public final class BattlePassRewardTable {
         }
     }
 
+    /**
+     * Premium every-10 milestones. First 100 = utility + one Drip Piece;
+     * 110–190 = stronger keys/books + more setp4u3 Pieces + L1 pets + weekly vouchers.
+     */
     private static DecadeExtra premiumDecadeExtras(int level) {
         int cycle = decadeCycle(level);
         boolean secondHalf = level > 100;
@@ -214,6 +233,7 @@ public final class BattlePassRewardTable {
                             "giveitem pot_strength2_burst %player%",
                             "giveitem pot_hyper %player%");
                 case 50:
+                    // Handled on %50 tier (50 = vault, 150 = Shrine) — keep fallback if order changes
                     return new DecadeExtra("&6&lVault Unlocker", Material.PAPER,
                             "giveitem vault_unlocker %player%",
                             "mobcoins give %player% 50");
@@ -222,14 +242,15 @@ public final class BattlePassRewardTable {
                             "crate key %player% koth 1",
                             "mobcoins give %player% 45");
                 case 70:
-                    return new DecadeExtra("&d&lDrip Set Piece", Material.DIAMOND_CHESTPLATE,
-                            "giveitem set_immortal_random %player%");
+                    return new DecadeExtra("&d&lDrip Piece", Material.DIAMOND_CHESTPLATE,
+                            "giveitem setp4u3_immortal_random %player%");
                 case 80:
-                    return new DecadeExtra("&6&lSpecial Kit Voucher", Material.PAPER,
+                    return new DecadeExtra("&e&lSpecial Kit Voucher", Material.PAPER,
                             "giveitem voucher_special_kit %player%");
                 case 90:
-                    return new DecadeExtra("&6&lEvent Booster", Material.TRIPWIRE_HOOK,
+                    return new DecadeExtra("&6&lEvent Key Cache", Material.TRIPWIRE_HOOK,
                             "crate key %player% event 1",
+                            "giveitem kill_money_booster %player%",
                             "mobcoins give %player% 75");
                 default:
                     return new DecadeExtra("&6&lPremium Milestone", Material.TRIPWIRE_HOOK);
@@ -240,35 +261,34 @@ public final class BattlePassRewardTable {
             case 10:
                 return new DecadeExtra("&6&lEnchant Resupply", Material.BOOK,
                         "giveitem book_rare %player%",
+                        "giveitem book_common %player%",
                         "mobcoins give %player% 45");
             case 20:
-                return new DecadeExtra("&6&lVote & Kill Bundle", Material.TRIPWIRE_HOOK,
-                        "crate key %player% vote 1",
-                        "crate key %player% kill 1");
+                return new DecadeExtra("&c&lArsenal Piece", Material.DIAMOND_CHESTPLATE,
+                        "giveitem setp4u3_blackbeard_random %player%");
             case 30:
                 return new DecadeExtra("&6&lLegendary Tome", Material.BOOK,
                         "giveitem book_legendary %player%");
             case 40:
-                return new DecadeExtra("&6&lRage Serum", Material.POTION,
+                return new DecadeExtra("&6&lRage Serum Pack", Material.POTION,
                         "giveitem pot_strength3 %player%",
                         "mobcoins give %player% 55");
             case 50:
-                return new DecadeExtra("&6&lSpring Set Box", Material.CHEST,
-                        "giveitem setbox_spring %player%");
+                return new DecadeExtra("&9&lShrine Piece", Material.DIAMOND_CHESTPLATE,
+                        "giveitem setp4u3_aether_random %player%");
             case 60:
-                return new DecadeExtra("&6&lParkour Key", Material.TRIPWIRE_HOOK,
-                        "crate key %player% parkour 1");
+                return new DecadeExtra("&6&lCheetah Pet (Lv.1)", Material.SKULL_ITEM,
+                        "pet give %player% cheetah 1");
             case 70:
                 return new DecadeExtra("&6&lEvent & Spring Keys", Material.TRIPWIRE_HOOK,
                         "crate key %player% event 1",
                         "crate key %player% spring 1");
             case 80:
-                return new DecadeExtra("&6&lSpring Key", Material.TRIPWIRE_HOOK,
-                        "crate key %player% spring 1",
-                        "mobcoins give %player% 65");
+                return new DecadeExtra("&a&lSerpent Weekly Voucher", Material.PAPER,
+                        "giveitem voucher_serpent_weekly %player%");
             case 90:
-                return new DecadeExtra("&6&lMobCoin Reserve", Material.GOLD_INGOT,
-                        "mobcoins give %player% 80");
+                return new DecadeExtra("&6&lRhino Pet (Lv.1)", Material.SKULL_ITEM,
+                        "pet give %player% rhino 1");
             default:
                 return new DecadeExtra("&6&lPremium Milestone", Material.TRIPWIRE_HOOK);
         }
@@ -298,8 +318,10 @@ public final class BattlePassRewardTable {
             new PremFiveSlot("&6&lTitan Stimulant", Material.POTION, "giveitem pot_strength2_burst %player%"),
             new PremFiveSlot("&6&lAPEX Stim", Material.POTION, "giveitem pot_hyper %player%"),
             new PremFiveSlot("&6&lCombat Web", Material.WEB, "giveitem combatweb %player%"),
-            new PremFiveSlot("&6&lReinforced Web", Material.WEB, "giveitem rarecombatweb %player%"),
-            new PremFiveSlot("&6&lCommon Enchant", Material.BOOK, "giveitem book_common %player%")
+            new PremFiveSlot("&6&lRare Combat Web", Material.WEB, "giveitem rarecombatweb %player%"),
+            new PremFiveSlot("&6&lCommon Enchant", Material.BOOK, "giveitem book_common %player%"),
+            new PremFiveSlot("&b&lRename Token", Material.PAPER, "giveitem rename %player%"),
+            new PremFiveSlot("&a&lSmall Money Pouch", Material.ENDER_CHEST, "giveitem money_pouch_small %player%")
     };
 
     private static class TierReward {

@@ -83,13 +83,13 @@ public class SilverfishContest {
         leaderScore = 0;
         leaderboard.clear();
 
-        ApexTheme.announceSilverfishStart(maxTime);
+        ApexTheme.announceSilverfishStart(maxTime, scaledPlacementRewards(), scaledPlacementClanPoints());
         playGlobalSound(Sound.NOTE_PLING, 1.0f, 1.5f);
 
         for (Player p : Bukkit.getOnlinePlayers()) {
             TitleUtils.sendTitle(p,
-                    "&7&lSILVERFISH",
-                    "&7Most silvermite kills win",
+                    "&7&lSILVERFISH CONTEST",
+                    "&7Head to the pit and start slaying silvermites!",
                     TITLE_FADE_IN, TITLE_STAY, TITLE_FADE_OUT);
         }
 
@@ -264,6 +264,22 @@ public class SilverfishContest {
         if (clan == null) return 0;
         return plugin.getClanManager().modifyCompetitivePoints(clan, amount, true,
                 "silverfish-contest", score.getName(), "Silverfish Contest placement");
+    }
+
+    private double[] scaledPlacementRewards() {
+        double[] scaled = new double[rewards.length];
+        for (int i = 0; i < rewards.length; i++) {
+            scaled[i] = scaledReward(i);
+        }
+        return scaled;
+    }
+
+    private double[] scaledPlacementClanPoints() {
+        double[] scaled = new double[clanPointRewards.length];
+        for (int i = 0; i < clanPointRewards.length; i++) {
+            scaled[i] = scaledClanPointReward(i);
+        }
+        return scaled;
     }
 
     private double scaledClanPointReward(int index) {
