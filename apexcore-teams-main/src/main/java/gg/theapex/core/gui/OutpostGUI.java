@@ -35,6 +35,7 @@ public class OutpostGUI {
     // =========================================================================
 
     public void open(Player p) {
+        plugin.getOutpostManager().refreshRegionCoordinates();
         List<Outpost> visible = plugin.getOutpostManager().getMenuOutposts();
 
         Inventory inv = Bukkit.createInventory(null, 54, TITLE);
@@ -88,7 +89,7 @@ public class OutpostGUI {
         if (role != null) {
             lore.add(role);
         }
-        lore.add(formatCoordinatesLine(op.getId()));
+        lore.add(formatCoordinatesLine(op));
         lore.add("");
 
         // Buffs
@@ -327,8 +328,8 @@ public class OutpostGUI {
         lore.add("");
         lore.add(c("&8┃ &7Solo players cannot capture."));
         lore.add(c("&8┃ &7Enemy teams contest and slow progress."));
-        lore.add(c("&8┃ &7Set coordinates in &fconfig.yml &7under each"));
-        lore.add(c("&8┃ &7outpost &8→ &fcoords.x/y/z"));
+        lore.add(c("&8┃ &7Coordinates update automatically from"));
+        lore.add(c("&8┃ &7each configured &fWorldGuard region&7."));
         lore.add(SEPARATOR);
         meta.setLore(lore);
         item.setItemMeta(meta);
@@ -367,10 +368,18 @@ public class OutpostGUI {
         return ChatColor.translateAlternateColorCodes('&', s);
     }
 
-    private String formatCoordinatesLine(String outpostId) {
-        ConfigurationSection coords = plugin.getConfig().getConfigurationSection("outposts." + outpostId + ".coords");
+    private String formatCoordinatesLine(Outpost outpost) {
+        if (outpost != null && outpost.getCenterEffectLocation() != null) {
+            org.bukkit.Location center = outpost.getCenterEffectLocation();
+            return c("&8┃ &7Coords: &a" + center.getBlockX() + ", "
+                    + center.getBlockY() + ", " + center.getBlockZ());
+        }
+
+        String outpostId = outpost == null ? "" : outpost.getId();
+        ConfigurationSection coords = plugin.getConfig()
+                .getConfigurationSection("outposts." + outpostId + ".coords");
         if (coords == null) {
-            return c("&8┃ &7Coords: &cNot set");
+            return c("&8┃ &7Coords: &cRegion not found");
         }
 
         String x = valueOrDefault(coords.get("x"), "SET_X");
@@ -380,9 +389,9 @@ public class OutpostGUI {
                 || y.startsWith("SET_")
                 || z.startsWith("SET_");
 
-        return c("&8┃ &7Coords: " + (hasPlaceholder ? "&c" : "&a") + x + ", " + y + ", " + z);
+        return c("&8┃ &7Coords: " + (hasPlaceholder ? "&c" : "&a")
+                + x + ", " + y + ", " + z);
     }
-
     private String valueOrDefault(Object raw, String fallback) {
         if (raw == null) {
             return fallback;
