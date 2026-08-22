@@ -58,6 +58,12 @@ commands:
     usage: /cooldown
     aliases: [cooldowns, cd]
 
+  cooldownadmin:
+    description: Admin command to clear or set player cooldowns (pearl, godapple, combat, generic)
+    usage: /cooldownadmin <player> <pearl|godapple|combat|generic|view> [clear|set] [seconds|identifier]
+    aliases: [cda, cdadmin]
+    permission: apex.admin.cooldown
+
   setupgrade:
     description: Upgrade equipped special set
     usage: /setupgrade
@@ -109,7 +115,7 @@ commands:
 
   afkpool:
     description: Configure WorldEdit AFK Pool regions and rewards
-    usage: /afkpool <claim|remove|list|edit|reload>
+    usage: /afkpool <claim|remove|list|edit|settimer|reload>
     aliases: [afkpooladmin]
     permission: apex.afkpool.admin
 
@@ -736,6 +742,9 @@ permissions:
     default: true
   apex.cooldownbypass.admin:
     description: Allows staff to toggle cooldown bypass with /cooldownbypass
+    default: op
+  apex.admin.cooldown:
+    description: Allows staff to manage player cooldowns with /cooldownadmin
     default: op
   apex.cooldownbypass.egap:
     description: Always bypasses enchanted golden apple cooldown

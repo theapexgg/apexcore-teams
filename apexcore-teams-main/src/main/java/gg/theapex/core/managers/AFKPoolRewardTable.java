@@ -11,7 +11,7 @@ import java.util.Map;
 import java.util.concurrent.ThreadLocalRandom;
 
 /**
- * Editable item reward table for AFK pool minute rewards.
+ * Editable item reward table for AFK pool interval rewards.
  */
 public final class AFKPoolRewardTable {
 

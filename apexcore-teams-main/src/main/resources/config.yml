@@ -443,16 +443,17 @@ kits:
 afk-pool:
   enabled: true
   # Players must be inside a /afkpool claim selection and physically in water.
+  # Set with /afkpool settimer <10s|1m|1h>.
   reward-seconds: 60
   actionbar:
     enabled: true
-    # %time% is the countdown until the next reward (MM:SS).
+    # %time% is the countdown until the next reward (MM:SS or HH:MM:SS).
     format: '&fAFK Pool: &b%time%'
   messages:
     enter: true
     leave: true
   reward-table:
-    # Overall chance that a completed minute gives one weighted item below.
+    # Overall chance that a completed reward interval gives one weighted item below.
     chance-percent: 100.0
     entries: []
 progression-xp:

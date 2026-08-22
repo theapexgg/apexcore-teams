@@ -34,7 +34,7 @@ import java.util.Map;
 import java.util.UUID;
 
 /**
- * WorldEdit-defined water regions that award an editable item reward every minute.
+ * WorldEdit-defined water regions that award an editable item reward at a configurable interval.
  */
 public final class AFKPoolManager implements Listener {
 
@@ -69,6 +69,21 @@ public final class AFKPoolManager implements Listener {
     public Collection<String> getPoolNames() {
         return Collections.unmodifiableCollection(
                 new ArrayList<String>(pools.keySet()));
+    }
+
+    public int getRewardSeconds() {
+        return Math.max(
+                1, plugin.getConfig().getInt("afk-pool.reward-seconds", 60));
+    }
+
+    public void setRewardSeconds(int seconds) {
+        int safeSeconds = Math.max(1, seconds);
+        plugin.getConfig().set("afk-pool.reward-seconds", safeSeconds);
+        plugin.saveConfig();
+
+        for (Progress current : progress.values()) {
+            current.seconds = 0;
+        }
     }
 
     public boolean claimSelection(Player player, String requestedName) {
@@ -178,8 +193,7 @@ public final class AFKPoolManager implements Listener {
             return;
         }
 
-        int rewardSeconds = Math.max(
-                1, plugin.getConfig().getInt("afk-pool.reward-seconds", 60));
+        int rewardSeconds = getRewardSeconds();
 
         for (Player player : Bukkit.getOnlinePlayers()) {
             PoolRegion pool = findPool(player.getLocation());
@@ -263,8 +277,15 @@ public final class AFKPoolManager implements Listener {
 
     private String formatTime(int totalSeconds) {
         int safeSeconds = Math.max(0, totalSeconds);
+        int hours = safeSeconds / 3600;
+        int minutes = (safeSeconds % 3600) / 60;
+        int seconds = safeSeconds % 60;
+        if (hours > 0) {
+            return String.format(Locale.ENGLISH, "%02d:%02d:%02d",
+                    hours, minutes, seconds);
+        }
         return String.format(Locale.ENGLISH, "%02d:%02d",
-                safeSeconds / 60, safeSeconds % 60);
+                minutes, seconds);
     }
 
     private void reward(Player player) {
@@ -275,7 +296,7 @@ public final class AFKPoolManager implements Listener {
                         + "&cNo AFK Pool rewards have been configured yet."));
             } else {
                 player.sendMessage(color(PREFIX
-                        + "&7This minute's reward roll did not drop an item."));
+                        + "&7This interval's reward roll did not drop an item."));
             }
             return;
         }

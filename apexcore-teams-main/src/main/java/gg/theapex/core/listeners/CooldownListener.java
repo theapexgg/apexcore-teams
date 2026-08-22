@@ -90,7 +90,7 @@ public class CooldownListener implements Listener {
         pendingPearlTeleports.remove(e.getPlayer().getUniqueId());
     }
 
-    /** Refunds pearl cooldown when a tracked throw could not teleport (see {@link PearlSafetyListener}). */
+    /** Refunds pearl cooldown when a tracked throw could not teleport. */
     public void handleBlockedPearlTeleport(Player player) {
         if (player == null) return;
 

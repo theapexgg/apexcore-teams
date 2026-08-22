@@ -604,7 +604,6 @@ public class ApexCore extends JavaPlugin {
         this.questGUI = new QuestGUI(this);
         CooldownListener cooldownListener = new CooldownListener(this);
         this.consumablePacketListener = new ConsumablePacketListener(this, cooldownListener);
-        PearlSafetyListener pearlSafetyListener = new PearlSafetyListener(this, cooldownListener);
         registerEvents(
                 spawnListener,
                 adminInventoryListener,
@@ -631,7 +630,6 @@ public class ApexCore extends JavaPlugin {
                 new BlockListener(this),
                 cooldownListener,
                 consumablePacketListener,
-                pearlSafetyListener,
                 new CombatMechanicsListener(this),
                 new DeathRollbackListener(this),
                 new NightVisionListener(this),
@@ -800,6 +798,7 @@ public class ApexCore extends JavaPlugin {
         reg("pet", new PetCommand(this));
         reg("cooldownbypass", new CooldownBypassCommand(this));
         reg("cooldown", new CooldownCommand(this));
+        reg("cooldownadmin", new CooldownAdminCommand(this));
         reg("setupgrade", new SetUpgradeCommand(setUpgradeGUI));
         reg("upgrade", new UpgradeCommand(upgradeGUI));
         reg("mobcoins", new MobCoinsCommand(this));

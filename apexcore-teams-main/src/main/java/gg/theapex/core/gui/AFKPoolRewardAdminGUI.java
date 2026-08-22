@@ -120,7 +120,7 @@ public final class AFKPoolRewardAdminGUI implements Listener {
             else return;
 
             table.setChancePercent(chance);
-            player.sendMessage(ApexTheme.prefix("&7Reward chance per minute: &b"
+            player.sendMessage(ApexTheme.prefix("&7Reward chance per interval: &b"
                     + String.format("%.2f", table.getChancePercent()) + "%"));
             open(player);
             return;
@@ -189,7 +189,7 @@ public final class AFKPoolRewardAdminGUI implements Listener {
 
         meta.setDisplayName(color("&b&lReward Chance"));
         List<String> lore = new ArrayList<String>();
-        lore.add(color("&7Chance each minute: &b"
+        lore.add(color("&7Chance each reward interval: &b"
                 + String.format("%.2f", table.getChancePercent()) + "%"));
         lore.add(color("&7Configured items: &f" + entryCount));
         lore.add("");
