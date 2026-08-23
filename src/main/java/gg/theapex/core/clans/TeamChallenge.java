@@ -30,6 +30,9 @@ public class TeamChallenge {
     /** Member UUIDs for {@link TeamChallengeType#UNIQUE_CONTRIBUTORS}. */
     private Set<String> contributors = new HashSet<String>();
 
+    /** Members who contributed fish for {@link TeamChallengeType#FISH_CATCHES}. */
+    private Set<String> fishContributors = new HashSet<String>();
+
     public TeamChallenge() {}
 
     public TeamChallenge(String templateId, TeamChallengeType type, String displayName,
@@ -55,6 +58,7 @@ public class TeamChallenge {
     public void ensureCollections() {
         if (uniqueVictims == null) uniqueVictims = new HashSet<String>();
         if (contributors == null) contributors = new HashSet<String>();
+        if (fishContributors == null) fishContributors = new HashSet<String>();
     }
 
     public TeamChallengeType getTypeEnum() {
@@ -95,8 +99,29 @@ public class TeamChallenge {
         }
     }
 
+    /** Adds fish catch progress. Returns true if progress changed. */
+    public boolean addFishProgress(UUID catcher, boolean rareOrBetter) {
+        ensureCollections();
+        TeamChallengeType t = getTypeEnum();
+        if (t == null || claimed || catcher == null) return false;
+
+        switch (t) {
+            case FISH_CATCHES:
+                if (progress >= target) return false;
+                progress++;
+                return true;
+            case RARE_FISH:
+                if (!rareOrBetter || progress >= target) return false;
+                progress++;
+                return true;
+            default:
+                return false;
+        }
+    }
+
     /** Adds fishing progress (any catch; {@code rareOrBetter} gates RARE_FISH). Returns true if progress changed. */
     public boolean addFishProgress(boolean rareOrBetter) {
+        ensureCollections();
         TeamChallengeType t = getTypeEnum();
         if (t == null || claimed || progress >= target) return false;
         if (t == TeamChallengeType.FISH_CATCHES) {

@@ -1,7 +1,6 @@
 package gg.theapex.core.managers;
 
 import gg.theapex.core.ApexCore;
-import gg.theapex.core.utils.ApexTheme;
 import gg.theapex.core.utils.ChatUtil;
 import gg.theapex.core.utils.VanillaXpUtil;
 import eu.decentsoftware.holograms.api.DHAPI;
@@ -32,6 +31,7 @@ public class SupplySignalManager {
     private final ApexCore plugin;
     private final Random random = new Random();
     private final Map<Location, UUID> lockedChests = new HashMap<>();
+    private final Map<Location, String> airdropLootLabels = new HashMap<>();
     private final Set<String> activeSupplyChestKeys = Collections.newSetFromMap(new ConcurrentHashMap<String, Boolean>());
     private final Map<UUID, Long> punchCooldown = new ConcurrentHashMap<>();
 
@@ -62,10 +62,6 @@ public class SupplySignalManager {
     public boolean startSignal(final Location loc, final Player owner) {
         final Location blockLoc = toBlockLocation(loc);
         final SupplyCacheManager.SignalSettings ss = settings();
-        ApexTheme.announceSupplySignalCalled(
-                owner.getName(),
-                blockLoc.getBlockX() + ", " + blockLoc.getBlockZ(),
-                ss.getDropDelaySeconds());
 
         new BukkitRunnable() {
             int seconds = ss.getDropDelaySeconds();
@@ -101,7 +97,6 @@ public class SupplySignalManager {
         createSupplyHologram(chestLoc, owner.getName(), ss.getOwnerLockSeconds());
 
         chestLoc.getWorld().strikeLightningEffect(chestLoc);
-        ApexTheme.announceSupplySignalLanded(owner.getName(), ss.getOwnerLockSeconds());
 
         long lockTicks = ss.getOwnerLockSeconds() * 20L;
         if (lockTicks > 0) {
@@ -153,6 +148,17 @@ public class SupplySignalManager {
         Hologram holo = DHAPI.getHologram(id);
         if (holo == null) return;
 
+        Location key = toBlockLocation(loc);
+        if (airdropLootLabels.containsKey(key)) {
+            String loot = airdropLootLabels.get(key);
+            DHAPI.setHologramLines(holo, Arrays.asList(
+                    "&6&lLocked Airdrop",
+                    "&e" + loot,
+                    "&aPunch to claim"
+            ));
+            return;
+        }
+
         List<String> lines = Arrays.asList(
                 "&6&lSupply Cache",
                 "&aPunch to claim"
@@ -190,6 +196,7 @@ public class SupplySignalManager {
         chest.update(true);
 
         block.setType(Material.AIR);
+        String presetLabel = airdropLootLabels.get(loc);
         lockedChests.remove(loc);
         unregisterSupplyChest(loc);
         removeSupplyHologram(loc);
@@ -209,7 +216,12 @@ public class SupplySignalManager {
         loc.getWorld().playSound(loc, Sound.CHEST_OPEN, 1f, 0.5f);
 
         player.playSound(player.getLocation(), Sound.LEVEL_UP, 1f, 1.5f);
-        player.sendMessage(ChatUtil.color("&6&lAPEX &8» &7Supply cache opened. Loot at your feet."));
+        if (presetLabel != null) {
+            player.sendMessage(ChatUtil.color("&6&lAPEX &8» &e" + presetLabel
+                    + " &7airdrop opened. Loot at your feet."));
+        } else {
+            player.sendMessage(ChatUtil.color("&6&lAPEX &8» &7Supply cache opened. Loot at your feet."));
+        }
         VanillaXpUtil.awardRangeFromConfig(plugin, player,
                 "vanilla-xp.envoy-claim-min", "vanilla-xp.envoy-claim-max");
         VanillaXpUtil.giveBottles(plugin, player, "supply-cache-claim");
@@ -229,6 +241,7 @@ public class SupplySignalManager {
     }
 
     private void removeSupplyHologram(Location loc) {
+        airdropLootLabels.remove(toBlockLocation(loc));
         String id = holoId(loc);
         Hologram holo = DHAPI.getHologram(id);
         if (holo != null) {
@@ -248,8 +261,60 @@ public class SupplySignalManager {
     public String getOwnerName(Location chestLoc) {
         UUID ownerId = lockedChests.get(toBlockLocation(chestLoc));
         if (ownerId == null) return "FREE";
+        if (AIRDROP_LOCK.equals(ownerId)) return "Locked";
         Player owner = Bukkit.getPlayer(ownerId);
         return owner != null ? owner.getName() : "UNKNOWN";
+    }
+
+    /** Global lock for scheduled locked airdrops (no owner first-claim). */
+    private static final UUID AIRDROP_LOCK =
+            UUID.fromString("00000000-0000-0000-0000-000000000001");
+
+    public void spawnLockedAirdropChest(Location loc, int lockSeconds) {
+        spawnLockedAirdropChest(loc, lockSeconds, null);
+    }
+
+    public void spawnLockedAirdropChest(Location loc, int lockSeconds, String lootDisplay) {
+        Location chestLoc = toBlockLocation(loc);
+        lockedChests.put(chestLoc, AIRDROP_LOCK);
+        registerSupplyChest(chestLoc);
+        String label = lootDisplay != null && !lootDisplay.isEmpty() ? lootDisplay : "Airdrop";
+        airdropLootLabels.put(chestLoc, label);
+
+        Location holoLoc = chestLoc.clone().add(0.5, 2.5, 0.5);
+        String id = holoId(chestLoc);
+        if (DHAPI.getHologram(id) == null) {
+            DHAPI.createHologram(id, holoLoc, true, Arrays.asList(
+                    "&6&lLocked Airdrop",
+                    "&e" + label,
+                    "&cLocked &7— &e" + lockSeconds + "s"
+            ));
+        }
+
+        chestLoc.getWorld().strikeLightningEffect(chestLoc);
+        long lockTicks = Math.max(20L, lockSeconds * 20L);
+        new BukkitRunnable() {
+            @Override public void run() {
+                lockedChests.remove(chestLoc);
+                updateSupplyHologram(chestLoc);
+            }
+        }.runTaskLater(plugin, lockTicks);
+
+        int despawn = Math.max(lockSeconds + 60,
+                plugin.getConfig().getInt("locked-airdrop.despawn-seconds", 600));
+        new BukkitRunnable() {
+            @Override public void run() {
+                lockedChests.remove(chestLoc);
+                if (chestLoc.getBlock().getType() == Material.CHEST
+                        && chestLoc.getBlock().getState() instanceof Chest) {
+                    Chest c = (Chest) chestLoc.getBlock().getState();
+                    c.getInventory().clear();
+                    chestLoc.getBlock().setType(Material.AIR);
+                }
+                unregisterSupplyChest(chestLoc);
+                removeSupplyHologram(chestLoc);
+            }
+        }.runTaskLater(plugin, despawn * 20L);
     }
 
     private Location toBlockLocation(Location loc) {

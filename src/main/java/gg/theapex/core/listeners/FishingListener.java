@@ -23,6 +23,7 @@ import org.bukkit.event.player.PlayerFishEvent;
 import org.bukkit.event.player.PlayerInteractEntityEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.inventory.ItemStack;
+import org.bukkit.scheduler.BukkitRunnable;
 
 import java.lang.reflect.Field;
 import java.util.Collections;
@@ -36,7 +37,12 @@ public class FishingListener implements Listener {
 
     private static final String PREFIX = ChatUtil.color("&b&lFISHING &8» &f");
     private static final int MAX_SUPPORTED_QUICK_BITE_LEVEL = ApexEnchant.QUICK_BITE.getMaxLevel();
-    private static final int MAX_VANILLA_ROD_ENCHANT_LEVEL = 3; // Lure / Luck of the Sea
+    /** v1_8_R3 EntityFishingHook.aw = ticks until a fish starts approaching. Not field e (treasure table). */
+    private static final String[] HOOK_WAIT_FIELDS = {"aw", "ticksCaughtDelay"};
+
+    private static Field cachedHookWaitField;
+    private static boolean hookWaitFieldResolved;
+    private static boolean hookWaitFieldWarned;
 
     private final ApexCore plugin;
     private final Map<UUID, Long> lastBlockedMessage = new HashMap<UUID, Long>();
@@ -91,17 +97,18 @@ public class FishingListener implements Listener {
             return;
         }
 
+        PlayerFishEvent.State state = e.getState();
+
         if (isInBlockedFishingRegion(p)) {
             e.setCancelled(true);
-            if (e.getState() == PlayerFishEvent.State.FISHING
-                    || e.getState() == PlayerFishEvent.State.CAUGHT_FISH) {
+            if (state == PlayerFishEvent.State.FISHING
+                    || state == PlayerFishEvent.State.CAUGHT_FISH) {
                 tellFishingBlocked(p);
             }
             return;
         }
 
         // Fishing is global outside the blacklist. Re-allow casts/catches WorldGuard cancelled.
-        PlayerFishEvent.State state = e.getState();
         if (e.isCancelled()) {
             if (state == PlayerFishEvent.State.FISHING
                     || state == PlayerFishEvent.State.CAUGHT_FISH
@@ -113,37 +120,22 @@ public class FishingListener implements Listener {
             }
         }
 
-        // ── Cast-time wait override (opt-in QuickBite only) ───────────────────
+        // Vanilla 1.8 Lure V subtracts 500 ticks from a 100–900 wait. If the result is
+        // <= 0, Carbon can leave the bobber dead until recast. Override the real wait
+        // field (aw) after the hook is in water so God Rods keep Lure V and still bite.
         if (state == PlayerFishEvent.State.FISHING && e.getHook() != null) {
-            ItemStack rod      = sanitizeVanillaRodEnchants(p, p.getItemInHand());
-            int baseMinTicks = Math.max(20, plugin.getConfig().getInt("fishing.time-range.min-ticks", 165));
-            int baseMaxTicks = Math.max(baseMinTicks + 1, plugin.getConfig().getInt("fishing.time-range.max-ticks", 325));
-            int quickBiteRaw   = 0;
-            if (plugin.getCombatEnchantListener() != null) {
-                quickBiteRaw = plugin.getCombatEnchantListener().getEnchantLevel(rod, ApexEnchant.QUICK_BITE);
-            }
-            if (quickBiteRaw > 0
-                    && plugin.getConfig().getBoolean("fishing.quickbite.nms-wait-override-enabled", false)) {
-                // Opt-in only. The 1.8 hook field this writes is not the wait timer on Carbon,
-                // so a wrong write stalls bites. Vanilla Lure already shortens wait in NMS.
-                if (quickBiteRaw > MAX_SUPPORTED_QUICK_BITE_LEVEL) {
-                    plugin.getLogger().warning("[QuickBite] Ignoring unsupported level "
-                            + quickBiteRaw + " on rod for " + p.getName() + " (max supported: "
-                            + MAX_SUPPORTED_QUICK_BITE_LEVEL + ").");
-                    return;
-                }
-
-                int quickBite = Math.max(1, quickBiteRaw);
-                double reduction = ApexEnchant.QUICK_BITE.getValue(quickBite);
-                int minWait      = Math.max(100, (int) Math.round(baseMinTicks * (1.0 - reduction)));
-                int maxWait      = Math.max(minWait + 20, (int) Math.round(baseMaxTicks * (1.0 - reduction)));
-                setHookWaitTime(e.getHook(), ThreadLocalRandom.current().nextInt(minWait, maxWait));
-            }
-            return; // FISHING state — nothing else to process
+            scheduleHookWaitOverride(e.getHook(), rollHookWaitTicks(p.getItemInHand()));
+            return;
         }
 
         if (state != PlayerFishEvent.State.CAUGHT_FISH) return;
         if (!(e.getCaught() instanceof Item)) return;
+
+        // ── Region check ──────────────────────────────────────────────────────
+        if (!isInFishingArena(p)) {
+            e.setCancelled(true);
+            return;
+        }
 
         // ── Inventory space check ─────────────────────────────────────────────
         if (p.getInventory().firstEmpty() == -1) {
@@ -169,7 +161,7 @@ public class FishingListener implements Listener {
         caught.remove();
 
         p.playSound(p.getLocation(), Sound.ITEM_PICKUP, 1f, 1.5f);
-        manager.handleCatch(p);
+        manager.handleCatch(p, loot);
 
         // ── MULTI_CATCH: extra fish (proc roll — not every catch) ─────────────
         int multiCatch = 0;
@@ -204,36 +196,6 @@ public class FishingListener implements Listener {
         }
     }
 
-    /**
-     * Carbon/Paper can behave inconsistently with overleveled vanilla rod enchants.
-     * Clamp live rods to vanilla-safe caps so fishing remains stable.
-     */
-    private ItemStack sanitizeVanillaRodEnchants(Player player, ItemStack rod) {
-        if (rod == null || rod.getType() != Material.FISHING_ROD) return rod;
-
-        int lure = rod.getEnchantmentLevel(Enchantment.LURE);
-        int luck = rod.getEnchantmentLevel(Enchantment.LUCK);
-        if (lure <= MAX_VANILLA_ROD_ENCHANT_LEVEL && luck <= MAX_VANILLA_ROD_ENCHANT_LEVEL) {
-            return rod;
-        }
-
-        ItemStack fixed = rod.clone();
-        if (lure > MAX_VANILLA_ROD_ENCHANT_LEVEL) {
-            fixed.removeEnchantment(Enchantment.LURE);
-            fixed.addUnsafeEnchantment(Enchantment.LURE, MAX_VANILLA_ROD_ENCHANT_LEVEL);
-        }
-        if (luck > MAX_VANILLA_ROD_ENCHANT_LEVEL) {
-            fixed.removeEnchantment(Enchantment.LUCK);
-            fixed.addUnsafeEnchantment(Enchantment.LUCK, MAX_VANILLA_ROD_ENCHANT_LEVEL);
-        }
-
-        player.setItemInHand(fixed);
-        player.updateInventory();
-        player.sendMessage(PREFIX + ChatUtil.color(
-                "&eYour rod had unsupported vanilla enchant levels. &fLure/Luck were capped to &aIII&e."));
-        return fixed;
-    }
-
     // ── Fish Merchant ─────────────────────────────────────────────────────────
 
     @EventHandler
@@ -258,6 +220,65 @@ public class FishingListener implements Listener {
     }
 
     // ── Helpers ───────────────────────────────────────────────────────────────
+
+    private int rollHookWaitTicks(ItemStack rod) {
+        int minWait = Math.max(20, plugin.getConfig().getInt("fishing.time-range.min-ticks", 80));
+        int maxWait = Math.max(minWait + 1, plugin.getConfig().getInt("fishing.time-range.max-ticks", 200));
+
+        int quickBite = 0;
+        if (rod != null && plugin.getCombatEnchantListener() != null) {
+            quickBite = Math.min(MAX_SUPPORTED_QUICK_BITE_LEVEL,
+                    plugin.getCombatEnchantListener().getEnchantLevel(rod, ApexEnchant.QUICK_BITE));
+        }
+        if (quickBite > 0) {
+            double reduction = ApexEnchant.QUICK_BITE.getValue(quickBite);
+            minWait = Math.max(20, (int) Math.round(minWait * (1.0 - reduction)));
+            maxWait = Math.max(minWait + 1, (int) Math.round(maxWait * (1.0 - reduction)));
+        } else if (rod != null) {
+            int lureLevel = rod.getEnchantmentLevel(Enchantment.LURE);
+            if (lureLevel > 0) {
+                double lureReduction = Math.min(0.40D, lureLevel * 0.08D);
+                minWait = Math.max(20, (int) Math.round(minWait * (1.0 - lureReduction)));
+                maxWait = Math.max(minWait + 1, (int) Math.round(maxWait * (1.0 - lureReduction)));
+            }
+        }
+        return ThreadLocalRandom.current().nextInt(minWait, maxWait);
+    }
+
+    /**
+     * Vanilla only starts the wait countdown after the bobber is in water, and may
+     * overwrite a cast-time value. Set once in water, then once more the next tick
+     * so Carbon's water-entry Lure math cannot leave aw <= 0.
+     */
+    private void scheduleHookWaitOverride(final org.bukkit.entity.Fish hook, final int waitTicks) {
+        setHookWaitTime(hook, waitTicks);
+        new BukkitRunnable() {
+            int ticksLived = 0;
+            boolean seenWater = false;
+
+            @Override
+            public void run() {
+                if (hook.isDead() || !hook.isValid() || ticksLived++ > 80) {
+                    cancel();
+                    return;
+                }
+                if (!isHookInWater(hook)) {
+                    return;
+                }
+                setHookWaitTime(hook, waitTicks);
+                if (seenWater) {
+                    cancel();
+                    return;
+                }
+                seenWater = true;
+            }
+        }.runTaskTimer(plugin, 1L, 1L);
+    }
+
+    private boolean isHookInWater(org.bukkit.entity.Fish hook) {
+        Material type = hook.getLocation().getBlock().getType();
+        return type == Material.WATER || type == Material.STATIONARY_WATER;
+    }
 
     /**
      * True when the player's feet are in a WorldGuard region listed under
@@ -301,18 +322,71 @@ public class FishingListener implements Listener {
     }
 
     /**
-     * Opt-in QuickBite wait write. Field {@code e} on 1.8 EntityFishingHook is tile X,
-     * not wait time — a miss is ignored; a hit can stall the hook. Left for forks
-     * that actually map wait onto {@code e}.
+     * Writes EntityFishingHook.aw (ticks until a fish approaches). Field e is the
+     * treasure loot list — setting it as an int always fails.
      */
     private void setHookWaitTime(org.bukkit.entity.Fish hook, int ticks) {
         try {
             Object nmsHook = hook.getClass().getMethod("getHandle").invoke(hook);
-            Field waitField = nmsHook.getClass().getDeclaredField("e");
-            waitField.setAccessible(true);
-            waitField.setInt(nmsHook, ticks);
+            Field waitField = resolveHookWaitField(nmsHook.getClass());
+            if (waitField == null) return;
+            waitField.setInt(nmsHook, Math.max(1, ticks));
         } catch (Exception ex) {
-            plugin.getLogger().fine("[QuickBite] setHookWaitTime failed: " + ex.getMessage());
+            plugin.getLogger().fine("[Fishing] setHookWaitTime failed: " + ex.getMessage());
+        }
+    }
+    private Field resolveHookWaitField(Class<?> nmsClass) {
+        if (hookWaitFieldResolved) return cachedHookWaitField;
+        hookWaitFieldResolved = true;
+        for (int i = 0; i < HOOK_WAIT_FIELDS.length; i++) {
+            try {
+                Field field = nmsClass.getDeclaredField(HOOK_WAIT_FIELDS[i]);
+                if (field.getType() != int.class) continue;
+                field.setAccessible(true);
+                cachedHookWaitField = field;
+                return field;
+            } catch (NoSuchFieldException ignored) {
+            }
+        }
+        if (!hookWaitFieldWarned) {
+            hookWaitFieldWarned = true;
+            plugin.getLogger().warning("[Fishing] Could not find hook wait field (aw). "
+                    + "Lure IV+ rods may stall until recast.");
+        }
+        return null;
+    }
+
+    /**
+     * Checks whether the player is inside the configured fishing region.
+     *
+     * Config key: fishing.region (default: "arena")
+     *
+     * Fail-open behavior:
+     * - If WorldGuard is unavailable, fishing is allowed.
+     * - If the configured region id does not exist in this world, fishing is allowed.
+     *   (Prevents accidental hard-lock when region names are changed on prod.)
+     */
+    private boolean isInFishingArena(Player p) {
+        try {
+            if (WGBukkit.getRegionManager(p.getWorld()) == null) return true;
+
+            String regionId = plugin.getConfig().getString("fishing.region", "arena");
+            if (regionId == null) regionId = "arena";
+            regionId = regionId.trim();
+            if (regionId.isEmpty()) return true;
+
+            // If admins renamed or deleted the configured region, do not brick fishing.
+            if (WGBukkit.getRegionManager(p.getWorld()).getRegion(regionId) == null) {
+                return true;
+            }
+
+            for (ProtectedRegion r : WGBukkit.getRegionManager(p.getWorld())
+                    .getApplicableRegions(p.getLocation())) {
+                if (r.getId().equalsIgnoreCase(regionId)) return true;
+            }
+            return false;
+        } catch (NoClassDefFoundError | Exception ex) {
+            return true;
         }
     }
 }

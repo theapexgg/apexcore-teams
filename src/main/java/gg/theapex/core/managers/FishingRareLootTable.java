@@ -20,7 +20,9 @@ import java.util.concurrent.ThreadLocalRandom;
 public class FishingRareLootTable {
 
     private static final String BASE = "fishing.rare-loot";
-    private static final double DEFAULT_CHANCE_PERCENT = 1.5;
+    private static final double DEFAULT_CHANCE_PERCENT = 0.8;
+    /** Bump to reseed live configs. Season 3 = 3 (no P3+/Sharp IV+). */
+    private static final int SEED_VERSION = 3;
 
     public static final class Entry {
         private int weight;
@@ -48,8 +50,9 @@ public class FishingRareLootTable {
 
     public void load() {
         entries.clear();
+        int version = plugin.getConfig().getInt(BASE + ".seed-version", 0);
         List<Map<?, ?>> raw = plugin.getConfig().getMapList(BASE + ".entries");
-        if (raw.isEmpty()) {
+        if (raw.isEmpty() || version < SEED_VERSION) {
             seedDefaults();
             save();
             return;
@@ -81,29 +84,34 @@ public class FishingRareLootTable {
             raw.add(map);
         }
         plugin.getConfig().set(BASE + ".entries", raw);
+        plugin.getConfig().set(BASE + ".seed-version", SEED_VERSION);
         if (!plugin.getConfig().isSet(BASE + ".chance-percent")) {
             plugin.getConfig().set(BASE + ".chance-percent", DEFAULT_CHANCE_PERCENT);
         }
         plugin.saveConfig();
     }
 
-    /** Default rare pulls: damaged PvP gear, diamonds and high-sharp axes. */
+    /**
+     * Season 3 rare pulls: at or under weekly-kit power (Prot II / Sharp II),
+     * usually worn. Diamonds and apples for anvil/pots — not a P4 printer.
+     */
     private void seedDefaults() {
-        entries.add(new Entry(20, damaged(enchanted(Material.DIAMOND_CHESTPLATE,
+        entries.clear();
+        plugin.getConfig().set(BASE + ".chance-percent", DEFAULT_CHANCE_PERCENT);
+        entries.add(new Entry(22, new ItemStack(Material.DIAMOND, 3)));
+        entries.add(new Entry(16, new ItemStack(Material.GOLDEN_APPLE, 4)));
+        entries.add(new Entry(16, damaged(enchanted(Material.DIAMOND_CHESTPLATE,
                 Enchantment.PROTECTION_ENVIRONMENTAL, 2), 0.55)));
-        entries.add(new Entry(10, damaged(enchanted(Material.DIAMOND_LEGGINGS,
-                Enchantment.PROTECTION_ENVIRONMENTAL, 3), 0.55)));
-        entries.add(new Entry(12, damaged(enchanted(Material.DIAMOND_BOOTS,
-                Enchantment.DEPTH_STRIDER, 3), 0.5)));
-        entries.add(new Entry(15, damaged(enchanted(Material.DIAMOND_SWORD,
-                Enchantment.DAMAGE_ALL, 4), 0.6)));
-        entries.add(new Entry(6, enchanted(Material.DIAMOND_SWORD,
-                Enchantment.DAMAGE_ALL, 4))); // repaired (full durability)
-        entries.add(new Entry(15, damaged(enchanted(Material.BOW,
-                Enchantment.ARROW_KNOCKBACK, 2), 0.5)));
-        entries.add(new Entry(25, new ItemStack(Material.DIAMOND, 3)));
-        entries.add(new Entry(12, enchanted(Material.DIAMOND_AXE, Enchantment.DAMAGE_ALL, 4)));
-        entries.add(new Entry(5, enchanted(Material.DIAMOND_AXE, Enchantment.DAMAGE_ALL, 5)));
+        entries.add(new Entry(12, damaged(enchanted(Material.DIAMOND_LEGGINGS,
+                Enchantment.PROTECTION_ENVIRONMENTAL, 2), 0.55)));
+        entries.add(new Entry(10, damaged(enchanted(Material.DIAMOND_SWORD,
+                Enchantment.DAMAGE_ALL, 2), 0.55)));
+        entries.add(new Entry(8, damaged(enchanted(Material.DIAMOND_AXE,
+                Enchantment.DAMAGE_ALL, 2), 0.5)));
+        entries.add(new Entry(8, damaged(enchanted(Material.BOW,
+                Enchantment.ARROW_KNOCKBACK, 1), 0.5)));
+        entries.add(new Entry(8, damaged(enchanted(Material.DIAMOND_BOOTS,
+                Enchantment.DEPTH_STRIDER, 2), 0.5)));
     }
 
     private static ItemStack enchanted(Material mat, Enchantment ench, int level) {

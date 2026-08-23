@@ -14,6 +14,7 @@ import gg.theapex.core.quests.QuestType;
 import gg.theapex.core.util.WeekendRewardBoost;
 import gg.theapex.core.utils.ActionBar;
 import gg.theapex.core.utils.ApexTheme;
+import gg.theapex.core.utils.ApexTypography;
 import gg.theapex.core.utils.BroadcastUtil;
 import gg.theapex.core.utils.TitleUtils;
 import gg.theapex.core.utils.VanillaXpUtil;
@@ -204,26 +205,13 @@ public class KothEvent extends GameEvent {
             timer = citadelWinSeconds;
 
             String floorLabel = citadelMilestones.isEmpty()
-                    ? "none"
-                    : formatOgClock(citadelMilestones.get(0))
+                    ? "&7none configured"
+                    : "&e" + formatOgClock(citadelMilestones.get(0))
                     + (citadelMilestones.size() > 1
-                    ? " + " + formatOgClock(citadelMilestones.get(1)) : "");
-            StringBuilder hover = new StringBuilder();
-            hover.append("&6&lCitadel\n\n");
-            hover.append("&7Hold &8» &e").append(formatOgClock(citadelWinSeconds))
-                    .append(" &7consecutive\n");
-            hover.append("&7Floors &8» &e").append(floorLabel).append("\n");
-            hover.append("&7Contested pauses &8| &7leave snaps to locked floor\n");
-            hover.append("&7Max length &8» &f").append(citadelEventMaxSeconds / 60).append(" min\n\n");
-            hover.append("&7Rewards\n&8- &f")
-                    .append(plugin.getKothManager().getCitadelRewards().formatBroadcastLine());
-            hover.append("\n\n&e/koth");
-            BroadcastUtil.centeredStackHover(
-                    "&6&lCitadel",
-                    hover.toString(),
-                    "&f" + displayName + " &7Has Begun",
-                    "&7Hold &e" + formatOgClock(citadelWinSeconds) + " &7consecutive"
-            );
+                    ? " &7and &e" + formatOgClock(citadelMilestones.get(1)) : "");
+            ApexTheme.announceCitadelStart(displayName, citadelWinSeconds, floorLabel,
+                    citadelEventMaxSeconds / 60,
+                    plugin.getKothManager().getCitadelRewards().formatBroadcastLine());
             if (regionName == null || regionName.isEmpty()) {
                 BroadcastUtil.inline("&cCitadel has no zone configured — admins: &f/koth setup");
             }
@@ -255,23 +243,9 @@ public class KothEvent extends GameEvent {
             conquestCappingClan    = null;
 
             int durationMin = maxTime / 60;
-            StringBuilder hover = new StringBuilder();
-            hover.append("&5&lConquest\n\n");
-            hover.append("&7Time &8» &f").append(durationMin).append(" min &8| &dmost points\n");
-            hover.append("&7Caps &8» &f").append(conquestCapRegions.size())
-                    .append(" &8| &7+1 &8/ &c-").append(conquestDeathPenalty).append("\n");
-            if (conquestWinPoints > 0) {
-                hover.append("&7First to &d").append(conquestWinPoints).append(" pts\n");
-            }
-            hover.append("\n&7Rewards\n&8- &f")
-                    .append(plugin.getKothManager().getConquestRewards().formatBroadcastLine());
-            hover.append("\n\n&e/koth");
-            BroadcastUtil.centeredStackHover(
-                    "&5&lConquest",
-                    hover.toString(),
-                    "&f" + displayName + " &7Has Begun",
-                    "&7" + durationMin + " min &8· &f" + conquestCapRegions.size() + " &7caps"
-            );
+            ApexTheme.announceConquestStart(displayName, durationMin, conquestCapRegions.size(),
+                    conquestDeathPenalty, conquestWinPoints,
+                    plugin.getKothManager().getConquestRewards().formatBroadcastLine());
             if (conquestCapRegions.isEmpty()) {
                 BroadcastUtil.inline("&cConquest has no zones configured — admins: &f/koth setup");
             }
@@ -304,13 +278,16 @@ public class KothEvent extends GameEvent {
 
         String coordsChat = null;
         if (km.isStartAnnounceChatCoords() && haveCoords) {
-            coordsChat = "&7Coordinates: &f" + x + " " + y + " " + z;
+            String template = km.getStartAnnounceCoordsLineTemplate();
+            if (template == null || template.trim().isEmpty()) {
+                template = ApexTypography.MUTED + "Coordinates" + ApexTypography.SEP_META + "&f{x}, {y}, {z}";
+            }
+            coordsChat = km.fillStartAnnounceTemplate(template, displayName, x, y, z);
         }
-        String rewardsHover = null;
-        if (hill != null) {
-            rewardsHover = km.getRewardsForHill(hill).formatBroadcastLine();
-        }
-        ApexTheme.announceKothStart(displayName, maxTime, coordsChat, rewardsHover);
+        KothHill rewardHill = hill != null ? hill : KothHill.SNOW;
+        KothRewards.Set rewards = plugin.getKothManager().getRewardsForHill(rewardHill);
+        String rewardsLine = rewards != null ? rewards.formatBroadcastLine() : null;
+        ApexTheme.announceKothStart(displayName, maxTime, coordsChat, rewardsLine);
     }
 
     /** First world that has this WG region, then its center. */
@@ -342,7 +319,8 @@ public class KothEvent extends GameEvent {
 
     private void handleCitadelEnd() {
         if (citadelProgress.isEmpty() && citadelWinnerKey == null) {
-            ApexTheme.announce("&6&lCITADEL &8» &7Ended", "&7No hold progress");
+            ApexTheme.announce(ApexTheme.eventTitle("CITADEL", "&7Ended"),
+                    "&7Nobody made hold progress this round");
             return;
         }
 
@@ -372,12 +350,14 @@ public class KothEvent extends GameEvent {
 
         List<String> body = new ArrayList<>();
         if (citadelWinnerKey != null) {
-            body.add("&f" + winnerName + " &7holds the Citadel &8(&e" + formatOgClock(winnerHold) + "&8)!");
+            body.add("&f" + winnerName + " &7secured the Citadel after holding &f"
+                    + ApexTheme.formatHumanDuration(winnerHold));
         } else {
-            body.add("&f" + winnerName + " &7leads at &e" + formatOgClock(winnerHold) + " &7(time expired)");
+            body.add("&f" + winnerName + " &7leads with &f"
+                    + ApexTheme.formatHumanDuration(winnerHold) + " &7held &8· &7time expired");
         }
         body.add(null);
-        body.add("&7Placements:");
+        body.add("&7Standings");
 
         KothRewards.Set rewards = plugin.getKothManager().getCitadelRewards();
         String[] placements = {"#1", "#2", "#3"};
@@ -393,9 +373,10 @@ public class KothEvent extends GameEvent {
             int score = sorted.get(rank).getValue();
 
             if (rank == 0) {
-                body.add(medals[rank] + " &f" + clanName + " &8» &6&lWINNER &8| &e" + formatOgClock(score));
+                body.add(medals[rank] + " &f" + clanName + ApexTypography.SEP_META
+                        + "&6&lWINNER" + " &8· &e" + formatOgClock(score));
             } else {
-                body.add(medals[rank] + " &f" + clanName + " &8» &e" + formatOgClock(score));
+                body.add(medals[rank] + " &f" + clanName + ApexTypography.SEP_META + "&e" + formatOgClock(score));
             }
 
             Clan clan = null;
@@ -433,15 +414,10 @@ public class KothEvent extends GameEvent {
                 keyAmount = depositCitadelKeysToVault(null, rep, tier);
             }
 
-            String keyBit = "";
-            if (keyAmount > 0) {
-                keyBit = " &8+ &e" + keyAmount + (keyAmount == 1 ? " Key" : " Keys");
-                if (clan != null) keyBit += " &7(vault)";
-            }
-            payoutLines.add(medals[rank] + " &f" + clanName + " &8» &a$"
+            payoutLines.add(medals[rank] + " &f" + clanName + ApexTypography.SEP_META + "&a$"
                     + String.format("%,.0f", deposit)
-                    + keyBit
-                    + (pts > 0 ? " &8+ &6" + (int) pts + " Pts" : ""));
+                    + (keyAmount > 0 ? " &8+ &e" + keyAmount + (keyAmount == 1 ? " Key" : " Keys") : "")
+                    + (pts > 0 ? " &8+ &6" + (int) pts + " Team Points" : ""));
         }
 
         if (!payoutLines.isEmpty()) {
@@ -450,7 +426,7 @@ public class KothEvent extends GameEvent {
             body.addAll(payoutLines);
         }
 
-        ApexTheme.announce("&6&lCITADEL &8» &aOver", body.toArray(new String[0]));
+        ApexTheme.announce(ApexTheme.eventTitle("CITADEL", "&aComplete"), body.toArray(new String[0]));
 
         if (plugin.getCompetitiveQuestManager() != null) {
             Set<UUID> countedParticipation = new HashSet<>();
@@ -492,7 +468,8 @@ public class KothEvent extends GameEvent {
 
     private void handleConquestEnd(boolean naturalEnd) {
         if (conquestPoints.isEmpty()) {
-            ApexTheme.announce("&5&lCONQUEST &8» &7Ended", "&7No points scored");
+            ApexTheme.announce(ApexTheme.eventTitle("CONQUEST", "&7Ended"),
+                    "&7Nobody scored points this round");
             return;
         }
 
@@ -503,9 +480,9 @@ public class KothEvent extends GameEvent {
         int winnerPts = sorted.get(0).getValue();
 
         List<String> body = new ArrayList<>();
-        body.add("&f" + winnerName + " &7wins with &d" + winnerPts + " pts&7!");
+        body.add("&f" + winnerName + " &7wins with &d" + winnerPts + " points");
         body.add(null);
-        body.add("&7Placements:");
+        body.add("&7Standings");
 
         KothRewards.Set rewards = plugin.getKothManager().getConquestRewards();
         String[] placements = {"#1", "#2", "#3"};
@@ -521,9 +498,10 @@ public class KothEvent extends GameEvent {
             int score = sorted.get(rank).getValue();
 
             if (rank == 0) {
-                body.add(medals[rank] + " &f" + clanName + " &8» &5&lWINNER &8| &d" + score + " pts");
+                body.add(medals[rank] + " &f" + clanName + ApexTypography.SEP_META
+                        + "&5&lWINNER" + " &8· &d" + score + " points");
             } else {
-                body.add(medals[rank] + " &f" + clanName + " &8» &d" + score + " pts");
+                body.add(medals[rank] + " &f" + clanName + ApexTypography.SEP_META + "&d" + score + " points");
             }
 
             Clan clan = null;
@@ -568,10 +546,10 @@ public class KothEvent extends GameEvent {
                 }
             }
 
-            payoutLines.add(medals[rank] + " &f" + clanName + " &8» &a$"
+            payoutLines.add(medals[rank] + " &f" + clanName + ApexTypography.SEP_META + "&a$"
                     + String.format("%,.0f", deposit)
                     + (keyAmount > 0 ? " &8+ &e" + keyAmount + (keyAmount == 1 ? " Key" : " Keys") : "")
-                    + (pts > 0 ? " &8+ &6" + (int) pts + " Pts" : ""));
+                    + (pts > 0 ? " &8+ &6" + (int) pts + " Team Points" : ""));
         }
 
         if (!payoutLines.isEmpty()) {
@@ -580,7 +558,7 @@ public class KothEvent extends GameEvent {
             body.addAll(payoutLines);
         }
 
-        ApexTheme.announce("&5&lCONQUEST &8» &aOver", body.toArray(new String[0]));
+        ApexTheme.announce(ApexTheme.eventTitle("CONQUEST", "&aComplete"), body.toArray(new String[0]));
 
         if (plugin.getCompetitiveQuestManager() != null) {
             Set<UUID> countedParticipation = new HashSet<>();
@@ -709,10 +687,8 @@ public class KothEvent extends GameEvent {
                     if (plugin.getTeamChallengeManager() != null) {
                         plugin.getTeamChallengeManager().onEventProgress(clan, TeamChallengeType.KOTH_WINS);
                     }
-                    awardKothTokens(clan, 0, rep);
-                } else if (rank > 0) {
-                    awardKothTokens(clan, rank, rep);
                 }
+                awardKothTokens(clan, rank, rep);
                 plugin.getClanManager().saveClan(clan);
             } else if (rep != null && rep.isOnline()) {
                 plugin.getEconomyManager().deposit(rep, deposit);
@@ -918,10 +894,7 @@ public class KothEvent extends GameEvent {
         return null;
     }
 
-    /**
-     * Team Tokens for a KoTH placement. Standard KoTH only ever resolves rank 0
-     * (and only on an actual capture); Conquest / Citadel resolve the top three.
-     */
+    /** Team Tokens for a KoTH / Citadel placement (#1–#3). */
     private void awardKothTokens(Clan clan, int rank, Player rep) {
         if (clan == null || plugin.getTeamTokenManager() == null) return;
 

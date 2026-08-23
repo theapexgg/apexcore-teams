@@ -450,6 +450,11 @@ public class GiveItemCommand implements CommandExecutor, TabCompleter {
                 return plugin.getItemManager().createXPBottle(5000);
             case "vault_unlocker":
                 return plugin.getItemManager().createPrivateVaultUnlocker();
+            case "mobcoin_booster":
+                return plugin.getItemManager().createMobcoinBooster();
+            case "kill_money_booster":
+            case "killmoney_booster":
+                return plugin.getItemManager().createKillMoneyBooster();
 
             // ─────────────────────────────────────────────────────────────
             default:

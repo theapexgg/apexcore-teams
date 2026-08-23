@@ -18,6 +18,7 @@ import org.bukkit.event.player.PlayerCommandPreprocessEvent;
 import org.bukkit.event.player.PlayerKickEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.event.player.PlayerTeleportEvent;
+import org.bukkit.util.Vector;
 import org.bukkit.scheduler.BukkitRunnable;
 import org.bukkit.scheduler.BukkitTask;
 
@@ -138,6 +139,26 @@ public class CombatManager implements Listener {
         }
     }
 
+    /** Punch / KB velocity disabled on KoTH, outpost, Citadel, and Conquest cap regions. */
+    public boolean isCapKnockbackDisabled(Player player) {
+        return isBowBoostDisabledAt(player);
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onCapKnockbackZero(EntityDamageByEntityEvent e) {
+        if (!(e.getEntity() instanceof Player)) return;
+        final Player victim = (Player) e.getEntity();
+        if (!isCapKnockbackDisabled(victim)) return;
+        Bukkit.getScheduler().runTask(plugin, new Runnable() {
+            @Override
+            public void run() {
+                if (victim.isOnline()) {
+                    victim.setVelocity(new Vector(0, 0, 0));
+                }
+            }
+        });
+    }
+
     private boolean isBowBoostDisabledAt(Player p) {
         // Active boss fights always disallow bow-boosting inside the zone.
         if (plugin.getBossManager() != null
@@ -145,7 +166,9 @@ public class CombatManager implements Listener {
             return true;
         }
 
-        List<String> regions = plugin.getConfig().getStringList("combat.no-bow-boost-regions");
+        List<String> regions = new ArrayList<String>();
+        regions.addAll(plugin.getConfig().getStringList("combat.no-bow-boost-regions"));
+        regions.addAll(plugin.getConfig().getStringList("combat.no-knockback-regions"));
         if (regions.isEmpty()) return false;
         try {
             com.sk89q.worldguard.protection.managers.RegionManager rm =

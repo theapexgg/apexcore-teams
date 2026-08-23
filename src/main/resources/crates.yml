@@ -116,11 +116,11 @@ crates:
         broadcast: true
         commands:
           - giveitem supplysignal %player%
-      - name: '&c&lCombat Web'
+      - name: '&c&lWeb'
         chance: 2.7
         commands:
           - giveitem combatweb %player%
-      - name: '&4&lRare Combat Web x4'
+      - name: '&4&lWeb Field x4'
         chance: 1.1
         broadcast: true
         commands:
@@ -263,8 +263,9 @@ crates:
         chance: 3.5
         commands:
           - giveitem rename %player%
-      - name: '&c&lRare Combat Web'
+      - name: '&c&lWeb Field'
         chance: 3.5
+        preview-material: WEB
         commands:
           - giveitem rarecombatweb %player%
       - name: '&d&lVote Key'
@@ -344,11 +345,12 @@ crates:
         broadcast: true
         commands:
           - giveitem supplysignal %player%
-      - name: '&c&lCombat Web'
+      - name: '&c&lWeb'
         chance: 5.75
+        preview-material: WEB
         commands:
           - giveitem combatweb %player%
-      - name: '&4&lRare Combat Web'
+      - name: '&4&lWeb Field'
         chance: 1.2
         broadcast: true
         commands:
@@ -840,7 +842,7 @@ crates:
         chance: 5.0
         commands:
           - giveitem rename %player%
-      - name: '&c&lRare Combat Web'
+      - name: '&c&lWeb Field'
         chance: 4.0
         commands:
           - giveitem rarecombatweb %player%
@@ -1029,6 +1031,11 @@ crates:
         broadcast: true
         commands:
           - giveitem voucher_special_kit %player%
+      - name: '&b&lFishing Rod'
+        chance: 0.68
+        broadcast: false
+        items:
+          - FISHING_ROD 1 name:&b&lFishing_Rod LUCK:5 LURE:5 DURABILITY:5
 
 locations:
   - world,4009,178,4791,koth

@@ -38,6 +38,12 @@ public class KitManager {
     private final Map<UUID, String> kitReminderSignature = new ConcurrentHashMap<>();
     private BukkitTask kitReminderTask;
 
+    /**
+     * Players who have already received their always-on (247/default) kit this life.
+     * Cleared when autoEquipRespawnKit runs (i.e. on respawn), marking the start of a new life.
+     */
+    private final Set<UUID> claimedDefaultThisLife = Collections.newSetFromMap(new ConcurrentHashMap<UUID, Boolean>());
+
     // ── GUI titles & layout (player-facing) ───────────────────────────────────
     public static final String HUB_TITLE      = ChatUtil.color("&8&l✦ &6&lKits &8&l✦");
     public static final String PREVIEW_PREFIX = ChatUtil.color("&8Preview » &f");
@@ -128,6 +134,12 @@ public class KitManager {
             kitReminderTask = null;
         }
         kitReminderSignature.clear();
+        claimedDefaultThisLife.clear();
+    }
+
+    /** Returns true for always-on (no-timer) kits that are gated once-per-life. */
+    private boolean isAlwaysOnKit(String id) {
+        return isStarterKitId(id);
     }
 
     /** 24/7 / default kits — their gear is tagged as Starter (un-mergeable in anvils). */
@@ -142,12 +154,13 @@ public class KitManager {
     // ==========================================================================
 
     private void buildFirstLoginLoadout() {
-        // Iron Protection I starter — matches free /default 247 kit.
+        // Unenchanted diamond armor — one-time welcome loadout (not the /kit ladder).
+        // Weapons stay iron; prot/unb ceiling remains shop, weekly kits, anvil, and sets.
         firstLoginLoadout = new KitLoadout()
-                .helm(armor(Material.IRON_HELMET, 1, 0))
-                .chest(armor(Material.IRON_CHESTPLATE, 1, 0))
-                .legs(armor(Material.IRON_LEGGINGS, 1, 0))
-                .boots(armor(Material.IRON_BOOTS, 1, 0))
+                .helm(armor(Material.DIAMOND_HELMET, 0, 0))
+                .chest(armor(Material.DIAMOND_CHESTPLATE, 0, 0))
+                .legs(armor(Material.DIAMOND_LEGGINGS, 0, 0))
+                .boots(armor(Material.DIAMOND_BOOTS, 0, 0))
                 .weapon(weapon(Material.IRON_SWORD, 1, 0, 0))
                 .bow(bow(1, 0, 0))
                 .extra(gapple(16), cooked(32), arrows(32), fishrod(), speed(2, 2), instantHeal(6));
@@ -156,15 +169,21 @@ public class KitManager {
     public void giveFirstLoginKit(Player p) {
         firstLoginLoadout.equip(p);
         gg.theapex.core.utils.ItemSinkUtil.tagStarterGear(p);
-        p.sendMessage(ChatUtil.color("&8&m----------------------------------"));
-        p.sendMessage(ChatUtil.color("  &6&lTHE APEX &8» &fWelcome"));
-        p.sendMessage(ChatUtil.color(""));
-        p.sendMessage(ChatUtil.color("  &7Starter kit equipped &8— &fIron Prot I"));
-        p.sendMessage(ChatUtil.color("  &8» &7Type &f/kit &7for daily & weekly rewards"));
-        p.sendMessage(ChatUtil.color("  &8» &7Store &8— &fstore.theapex.gg"));
-        p.sendMessage(ChatUtil.color("&8&m----------------------------------"));
-        TitleUtils.sendTitle(p, "&6&lTHE APEX", "&7Iron starter ready", 10, 60, 15);
-        p.playSound(p.getLocation(), Sound.LEVEL_UP, 1f, 1f);
+        claimedDefaultThisLife.add(p.getUniqueId());
+
+        boolean quiet = plugin.getConfig().getBoolean("onboarding.enabled", true)
+                && plugin.getConfig().getBoolean("onboarding.suppress-kit-chat", true);
+        if (!quiet) {
+            p.sendMessage(ChatUtil.color("&8&m----------------------------------"));
+            p.sendMessage(ChatUtil.color("  &6&lTHE APEX &8» &fWelcome"));
+            p.sendMessage(ChatUtil.color(""));
+            p.sendMessage(ChatUtil.color("  &7Welcome loadout equipped &8— &fDiamond armor"));
+            p.sendMessage(ChatUtil.color("  &8» &7Iron sword &8· &7no enchants &8— &7upgrade via &e/shop"));
+            p.sendMessage(ChatUtil.color("  &8» &7Respawn kit: &e/kit &7&8(&7iron&8)"));
+            p.sendMessage(ChatUtil.color("&8&m----------------------------------"));
+        }
+        TitleUtils.sendTitle(p, "&6&lTHE APEX", "&7Diamond armor ready", 10, 50, 12);
+        p.playSound(p.getLocation(), Sound.LEVEL_UP, 0.6f, 1f);
     }
 
     // ==========================================================================
@@ -190,6 +209,8 @@ public class KitManager {
         p.getInventory().setArmorContents(new ItemStack[4]);
         Kit kit = getKit(getBestRespawnKitId(p));
         if (kit != null) kit.applyFresh(p);
+        claimedDefaultThisLife.remove(p.getUniqueId());
+        claimedDefaultThisLife.add(p.getUniqueId());
     }
 
     // ==========================================================================
@@ -1267,6 +1288,13 @@ public class KitManager {
                 return false;
             }
 
+            if (isAlwaysOnKit(kit.getId()) && claimedDefaultThisLife.contains(uuid)) {
+                p.sendMessage(PREFIX + ChatUtil.color("&eYou already claimed your kit this life. &7It refreshes on respawn."));
+                TitleUtils.sendTitle(p, "&e&lONCE PER LIFE", "&7Refreshes on respawn", 10, 40, 10);
+                sound(p, Sound.ANVIL_BREAK);
+                return false;
+            }
+
             if (isKitOnCooldown(p, kit.getId())) {
                 long left = getCooldownSecondsLeft(p, kit.getId());
                 String time = formatTime(left);
@@ -1279,6 +1307,7 @@ public class KitManager {
             p.setItemOnCursor(null);
             kit.applyVoucher(p);
             setKitCooldown(p, kit.getId(), kit.getCooldownSeconds());
+            if (isAlwaysOnKit(kit.getId())) claimedDefaultThisLife.add(uuid);
 
             p.sendMessage(PREFIX + ChatUtil.color("&aAdded &f" + kit.getDisplayName() + " &ato your inventory."));
             TitleUtils.sendTitle(p, "&a&lCLAIMED", "&f" + ChatColor.stripColor(kit.getDisplayName()), 10, 40, 10);
@@ -1302,6 +1331,7 @@ public class KitManager {
         if (kit == null) return false;
         if (!hasKitPermission(p, kit)) return false;
         if (isKitOnCooldown(p, kit.getId())) return false;
+        if (isAlwaysOnKit(kit.getId()) && claimedDefaultThisLife.contains(p.getUniqueId())) return false;
         return true;
     }
 
@@ -1375,6 +1405,9 @@ public class KitManager {
         boolean hasPerm     = hasKitPermission(p, kit);
         boolean locked      = !hasPerm;
         boolean onCd        = !locked && isKitOnCooldown(p, kit.getId());
+        boolean usedThisLife = !locked && !onCd
+                && isAlwaysOnKit(kit.getId())
+                && claimedDefaultThisLife.contains(p.getUniqueId());
 
         ItemStack item = new ItemStack(kit.getIcon());
         ItemMeta meta = item.getItemMeta();
@@ -1382,7 +1415,7 @@ public class KitManager {
 
         String cleanName = ChatColor.stripColor(kit.getDisplayName());
         if (locked)         meta.setDisplayName(ChatUtil.color("&c" + cleanName + " &8[Locked]"));
-        else if (onCd)      meta.setDisplayName(ChatUtil.color("&e" + cleanName));
+        else if (onCd || usedThisLife) meta.setDisplayName(ChatUtil.color("&e" + cleanName));
         else                meta.setDisplayName(ChatUtil.color("&a" + cleanName));
 
         List<String> lore = new ArrayList<>();
@@ -1395,6 +1428,8 @@ public class KitManager {
 
         if (locked) {
             lore.add(ChatUtil.color("&cNeeds rank &8— &fstore.theapex.gg"));
+        } else if (usedThisLife) {
+            lore.add(ChatUtil.color("&eClaimed &8— &7refreshes on respawn"));
         } else if (onCd) {
             long left = getCooldownSecondsLeft(p, kit.getId());
             lore.add(ChatUtil.color("&eReady in &f" + formatTime(left)));
@@ -1402,7 +1437,7 @@ public class KitManager {
             lore.add(ChatUtil.color("&aReady to claim"));
         }
 
-        if (!locked && !onCd) lore.add(ChatUtil.color("&eLeft-click &7to claim"));
+        if (!locked && !onCd && !usedThisLife) lore.add(ChatUtil.color("&eLeft-click &7to claim"));
         if (kit.hasPreview()) lore.add(ChatUtil.color("&7Right-click &7to preview"));
 
         meta.setLore(lore);
@@ -1500,7 +1535,12 @@ public class KitManager {
             lore.add(ChatUtil.color("&7Access: " + (has ? "&aUnlocked" : "&cRank required")));
         }
         long left = getCooldownSecondsLeft(p, kit.getId());
-        if (left > 0) {
+        boolean usedThisLife = hasKitPermission(p, kit) && left <= 0
+                && isAlwaysOnKit(kit.getId())
+                && claimedDefaultThisLife.contains(p.getUniqueId());
+        if (usedThisLife) {
+            lore.add(ChatUtil.color("&7Status: &eClaimed &8— &7refreshes on respawn"));
+        } else if (left > 0) {
             lore.add(ChatUtil.color("&7Status: &eReady in " + formatCooldown(left)));
         } else if (hasKitPermission(p, kit)) {
             lore.add(ChatUtil.color("&7Status: &aReady to claim"));
@@ -1514,8 +1554,11 @@ public class KitManager {
     private ItemStack buildClaimButton(Player p, Kit kit) {
         boolean permOk = hasKitPermission(p, kit);
         boolean cdOk   = !isKitOnCooldown(p, kit.getId());
+        boolean usedThisLife = permOk && cdOk
+                && isAlwaysOnKit(kit.getId())
+                && claimedDefaultThisLife.contains(p.getUniqueId());
 
-        if (permOk && cdOk) {
+        if (permOk && cdOk && !usedThisLife) {
             return new ItemBuilder(Material.EMERALD_BLOCK).addGlow()
                     .setName("&a&lClaim Kit")
                     .setLore(ChatUtil.color("&7Adds items to your inventory."),
@@ -1529,6 +1572,12 @@ public class KitManager {
                     .setName("&c&lRank Locked")
                     .setLore(ChatUtil.color("&7Purchase a rank at"),
                              ChatUtil.color("&fstore.theapex.gg"))
+                    .build();
+        }
+        if (usedThisLife) {
+            return new ItemBuilder(Material.GOLD_BLOCK)
+                    .setName("&e&lClaimed This Life")
+                    .setLore(ChatUtil.color("&7Your 24/7 kit refreshes on respawn."))
                     .build();
         }
         long left = getCooldownSecondsLeft(p, kit.getId());

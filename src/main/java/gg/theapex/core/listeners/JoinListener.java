@@ -177,12 +177,13 @@ public class JoinListener implements Listener {
             if (plugin.getConfig().getBoolean("messages.first-join-broadcast-enabled", true)) {
                 broadcastFirstJoin(p);
             }
-            String welcome = plugin.getConfig().getString(
-                    "messages.first-join-welcome", "&eWelcome to APEX, &f%player%");
-            p.sendMessage(ChatUtil.color(welcome.replace("%player%", p.getName())));
-            if (plugin.getConfig().getBoolean("messages.first-join-rules-hint", true)) {
-                p.sendMessage(ChatUtil.color("&7Read the network rules: &e/rules"));
-            }
+            sendFirstJoinWelcome(p);
+            scheduleOnboardingOpen(p);
+        } else if (plugin.getOnboardingGUI() != null
+                && plugin.getOnboardingGUI().needsOnboarding(p)
+                && plugin.getConfig().getBoolean("onboarding.prompt-returning", false)) {
+            p.sendMessage(ChatUtil.channel("GUIDE")
+                    + ChatUtil.color("&7New player tour available: &e/guide start"));
         } else {
             p.sendMessage(ChatUtil.color("&8"));
             p.sendMessage(ChatUtil.color("&8&l             &6&lThe APEX"));
@@ -195,6 +196,29 @@ public class JoinListener implements Listener {
         }
 
 
+    }
+
+    private void sendFirstJoinWelcome(Player p) {
+        p.sendMessage(ChatUtil.channel("GUIDE")
+                + ChatUtil.color("&7Welcome &f" + p.getName()
+                + "&7 — &equick tour &7opened. Follow the steps."));
+        p.sendMessage(ChatUtil.color("&7Reference anytime: &e/guide"));
+    }
+
+    private void scheduleOnboardingOpen(Player p) {
+        if (plugin.getOnboardingGUI() == null
+                || !plugin.getConfig().getBoolean("onboarding.enabled", true)
+                || !plugin.getConfig().getBoolean("onboarding.auto-open", true)) {
+            return;
+        }
+        long delay = plugin.getConfig().getLong("onboarding.auto-open-delay-ticks", 80L);
+        new org.bukkit.scheduler.BukkitRunnable() {
+            @Override public void run() {
+                if (!p.isOnline()) return;
+                if (!plugin.getOnboardingGUI().needsOnboarding(p)) return;
+                plugin.getOnboardingGUI().open(p, 0);
+            }
+        }.runTaskLater(plugin, delay);
     }
 
     private void broadcastFirstJoin(Player p) {

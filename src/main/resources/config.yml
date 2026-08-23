@@ -188,11 +188,14 @@ clan-points:
   minigame-win: 200
   target-event-win: 150
   fishing-catch: 0.1
-  fishing-rare: 5
-  fishing-super-rare: 15
-  fishing-legendary: 40
-  pvp-kill: 5
-  pvp-death: -3
+  # Safe PvE — keep rare+ TP small so the pit/fishing AFK cannot pad Top Team.
+  fishing-rare: 1
+  fishing-super-rare: 3
+  fishing-legendary: 8
+  # KitPvP kills/deaths do not award Team Points (farmable with alts).
+  pvp-kill: 0
+  pvp-death: 0
+  # Baseline silvermite kills: 0 (safe PvE must not pad Top Team). Contest placements still pay.
   silvermite-kill: 0
   kotl-win: 200
   chat-game-win: 50
@@ -202,13 +205,14 @@ clan-points:
   quest-hard: 300
   quest-weekly: 2000
 clan-points-chance:
-  fishing-catch: 0.25
+  fishing-catch: 0.15
   silvermite-kill: 0
 team-tokens:
   enabled: true
   notify-on-earn: true
   history-limit: 200
   rewards:
+    # Standard KoTH pays top 3 on every hill (Snow / End / Dino).
     koth-win: 40
     koth-second: 15
     koth-third: 10
@@ -410,6 +414,21 @@ messages:
   first-join-broadcast-enabled: true
   first-join-broadcast: '&7%player% &7has joined &6APEX &7for the first time! &8(#%number%)'
   first-join-counter-offset: 0
+onboarding:
+  enabled: true
+  auto-open: true
+  auto-open-delay-ticks: 100
+  prompt-returning: false
+  suppress-kit-chat: true
+  warzone-direction-hint: 'Walk straight ahead from spawn and &cdrop down &7into the warzone'
+  warzone-try-command: ''
+  complete-reward-enabled: true
+  complete-reward-money: 250.0
+  skip-reward-enabled: true
+  skip-reward-money: 100.0
+  complete-open-hub: false
+  complete-message: '&7Tour complete! Use &e/guide &7when you need more.'
+  go-fight-message: '&aYour turn &8· &7walk ahead from spawn and &cdrop into the warzone&7.'
   join-broadcast: '&8[&a+&8] &a%player%'
   quit-broadcast: '&8[&c-&8] &c%player%'
   welcome:
@@ -636,12 +655,13 @@ economy:
   max-reward: 18.05
   kill-message: '&6&l» &7You killed &e%victim% &7and received &a$%amount%&7'
   nether-star-sell-price: 12
-  fishing-sell-multiplier: 1.32
+  fishing-sell-multiplier: 1.0
   auction-listing-fee-percent: 7.0
   gambling-house-percent: 3.0
   koth-win-payout: 2500.0
   lottery-ticket-price: 500.0
   emerald-sell-price: 50
+  # Death tax OFF (0) — players keep money. KitPvP kills/deaths do not change Team Points.
   death-tax-percent: 0
   death-tax-max: 2500.0
   death-tax-killer-share: 0.5
@@ -670,6 +690,10 @@ xp-withdraw:
   max-levels-per-command: 50000
   block-in-combat: true
 combat-balance:
+  # Competitive KitPvP: gear % stays small; Prot/potting matter more than set stacking.
+  # 1.00 = vanilla 1.8 melee (no global Apex bump). >1.00 multiplies every PvP melee hit.
+  pvp-melee-damage-multiplier: 1.00
+  strength-2-damage-multiplier: 1.18
   max-combined-offense-percent: 6
   weapon-damage-cap-percent: 5
   offense-set-insulation-effectiveness: 0.5
@@ -826,15 +850,22 @@ silvermite:
   max-entities: 8
 fishing:
   region: arena
+  # Applied in-plugin to EntityFishingHook.aw (not vanilla Lure math).
+  # Lure V / Luck V stay on the rod. 4–10s bites; Lure/QuickBite still help.
   time-range:
-    min-ticks: 40
-    max-ticks: 160
+    min-ticks: 80
+    max-ticks: 200
   vanilla-xp:
     enabled: true
     min: 1
     max: 10
+  # Consumables only (heals, str, apples, food, sparse keys). Not diamond gear.
   special-loot:
     chance-percent: 4.0
+  # Jackpot gear at weekly-kit power (Prot II / Sharp II, usually worn).
+  rare-loot:
+    seed-version: 3
+    chance-percent: 0.8
   quickbite:
     nms-wait-override-enabled: false
   lure:
@@ -893,8 +924,8 @@ koth:
   conquest-display-name: Conquest
   conquest-region: end_koth_zone
   start-announce:
-    title: '&6&lKOTH HAS BEGUN'
-    subtitle: '&f{name} &8| &7{x}, {y}, {z}'
+    title: "&6&lKOTH &8» &aNow Live"
+    subtitle: "&f{name} &8· &7Coordinates &8· &f{x}, {y}, {z}"
     chat-coords: true
     coords-line: ''
   conquest-duration-minutes: 30
@@ -1037,68 +1068,31 @@ koth:
   - time: '11:00'
     hill: colosseum
     days:
-    - MONDAY
-    - TUESDAY
-    - WEDNESDAY
-    - THURSDAY
-    - FRIDAY
     - SATURDAY
-    - SUNDAY
   - time: '14:00'
     hill: end
     days:
-    - MONDAY
-    - TUESDAY
-    - WEDNESDAY
-    - THURSDAY
-    - FRIDAY
     - SATURDAY
-    - SUNDAY
   - time: '17:00'
     hill: colosseum
     days:
-    - MONDAY
-    - TUESDAY
-    - WEDNESDAY
-    - THURSDAY
-    - FRIDAY
     - SATURDAY
-    - SUNDAY
   - time: '18:00'
     hill: dinosaur
     days:
     - SATURDAY
-    - SUNDAY
   - time: '19:30'
     hill: end
     days:
-    - MONDAY
-    - TUESDAY
-    - WEDNESDAY
-    - THURSDAY
-    - FRIDAY
     - SATURDAY
-    - SUNDAY
   - time: '22:00'
     hill: colosseum
     days:
-    - MONDAY
-    - TUESDAY
-    - WEDNESDAY
-    - THURSDAY
-    - FRIDAY
     - SATURDAY
-    - SUNDAY
   - time: '23:30'
     hill: end
     days:
-    - MONDAY
-    - TUESDAY
-    - WEDNESDAY
-    - THURSDAY
-    - FRIDAY
     - SATURDAY
-    - SUNDAY
   - time: '21:00'
     type: CITADEL
     days:
@@ -1132,7 +1126,7 @@ hardpoint:
   rewards:
     first:
       clan-points: 400
-      money: 2400
+      money: 2500
       key: event
       key-count: 2
       tokens: 40
@@ -1208,9 +1202,10 @@ outposts:
         interval: 300
         picks: 3
         items:
-        - LEGENDARY:GOLDEN_APPLE:8:12
-        - RARE:ENDER_PEARL:4:8
+        - COMMON:GOLDEN_APPLE:1:2
+        - COMMON:ENDER_PEARL:2:4
         - COMMON:EXP_BOTTLE:8:16
+        - RARE:POTION:1:2
         interval-min-seconds: 1200
         interval-max-seconds: 1800
         first-interval: 600
@@ -1224,7 +1219,7 @@ outposts:
       y: 11
       z: 1867
     hidden: false
-    post-capture-lock-mode: reward-aware
+    post-capture-lock-mode: none
     owner: 5bcbd397-697d-4f1c-ac1a-ab228e761ad5
     buffs:
       points_boost:
@@ -1269,6 +1264,7 @@ outposts:
         percent: 25.0
       damage_reduction:
         percent: 5.0
+    rewards: {}
   mint:
     name: The Mint
     region: outpost_mint
@@ -1284,6 +1280,7 @@ outposts:
     buffs:
       coin_boost:
         percent: 20.0
+    rewards: {}
     center:
       world: world
       x: 1884.3513919167165
@@ -1292,6 +1289,8 @@ outposts:
   drip:
     name: The Drip
     max-hold-minutes: 45
+    capture-team-points: 75
+    periodic-team-points: 8
     capture-points: 75
     region: outpost_drip
     capture-time: 45
@@ -1302,6 +1301,7 @@ outposts:
     hidden: false
     post-capture-lock-mode: none
     owner: None
+    buffs: {}
     rewards:
       clan_points_drip:
         interval: 120
@@ -1513,26 +1513,33 @@ autobroadcast:
   enabled: true
   interval: 180
   messages:
-  - '&6&lVOTE REWARDS &8» &7Support the server and get paid! Receive &a$125 &7plus
-    a &aVote Key &7for every link clicked. &e/vote'
-  - '&6&lAPEX PASS &8» &7Unlock exclusive cosmetics and currency by completing daily
-    challenges. &7View your progress: &e/pass &7or &e/quests'
-  - '&6&lPLAYER REPORTS &8» &7Witnessing rule-breakers? File a report. &e/report &7or
-    &b/discord'
-  - '&9&lDISCORD &8» &7Join other members for giveaways, changelogs, and support tickets.
-    &bdiscord.gg/theapex'
-  - '&a&lNAMEMC &8» &7Like us on NameMC to receive an instant &a$500 &7bonus! You
-    might also win a &fVote&7, &6Event&7, or &eSpring Key&7! &e/namemc'
-  - '&d&lGAMBLING &8» &7Feeling lucky? Wager your balance against others in high-stakes
-    duels. &d/cf &7or &d/rps'
-  - '&e&lAUCTION HOUSE &8» &7Looking for cheap gear or selling rare loot? Browse the
-    player market today. &e/ah'
-  - '&f&lSILVERFISH &8» &7XP farm + quests in &fSilverfish Arena&7. Light star drops
-    — watch for &econtests&7 for real payouts.'
-  - '&b&lDAILY PARKOUR &8» &7Test your skills in the daily parkour! Complete it for
-    a chance to win a &bPARKOUR&7, &beSpring&7, or &6&lAPEX Key&7! &e/parkour'
-  - '&6&lMOB SHOP &8» &7Earn &6MobCoins &7from &fPvP kills&7, &fplaytime&7, and &fevents&7.
-    Spend them on gear and keys. &e/mobshop'
+  - '&6&lVOTE REWARDS &8» &7Each vote pays &a$125 &7and a &dVote Key&7. Top 3
+    monthly voters win &a$10 store credit&7. &e/vote'
+  - '&6&lAPEX PASS &8» &7Clear daily quests for Pass XP, then claim keys and
+    cash. &e/pass &7or &e/quests'
+  - '&6&lPLAYER REPORTS &8» &7Seeing a rule-breaker? File a report. &e/report
+    &7or &b/discord'
+  - '&9&lDISCORD &8» &7Giveaways, changelogs, and tickets. &bdiscord.gg/theapex'
+  - '&a&lNAMEMC &8» &7Like us on NameMC for &a$500 &7and a &dVote&7, &4Kill&7,
+    or &6Event Key&7. &e/namemc'
+  - '&d&lGAMBLING &8» &7Wager cash or items against other players. &d/cf &7or
+    &d/rps'
+  - '&e&lAUCTION HOUSE &8» &7Buy cheap gear or list rare loot. Shift-click to
+    sell. &e/ah'
+  - '&f&lSILVERFISH &8» &7XP farm and quests in &fSilverfish Arena&7. Watch for
+    &econtests &7for real payouts.'
+  - '&b&lDAILY PARKOUR &8» &7Finish the daily course for a &eParkour Key&7.
+    &e/parkour'
+  - '&6&lMOB SHOP &8» &7Earn &6MobCoins &7from &fPvP kills&7, &fplaytime&7, and
+    &fevents&7. Spend them on gear and keys. &e/mobshop'
+  - '&6&lLEADERBOARDS &8» &7Use &e/stats top &7or check the website:
+    &etheapex.gg/leaderboards'
+  - '&6&lTEAMS &8» &7Join a roster, earn Team Points, and climb the season
+    ladder. &e/team &7or &e/team top'
+  - '&c&lOUTPOSTS &8» &7Capture outposts with your team for buffs and payouts.
+    &e/outpost'
+  - '&a&lNEW HERE &8» &7Take the tour for kits, teams, and the warzone.
+    &e/guide'
 motd:
   enabled: true
   header: '&r               &6&lTHE APEX &8» &6&lSEASON 3 &7[1.8]'
@@ -1571,10 +1578,20 @@ reclaim:
   enabled: true
   map-id: map-3
   permissions:
+  - apex.rank.warrior
   - apex.rank.vanguard
   - apex.rank.serpent
   - apex.rank.apex
   packs:
+    warrior:
+      permission: apex.rank.warrior
+      display-name: WARRIOR
+      priority: 5
+      keys:
+      - crate: vote
+        amount: 1
+      - crate: kill
+        amount: 1
     vanguard:
       permission: apex.rank.vanguard
       display-name: VANGUARD
@@ -1610,7 +1627,7 @@ reclaim:
         amount: 1
   messages:
     disabled: '&cReclaim is currently disabled.'
-    no-permission: '&cOnly &fVANGUARD&c, &fSERPENT&c and &fAPEX&c ranks can use /reclaim.'
+    no-permission: '&cOnly &fWARRIOR&c, &fVANGUARD&c, &fSERPENT&c and &fAPEX&c ranks can use /reclaim.'
     already-claimed: '&cYou already claimed your reclaim for this map.'
     claimed-header: '&6&lRECLAIM &8» &aYou claimed your Starter Keys Pack!'
     claimed-footer: '&7This reclaim is now locked for the current map.'
@@ -1793,10 +1810,51 @@ portals:
         pitch: 6.738236427307129
   debug: true
 combat:
+  # Enchanted golden apple eat cooldown (read live from this key).
   god-apple-cooldown-seconds: 105
   no-bow-boost-regions:
+  - koth_mesa_cap
+  - mesa_special
   - citadel_nobowboost
+  # Punch / KB velocity zeroed on live cap zones (merged with bow-boost check).
+  no-knockback-regions:
+  - koth1_cap
+  - koth_end_cap
+  - koth_dinosaur_cap
+  - thearsenal_cap
+  - theforge_cap
+  - outpostshrine_cap
+  - outpost_mint
+  - outpost_drip
+  - conquest_zone
+  # Instant god apple in cage pet traps (no eat animation — hits cannot cancel).
   cage-instant-god-apple: true
+kill-money-booster:
+  item-seconds: 600
+locked-airdrop:
+  enabled: true
+  interval-seconds: 3600
+  announce-seconds: 90
+  lock-seconds: 300
+  despawn-seconds: 600
+  radius: 1200
+  worlds:
+  - world
+  # Loot tables: supply.yml → airdrop.presets (loot-1 Combat, loot-2 Plate, loot-3 Brews, loot-4 Cache, loot-5 Apex)
+bloodbath:
+  rewards:
+    first:
+      money: 1500
+      clan-points: 150
+      tokens: 25
+    second:
+      money: 750
+      clan-points: 75
+      tokens: 15
+    third:
+      money: 400
+      clan-points: 40
+      tokens: 10
 rollback:
   auto-rollback: false
   prevent-drops: false

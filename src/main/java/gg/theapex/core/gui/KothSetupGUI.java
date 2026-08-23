@@ -233,13 +233,13 @@ public class KothSetupGUI implements Listener {
                 "&aClick"));
         String coordsTpl = km.getStartAnnounceCoordsLineTemplate();
         if (coordsTpl == null || coordsTpl.trim().isEmpty()) {
-            coordsTpl = "&7Coords &8» &f{x}, {y}, {z}";
+            coordsTpl = "&7Coordinates &8» &f{x}, {y}, {z}";
         }
         inv.setItem(SLOT_START_ANNOUNCE, icon(Material.SIGN, "&6&lStart announce",
                 "&7Title: &f" + km.getStartAnnounceTitle(),
                 "&7Subtitle: &f" + km.getStartAnnounceSubtitle(),
-                "&7Chat coords: " + (km.isStartAnnounceChatCoords() ? "&aON" : "&cOFF"),
-                "&7Coords line: &f" + coordsTpl,
+                "&7Chat coordinates: " + (km.isStartAnnounceChatCoords() ? "&aON" : "&cOFF"),
+                "&7Coordinates line: &f" + coordsTpl,
                 "",
                 "&eLeft &7— edit title",
                 "&eRight &7— edit subtitle",
@@ -693,7 +693,7 @@ public class KothSetupGUI implements Listener {
                     break;
                 case COORDS_LINE:
                     km.setStartAnnounceCoordsLine(value);
-                    player.sendMessage(ChatColor.GREEN + "Coords line saved.");
+                    player.sendMessage(ChatColor.GREEN + "Coordinates line saved.");
                     break;
                 default:
                     break;

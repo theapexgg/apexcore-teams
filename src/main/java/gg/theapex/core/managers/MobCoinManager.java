@@ -5,6 +5,7 @@ import com.mongodb.client.MongoCursor;
 import com.mongodb.client.model.Sorts;
 import gg.theapex.core.ApexCore;
 import gg.theapex.core.sets.SetBonus;
+import gg.theapex.core.utils.ApexTypography;
 import gg.theapex.core.utils.ChatUtil;
 import org.bson.Document;
 import org.bukkit.Bukkit;
@@ -32,7 +33,7 @@ import java.util.concurrent.ThreadLocalRandom;
 public class MobCoinManager implements Listener {
 
     // ─── Constants ────────────────────────────────────────────────────────────
-    private static final String TITLE        = ChatUtil.color("&6&lAPEX &8» &eMobShop");
+    private static final String TITLE = ApexTypography.channelLine("MOBSHOP", "&eMobShop");
     private static final String TAB_ARMOR   = "armor";
     private static final String TAB_WEAPONS = "weapons";
     private static final String TAB_UTIL    = "util";
@@ -690,8 +691,12 @@ public class MobCoinManager implements Listener {
                 240, "The expensive one — anvil onto armor", vanillaBook(org.bukkit.enchantments.Enchantment.PROTECTION_ENVIRONMENTAL, 4, "&dProtection IV Book")));
         essentialEntries.add(new ShopEntry("Unbreaking III Book",
                 60, "Anvil onto armor or weapons", vanillaBook(org.bukkit.enchantments.Enchantment.DURABILITY, 3, "&fUnbreaking III Book")));
-        essentialEntries.add(new ShopEntry("XP Bottles x16",
+        essentialEntries.add(new ShopEntry("XP Bottle x16",
                 12, "Anvil and enchanting fuel", new ItemStack(Material.EXP_BOTTLE, 16)));
+        essentialEntries.add(new ShopEntry("XP Bottle x48",
+                30, "Bulk enchant grind", new ItemStack(Material.EXP_BOTTLE, 48)));
+        essentialEntries.add(new ShopEntry("XP Bottle x128",
+                72, "Heavy enchant grind", new ItemStack(Material.EXP_BOTTLE, 128)));
 
         // ═══════════════════════════════════════════════════════════════════
         //  TAB 2: WEAPONS — S3: no finished synergy weapons or maxed bows in
@@ -703,18 +708,16 @@ public class MobCoinManager implements Listener {
                 15, "Clean diamond — enchant it yourself", new ItemStack(Material.DIAMOND_AXE)));
         enchantEntries.add(new ShopEntry("Bow",
                 15, "Clean bow — enchant it yourself", new ItemStack(Material.BOW)));
+        enchantEntries.add(new ShopEntry("Sharpness V Book",
+                95, "Apply at anvil", vanillaBook(org.bukkit.enchantments.Enchantment.DAMAGE_ALL, 5, "&cSharpness V Book")));
+        enchantEntries.add(new ShopEntry("Power IV Book",
+                85, "Apply at anvil", vanillaBook(org.bukkit.enchantments.Enchantment.ARROW_DAMAGE, 4, "&bPower IV Book")));
         enchantEntries.add(new ShopEntry("Common Enchant Book",
                 120, "Random Common enchantment", plugin.getEnchantManager().getCustomBook(1)));
         enchantEntries.add(new ShopEntry("Rare Enchant Book",
                 220, "Random Rare enchantment", plugin.getEnchantManager().getCustomBook(2)));
         enchantEntries.add(new ShopEntry("Legendary Enchant Book",
                 400, "Random Legendary enchantment", plugin.getEnchantManager().getCustomBook(3)));
-        enchantEntries.add(new ShopEntry("Mystery Book (Common)",
-                140, "High-tier Common book", items.getMysteryBook("Common")));
-        enchantEntries.add(new ShopEntry("Mystery Book (Rare)",
-                260, "High-tier Rare book", items.getMysteryBook("Rare")));
-        enchantEntries.add(new ShopEntry("Mystery Book (Legendary)",
-                420, "High-tier Legendary book", items.getMysteryBook("Legendary")));
 
         // ═══════════════════════════════════════════════════════════════════
         //  TAB 3: UTIL (rotating)
@@ -723,8 +726,8 @@ public class MobCoinManager implements Listener {
                 10, "Splash heal potions", items.createInstantHealthSplash(1), 8));
         rotatingPool.add(new ShopEntry("Instant Health II x16",
                 18, "Bulk splash heals", items.createInstantHealthSplash(1), 16));
-        rotatingPool.add(new ShopEntry("Rare Combat Web x3",
-                35, "3x3 web field trap", items.getRareCombatWeb(3)));
+        rotatingPool.add(new ShopEntry("Web Field x3",
+                35, "Places a 3x3", items.getRareCombatWeb(3)));
         rotatingPool.add(new ShopEntry("Apex Stim",
                 60, "Regen IV + Str II + Resist III", items.createApexStim()));
         rotatingPool.add(new ShopEntry("Titan Stimulant x2",

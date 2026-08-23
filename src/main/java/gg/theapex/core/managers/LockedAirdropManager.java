@@ -58,6 +58,8 @@ public class LockedAirdropManager implements Listener {
     private final List<BukkitTask> liveTasks = new ArrayList<BukkitTask>();
     private final LockedAirdropLootTable lootTable;
     private ContestDailyScheduler dailyScheduler;
+    private String lastPresetId;
+    private SupplyCacheManager.AirdropPreset pendingPreset;
 
     // Live drop state (one airdrop at a time)
     private Location chestLocation;
@@ -144,6 +146,7 @@ public class LockedAirdropManager implements Listener {
             return;
         }
         dropInProgress = true;
+        pendingPreset = pickLootPreset();
 
         int warnSeconds = Math.max(5, plugin.getConfig().getInt("locked-airdrop.warn-seconds", 90));
         String coords = target.getBlockX() + ", " + target.getBlockZ();
@@ -271,7 +274,31 @@ public class LockedAirdropManager implements Listener {
         startSiteParticles();
     }
 
+    private SupplyCacheManager.AirdropPreset pickLootPreset() {
+        SupplyCacheManager cache = plugin.getSupplyCacheManager();
+        if (cache == null) return null;
+        SupplyCacheManager.AirdropPreset preset = cache.pickAirdropPreset(random, lastPresetId);
+        if (preset != null) {
+            lastPresetId = preset.getId();
+        }
+        return preset;
+    }
+
+    private String currentLootName() {
+        return pendingPreset != null ? pendingPreset.getDisplay() : "Locked Drop";
+    }
+
     private List<ItemStack> buildLoot() {
+        SupplyCacheManager cache = plugin.getSupplyCacheManager();
+        if (cache != null && pendingPreset != null) {
+            Inventory inv = Bukkit.createInventory(null, 27);
+            cache.fillAirdropChest(inv, random, pendingPreset);
+            List<ItemStack> loot = new ArrayList<ItemStack>();
+            for (ItemStack item : inv.getContents()) {
+                if (item != null && item.getType() != Material.AIR) loot.add(item.clone());
+            }
+            if (!loot.isEmpty()) return loot;
+        }
         if (lootTable.hasEntries()) {
             return lootTable.rollLoot();
         }
@@ -295,7 +322,7 @@ public class LockedAirdropManager implements Listener {
             Hologram holo = Hologram.getCachedHologram(HOLO_ID);
             if (holo == null) return;
             DHAPI.addHologramLine(holo, new ItemStack(Material.ENDER_CHEST));
-            DHAPI.addHologramLine(holo, ChatUtil.color("&5&lLocked Drop"));
+            DHAPI.addHologramLine(holo, ChatUtil.color("&5&l" + currentLootName()));
             DHAPI.addHologramLine(holo, ChatUtil.color("&cUnlocks in " + formatSeconds(lockSecondsLeft)));
             DHAPI.addHologramLine(holo, ChatUtil.color("&7One crate. First click."));
         } catch (Exception ex) {
@@ -529,7 +556,7 @@ public class LockedAirdropManager implements Listener {
 
     private String inboundHover() {
         StringBuilder hover = new StringBuilder();
-        hover.append("&5&lLocked Drop\n\n");
+        hover.append("&5&l").append(currentLootName()).append("\n\n");
         hover.append("&7One sealed crate. One claim.\n");
         hover.append("&7Hold the crash site &8— &7first click after the seal takes the loot.\n");
         hover.append("&7Sealed &f").append(formatSeconds(lockSeconds())).append(" &7after landing.\n");

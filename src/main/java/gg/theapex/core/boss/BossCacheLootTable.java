@@ -1,7 +1,7 @@
 package gg.theapex.core.boss;
 
 import gg.theapex.core.ApexCore;
-import gg.theapex.core.utils.ChatUtil;
+import gg.theapex.core.utils.ApexTypography;
 import org.bukkit.entity.Player;
 
 import java.util.concurrent.ThreadLocalRandom;
@@ -49,21 +49,20 @@ public final class BossCacheLootTable {
             plugin.getPlayerDataManager().grantProfileXp(player, xp);
         }
 
-        StringBuilder msg = new StringBuilder();
-        msg.append("&8| &7Boss Cache &8» &a$").append(String.format("%.0f", money))
-                .append(" &8+ &b").append(xp).append(" XP");
-
+        StringBuilder extras = new StringBuilder();
         if (plugin.getCrateManager() != null) {
             if (ThreadLocalRandom.current().nextDouble() < eventKeyChance) {
                 plugin.getCrateManager().giveKey(player, "event", 1);
-                msg.append(" &8+ &eEvent Key");
+                extras.append(" &8+ &eEvent Key");
             }
             if (bossKeyChance > 0 && ThreadLocalRandom.current().nextDouble() < bossKeyChance) {
                 plugin.getCrateManager().giveKey(player, "boss", 1);
-                msg.append(" &8+ &6Boss Key");
+                extras.append(" &8+ &6Boss Key");
             }
         }
 
-        player.sendMessage(ChatUtil.color(msg.toString()));
+        player.sendMessage(ApexTypography.channelLine("BOSS",
+                "&7Boss Cache" + ApexTypography.SEP_META + "&a$" + String.format("%.0f", money)
+                        + " &8+ &b" + xp + " XP" + extras.toString()));
     }
 }

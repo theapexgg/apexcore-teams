@@ -103,6 +103,9 @@ public class GUIListener implements Listener {
                 title.equals(LeaderboardGUI.TITLE_STREAK) ||
                 title.equals(LeaderboardGUI.TITLE_TARGET) ||
                 title.equals(GuideCommand.GUI_MENU_TITLE) ||
+                GuideGUI.HUB_TITLE.equals(title) ||
+                (plugin.getGuideGUI() != null && plugin.getGuideGUI().isGuideTitle(title)) ||
+                (plugin.getOnboardingGUI() != null && plugin.getOnboardingGUI().isOnboardingTitle(title)) ||
                 title.equals(RanksCommand.GUI_MENU_TITLE) ||
                 (plugin.getRulesGUI() != null && plugin.getRulesGUI().isRulesInventory(title)) ||
                 title.equals(SetsCommand.GUI_MENU_TITLE) ||
@@ -765,7 +768,7 @@ public class GUIListener implements Listener {
             return;
         }
 
-        // ENCHANT LIST NAVIGATION
+        // ENCHANT LIST NAVIGATION + BOOK SHOP
         if (title.startsWith(EnchantListCommand.TITLE)) {
             event.setCancelled(true);
             int slot = event.getRawSlot();
@@ -774,6 +777,9 @@ public class GUIListener implements Listener {
             if (slot == 11) openSafe(p, () -> plugin.getEnchantListCommand().openEnchantMenu(p, 1));
             else if (slot == 13) openSafe(p, () -> plugin.getEnchantListCommand().openEnchantMenu(p, 2));
             else if (slot == 15) openSafe(p, () -> plugin.getEnchantListCommand().openEnchantMenu(p, 3));
+            else if (slot == EnchantListCommand.SLOT_BUY_COMMON) plugin.getEnchantListCommand().buyBook(p, 1);
+            else if (slot == EnchantListCommand.SLOT_BUY_RARE) plugin.getEnchantListCommand().buyBook(p, 2);
+            else if (slot == EnchantListCommand.SLOT_BUY_LEGENDARY) plugin.getEnchantListCommand().buyBook(p, 3);
             else if (slot == EnchantListCommand.getRecycleSlot()
                     && plugin.getEnchantRecycleGUI() != null) {
                 openSafe(p, () -> plugin.getEnchantRecycleGUI().open(p));

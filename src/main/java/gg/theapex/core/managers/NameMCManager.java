@@ -130,12 +130,17 @@ public class NameMCManager {
             Bukkit.dispatchCommand(Bukkit.getConsoleSender(), "crate key " + p.getName() + " " + keyType + " 1");
         }
 
-        // Effects and accurate message
+        String keyName = keyType.substring(0, 1).toUpperCase() + keyType.substring(1) + " Key";
+
         p.playSound(p.getLocation(), Sound.LEVEL_UP, 1f, 1f);
         p.sendMessage("");
         p.sendMessage(ChatColor.GREEN + "" + ChatColor.BOLD + "THANK YOU! " + ChatColor.GRAY + "NameMC Like verified.");
-        p.sendMessage(ChatColor.GRAY + "You received " + ChatColor.GREEN + "$500" + ChatColor.GRAY + " and " + ChatColor.WHITE + "1x " + keyType.substring(0,1).toUpperCase() + keyType.substring(1) + " Key" + ChatColor.GRAY + "!");
+        p.sendMessage(ChatColor.GRAY + "You received " + ChatColor.GREEN + "$500" + ChatColor.GRAY + " and " + ChatColor.WHITE + "1x " + keyName + ChatColor.GRAY + "!");
         p.sendMessage("");
+
+        Bukkit.broadcastMessage(ChatColor.translateAlternateColorCodes('&',
+                "&a&lNAMEMC &8» &f" + p.getName()
+                        + " &7liked us and received &a$500 &7and &f1x " + keyName + "&7! &8(&7/namemc&8)"));
     }
 
 

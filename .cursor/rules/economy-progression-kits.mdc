@@ -20,6 +20,7 @@ Companion to `minecraft-1.8.9.mdc`. CarbonSpigot 1.8.9 / Java 8 only.
 
 - **Team Points** = Top Team score (never spent)
 - **Team Tokens** = spendable upgrade currency
+- Do not award Team Points on raw PvP kills or deaths (farmable)
 - Do not pad Top Team from safe PvE (silvermite baseline CP stays 0; contests may still pay)
 - Keep sinks intentional when changing kill rewards or death tax
 

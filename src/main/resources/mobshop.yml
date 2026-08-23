@@ -36,9 +36,9 @@ essentials:
       AAN0AAI9PXQABHR5cGV0AAZhbW91bnR1cQB+AAYAAAADdAAeb3JnLmJ1a2tpdC5pbnZlbnRvcnku
       SXRlbVN0YWNrdAAKRVhQX0JPVFRMRXNyABFqYXZhLmxhbmcuSW50ZWdlchLioKT3gYc4AgABSQAF
       dmFsdWV4cgAQamF2YS5sYW5nLk51bWJlcoaslR0LlOCLAgAAeHAAAAAQ
-  - name: Combat Web x2
+  - name: Web x2
     cost: 60
-    description: Trap enemies mid-fight
+    description: Place to slow a fight
     item-base64: |
       rO0ABXcEAAAAAXNyABpvcmcuYnVra2l0LnV0aWwuaW8uV3JhcHBlcvJQR+zxEm8FAgABTAADbWFw
       dAAPTGphdmEvdXRpbC9NYXA7eHBzcgA1Y29tLmdvb2dsZS5jb21tb24uY29sbGVjdC5JbW11dGFi
@@ -206,9 +206,9 @@ rotating:
       ZW1TdGFja3QADVRSSVBXSVJFX0hPT0tzcQB+AABzcQB+AAN1cQB+AAYAAAADcQB+AAh0AAltZXRh
       LXR5cGV0AAxkaXNwbGF5LW5hbWV1cQB+AAYAAAADdAAISXRlbU1ldGF0AApVTlNQRUNJRklDdAAU
       wqc2RXZlbnQgS2V5IFZvdWNoZXI=
-  - name: Rare Combat Web x3
+  - name: Web Field x3
     cost: 140
-    description: 3x3 web field trap
+    description: Places a 3x3
     item-base64: |
       rO0ABXcEAAAAAXNyABpvcmcuYnVra2l0LnV0aWwuaW8uV3JhcHBlcvJQR+zxEm8FAgABTAADbWFw
       dAAPTGphdmEvdXRpbC9NYXA7eHBzcgA1Y29tLmdvb2dsZS5jb21tb24uY29sbGVjdC5JbW11dGFi
@@ -1018,9 +1018,9 @@ mobshop:
         bmcuSW50ZWdlchLioKT3gYc4AgABSQAFdmFsdWV4cgAQamF2YS5sYW5nLk51bWJlcoaslR0LlOCL
         AgAAeHAAAAAFcQB+AB8=
     '8':
-      name: Rare Combat Web x3
+      name: Web Field x3
       cost: 4200
-      description: 3x3 web field trap
+      description: Places a 3x3
       item-base64: |
         rO0ABXcEAAAAAXNyABpvcmcuYnVra2l0LnV0aWwuaW8uV3JhcHBlcvJQR+zxEm8FAgABTAADbWFw
         dAAPTGphdmEvdXRpbC9NYXA7eHBzcgA1Y29tLmdvb2dsZS5jb21tb24uY29sbGVjdC5JbW11dGFi

@@ -46,6 +46,8 @@ public class CombatEnchantListener implements Listener {
     // Combo tracker per attacker
     private final Map<UUID, ComboTracker> combos = new ConcurrentHashMap<>();
 
+    private double pvpMeleeDamageMultiplier = 1.00D;
+    private double strengthTwoDamageMultiplier = 1.18D;
     private double maxCombinedOffensePercent = 6.0D;
     private int weaponDamageCapPercent = 5;
     private double offenseSetInsulationEffectiveness = 0.5D;
@@ -385,7 +387,9 @@ public class CombatEnchantListener implements Listener {
 
         // ── REPULSE ─────────────────────────────────────────────────────────
         int repulse = getArmorEnchantMax(victim, ApexEnchant.REPULSE);
-        if (repulse > 0 && !onCooldown(victim, "repulse")) {
+        if (repulse > 0 && !onCooldown(victim, "repulse")
+                && (plugin.getCombatManager() == null
+                || !plugin.getCombatManager().isCapKnockbackDisabled(victim))) {
             double chance = repulseProcChanceBase + repulse * repulseProcChancePerLevel;
             if (roll(chance)) {
                 Vector push = attacker.getLocation().subtract(victim.getLocation())
@@ -429,10 +433,29 @@ public class CombatEnchantListener implements Listener {
             finalDamage *= (1.0D + prestigeDmgPct / 100.0D);
         }
 
+        if (!isBow && pvpMeleeDamageMultiplier > 1.0D) {
+            finalDamage *= pvpMeleeDamageMultiplier;
+        }
+
+        // 1.8 Strength II can push burst damage too high. Normalize the vanilla/custom
+        // Strength II+ contribution down to a configurable Apex multiplier.
+        int strengthAmp = getStrengthAmplifier(attacker);
+        if (!isBow && strengthAmp >= 1) {
+            finalDamage = (finalDamage / 1.30D) * strengthTwoDamageMultiplier;
+        }
+
         // Scale BASE + ARMOR/MAGIC/… so percent bonuses never leak as true damage on
-        // forks that freeze modifiers when only aggregate setDamage(double) is used.
+        // AzuriteSpigot, which freezes modifiers when only aggregate setDamage(double) is used.
         DamageUtil.setBaseDamage(e, finalDamage);
         maybeSendCombatDebug(attacker, victim, vanillaBaseDamage, finalDamage, weaponDamageBonus, isBow, e);
+    }
+
+    private int getStrengthAmplifier(Player player) {
+        if (player == null) return -1;
+        for (PotionEffect pe : player.getActivePotionEffects()) {
+            if (pe.getType().equals(PotionEffectType.INCREASE_DAMAGE)) return pe.getAmplifier();
+        }
+        return -1;
     }
 
     public boolean toggleCombatDebug(UUID playerId) {
@@ -737,6 +760,8 @@ public class CombatEnchantListener implements Listener {
 
     public void reloadCombatBalanceSettings() {
         String root = "combat-balance.";
+        pvpMeleeDamageMultiplier = plugin.getConfig().getDouble(root + "pvp-melee-damage-multiplier", 1.00D);
+        strengthTwoDamageMultiplier = plugin.getConfig().getDouble(root + "strength-2-damage-multiplier", 1.18D);
         maxCombinedOffensePercent = plugin.getConfig().getDouble(root + "max-combined-offense-percent", 6.0D);
         weaponDamageCapPercent = plugin.getConfig().getInt(root + "weapon-damage-cap-percent", 5);
         offenseSetInsulationEffectiveness = plugin.getConfig().getDouble(root + "offense-set-insulation-effectiveness", 0.5D);

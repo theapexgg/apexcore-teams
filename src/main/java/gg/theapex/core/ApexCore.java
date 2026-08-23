@@ -23,7 +23,9 @@ import net.milkbowl.vault.economy.Economy;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
 import org.bukkit.World;
+import org.bukkit.command.Command;
 import org.bukkit.command.CommandExecutor;
+import org.bukkit.command.PluginCommand;
 import org.bukkit.command.TabCompleter;
 import org.bukkit.configuration.file.FileConfiguration;
 import org.bukkit.configuration.file.YamlConfiguration;
@@ -36,6 +38,7 @@ import org.bukkit.scheduler.BukkitRunnable;
 
 import java.io.File;
 import java.io.IOException;
+import java.lang.reflect.Field;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -164,6 +167,8 @@ public class ApexCore extends JavaPlugin {
     private MobCoinManager mobCoinManager;
     private KillMoneyBoosterManager killMoneyBoosterManager;
     private ClanBoosterManager clanBoosterManager;
+    private BloodbathEventManager bloodbathEventManager;
+    private volatile boolean bloodbathTurn;
     private gg.theapex.core.managers.BossManager bossManager;
     private gg.theapex.core.managers.HardpointManager hardpointManager;
     private ChatFilterManager chatFilterManager;
@@ -231,6 +236,8 @@ public class ApexCore extends JavaPlugin {
     private gg.theapex.core.gui.FilterGUI filterGUI;
     private VoteGUI voteGUI;
     private RulesGUI rulesGUI;
+    private GuideGUI guideGUI;
+    private OnboardingGUI onboardingGUI;
     private EnderChestCommand enderChestCommand;
     private KingOfTheLadderManager kingOfTheLadderManager;
     private BackManager backManager;
@@ -268,7 +275,7 @@ public class ApexCore extends JavaPlugin {
     public void onDisable() {
         LunarNametagHook.stop();
         StaffVisibilityUtil.resumeAllTabTeamHandling();
-        if (eventManager != null) eventManager.endEvent("Plugin Disabled");
+        if (eventManager != null) eventManager.endEvent("Plugin Disabled", true);
         if (playerDataManager != null && !mongoWritesSuspended) {
             for (Player p : Bukkit.getOnlinePlayers()) {
                 if (playerDataManager.getData(p) != null) {
@@ -434,6 +441,7 @@ public class ApexCore extends JavaPlugin {
         this.grindingMobManager = new GrindingMobManager(this);
         this.mobCoinManager = new MobCoinManager(this);
         this.killMoneyBoosterManager = new KillMoneyBoosterManager(this);
+        this.bloodbathEventManager = new BloodbathEventManager(this);
         this.clanBoosterManager = new ClanBoosterManager(this);
         this.bossManager = new gg.theapex.core.managers.BossManager(this);
         this.hardpointManager = new gg.theapex.core.managers.HardpointManager(this);
@@ -536,6 +544,11 @@ public class ApexCore extends JavaPlugin {
 
         this.rulesGUI = new RulesGUI(this);
         getServer().getPluginManager().registerEvents(this.rulesGUI, this);
+
+        this.guideGUI = new GuideGUI(this);
+        this.onboardingGUI = new OnboardingGUI(this);
+        getServer().getPluginManager().registerEvents(this.guideGUI, this);
+        getServer().getPluginManager().registerEvents(this.onboardingGUI, this);
     }
 
     private void startDiscordLinkApi() {
@@ -706,6 +719,7 @@ public class ApexCore extends JavaPlugin {
                 new AnvilListener(this),
                 new RepairAnvilListener(this),
                 new BanAliasListener(),
+                new CommandBypassBlockListener(),
                 this.combatEnchantListener = new CombatEnchantListener(this),
                 new JailListener(this),
                 new OutpostBuffListener(this),
@@ -776,8 +790,9 @@ public class ApexCore extends JavaPlugin {
         reg("gorlock", new GorlockCommand(this));
         reg("spawn", new SpawnCommand(this));
         reg("setspawn", new SetSpawnCommand(this));
-        reg("warp", new WarpCommand(this));
-        reg("setwarp", new SetWarpCommand(this));
+        // Claim unprefixed labels so NetworkCore (softdepend, loads first) does not keep /warp.
+        regClaim("warp", new WarpCommand(this));
+        regClaim("setwarp", new SetWarpCommand(this));
         reg("trade", new TradeCommand(this));
         reg("tournament", new TournamentCommand(this));
         reg("clanwar", new gg.theapex.core.commands.ClanWarCommand(this));
@@ -819,7 +834,7 @@ public class ApexCore extends JavaPlugin {
         reg("combatdebug", new CombatDebugCommand(this));
         GuideCommand guideCommand = new GuideCommand(this);
         reg("help", guideCommand);
-        getServer().getPluginManager().registerEvents(guideCommand, this);
+        // Guide clicks live on GuideGUI (registered in setupGUIs). GuideCommand is executor-only.
         reg("ranks", new RanksCommand(this));
         reg("rules", new gg.theapex.core.commands.RulesCommand(this, rulesGUI));
         reg("sets", new SetsCommand(this));
@@ -864,6 +879,10 @@ public class ApexCore extends JavaPlugin {
         reg("boss", new BossCommand(this));
         reg("bosscrate", new BosscrateCommand(this));
         reg("hardpoint", new HardpointCommand(this));
+        TpaCommand tpaCommand = new TpaCommand(this);
+        reg("tpa", tpaCommand);
+        reg("tpaccept", tpaCommand);
+        reg("tpdeny", tpaCommand);
         this.giveItemCommand = new GiveItemCommand(this, adminItemGUI);
         reg("giveitem", giveItemCommand);
         if (crateManager != null) {
@@ -979,6 +998,66 @@ public class ApexCore extends JavaPlugin {
         } else {
             getLogger().warning("Command '" + label + "' could not be registered! Is it in plugin.yml?");
         }
+    }
+
+    /**
+     * Register our executor, then overwrite the unprefixed command-map entry.
+     * NetworkCore loads first (softdepend) and otherwise keeps {@code /warp} / {@code /setwarp}.
+     */
+    private void regClaim(String label, CommandExecutor executor) {
+        reg(label, executor);
+        PluginCommand ours = getCommand(label);
+        if (ours == null) return;
+        String previous = claimCommandLabel(label, ours);
+        if (previous != null) {
+            getLogger().info("Claimed /" + label + " for ApexCore (was " + previous + ").");
+        }
+    }
+
+    /**
+     * @return owner description of the previous command, or {@code null} if unchanged / claim failed
+     */
+    @SuppressWarnings("unchecked")
+    private String claimCommandLabel(String label, PluginCommand ours) {
+        try {
+            Object commandMap = Bukkit.getServer().getClass().getMethod("getCommandMap").invoke(Bukkit.getServer());
+            Field knownField = findDeclaredField(commandMap.getClass(), "knownCommands");
+            if (knownField == null) {
+                getLogger().warning("Could not claim /" + label + " — command map has no knownCommands field.");
+                return null;
+            }
+            knownField.setAccessible(true);
+            Map<String, Command> known = (Map<String, Command>) knownField.get(commandMap);
+            String key = label.toLowerCase();
+            Command previous = known.get(key);
+            if (previous == ours) {
+                return null;
+            }
+            known.put(key, ours);
+            ours.setLabel(key);
+            if (previous == null) {
+                return "unregistered";
+            }
+            if (previous instanceof PluginCommand) {
+                return ((PluginCommand) previous).getPlugin().getName();
+            }
+            return previous.getClass().getSimpleName();
+        } catch (Exception e) {
+            getLogger().warning("Could not claim /" + label + " on the command map: " + e.getMessage());
+            return null;
+        }
+    }
+
+    private static Field findDeclaredField(Class<?> type, String name) {
+        Class<?> cursor = type;
+        while (cursor != null && cursor != Object.class) {
+            try {
+                return cursor.getDeclaredField(name);
+            } catch (NoSuchFieldException ignored) {
+                cursor = cursor.getSuperclass();
+            }
+        }
+        return null;
     }
 
     private void setupConsoleFilter() {
@@ -1162,7 +1241,23 @@ public class ApexCore extends JavaPlugin {
     public GrindingMobManager getGrindingMobManager() { return grindingMobManager; }
     public MobCoinManager getMobCoinManager() { return mobCoinManager; }
     public KillMoneyBoosterManager getKillMoneyBoosterManager() { return killMoneyBoosterManager; }
+    public BloodbathEventManager getBloodbathEventManager() { return bloodbathEventManager; }
     public ClanBoosterManager getClanBoosterManager() { return clanBoosterManager; }
+
+    /** Target finished — next rotating warzone mini-event is Bloodbath. */
+    public void markTargetEventFinished() {
+        bloodbathTurn = true;
+    }
+
+    /** Bloodbath finished — next slot is Target. */
+    public void markBloodbathEventFinished() {
+        bloodbathTurn = false;
+    }
+
+    public boolean isBloodbathTurn() {
+        return bloodbathTurn;
+    }
+
     public gg.theapex.core.managers.BossManager getBossManager() { return bossManager; }
     public gg.theapex.core.managers.HardpointManager getHardpointManager() { return hardpointManager; }
     public ChatFilterManager getChatFilterManager() { return chatFilterManager; }
@@ -1226,6 +1321,8 @@ public class ApexCore extends JavaPlugin {
     public PunishmentManager getPunishmentManager() { return punishmentManager; }
     public RulesManager getRulesManager() { return rulesManager; }
     public RulesGUI getRulesGUI() { return rulesGUI; }
+    public GuideGUI getGuideGUI() { return guideGUI; }
+    public OnboardingGUI getOnboardingGUI() { return onboardingGUI; }
     public CommandLogManager getCommandLogManager() { return commandLogManager; }
     public StaffLogManager getStaffLogManager() { return staffLogManager; }
     public KillDeathHistoryManager getKillDeathHistoryManager() { return killDeathHistoryManager; }

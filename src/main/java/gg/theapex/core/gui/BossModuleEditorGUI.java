@@ -4,6 +4,7 @@ import gg.theapex.core.ApexCore;
 import gg.theapex.core.boss.BossDefinition;
 import gg.theapex.core.boss.BossRarity;
 import gg.theapex.core.managers.BossManager;
+import gg.theapex.core.utils.ApexTypography;
 import gg.theapex.core.utils.ChatUtil;
 import gg.theapex.core.utils.ItemBuilder;
 import org.bukkit.Bukkit;
@@ -194,7 +195,7 @@ public class BossModuleEditorGUI implements Listener {
             inv.setItem(slot++, new ItemBuilder(Material.GOLD_NUGGET)
                     .setName("&e#" + rank)
                     .setLore(
-                            "&7TP: &a" + tp + " &8| &7Tokens: &b" + tok,
+                            "&7TP: &a" + tp + ApexTypography.SEP_META + "&7Tokens: &b" + tok,
                             "&eLeft &7TP+5  &eRight &7TP-5",
                             "&eShift-L &7Tok+5  &eShift-R &7Tok-5"
                     ).build());
@@ -259,7 +260,7 @@ public class BossModuleEditorGUI implements Listener {
             if (e.getSlot() == 11) {
                 bm.deleteDefinition(def.getId());
                 editingBoss.remove(p.getUniqueId());
-                p.sendMessage(BossManager.PREFIX + ChatUtil.color(" &cDeleted &e" + def.getId()));
+                p.sendMessage(BossManager.PREFIX + ChatUtil.color("&cDeleted &e" + def.getId()));
                 openHub(p);
             } else {
                 openModule(p, def);
@@ -272,12 +273,12 @@ public class BossModuleEditorGUI implements Listener {
         if (slot == 45) {
             prompts.put(p.getUniqueId(), PromptType.CREATE_ID);
             p.closeInventory();
-            p.sendMessage(ChatUtil.color("&6&lBoss Edit &8» &7Type a new boss id (a-z0-9-), or &ccancel"));
+            p.sendMessage(ApexTypography.channelLine("BOSS", "&7Type a new boss id (a-z0-9-), or &ccancel"));
             return;
         }
         if (slot == 49) {
             bm.reloadDefinitions();
-            p.sendMessage(BossManager.PREFIX + ChatUtil.color(" &aModules reloaded."));
+            p.sendMessage(BossManager.PREFIX + ChatUtil.color("&aModules reloaded."));
             openHub(p);
             return;
         }
@@ -316,7 +317,7 @@ public class BossModuleEditorGUI implements Listener {
                 prompts.put(p.getUniqueId(), PromptType.RENAME);
                 editingBoss.put(p.getUniqueId(), def.getId());
                 p.closeInventory();
-                p.sendMessage(ChatUtil.color("&6&lBoss Edit &8» &7Type new display name, or &ccancel"));
+                p.sendMessage(ApexTypography.channelLine("BOSS", "&7Type new display name, or &ccancel"));
                 break;
             case 20:
                 def.setRarity(def.getRarity().next());
@@ -394,7 +395,7 @@ public class BossModuleEditorGUI implements Listener {
             prompts.put(p.getUniqueId(), PromptType.ADD_SCHEDULE);
             editingBoss.put(p.getUniqueId(), def.getId());
             p.closeInventory();
-            p.sendMessage(ChatUtil.color("&6&lBoss Edit &8» &7Type HH:mm (e.g. 21:00), or &ccancel"));
+            p.sendMessage(ApexTypography.channelLine("BOSS", "&7Type HH:mm (e.g. 21:00), or &ccancel"));
             return;
         }
         if (e.getSlot() == 44) {
@@ -488,7 +489,7 @@ public class BossModuleEditorGUI implements Listener {
                         openHub(p);
                         return;
                     }
-                    p.sendMessage(BossManager.PREFIX + ChatUtil.color(" &aCreated &e" + created.getId()));
+                    p.sendMessage(BossManager.PREFIX + ChatUtil.color("&aCreated &e" + created.getId()));
                     openModule(p, created);
                     return;
                 }

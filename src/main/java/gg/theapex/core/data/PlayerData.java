@@ -161,6 +161,7 @@ public class PlayerData {
     // ── Flags / location ────────────────────────────────────────────────────
     private boolean  apexPlus           = false;
     private boolean  hasPlayed          = false;
+    private boolean  onboardingComplete = false;
     private int      joinNumber         = 0;
     private boolean  nightVisionEnabled = false;
     private Location lastLocation;
@@ -473,6 +474,8 @@ public class PlayerData {
     public void     setApexPlus(boolean v)          { apexPlus = v; }
     public boolean  hasPlayed()                     { return hasPlayed; }
     public void     setHasPlayed(boolean v)         { hasPlayed = v; }
+    public boolean  isOnboardingComplete()          { return onboardingComplete; }
+    public void     setOnboardingComplete(boolean v){ onboardingComplete = v; }
     public int      getJoinNumber()                 { return joinNumber; }
     public void     setJoinNumber(int v)            { joinNumber = Math.max(0, v); }
     public boolean  isNightVisionEnabled()          { return nightVisionEnabled; }

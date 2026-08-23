@@ -6,6 +6,7 @@ import gg.theapex.core.boss.BossEvent;
 import gg.theapex.core.gui.BossGUI;
 import gg.theapex.core.gui.BossModuleEditorGUI;
 import gg.theapex.core.managers.BossManager;
+import gg.theapex.core.utils.ApexTypography;
 import gg.theapex.core.utils.ChatUtil;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandExecutor;
@@ -36,7 +37,7 @@ public class BossCommand implements CommandExecutor, TabCompleter {
     public boolean onCommand(CommandSender sender, Command cmd, String label, String[] args) {
         BossManager bm = plugin.getBossManager();
         if (bm == null) {
-            sender.sendMessage(PREFIX + cc(" &cBoss system unavailable."));
+            sender.sendMessage(PREFIX + cc("&cBoss system unavailable."));
             return true;
         }
 
@@ -62,14 +63,14 @@ public class BossCommand implements CommandExecutor, TabCompleter {
         }
 
         if (!isAdmin(sender)) {
-            sender.sendMessage(PREFIX + cc(" &cNo permission."));
+            sender.sendMessage(PREFIX + cc("&cNo permission."));
             return true;
         }
 
         switch (sub) {
             case "edit":
                 if (!(sender instanceof Player)) {
-                    sender.sendMessage(PREFIX + cc(" &cIn-game only."));
+                    sender.sendMessage(PREFIX + cc("&cIn-game only."));
                     return true;
                 }
                 if (plugin.getBossModuleEditorGUI() != null) {
@@ -80,7 +81,7 @@ public class BossCommand implements CommandExecutor, TabCompleter {
             case "spawn": {
                 String id = args.length > 1 ? args[1] : null;
                 if (id == null) {
-                    sender.sendMessage(PREFIX + cc(" &cUsage: /boss spawn <id>"));
+                    sender.sendMessage(PREFIX + cc("&cUsage: /boss spawn <id>"));
                     return true;
                 }
                 bm.spawnBoss(sender, id, "manual/" + sender.getName());
@@ -97,11 +98,11 @@ public class BossCommand implements CommandExecutor, TabCompleter {
 
             case "setlocation": {
                 if (!(sender instanceof Player)) {
-                    sender.sendMessage(PREFIX + cc(" &cIn-game only."));
+                    sender.sendMessage(PREFIX + cc("&cIn-game only."));
                     return true;
                 }
                 if (args.length < 2) {
-                    sender.sendMessage(PREFIX + cc(" &cUsage: /boss setlocation <id>"));
+                    sender.sendMessage(PREFIX + cc("&cUsage: /boss setlocation <id>"));
                     return true;
                 }
                 bm.setSpawnLocation(((Player) sender).getLocation(), args[1], sender);
@@ -110,17 +111,17 @@ public class BossCommand implements CommandExecutor, TabCompleter {
 
             case "reload":
                 bm.reload();
-                sender.sendMessage(PREFIX + cc(" &aBoss config reloaded."));
+                sender.sendMessage(PREFIX + cc("&aBoss config reloaded."));
                 break;
 
             case "list":
-                sender.sendMessage(cc("&6&lBoss Modules"));
+                sender.sendMessage(ApexTypography.channelLine("BOSS", "&7Modules"));
                 for (BossDefinition def : bm.getDefinitions()) {
-                    sender.sendMessage(cc("&8| &e" + def.getId()
-                            + " &8| " + def.getRarity().colorTag + def.getRarity().name()
-                            + " &8| &7" + (def.isEnabled() ? "&aON" : "&cOFF")
-                            + " &8| &f" + (int) def.getHealth() + " HP"
-                            + " &8| pads &f" + def.getSpawns().size()));
+                    sender.sendMessage(ChatUtil.color("  &e" + def.getId()
+                            + ApexTypography.SEP_META + def.getRarity().colorTag + def.getRarity().name()
+                            + ApexTypography.SEP_META + (def.isEnabled() ? "&aON" : "&cOFF")
+                            + ApexTypography.SEP_META + "&f" + (int) def.getHealth() + " HP"
+                            + ApexTypography.SEP_META + "&7" + def.getSpawns().size() + " pads"));
                 }
                 break;
 
@@ -132,36 +133,33 @@ public class BossCommand implements CommandExecutor, TabCompleter {
     }
 
     private void sendStatus(CommandSender sender, BossManager bm) {
-        sender.sendMessage("");
         if (!bm.isActive()) {
-            sender.sendMessage(cc("&6&lAPEX &8| &6&lBoss"));
-            sender.sendMessage(cc("&8| &7No active boss."));
-            sender.sendMessage(cc("&8| &7Next: &f" + bm.getNextBossSummary()));
-            sender.sendMessage(cc("&8| &7Open &f/boss &7for the hub."));
-        } else {
-            BossEvent ev = bm.getActiveEvent();
-            BossDefinition def = bm.getActiveDefinition();
-            sender.sendMessage(cc(def.getRarity().colorTag + "&l" + def.getPlainName() + " &8| &aACTIVE"));
-            sender.sendMessage(cc("&8| &7Phase &8| &f") + ev.getPhase().name());
-            sender.sendMessage(cc("&8| &7Health &8| &f") + ev.getBossHpPercentRounded() + "%");
-            if (sender instanceof Player) {
-                sender.sendMessage(ev.getPlayerStatusLine((Player) sender));
-            }
+            sender.sendMessage(ApexTypography.channelLine("BOSS", "&7No active boss"));
+            sender.sendMessage("  " + ApexTypography.meta("Next", bm.getNextBossSummary()));
+            sender.sendMessage("  " + ApexTypography.meta("Hub", "&f/boss"));
+            return;
         }
-        sender.sendMessage("");
+        BossEvent ev = bm.getActiveEvent();
+        BossDefinition def = bm.getActiveDefinition();
+        sender.sendMessage(ApexTypography.channelLine("BOSS", "&aActive"));
+        sender.sendMessage("  " + ApexTypography.meta("Boss",
+                def.getRarity().colorTag + def.getPlainName()));
+        sender.sendMessage("  " + ApexTypography.meta("Phase", ev.getPhase().name()));
+        sender.sendMessage("  " + ApexTypography.meta("Health", ev.getBossHpPercentRounded() + "%"));
+        if (sender instanceof Player) {
+            sender.sendMessage("  " + ev.getPlayerStatusLine((Player) sender));
+        }
     }
 
     private void sendAdminHelp(CommandSender s) {
-        s.sendMessage("");
-        s.sendMessage(cc("&6&lAPEX &8| &6&lBoss Admin"));
-        s.sendMessage(cc("&e/boss                  &8| &7Player hub"));
-        s.sendMessage(cc("&e/boss edit             &8| &7Module editor"));
-        s.sendMessage(cc("&e/boss spawn <id>       &8| &7Spawn module"));
-        s.sendMessage(cc("&e/boss stop [reason]    &8| &7Force end (no rewards)"));
-        s.sendMessage(cc("&e/boss setlocation <id> &8| &7Set/replace pad #1"));
-        s.sendMessage(cc("&e/boss list             &8| &7List modules"));
-        s.sendMessage(cc("&e/boss reload           &8| &7Reload config"));
-        s.sendMessage("");
+        s.sendMessage(ApexTypography.channelLine("BOSS", "&7Admin commands"));
+        s.sendMessage(cc("  &e/boss" + ApexTypography.SEP_META + "&7Player hub"));
+        s.sendMessage(cc("  &e/boss edit" + ApexTypography.SEP_META + "&7Module editor"));
+        s.sendMessage(cc("  &e/boss spawn <id>" + ApexTypography.SEP_META + "&7Spawn module"));
+        s.sendMessage(cc("  &e/boss stop [reason]" + ApexTypography.SEP_META + "&7Force end (no rewards)"));
+        s.sendMessage(cc("  &e/boss setlocation <id>" + ApexTypography.SEP_META + "&7Set/replace pad #1"));
+        s.sendMessage(cc("  &e/boss list" + ApexTypography.SEP_META + "&7List modules"));
+        s.sendMessage(cc("  &e/boss reload" + ApexTypography.SEP_META + "&7Reload config"));
     }
 
     @Override

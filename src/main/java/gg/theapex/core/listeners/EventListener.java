@@ -11,17 +11,11 @@ import org.bukkit.event.player.PlayerQuitEvent;
 
 public class EventListener implements Listener {
 
-    @EventHandler
+    @EventHandler(priority = EventPriority.LOWEST)
     public void onQuit(PlayerQuitEvent event) {
         EventManager em = ApexCore.getInstance().getEventManager();
-        Player player = event.getPlayer();
-
-        if (em.isPlayerInEvent(player)) {
-            em.leaveEvent(player);
-        }
-        if (em.isSpectating(player)) {
-            em.stopSpectating(player);
-        }
+        if (em == null) return;
+        em.onPlayerDisconnect(event.getPlayer());
     }
 
     /**

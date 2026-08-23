@@ -4,7 +4,8 @@ import gg.theapex.core.ApexCore;
 import gg.theapex.core.hardpoint.HardpointEvent;
 import gg.theapex.core.util.OnlinePopulation;
 import gg.theapex.core.util.WeekendRewardBoost;
-import gg.theapex.core.utils.BroadcastUtil;
+import gg.theapex.core.utils.ApexTheme;
+import gg.theapex.core.utils.ApexTypography;
 import org.bukkit.Bukkit;
 import org.bukkit.command.CommandSender;
 import org.bukkit.scheduler.BukkitRunnable;
@@ -40,7 +41,7 @@ public class HardpointManager {
 
     private static final String CFG = "hardpoint.";
     /** Inline broadcasts — ASCII separators only (1.8.9 chat safe). */
-    public static final String PREFIX = "&6&lHARDPOINT &8| &r";
+    public static final String PREFIX = "&6&lHARDPOINT " + ApexTypography.SEP_CHANNEL;
 
     private final ApexCore plugin;
     private HardpointEvent activeEvent = null;
@@ -114,12 +115,13 @@ public class HardpointManager {
             return;
         }
         if (zonePool.isEmpty()) {
-            caller.sendMessage(color(PREFIX + "&cNo zones in &fconfig.yml &8→ &7hardpoint.zones&c."));
+            caller.sendMessage(color(PREFIX + "&cNo zones in &fconfig.yml"
+                    + ApexTypography.SEP_META + "&7hardpoint.zones"));
             return;
         }
         activeEvent = new HardpointEvent(plugin, this);
         activeEvent.start();
-        caller.sendMessage(color(PREFIX + "&7Event &aarmed &7by &e" + caller.getName() + "&7."));
+        caller.sendMessage(color(PREFIX + "&aArmed" + ApexTypography.SEP_META + "&e" + caller.getName()));
     }
 
     /**
@@ -131,7 +133,7 @@ public class HardpointManager {
             return;
         }
         activeEvent.forceEnd(reason);
-        caller.sendMessage(color(PREFIX + "&7Stopped &8| &f" + reason));
+        caller.sendMessage(color(PREFIX + "&7Stopped" + ApexTypography.SEP_META + "&f" + reason));
     }
 
     /**
@@ -357,7 +359,7 @@ public class HardpointManager {
         for (String bullet : bullets) {
             inline.add(bullet.replaceFirst("^&8- ", ""));
         }
-        return String.join(" &8| ", inline);
+        return String.join(" " + ApexTypography.SEP_META.trim() + " ", inline);
     }
 
     /** Indented bullet lines for chat announcements (ASCII-safe). */
@@ -388,24 +390,23 @@ public class HardpointManager {
 
     /** Pre-start broadcast with section headers, spacing, and reward bullets. */
     public void announceUpcoming(int warnMinutes) {
-        BroadcastUtil.centeredStackHover(
-                "&6&lHARDPOINT",
-                "&7Zones rotate &8» &e" + zoneDuration + "s\n"
-                        + "&7#1 Reward &8» &f" + formatTierRewardSummary("first"),
-                "&eStarts in " + warnMinutes + " minutes",
-                "&7Zones rotate every &e" + zoneDuration + "s"
+        ApexTheme.announce(
+                ApexTheme.eventTitle("HARDPOINT", ApexTheme.statusStartingIn(warnMinutes + " minutes")),
+                ApexTheme.metaLine("Rotation", "&e" + zoneDuration + " seconds per zone"),
+                ApexTheme.metaLine("First place", formatTierRewardSummary("first"))
         );
     }
 
     /** Live-start broadcast. */
     public void announceLive() {
-        BroadcastUtil.centeredStackHover(
-                "&6&lHARDPOINT",
-                "&7Zones rotate &8» &e" + zoneDuration + "s &8| &e" + pointsPerSecond + " &7pt/s\n"
-                        + "&7#1 &8» &f" + formatTierRewardSummary("first") + "\n"
-                        + "&7MVP &8» &f" + formatTierRewardSummary("mvp"),
-                "&aNow Live",
-                "&7Zones rotate every &e" + zoneDuration + "s"
+        ApexTheme.announce(
+                ApexTheme.eventTitle("HARDPOINT", ApexTheme.statusNowLive()),
+                ApexTheme.metaLine("Objective", "Control rotating zones to earn team points"),
+                ApexTheme.metaLine("Rotation", "&e" + zoneDuration + " seconds per zone"),
+                ApexTheme.metaLine("Scoring", "&e" + pointsPerSecond + " points per second on cap"),
+                null,
+                ApexTheme.metaLine("First place", formatTierRewardSummary("first")),
+                ApexTheme.metaLine("Most valuable player", formatTierRewardSummary("mvp"))
         );
     }
 

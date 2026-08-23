@@ -42,32 +42,40 @@ public class CombatWebListener implements Listener {
         String displayName = item.getItemMeta().getDisplayName();
         String strippedName = ChatColor.stripColor(displayName);
 
-        // COMMON: "Combat Web" → 1x1
-        if (strippedName.equals("Combat Web")) {
+        if (isCommonWeb(strippedName)) {
             event.setCancelled(true);
-            // ✅ Pass player for cooldown/perms logic
             boolean success = webManager.spawnWeb(player, targetBlock.getLocation(), false);
 
             if (success) {
                 consumeItem(player, item);
-                player.sendMessage(ChatColor.RED + "Placed Combat Web!");
+                player.sendMessage(ChatColor.RED + "Placed web.");
             }
-            //player.updateInventory();
             return;
         }
 
-        // RARE: "Rare Combat Web" → 3x3
-        if (strippedName.equals("Rare Combat Web")) {
+        if (isRareWeb(strippedName)) {
             event.setCancelled(true);
             boolean success = webManager.spawnWeb(player, targetBlock.getLocation(), true);
 
             if (success) {
                 consumeItem(player, item);
-                player.sendMessage(ChatColor.GOLD + "Placed Rare 3x3 Combat Web Field!");
+                player.sendMessage(ChatColor.GOLD + "Placed web field.");
             }
-
             return;
         }
+    }
+
+    private static boolean isCommonWeb(String stripped) {
+        return "Web".equalsIgnoreCase(stripped)
+                || "Combat Web".equalsIgnoreCase(stripped);
+    }
+
+    private static boolean isRareWeb(String stripped) {
+        return "Web Field".equalsIgnoreCase(stripped)
+                || "Rare Combat Web".equalsIgnoreCase(stripped)
+                || "Reinforced Web".equalsIgnoreCase(stripped)
+                || "Refined Combat Web".equalsIgnoreCase(stripped)
+                || "Prime Combat Web".equalsIgnoreCase(stripped);
     }
 
     private void consumeItem(Player player, ItemStack item) {

@@ -138,10 +138,11 @@ public class ReclaimCommand implements CommandExecutor {
         if (player.hasPermission("apex.reclaim")) return true;
         List<String> permissions = cfg.getStringList("reclaim.permissions");
         if (permissions == null || permissions.isEmpty()) {
-            return player.hasPermission("apex.rank.warrior")
-                    || player.hasPermission("apex.rank.vanguard")
-                    || player.hasPermission("apex.rank.serpent")
-                    || player.hasPermission("apex.rank.apex");
+            permissions = new ArrayList<String>();
+            permissions.add("apex.rank.warrior");
+            permissions.add("apex.rank.vanguard");
+            permissions.add("apex.rank.serpent");
+            permissions.add("apex.rank.apex");
         }
         for (String permission : permissions) {
             if (permission != null && !permission.trim().isEmpty()
@@ -231,6 +232,11 @@ public class ReclaimCommand implements CommandExecutor {
                 }
             }
             addReward(rewards, crateId, amount);
+        }
+
+        if (rewards.isEmpty()) {
+            addReward(rewards, "vote", 1);
+            addReward(rewards, "kill", 1);
         }
         return rewards;
     }

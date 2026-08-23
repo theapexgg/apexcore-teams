@@ -3,7 +3,6 @@ package gg.theapex.core.listeners;
 import gg.theapex.core.ApexCore;
 import gg.theapex.core.managers.GrindingMobManager;
 import gg.theapex.core.quests.QuestType;
-import gg.theapex.core.sets.SetBonus;
 import gg.theapex.core.utils.DamageUtil;
 import org.bukkit.Bukkit;
 import org.bukkit.Material;
@@ -28,8 +27,7 @@ public class CombatMechanicsListener implements Listener {
      * Durability model — KitPvP drain, tuned for multi-fight sessions:
      *
      *   Armor (PvP melee, applied manually — Unbreaking does not reduce loss):
-     *            sword 1 / axe 2 (non-set) / axe vs set: 2 (helm/legs/boots) or 3 (chest).
-     *            Full custom set averages 2.25x sword drain — axes counter full-set bonuses.
+     *            sword 1 / axe 2 on every piece (set or not). Matches /sets copy: 2x shred.
      *   Armor (PvP projectile): 1 per hit.
      *   Armor (Silvermites): 1 per piece, 50% chance per bite (light grind tax).
      *   Weapons: 1 per connecting swing vs a player.
@@ -41,10 +39,6 @@ public class CombatMechanicsListener implements Listener {
     private static final int ARMOR_LOSS_SWORD_PER_HIT = 1;
     private static final int ARMOR_LOSS_SILVERMITE_PER_HIT = 1;
     private static final int ARMOR_LOSS_AXE_PER_HIT   = 2;
-    /** Set helm/legs/boots — pairs with chest tier for 2.25x avg on a full custom set. */
-    private static final int ARMOR_LOSS_AXE_SET_LIGHT_PER_HIT = 2;
-    /** Set chestplate — highest-loss slot on a full 4-piece set (2+3+2+2 = 9 vs sword 4). */
-    private static final int ARMOR_LOSS_AXE_SET_CHEST_PER_HIT = 3;
     private static final int ARMOR_LOSS_PROJECTILE_PER_HIT = 1;
     private static final int WEAPON_LOSS_PER_HIT = 1;
 
@@ -80,7 +74,7 @@ public class CombatMechanicsListener implements Listener {
         int loss;
         if (attacker != null) {
             if (cause == EntityDamageEvent.DamageCause.ENTITY_ATTACK) {
-                loss = resolveArmorLoss(attacker, e.getItem());
+                loss = resolveArmorLoss(attacker);
                 if (loss <= 0) { e.setDamage(0); return; }
             } else {
                 loss = ARMOR_LOSS_PROJECTILE_PER_HIT;
@@ -97,6 +91,10 @@ public class CombatMechanicsListener implements Listener {
             return;
         }
 
+        // Zero vanilla first: 1.8 armor drain is max(1, incoming/4) per piece, so a
+        // Strength crit axe can already be 4–6. Cancel alone is not enough on forks
+        // that still apply getDamage(); without this, custom + vanilla double-pops gear.
+        e.setDamage(0);
         e.setCancelled(true);
         final Material armorType = e.getItem().getType();
         final int lossFinal = loss;
@@ -216,17 +214,10 @@ public class CombatMechanicsListener implements Listener {
         return m != null && m.name().endsWith("_AXE");
     }
 
-    private int resolveArmorLoss(Player attacker, ItemStack armorPiece) {
+    private int resolveArmorLoss(Player attacker) {
         ItemStack hand = attacker.getItemInHand();
         if (hand == null || hand.getType() == Material.AIR) return 0;
-        if (!isAxe(hand.getType())) return ARMOR_LOSS_SWORD_PER_HIT;
-        if (SetBonus.detectSetFromSinglePiece(armorPiece) != null) {
-            if (armorPiece.getType().name().endsWith("_CHESTPLATE")) {
-                return ARMOR_LOSS_AXE_SET_CHEST_PER_HIT;
-            }
-            return ARMOR_LOSS_AXE_SET_LIGHT_PER_HIT;
-        }
-        return ARMOR_LOSS_AXE_PER_HIT;
+        return isAxe(hand.getType()) ? ARMOR_LOSS_AXE_PER_HIT : ARMOR_LOSS_SWORD_PER_HIT;
     }
 
     private void applyArmorDurabilityNextTick(Player victim, Material type, int loss) {

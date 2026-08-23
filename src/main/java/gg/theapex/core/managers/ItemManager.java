@@ -4,6 +4,7 @@ import de.tr7zw.changeme.nbtapi.NBTItem;
 import gg.theapex.core.ApexCore;
 import gg.theapex.core.enums.ApexEnchant;
 import gg.theapex.core.sets.SetBonus;
+import gg.theapex.core.utils.ApexTypography;
 import gg.theapex.core.utils.ChatUtil;
 import gg.theapex.core.utils.ItemSinkUtil;
 import gg.theapex.core.utils.StackableItemUtil;
@@ -566,6 +567,14 @@ public class ItemManager implements Listener {
         return Math.max(1, plugin.getConfig().getInt("mobcoins.booster-item-seconds", 600));
     }
 
+    public int getKillMoneyBoosterItemSeconds() {
+        int seconds = plugin.getConfig().getInt("kill-money-booster.item-seconds", -1);
+        if (seconds < 1) {
+            seconds = plugin.getConfig().getInt("boosters.kill-money.item-seconds", 600);
+        }
+        return Math.max(1, seconds);
+    }
+
     public ItemStack createMobcoinBooster() {
         int seconds = getMobcoinBoosterItemSeconds();
         ItemStack item = new ItemStack(Material.GOLD_NUGGET);
@@ -620,15 +629,15 @@ public class ItemManager implements Listener {
 
     /** Personal 2x kill-money booster (capped at 2x total — never stacks with Mint). */
     public ItemStack createKillMoneyBooster() {
-        int seconds = Math.max(1, plugin.getConfig().getInt("boosters.kill-money.item-seconds", 600));
+        int seconds = getKillMoneyBoosterItemSeconds();
         ItemStack item = new ItemStack(Material.BLAZE_POWDER);
         ItemMeta meta = item.getItemMeta();
         meta.setDisplayName(ChatColor.translateAlternateColorCodes('&', "&6&l2x Kill Money Booster"));
-        List<String> lore = new ArrayList<>();
+        List<String> lore = new ArrayList<String>();
         lore.add(ChatColor.translateAlternateColorCodes('&', "&8&m─────────────────"));
-        lore.add(ChatColor.translateAlternateColorCodes('&', "  &7Doubles your kill payouts"));
-        lore.add(ChatColor.translateAlternateColorCodes('&', "  &7while active &8(&e2x cap&8, &7no"));
-        lore.add(ChatColor.translateAlternateColorCodes('&', "  &7stacking with set bonuses&8)"));
+        lore.add(ChatColor.translateAlternateColorCodes('&', "  &7Doubles kill-money payouts"));
+        lore.add(ChatColor.translateAlternateColorCodes('&', "  &7while active &8(&ex2.0&8)"));
+        lore.add(ChatColor.translateAlternateColorCodes('&', "  &7Caps with Mint set"));
         lore.add(ChatColor.translateAlternateColorCodes('&', "  &7Duration: &e" + formatBoosterDuration(seconds)));
         lore.add(ChatColor.translateAlternateColorCodes('&', "&8&m─────────────────"));
         lore.add(ChatColor.translateAlternateColorCodes('&', "  &eRight-click to activate"));
@@ -638,6 +647,7 @@ public class ItemManager implements Listener {
         item.setItemMeta(meta);
         NBTItem nbt = new NBTItem(item);
         nbt.setString("apex_item_type", "kill_money_booster");
+        nbt.setInteger("apex_kill_money_booster_seconds", seconds);
         nbt.setInteger("apex_kill_booster_seconds", seconds);
         return nbt.getItem();
     }
@@ -647,14 +657,18 @@ public class ItemManager implements Listener {
     }
 
     public int getKillMoneyBoosterSeconds(ItemStack item) {
+        if (item == null) return getKillMoneyBoosterItemSeconds();
         try {
             NBTItem nbt = new NBTItem(item);
+            if (nbt.hasKey("apex_kill_money_booster_seconds")) {
+                return Math.max(1, nbt.getInteger("apex_kill_money_booster_seconds"));
+            }
             if (nbt.hasKey("apex_kill_booster_seconds")) {
                 return Math.max(1, nbt.getInteger("apex_kill_booster_seconds"));
             }
         } catch (Exception ignored) {
         }
-        return Math.max(1, plugin.getConfig().getInt("boosters.kill-money.item-seconds", 600));
+        return getKillMoneyBoosterItemSeconds();
     }
 
     /** Team-wide +X% team point booster — the "clutch before a Hardpoint" item. */
@@ -1280,10 +1294,10 @@ public class ItemManager implements Listener {
     public ItemStack getCombatWeb(int amount) {
         ItemStack item = new ItemStack(Material.WEB, amount);
         ItemMeta meta = item.getItemMeta();
-        meta.setDisplayName(ChatColor.RED + "Combat Web");
+        meta.setDisplayName(ChatColor.RED + "Web");
         List<String> lore = new ArrayList<>();
-        lore.add(ChatColor.GRAY + "Place anywhere to temporarily");
-        lore.add(ChatColor.GRAY + "trap enemies.");
+        lore.add(ChatColor.GRAY + "Right-click to place.");
+        lore.add(ChatColor.GRAY + "Lasts 3s.");
         meta.setLore(lore);
         item.setItemMeta(meta);
         return item;
@@ -1292,11 +1306,10 @@ public class ItemManager implements Listener {
     public ItemStack getRareCombatWeb(int amount) {
         ItemStack item = new ItemStack(Material.WEB, amount);
         ItemMeta meta = item.getItemMeta();
-        meta.setDisplayName(ChatColor.translateAlternateColorCodes('&', "&c&lRare Combat Web"));
+        meta.setDisplayName(ChatColor.translateAlternateColorCodes('&', "&c&lWeb Field"));
         List<String> lore = new ArrayList<>();
-        lore.add(ChatColor.GRAY + "Places a 3x3 web field");
-        lore.add(ChatColor.GRAY + "(bottom layer only)");
-        lore.add(ChatColor.RED + "Much rarer than regular webs!");
+        lore.add(ChatColor.GRAY + "Places a 3x3.");
+        lore.add(ChatColor.GRAY + "Lasts 3s.");
         meta.setLore(lore);
         item.setItemMeta(meta);
         return item;
@@ -1654,7 +1667,7 @@ public class ItemManager implements Listener {
         if (isKillMoneyBooster(hand)) {
             e.setCancelled(true);
             if (plugin.getKillMoneyBoosterManager() == null) {
-                p.sendMessage(ChatColor.RED + "Boosters are unavailable right now.");
+                p.sendMessage(ChatColor.RED + "Kill-money boosters are unavailable right now.");
                 return;
             }
             int seconds = getKillMoneyBoosterSeconds(hand);
@@ -1712,16 +1725,19 @@ public class ItemManager implements Listener {
         if (isHardpointFlare(hand)) {
             e.setCancelled(true);
             if (plugin.getHardpointManager() == null) {
-                p.sendMessage(ChatColor.RED + "Hardpoint is unavailable right now.");
+                p.sendMessage(ApexTypography.channelLine("HARDPOINT",
+                        "&cUnavailable right now."));
                 return;
             }
             if (plugin.getHardpointManager().isActive()) {
-                p.sendMessage(ChatColor.RED + "A Hardpoint is already running!");
+                p.sendMessage(ApexTypography.channelLine("HARDPOINT",
+                        "&cA Hardpoint is already live."));
                 return;
             }
             consumeItem(p, hand);
             plugin.getHardpointManager().startEvent(p);
-            Bukkit.broadcastMessage(ChatColor.translateAlternateColorCodes('&', "&6&lHardpoint &8» &e" + p.getName() + " &7used a &6Hardpoint Starter &7to force start Hardpoint!"));
+            Bukkit.broadcastMessage(ApexTypography.channelLine("HARDPOINT",
+                    "&e" + p.getName() + " &7used a Hardpoint Starter"));
             p.playSound(p.getLocation(), Sound.FIREWORK_LAUNCH, 1f, 1f);
             return;
         }

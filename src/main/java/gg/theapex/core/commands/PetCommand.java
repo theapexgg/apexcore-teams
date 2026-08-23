@@ -117,7 +117,7 @@ public class PetCommand implements CommandExecutor, TabCompleter {
             try {
                 PetType type  = PetType.valueOf(args[2].toUpperCase());
                 if (type == PetType.LION) {
-                    sender.sendMessage(ChatUtil.color("&cThe Lion Pet is retired this season and cannot be given."));
+                    sender.sendMessage(ChatUtil.color("&cLion pets were retired in Season 3."));
                     return true;
                 }
                 int level     = Integer.parseInt(args[3]);

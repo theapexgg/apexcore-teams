@@ -82,10 +82,10 @@ public enum PetType {
      */
     public int getCooldownSeconds(int level) {
         switch (this) {
-            case LION:    return 300;
+            case LION:    return 120;
             case RHINO:   return 300;
             case CHEETAH: return 180;
-            case CAGE:    return level == 1 ? 300 : (level == 2 ? 285 : 270);
+            case CAGE:    return level == 1 ? 150 : (level == 2 ? 165 : 270);
             default:      return 120;
         }
     }

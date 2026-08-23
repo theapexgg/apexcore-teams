@@ -640,15 +640,15 @@ public class RetentionManager {
         playtimeTiers.add(playtime(259200, 2400, keys(key("vote", 1)),
                 grants(new ItemGrant(items.createInstantHealthSplash(1), 16, "Instant Health II x16"))));
         playtimeTiers.add(playtime(345600, 600, keys(),
-                grants(new ItemGrant(items.getCombatWeb(2), 1, "Combat Web x2"))));
+                grants(new ItemGrant(items.getCombatWeb(2), 1, "Web x2"))));
         playtimeTiers.add(playtime(432000, 2800, keys(key("kill", 1)),
                 grants(new ItemGrant(items.getMysteryBook("Rare"), 1, "Mystery Book (Rare)"))));
         playtimeTiers.add(playtime(518400, 700, keys(),
                 grants(new ItemGrant(items.createStrengthIPotion3Min(), 2, "Strength I (3:00) x2"))));
         playtimeTiers.add(playtime(604800, 3300, keys(key("spring", 1)),
-                grants(new ItemGrant(items.getRareCombatWeb(1), 2, "Rare Combat Web x2"))));
+                grants(new ItemGrant(items.getRareCombatWeb(1), 2, "Web Field x2"))));
         playtimeTiers.add(playtime(864000, 4200, keys(key("kill", 1)),
-                grants(new ItemGrant(items.createApexStim(), 1, "Apex Stim x1"))));
+                grants()));
         playtimeTiers.add(playtime(1036800, 900, keys(),
                 grants(
                         new ItemGrant(new ItemStack(Material.ENDER_PEARL, 8), 1, "Ender Pearl x8"),

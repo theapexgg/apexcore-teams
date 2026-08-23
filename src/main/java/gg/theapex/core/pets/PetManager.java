@@ -364,9 +364,9 @@ public class PetManager implements Listener {
         // S3: Lion is retired — Strength-on-demand warped every fight it touched.
         // Old items stay in inventories as trophies but can no longer activate.
         if (type == PetType.LION) {
-            player.sendMessage(ChatUtil.color(
-                    "&6&lPET &8» &cThe Lion Pet is retired this season &7— keep it as a trophy."));
-            player.playSound(player.getLocation(), Sound.NOTE_BASS, 1f, 0.6f);
+            player.sendMessage(ChatUtil.color("&6&lPET &8» &cThe Lion pet was retired in Season 3. "
+                    + "&7Keep it as a trophy, or use &e/pet repair &7to salvage tokens."));
+            player.playSound(player.getLocation(), Sound.NOTE_BASS, 1f, 0.5f);
             return;
         }
 

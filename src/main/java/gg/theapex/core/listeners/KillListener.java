@@ -436,7 +436,7 @@ public class KillListener implements Listener {
 
     private void handleDeathTax(Player killer, Player victim) {
         if (plugin.getEconomyManager() == null || killer == null || victim == null) return;
-        // Config 0 = disabled — players keep money on death (Team Points death tax is separate).
+        // Config 0 = disabled — players keep money on death.
         double percent = plugin.getConfig().getDouble("economy.death-tax-percent", 0D);
         if (percent <= 0D) return;
         if (percent > 100D) percent = 100D;
@@ -495,10 +495,6 @@ public class KillListener implements Listener {
                 Clan vClan = plugin.getClanManager().getClanByPlayer(victim);
                 if (vClan == null || vClan != kClan) {
                     kClan.addKill();
-                    double killPts = plugin.getClanManager().getConfiguredClanPoints("pvp-kill");
-                    if (killPts <= 0) killPts = 5.0;
-                    plugin.getClanManager().modifyCompetitivePoints(kClan, killPts, true,
-                            "pvp-kill", killer.getName(), "KitPvP kill");
                     plugin.getClanManager().saveClan(kClan);
                 }
             }

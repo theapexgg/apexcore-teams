@@ -35,6 +35,7 @@ public class ClanManager {
     private final List<CompletableFuture<Void>> pendingClanSaves =
             Collections.synchronizedList(new ArrayList<CompletableFuture<Void>>());
     private List<Clan> topClans = new ArrayList<>();
+    private List<Clan> topWeeklyClans = new ArrayList<>();
     private long lastLeaderboardUpdate = 0;
 
     private boolean strikeAnnounceEnabled = true;
@@ -559,12 +560,27 @@ public class ClanManager {
 
     public void updateLeaderboard() {
         this.topClans = clansById.values().stream().sorted(Comparator.comparingDouble(Clan::getPoints).reversed()).limit(10).collect(Collectors.toList());
+        TeamSprintManager sprint = plugin.getTeamSprintManager();
+        if (sprint != null) {
+            for (Clan clan : clansById.values()) {
+                sprint.ensureClanWeekCurrent(clan);
+            }
+        }
+        this.topWeeklyClans = clansById.values().stream()
+                .sorted(Comparator.comparingDouble(Clan::getWeeklyPoints).reversed())
+                .limit(10)
+                .collect(Collectors.toList());
         lastLeaderboardUpdate = System.currentTimeMillis();
     }
 
     public List<Clan> getTopClans() {
         if (System.currentTimeMillis() - lastLeaderboardUpdate > 120000) updateLeaderboard();
         return topClans;
+    }
+
+    public List<Clan> getTopWeeklyClans() {
+        if (System.currentTimeMillis() - lastLeaderboardUpdate > 120000) updateLeaderboard();
+        return topWeeklyClans;
     }
 
     public Collection<Clan> getAllClans() { return clansById.values(); }

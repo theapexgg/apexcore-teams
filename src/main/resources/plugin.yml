@@ -158,8 +158,21 @@ commands:
   spawn:
     description: Teleport to spawn (5s cooldown)
     usage: /spawn
-    aliases: [home, hub]
+    aliases: [home]
     permission: apex.spawn
+
+  tpa:
+    description: Request teleport to another player (rank)
+    usage: /tpa <player>
+    permission: apex.tpa
+
+  tpaccept:
+    description: Accept a pending /tpa request
+    usage: /tpaccept
+
+  tpdeny:
+    description: Deny a pending /tpa request
+    usage: /tpdeny
 
   setspawn:
     description: Set spawn location (admin only)
@@ -174,7 +187,7 @@ commands:
 
   setwarp:
     description: Set new warp
-    usage: /setwarp
+    usage: /setwarp [set|delete] <name>
     permission: apex.admin
 
   trade:
@@ -395,8 +408,8 @@ commands:
     permission-message: ''
 
   help:
-    description: Server Guide and Wiki
-    usage: /<command>
+    description: Interactive server guide and onboarding tour
+    usage: /<command> [start|skip]
     aliases: [guide, wiki, info]
 
   ranks:

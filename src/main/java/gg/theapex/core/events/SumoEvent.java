@@ -131,8 +131,8 @@ public class SumoEvent extends GameEvent implements Listener {
         Player p1 = Bukkit.getPlayer(fighter1);
         Player p2 = Bukkit.getPlayer(fighter2);
 
-        if (p1 == null) { if (p2 != null) queue.add(0, fighter2); fighter1 = null; fighter2 = null; nextRound(); return; }
-        if (p2 == null) { queue.add(0, fighter1); fighter1 = null; fighter2 = null; nextRound(); return; }
+        if (p1 == null) { if (p2 != null) queue.add(fighter2); fighter1 = null; fighter2 = null; nextRound(); return; }
+        if (p2 == null) { queue.add(fighter1); fighter1 = null; fighter2 = null; nextRound(); return; }
 
         fightActive  = false;
         countingDown = true;
@@ -186,7 +186,7 @@ public class SumoEvent extends GameEvent implements Listener {
             winnerP.setGameMode(GameMode.SPECTATOR);
             winnerP.setHealth(20.0);
             if (specSpawn != null) winnerP.teleport(specSpawn);
-            queue.add(0, winner);
+            queue.add(winner);
         }
 
         fighter1 = null;

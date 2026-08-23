@@ -267,9 +267,9 @@ public class GiftGUI implements Listener {
         return -1;
     }
 
-    private static boolean isInboxChrome(ItemStack item) {
-        return item == null || item.getType() == Material.AIR
-                || item.getType() == Material.STAINED_GLASS_PANE || item.getType() == Material.BOOK;
+    /** Empty interior slots only. Do not treat BOOK/glass as chrome — mystery CE books are Material.BOOK. */
+    private static boolean isEmptyInboxSlot(ItemStack item) {
+        return item == null || item.getType() == Material.AIR;
     }
 
     private static ItemStack inboxGiftDisplayIcon(GiftEntry entry) {
@@ -478,7 +478,7 @@ public class GiftGUI implements Listener {
                 return;
             }
 
-            if (isInboxChrome(e.getCurrentItem())) return;
+            if (isEmptyInboxSlot(e.getCurrentItem())) return;
 
             int giftIndex = resolveInteriorGiftIndex(e.getSlot());
             if (giftIndex == -1) return;
@@ -502,7 +502,7 @@ public class GiftGUI implements Listener {
 
         if (holder instanceof GiftInboxHolder && top.getTitle().equals(TITLE_INBOX)) {
             e.setCancelled(true);
-            if (isInboxChrome(e.getCurrentItem())) return;
+            if (isEmptyInboxSlot(e.getCurrentItem())) return;
 
             int giftIndex = resolveInteriorGiftIndex(e.getSlot());
             if (giftIndex == -1) return;

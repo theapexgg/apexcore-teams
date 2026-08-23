@@ -34,8 +34,19 @@ public class SetWarpCommand implements CommandExecutor, TabCompleter {
             return true;
         }
 
+        if (args.length == 1) {
+            String warpName = args[0].toLowerCase();
+            if (isWarpAction(warpName)) {
+                player.sendMessage(ChatColor.RED + "Usage: /setwarp <name>  or  /setwarp <set|delete> <name>");
+                return true;
+            }
+            plugin.getWarpManager().saveWarp(warpName, player.getLocation());
+            player.sendMessage(ChatColor.GREEN + "Warp '" + warpName + "' created!");
+            return true;
+        }
+
         if (args.length < 2) {
-            player.sendMessage(ChatColor.RED + "Usage: /setwarp <set|delete> <name>");
+            player.sendMessage(ChatColor.RED + "Usage: /setwarp <name>  or  /setwarp <set|delete> <name>");
             return true;
         }
 
@@ -49,10 +60,15 @@ public class SetWarpCommand implements CommandExecutor, TabCompleter {
             plugin.getWarpManager().deleteWarp(warpName);
             player.sendMessage(ChatColor.GREEN + "Warp '" + warpName + "' deleted!");
         } else {
-            player.sendMessage(ChatColor.RED + "Usage: /setwarp <set|delete> <name>");
+            player.sendMessage(ChatColor.RED + "Usage: /setwarp <name>  or  /setwarp <set|delete> <name>");
         }
 
         return true;
+    }
+
+    private static boolean isWarpAction(String token) {
+        return token.equals("set") || token.equals("create")
+                || token.equals("delete") || token.equals("remove");
     }
 
     @Override

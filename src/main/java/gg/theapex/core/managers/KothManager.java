@@ -669,14 +669,14 @@ public class KothManager {
 
         ConfigurationSection startAnnounce = section.getConfigurationSection("start-announce");
         if (startAnnounce != null) {
-            this.startAnnounceTitle = startAnnounce.getString("title", "&6&lKOTH HAS BEGUN");
-            this.startAnnounceSubtitle = startAnnounce.getString("subtitle", "&f{name} &8| &7{x}, {y}, {z}");
+            this.startAnnounceTitle = startAnnounce.getString("title", "&6&lKOTH &8» &aNow Live");
+            this.startAnnounceSubtitle = startAnnounce.getString("subtitle", "&f{name} &8· &7{x}, {y}, {z}");
             this.startAnnounceChatCoords = startAnnounce.getBoolean("chat-coords", true);
             String coordsLine = startAnnounce.getString("coords-line", "");
             this.startAnnounceCoordsLine = coordsLine != null ? coordsLine : "";
         } else {
-            this.startAnnounceTitle = "&6&lKOTH HAS BEGUN";
-            this.startAnnounceSubtitle = "&f{name} &8| &7{x}, {y}, {z}";
+            this.startAnnounceTitle = "&6&lKOTH &8» &aNow Live";
+            this.startAnnounceSubtitle = "&f{name} &8· &7{x}, {y}, {z}";
             this.startAnnounceChatCoords = true;
             this.startAnnounceCoordsLine = "";
         }

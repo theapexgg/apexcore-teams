@@ -1,6 +1,9 @@
 package gg.theapex.core.gui;
 
 import gg.theapex.core.ApexCore;
+import gg.theapex.core.utils.ApexTypography;
+import gg.theapex.core.utils.GuiTypography;
+import gg.theapex.core.utils.ChatUtil;
 import gg.theapex.core.data.Clan;
 import gg.theapex.core.data.PlayerData;
 import me.clip.placeholderapi.PlaceholderAPI;
@@ -42,7 +45,7 @@ public class StatsGUI {
     private static final String C_MUTED   = ChatColor.DARK_GRAY + "";
 
     // Divider used in every lore block. Kept short so lore stays readable in 1.8 clients.
-    private static final String DIV = C_BORDER + "--------------------";
+    private static final String DIV = GuiTypography.DIV;
 
     // -----------------------------------------------------------------------
     // STATIC CACHED ITEMS
@@ -193,11 +196,12 @@ public class StatsGUI {
 
     /** Key → coloured value */
     private String kvc(String key, String color, String value) {
-        return C_MUTED + "  ┃ " + C_KEY + key + C_MUTED + ": " + color + value;
+        return ChatUtil.color(GuiTypography.MUTED + "> " + GuiTypography.SUBTITLE + key
+                + ApexTypography.SEP_META + color + value);
     }
 
     private String note(String text) {
-        return C_MUTED + "  ┃ " + ChatColor.GRAY + text;
+        return ChatUtil.color(GuiTypography.note(text));
     }
 
     private String formatPrestigeBonus(PlayerData data) {

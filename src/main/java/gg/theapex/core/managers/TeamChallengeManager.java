@@ -166,6 +166,26 @@ public class TeamChallengeManager {
         }
     }
 
+    /** Feed a fish catch into challenge progress. */
+    public void onFishCatch(Player catcher, boolean rareOrBetter) {
+        if (!isEnabled() || catcher == null) return;
+        if (plugin.getClanManager() == null) return;
+
+        Clan clan = plugin.getClanManager().getClanByPlayer(catcher);
+        if (clan == null) return;
+        if (!isEligibleContributor(clan, catcher)) return;
+
+        boolean changed = false;
+        for (TeamChallenge challenge : getOrRefreshChallenges(clan)) {
+            if (challenge.addFishProgress(catcher.getUniqueId(), rareOrBetter)) {
+                changed = true;
+            }
+        }
+        if (changed && plugin.getClanManager() != null) {
+            plugin.getClanManager().saveClan(clan);
+        }
+    }
+
     /**
      * Feed a fishing catch into challenge progress (FISH_CATCHES / RARE_FISH).
      * Called from {@code FishingManager.handleCatch} — one call per landed catch.

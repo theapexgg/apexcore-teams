@@ -92,8 +92,12 @@ public class OutpostManager {
     // Domination tracking: clans that have already received a domination broadcast this session
     private final Set<String> dominationAlerted = Collections.newSetFromMap(new ConcurrentHashMap<>());
 
+    /** Drip hold auto-neutral warning (~2m before max hold). */
+    private final Map<String, Boolean> dripNeutralWarnSent = new ConcurrentHashMap<String, Boolean>();
+    private BukkitTask dripTeamTickerTask;
+
     /** One global "~2 min until auto-neutral" warning per max-hold window. */
-    private final Set<String> holdNeutralWarnSent = Collections.newSetFromMap(new ConcurrentHashMap<>());
+    private final Set<String> holdNeutralWarnSent = Collections.newSetFromMap(new ConcurrentHashMap<String, Boolean>());
 
     // Buff tracking
     private BukkitRunnable buffTask;
@@ -692,32 +696,40 @@ public class OutpostManager {
 
         saveOutpostsDeferred();
 
-        // Drip pays a one-time capture bonus on top of its small 2-minute ticks.
+        // Per-site capture bonus (Drip uses its own capture-team-points path below).
         double captureBonus = plugin.getConfig().getDouble(
                 "outposts." + outpost.getId().toLowerCase(Locale.ENGLISH) + ".capture-points", 0.0);
-        if (captureBonus > 0) {
+        if (captureBonus > 0 && !"drip".equalsIgnoreCase(outpost.getId())) {
             plugin.getClanManager().modifyCompetitivePoints(clan, captureBonus, true,
                     "outpost-capture", "system", outpost.getId() + " capture bonus");
         }
 
-        StringBuilder captureHover = new StringBuilder();
-        if (captureBonus > 0) {
-            captureHover.append("&6+").append((int) captureBonus).append(" team points &7for the capture.");
+        List<String> captureBody = new ArrayList<String>();
+        captureBody.add("&6" + clan.getName() + " &ehas captured &f" + outpost.getDisplayName() + "&e.");
+        if (captureBonus > 0 && !"drip".equalsIgnoreCase(outpost.getId())) {
+            captureBody.add("&6+" + (int) captureBonus + " team points &7for the capture.");
         }
         if (appliedLockMs > 0L) {
-            if (captureHover.length() > 0) captureHover.append("\n");
-            captureHover.append("&7Locked for &f").append(formatLockCountdown(appliedLockMs / 1000L)).append("&7.");
+            captureBody.add("&7Locked for &f" + formatLockCountdown(appliedLockMs / 1000L) + "&7.");
         } else {
-            if (captureHover.length() > 0) captureHover.append("\n");
-            captureHover.append("&7Open for immediate contest.");
+            captureBody.add("&7Open for immediate contest.");
         }
-        ApexTheme.announceOutpostCaptured(
-                clan.getName(),
-                outpost.getDisplayName(),
-                captureHover.toString());
 
-        for (Player p : clan.getOnlineMembers()) {
-            p.playSound(p.getLocation(), Sound.LEVEL_UP, 1f, 1.2f);
+        if ("drip".equalsIgnoreCase(outpost.getId())) {
+            dripNeutralWarnSent.remove(outpost.getId());
+            double captureTp = plugin.getConfig().getDouble("outposts.drip.capture-team-points", 75.0);
+            if (captureTp > 0) {
+                plugin.getClanManager().modifyCompetitivePoints(clan, captureTp, true,
+                        "drip-capture", clan.getName(), "Drip outpost capture");
+            }
+            ensureDripTeamTicker();
+            ApexTheme.announce(
+                    "&d&lDrip Outpost",
+                    "&6" + clan.getName() + " &7captured &f" + outpost.getDisplayName() + "&7.",
+                    "&7+" + (int) captureTp + " team points on capture."
+            );
+        } else {
+            ApexTheme.announce("&aOutpost Captured", captureBody.toArray(new String[0]));
         }
 
         int progressionXp = plugin.getConfig().getInt("progression-xp.outpost-capture", 120);
@@ -737,6 +749,31 @@ public class OutpostManager {
             dominationAlerted.add(clan.getId());
             ApexTheme.announceOutpostDominance(clan.getName(), ownedCount);
         }
+    }
+
+    /** +8 TP / 2min team chat while The Drip is held. */
+    private void ensureDripTeamTicker() {
+        if (dripTeamTickerTask != null) return;
+        dripTeamTickerTask = new BukkitRunnable() {
+            @Override
+            public void run() {
+                Outpost drip = outposts.get("drip");
+                if (drip == null || drip.getController() == null) {
+                    cancel();
+                    dripTeamTickerTask = null;
+                    return;
+                }
+                Clan owner = controllerCache.get("drip");
+                if (owner == null) return;
+                double dripTp = plugin.getConfig().getDouble("outposts.drip.periodic-team-points", 8.0);
+                if (dripTp > 0) {
+                    plugin.getClanManager().modifyCompetitivePoints(owner, dripTp, false,
+                            "drip-ticker", "system", "Drip hold ticker");
+                    owner.broadcast(ChatUtil.color("&d&lDrip &8» &7Your team earned &6+" + (int) dripTp
+                            + " &7team points &8(&7hold ticker&8)."));
+                }
+            }
+        }.runTaskTimer(plugin, 2400L, 2400L);
     }
 
     private long resolveAppliedPostCaptureLockMs(Outpost outpost, long intendedLockMs) {
@@ -897,8 +934,7 @@ public class OutpostManager {
                 broadcastToClan(owner,
                         ApexTheme.prefix("&eUpcoming reward"),
                         ChatUtil.color("&e" + detail + " &7@ &f" + op.getDisplayName()
-                                + " &7in &e" + minsLeft + "m&7."),
-                        Sound.NOTE_PLING);
+                                + " &7in &e" + minsLeft + "m&7."));
             }
         }
     }
@@ -1125,8 +1161,7 @@ public class OutpostManager {
                 broadcastToClan(owner,
                         ChatUtil.color("&eOutpost payout"),
                         ChatUtil.color("&a$" + String.format("%,d", amount) + " &7sent to your team bank from &f"
-                                + outpost.getDisplayName() + "&7."),
-                        Sound.ORB_PICKUP);
+                                + outpost.getDisplayName() + "&7."));
                 break;
 
             case CRATE_KEYS:
@@ -1155,8 +1190,7 @@ public class OutpostManager {
                         broadcastToClan(owner,
                                 ChatUtil.color("&eOutpost reward"),
                                 ChatUtil.color("&e" + keyAmount + "x " + crateTypeFinal.toUpperCase()
-                                        + " Key" + (keyAmount > 1 ? "s" : "") + " &7sent to your team vault."),
-                                Sound.LEVEL_UP);
+                                        + " Key" + (keyAmount > 1 ? "s" : "") + " &7sent to your team vault."));
                     }
                 }
                 break;
@@ -1168,8 +1202,7 @@ public class OutpostManager {
                     depositToVault(owner, loot);
                     broadcastToClan(owner,
                             ChatUtil.color("&eOutpost reward"),
-                            ChatUtil.color("&7Loot from &f" + outpost.getDisplayName() + " &7sent to your team vault."),
-                            Sound.LEVEL_UP);
+                            ChatUtil.color("&7Loot from &f" + outpost.getDisplayName() + " &7sent to your team vault."));
                 }
                 break;
 
@@ -1182,8 +1215,7 @@ public class OutpostManager {
                 broadcastToClan(owner,
                         ApexTheme.prefix("&eOutpost payout"),
                         ChatUtil.color("&6+" + formatPoints(applied) + " team points &7from &f"
-                                + outpost.getDisplayName() + "&7."),
-                        Sound.ORB_PICKUP);
+                                + outpost.getDisplayName() + "&7."));
                 // Roll the *following* payout so holos show "12 Team Points in 7m …" until it fires
                 nextClanPointsDripPreview.put(outpost.getId(), rollClanPointsDripAmount(config));
                 break;
@@ -1241,8 +1273,7 @@ public class OutpostManager {
         }
         broadcastToClan(owner,
                 ChatUtil.color("&eOutpost reward"),
-                ChatUtil.color("&7Keys sent to your team vault."),
-                Sound.LEVEL_UP);
+                ChatUtil.color("&7Keys sent to your team vault."));
     }
 
     private String pickWeightedCrateFromPool(List<?> poolList) {
@@ -2340,13 +2371,12 @@ public class OutpostManager {
         plugin.getClanManager().saveClan(clan);
     }
 
-    private void broadcastToClan(Clan clan, String line1, String line2, Sound sound) {
+    private void broadcastToClan(Clan clan, String line1, String line2) {
         for (Player p : clan.getOnlineMembers()) {
             p.sendMessage("");
             p.sendMessage(line1);
             p.sendMessage(line2);
             p.sendMessage("");
-            p.playSound(p.getLocation(), sound, 1f, 1f);
         }
     }
 

@@ -4,7 +4,7 @@ import gg.theapex.core.ApexCore;
 import gg.theapex.core.clans.Accolade;
 import gg.theapex.core.data.Clan;
 import gg.theapex.core.utils.ApexTheme;
-import gg.theapex.core.utils.ChatUtil;
+import gg.theapex.core.utils.ApexTypography;
 import gg.theapex.core.utils.LogUtil;
 import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
@@ -75,8 +75,8 @@ public class BossRewardService {
                         def.getPlainName() + " #" + (i + 1));
             }
 
-            teamLines.add("&8| &e#" + (i + 1) + " &f" + clan.getName()
-                    + " &8(&7" + String.format("%.1f", pct) + "%&8)"
+            teamLines.add("&e#" + (i + 1) + " &f" + clan.getName()
+                    + ApexTypography.SEP_META + "&7" + String.format("%.1f", pct) + "%"
                     + (tp > 0 ? " &a+" + tp + " TP" : "")
                     + (tokens > 0 ? " &b+" + tokens + " Tokens" : ""));
             staffDump.append(" | TEAM#").append(i + 1).append("=").append(clan.getName())
@@ -94,29 +94,32 @@ public class BossRewardService {
             if (i == 0 && pctOfMax >= getIndivMinPercent("first")) {
                 if (online != null && plugin.getCrateManager() != null) {
                     plugin.getCrateManager().giveKey(online, "boss-premium", 1);
-                    online.sendMessage(ChatUtil.color("&8| &6&l#1 Damage &8» &ePremium Boss Key + Trophy"));
+                    online.sendMessage(ApexTypography.channelLine("BOSS",
+                            "&6#1 Damage" + ApexTypography.SEP_META + "&ePremium Boss Key + Trophy"));
                 }
                 Clan clan = plugin.getClanManager() != null
                         ? plugin.getClanManager().getClanByPlayer(pd.uuid) : null;
                 if (clan != null && plugin.getAccoladeManager() != null) {
                     plugin.getAccoladeManager().award(clan, Accolade.BOSS_TROPHY);
                 }
-                indivLines.add("&8| &6#1 &f" + BossDamageTracker.playerName(pd.uuid)
-                        + " &8(&7" + String.format("%.1f", pctOfMax) + "% HP&8)");
+                indivLines.add("&6#1 &f" + BossDamageTracker.playerName(pd.uuid)
+                        + ApexTypography.SEP_META + "&7" + String.format("%.1f", pctOfMax) + "% HP");
             } else if (i == 1 && pctOfMax >= getIndivMinPercent("second")) {
                 if (online != null && plugin.getCrateManager() != null) {
                     plugin.getCrateManager().giveKey(online, "boss", 1);
-                    online.sendMessage(ChatUtil.color("&8| &e#2 Damage &8» &6Boss Key"));
+                    online.sendMessage(ApexTypography.channelLine("BOSS",
+                            "&e#2 Damage" + ApexTypography.SEP_META + "&6Boss Key"));
                 }
-                indivLines.add("&8| &e#2 &f" + BossDamageTracker.playerName(pd.uuid)
-                        + " &8(&7" + String.format("%.1f", pctOfMax) + "% HP&8)");
+                indivLines.add("&e#2 &f" + BossDamageTracker.playerName(pd.uuid)
+                        + ApexTypography.SEP_META + "&7" + String.format("%.1f", pctOfMax) + "% HP");
             } else if (i == 2 && pctOfMax >= getIndivMinPercent("third")) {
                 if (online != null && plugin.getCrateManager() != null) {
                     plugin.getCrateManager().giveKey(online, "boss", 1);
-                    online.sendMessage(ChatUtil.color("&8| &c#3 Damage &8» &6Boss Key"));
+                    online.sendMessage(ApexTypography.channelLine("BOSS",
+                            "&c#3 Damage" + ApexTypography.SEP_META + "&6Boss Key"));
                 }
-                indivLines.add("&8| &c#3 &f" + BossDamageTracker.playerName(pd.uuid)
-                        + " &8(&7" + String.format("%.1f", pctOfMax) + "% HP&8)");
+                indivLines.add("&c#3 &f" + BossDamageTracker.playerName(pd.uuid)
+                        + ApexTypography.SEP_META + "&7" + String.format("%.1f", pctOfMax) + "% HP");
             }
 
             // Apex: top 3 already get keys; still give cache to all eligible
@@ -135,7 +138,7 @@ public class BossRewardService {
         softLogSameIp(players, staffDump);
 
         String[] body = buildAnnounceBody(teamLines, indivLines);
-        ApexTheme.announce(def.getRarity().colorTag + "&l" + def.getPlainName() + " &8| &aDefeated", body);
+        ApexTheme.announceBossDefeated(def.getPlainName(), body);
 
         LogUtil.logAdminAction("system", "BOSS_PAYOUT", staffDump.toString());
         plugin.getLogger().info("[Boss] " + staffDump);
@@ -143,19 +146,21 @@ public class BossRewardService {
 
     private String[] buildAnnounceBody(List<String> teams, List<String> indiv) {
         List<String> lines = new ArrayList<String>();
-        lines.add("&8| &7Top Teams");
+        lines.add("&7Top Teams");
         if (teams.isEmpty()) {
-            lines.add("&8| &7(none eligible)");
+            lines.add("&7None eligible");
         } else {
             lines.addAll(teams);
         }
-        lines.add("&8| &7Top Damage");
+        lines.add(null);
+        lines.add("&7Top Damage");
         if (indiv.isEmpty()) {
-            lines.add("&8| &7(none eligible)");
+            lines.add("&7None eligible");
         } else {
             lines.addAll(indiv);
         }
-        lines.add("&8| &7Rewards delivered personally &8— &7no ground loot.");
+        lines.add(null);
+        lines.add("&7Rewards delivered personally — no ground loot.");
         return lines.toArray(new String[lines.size()]);
     }
 

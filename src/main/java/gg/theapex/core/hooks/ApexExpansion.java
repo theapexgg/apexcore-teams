@@ -170,8 +170,12 @@ public class ApexExpansion extends PlaceholderExpansion {
             return week > 0 ? String.valueOf(week) : "-";
         }
         if (params.equalsIgnoreCase("sprint_reset")
-                || params.equalsIgnoreCase("sprint_countdown")
-                || params.equalsIgnoreCase("weekly_reset")) {
+                || params.equalsIgnoreCase("weekly_reset")
+                || params.equalsIgnoreCase("sprint_reset_remaining")) {
+            if (plugin.getTeamSprintManager() == null) return "-";
+            return plugin.getTeamSprintManager().formatResetRemaining();
+        }
+        if (params.equalsIgnoreCase("sprint_countdown")) {
             return formatSprintResetCountdown();
         }
 

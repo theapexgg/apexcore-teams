@@ -107,7 +107,7 @@ export function freeReward(level) {
       "giveitem combatweb %player%",
       "giveitem book_common %player%",
     ];
-    const names = ["&7&lXP Tonic", "&7&lCombat Web", "&7&lCommon Enchant"];
+    const names = ["&7&lXP Tonic", "&7&lWeb", "&7&lCommon Enchant"];
     const icons = ["EXP_BOTTLE", "WEB", "BOOK"];
     const idx = Math.floor(level / 4) % 3;
     return bundle(names[idx], icons[idx], [items[idx]]);
@@ -284,12 +284,12 @@ const PREM_FIVE_ITEMS = [
   },
   {
     cmd: "giveitem combatweb %player%",
-    name: "&6&lCombat Web",
+    name: "&6&lWeb",
     icon: "WEB",
   },
   {
     cmd: "giveitem rarecombatweb %player%",
-    name: "&6&lRare Combat Web",
+    name: "&6&lWeb Field",
     icon: "WEB",
   },
   {
