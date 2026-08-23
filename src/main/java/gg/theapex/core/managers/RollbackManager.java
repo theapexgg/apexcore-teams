@@ -83,10 +83,18 @@ public class RollbackManager {
     public void createDeathBackup(Player player, String reason, boolean dropped,
                                   String killerName, UUID killerUuid,
                                   boolean gapOnCooldown, double gapCooldownRemaining) {
+        createDeathBackup(player, reason, dropped, killerName, killerUuid, gapOnCooldown, gapCooldownRemaining,
+                player.getInventory().getContents(), player.getInventory().getArmorContents(), true);
+    }
+
+    public void createDeathBackup(Player player, String reason, boolean dropped,
+                                  String killerName, UUID killerUuid,
+                                  boolean gapOnCooldown, double gapCooldownRemaining,
+                                  ItemStack[] contents, ItemStack[] armor, boolean allowAutoRollback) {
         UUID uuid = player.getUniqueId();
         String name = player.getName();
-        String invBase64 = BukkitSerialization.toBase64(player.getInventory().getContents());
-        String armorBase64 = BukkitSerialization.toBase64(player.getInventory().getArmorContents());
+        String invBase64 = BukkitSerialization.toBase64(contents);
+        String armorBase64 = BukkitSerialization.toBase64(armor);
         long now = System.currentTimeMillis();
         String id = shortId();
 
@@ -107,7 +115,7 @@ public class RollbackManager {
                     + " dropped=" + dropped + " killer=" + killerLog + " gapCooldown=" + gapLog, false);
         });
 
-        if (globalAutoRollback) {
+        if (globalAutoRollback && allowAutoRollback) {
             restoreBackup(player, invBase64, armorBase64, ChatColor.GREEN + "Your inventory has been automatically restored.");
         }
     }

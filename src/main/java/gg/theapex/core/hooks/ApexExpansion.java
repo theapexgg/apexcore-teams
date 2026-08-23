@@ -145,6 +145,16 @@ public class ApexExpansion extends PlaceholderExpansion {
             return String.valueOf(getSeasonDaysLeft() <= 0);
         }
 
+        // ------------------------------------------------------------------ //
+        //  sprint_reset — weekly Team Top countdown                            //
+        // ------------------------------------------------------------------ //
+        if (params.equalsIgnoreCase("sprint_reset")
+                || params.equalsIgnoreCase("weekly_reset")
+                || params.equalsIgnoreCase("sprint_reset_remaining")) {
+            if (plugin.getTeamSprintManager() == null) return "-";
+            return plugin.getTeamSprintManager().formatResetRemaining();
+        }
+
 
         // ------------------------------------------------------------------ //
         //  clan_*                                                              //
@@ -158,6 +168,9 @@ public class ApexExpansion extends PlaceholderExpansion {
                 case "name":
                 case "tag":         return clan.getName();
                 case "points":      return df.format(clan.getPoints());
+                case "weekly":
+                case "weekly_points":
+                                    return df.format(clan.getWeeklyPoints());
                 case "kills":       return String.valueOf(clan.getKills());
                 case "kdr":         return dfKdr.format(clan.getKDR());
                 case "members":     return String.valueOf(clan.getMembers().size());
@@ -685,6 +698,9 @@ public class ApexExpansion extends PlaceholderExpansion {
                         case "clan_kothwins":
                         case "clankothwins":
                             return String.valueOf(clan.getKothWins());
+                        case "weekly_clan":
+                        case "clan_weekly":
+                            return df.format(clan.getWeeklyPoints());
                         default:
                             return df.format(clan.getPoints());
                     }
@@ -746,6 +762,11 @@ public class ApexExpansion extends PlaceholderExpansion {
                 case "clan":
                     return plugin.getClanManager() != null
                             ? plugin.getClanManager().getTopClans()
+                            : Collections.emptyList();
+                case "weekly_clan":
+                case "clan_weekly":
+                    return plugin.getClanManager() != null
+                            ? plugin.getClanManager().getTopWeeklyClans()
                             : Collections.emptyList();
                 case "clan_kills":
                 case "clankills":

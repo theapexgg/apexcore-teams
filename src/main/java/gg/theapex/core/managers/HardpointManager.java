@@ -109,12 +109,13 @@ public class HardpointManager {
             return;
         }
         if (zonePool.isEmpty()) {
-            caller.sendMessage(color(PREFIX + "&cNo zones in &fconfig.yml &8→ &7hardpoint.zones&c."));
+            caller.sendMessage(color(PREFIX + "&cNo zones in &fconfig.yml"
+                    + ApexTypography.SEP_META + "&7hardpoint.zones"));
             return;
         }
         activeEvent = new HardpointEvent(plugin, this);
         activeEvent.start();
-        caller.sendMessage(color(PREFIX + "&7Event &aarmed &7by &e" + caller.getName() + "&7."));
+        caller.sendMessage(color(PREFIX + "&aArmed" + ApexTypography.SEP_META + "&e" + caller.getName()));
     }
 
     /**
@@ -126,7 +127,7 @@ public class HardpointManager {
             return;
         }
         activeEvent.forceEnd(reason);
-        caller.sendMessage(color(PREFIX + "&7Stopped " + ApexTypography.SEP_META + "&f" + reason));
+        caller.sendMessage(color(PREFIX + "&7Stopped" + ApexTypography.SEP_META + "&f" + reason));
     }
 
     /**

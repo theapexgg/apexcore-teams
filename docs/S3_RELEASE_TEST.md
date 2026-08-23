@@ -72,7 +72,8 @@ Use on **staging Teams realm** before production. Tick boxes in order; note fail
 - [ ] **#1** clan receives **$2,500 + 400 TP** (+ keys/tokens per config)
 - [ ] MVP solo payout separate
 - [ ] End: `HARDPOINT » Complete` with **points** (not “pts”)
-- [ ] Action bars use `·` separator
+- [ ] Action bars use `HARDPOINT »` + `·` (`Grass · Contested · Rotates 0:38`)
+- [ ] `/hardpoint` live snapshot / `status` / `info` / help use `·` (no `|` in chat)
 
 ---
 
@@ -95,7 +96,9 @@ Use on **staging Teams realm** before production. Tick boxes in order; note fail
 - [ ] 3m / 1m warns; end announce when caches remain
 - [ ] Supply signal: **Coordinates** + “Drops in X seconds” on call-in; landed message full coords
 - [ ] Locked airdrop: **90s** announce with coords before drop
-- [ ] **5m** global lock after land; holograms visible
+- [ ] Announce names the loot preset (Combat / Plate / Brews / Cache / Apex)
+- [ ] Two drops in a row use different presets
+- [ ] **5m** global lock after land; holograms show preset name
 - [ ] Despawn after configured lifetime
 
 ---

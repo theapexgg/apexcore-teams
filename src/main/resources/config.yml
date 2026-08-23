@@ -156,10 +156,12 @@ clan-points:
   minigame-win: 200
   target-event-win: 150
   fishing-catch: 0.1
-  fishing-rare: 5
-  fishing-super-rare: 15
-  fishing-legendary: 40
-  pvp-kill: 1
+  # Safe PvE — keep rare+ TP small so the pit/fishing AFK cannot pad Top Team.
+  fishing-rare: 1
+  fishing-super-rare: 3
+  fishing-legendary: 8
+  # KitPvP kills/deaths do not award Team Points (farmable with alts).
+  pvp-kill: 0
   # Baseline silvermite kills: 0 (safe PvE must not pad Top Team). Contest placements still pay.
   silvermite-kill: 0
   kotl-win: 200
@@ -170,7 +172,7 @@ clan-points:
   quest-hard: 300
   quest-weekly: 2000
 clan-points-chance:
-  fishing-catch: 0.25
+  fishing-catch: 0.15
   silvermite-kill: 0
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -386,6 +388,21 @@ messages:
   first-join-broadcast-enabled: true
   first-join-broadcast: '&7%player% &7has joined &6APEX &7for the first time! &8(#%number%)'
   first-join-counter-offset: 0
+onboarding:
+  enabled: true
+  auto-open: true
+  auto-open-delay-ticks: 100
+  prompt-returning: false
+  suppress-kit-chat: true
+  warzone-direction-hint: 'Walk straight ahead from spawn and &cdrop down &7into the warzone'
+  warzone-try-command: ''
+  complete-reward-enabled: true
+  complete-reward-money: 250.0
+  skip-reward-enabled: true
+  skip-reward-money: 100.0
+  complete-open-hub: false
+  complete-message: '&7Tour complete! Use &e/guide &7when you need more.'
+  go-fight-message: '&aYour turn &8· &7walk ahead from spawn and &cdrop into the warzone&7.'
   join-broadcast: '&8[&a+&8] &a%player%'
   quit-broadcast: '&8[&c-&8] &c%player%'
   welcome:
@@ -644,14 +661,14 @@ economy:
   max-reward: 18.05
   kill-message: '&8[&6&l$&8] &a$%amount% &7for killing &c%victim%'
   nether-star-sell-price: 12
-  fishing-sell-multiplier: 1.32
+  fishing-sell-multiplier: 1.0
   auction-listing-fee-percent: 7.0
   gambling-house-percent: 3.0
   koth-win-payout: 6500.0
   hardpoint-win-payout: 4000.0
   lottery-ticket-price: 500.0
   emerald-sell-price: 50
-  # Death tax OFF (0) — players keep money. Team Points -5 on death still applies (ClanListener).
+  # Death tax OFF (0) — players keep money. KitPvP kills/deaths do not change Team Points.
   death-tax-percent: 0
   death-tax-max: 2500.0
   death-tax-killer-share: 0.5
@@ -683,7 +700,8 @@ xp-withdraw:
   block-in-combat: true
 combat-balance:
   # Competitive KitPvP: gear % stays small; Prot/potting matter more than set stacking.
-  pvp-melee-damage-multiplier: 1.28
+  # 1.00 = vanilla 1.8 melee (no global Apex bump). >1.00 multiplies every PvP melee hit.
+  pvp-melee-damage-multiplier: 1.00
   strength-2-damage-multiplier: 1.18
   max-combined-offense-percent: 6
   weapon-damage-cap-percent: 5
@@ -834,15 +852,22 @@ silvermite:
   nether-star-drop-chance-percent: 15.0
 fishing:
   region: arena
+  # Applied in-plugin to EntityFishingHook.aw (not vanilla Lure math).
+  # Lure V / Luck V stay on the rod. 4–10s bites; Lure/QuickBite still help.
   time-range:
-    min-ticks: 40
-    max-ticks: 160
+    min-ticks: 80
+    max-ticks: 200
   vanilla-xp:
     enabled: true
     min: 1
     max: 10
+  # Consumables only (heals, str, apples, food, sparse keys). Not diamond gear.
   special-loot:
     chance-percent: 4.0
+  # Jackpot gear at weekly-kit power (Prot II / Sharp II, usually worn).
+  rare-loot:
+    seed-version: 3
+    chance-percent: 0.8
   quickbite:
     nms-wait-override-enabled: false
   lure:
@@ -1160,7 +1185,7 @@ outposts:
       y: 11
       z: 1867
     hidden: false
-    post-capture-lock-mode: reward-aware
+    post-capture-lock-mode: none
     owner: 5bcbd397-697d-4f1c-ac1a-ab228e761ad5
     buffs:
       points_boost:
@@ -1447,26 +1472,33 @@ autobroadcast:
   enabled: true
   interval: 500
   messages:
-  - '&6&lVOTE REWARDS &8» &7Support the server and get paid! Receive &a$125 &7plus
-    a &aVote Key &7for every link clicked. &e/vote'
-  - '&6&lAPEX PASS &8» &7Unlock exclusive cosmetics and currency by completing daily
-    challenges. &7View your progress: &e/pass &7or &e/quests'
-  - '&6&lPLAYER REPORTS &8» &7Witnessing rule-breakers? File a report. &e/report &7or
-    &b/discord'
-  - '&9&lDISCORD &8» &7Join other members for giveaways, changelogs, and support tickets.
-    &bdiscord.gg/theapex'
-  - '&a&lNAMEMC &8» &7Like us on NameMC to receive an instant &a$500 &7bonus! You
-    might also win a &fVote&7, &6Event&7, or &eSpring Key&7! &e/namemc'
-  - '&d&lGAMBLING &8» &7Feeling lucky? Wager your balance against others in high-stakes
-    duels. &d/cf &7or &d/rps'
-  - '&e&lAUCTION HOUSE &8» &7Looking for cheap gear or selling rare loot? Browse the
-    player market today. &e/ah'
-  - '&f&lSILVERFISH &8» &7XP farm + quests in &fSilverfish Arena&7. Light star drops —
-    watch for &econtests&7 for real payouts.'
-  - '&b&lDAILY PARKOUR &8» &7Test your skills in the daily parkour! Complete it for
-    a chance to win a &bPARKOUR&7, &beSpring&7, or &6&lAPEX Key&7! &e/parkour'
-  - '&6&lMOB SHOP &8» &7Earn &6MobCoins &7from &fPvP kills&7, &fplaytime&7, and &fevents&7.
-    Spend them on gear and keys. &e/mobshop'
+  - '&6&lVOTE REWARDS &8» &7Each vote pays &a$125 &7and a &dVote Key&7. Top 3
+    monthly voters win &a$10 store credit&7. &e/vote'
+  - '&6&lAPEX PASS &8» &7Clear daily quests for Pass XP, then claim keys and
+    cash. &e/pass &7or &e/quests'
+  - '&6&lPLAYER REPORTS &8» &7Seeing a rule-breaker? File a report. &e/report
+    &7or &b/discord'
+  - '&9&lDISCORD &8» &7Giveaways, changelogs, and tickets. &bdiscord.gg/theapex'
+  - '&a&lNAMEMC &8» &7Like us on NameMC for &a$500 &7and a &dVote&7, &4Kill&7,
+    or &6Event Key&7. &e/namemc'
+  - '&d&lGAMBLING &8» &7Wager cash or items against other players. &d/cf &7or
+    &d/rps'
+  - '&e&lAUCTION HOUSE &8» &7Buy cheap gear or list rare loot. Shift-click to
+    sell. &e/ah'
+  - '&f&lSILVERFISH &8» &7XP farm and quests in &fSilverfish Arena&7. Watch for
+    &econtests &7for real payouts.'
+  - '&b&lDAILY PARKOUR &8» &7Finish the daily course for a &eParkour Key&7.
+    &e/parkour'
+  - '&6&lMOB SHOP &8» &7Earn &6MobCoins &7from &fPvP kills&7, &fplaytime&7, and
+    &fevents&7. Spend them on gear and keys. &e/mobshop'
+  - '&6&lLEADERBOARDS &8» &7Use &e/stats top &7or check the website:
+    &etheapex.gg/leaderboards'
+  - '&6&lTEAMS &8» &7Join a roster, earn Team Points, and climb the season
+    ladder. &e/team &7or &e/team top'
+  - '&c&lOUTPOSTS &8» &7Capture outposts with your team for buffs and payouts.
+    &e/outpost'
+  - '&a&lNEW HERE &8» &7Take the tour for kits, teams, and the warzone.
+    &e/guide'
 motd:
   enabled: true
   header: '&r               &6&lTHE APEX &8» &6&lSEASON 3 &7[1.8]'
@@ -1506,18 +1538,19 @@ reclaim:
   # Change this every map/season to let ranked players claim once again.
   map-id: map-1
   permissions:
+  - apex.rank.warrior
   - apex.rank.vanguard
   - apex.rank.serpent
   - apex.rank.apex
-  # Starter Keys Pack. Crate ids are case-insensitive and are read from crates.yml.
+  # Vote + Kill keys. Crate ids are case-insensitive and are read from crates.yml.
   keys:
-  - crate: TEST-KEY1
+  - crate: vote
     amount: 1
-  - crate: TEST-KEY2
+  - crate: kill
     amount: 1
   messages:
     disabled: '&cReclaim is currently disabled.'
-    no-permission: '&cOnly &fVANGUARD&c, &fSERPENT&c and &fAPEX&c ranks can use /reclaim.'
+    no-permission: '&cOnly &fWARRIOR&c, &fVANGUARD&c, &fSERPENT&c and &fAPEX&c ranks can use /reclaim.'
     already-claimed: '&cYou already claimed your reclaim for this map.'
     claimed-header: '&6&lRECLAIM &8» &aYou claimed your Starter Keys Pack!'
     claimed-footer: '&7This reclaim is now locked for the current map.'
@@ -1644,6 +1677,7 @@ portals:
         pitch: 6.738236427307129
   debug: true
 combat:
+  # Enchanted golden apple eat cooldown (read live from this key).
   god-apple-cooldown-seconds: 105
   # WorldGuard regions where bow-boosting (self-arrow knockback) is disabled.
   # Active boss zones are always covered automatically.
@@ -1674,6 +1708,7 @@ locked-airdrop:
   radius: 1200
   worlds:
   - world
+  # Loot tables: supply.yml → airdrop.presets (loot-1 Combat, loot-2 Plate, loot-3 Brews, loot-4 Cache, loot-5 Apex)
 bloodbath:
   rewards:
     first:

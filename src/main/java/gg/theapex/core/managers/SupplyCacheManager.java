@@ -14,6 +14,7 @@ import org.bukkit.Material;
 import org.bukkit.Sound;
 import org.bukkit.block.Block;
 import org.bukkit.block.Chest;
+import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.file.FileConfiguration;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.enchantments.Enchantment;
@@ -83,6 +84,8 @@ public class SupplyCacheManager {
     private EnvoySettings envoySettings;
     private SignalSettings signalSettings;
     private final Map<Profile, SupplyProfileData> profiles = new EnumMap<>(Profile.class);
+    private final List<AirdropPreset> airdropPresets = new ArrayList<AirdropPreset>();
+    private boolean airdropAvoidRepeat = true;
 
     private final Set<String> adminTestChestKeys = Collections.newSetFromMap(new ConcurrentHashMap<String, Boolean>());
     private final Map<UUID, Long> testPunchCooldown = new ConcurrentHashMap<>();
@@ -114,6 +117,16 @@ public class SupplyCacheManager {
         YamlConfiguration defaults = YamlConfiguration.loadConfiguration(new InputStreamReader(stream, StandardCharsets.UTF_8));
         supplyConfig.setDefaults(defaults);
         supplyConfig.options().copyDefaults(true);
+        ensureAirdropSection(defaults);
+    }
+
+    /** Live supply.yml files predate airdrop presets — copy them from the jar and save. */
+    private void ensureAirdropSection(YamlConfiguration defaults) {
+        if (supplyConfig.getConfigurationSection("airdrop.presets") != null) return;
+        if (defaults == null || defaults.get("airdrop") == null) return;
+        supplyConfig.set("airdrop", defaults.get("airdrop"));
+        saveConfig();
+        plugin.getLogger().info("[SupplyCache] Added airdrop loot presets to supply.yml");
     }
 
     private void migrateEnvoyFromConfigYml() {
@@ -138,6 +151,7 @@ public class SupplyCacheManager {
         for (Profile profile : Profile.values()) {
             profiles.put(profile, parseProfile(profile));
         }
+        parseAirdropPresets();
     }
 
     private EnvoySettings parseEnvoySettings() {
@@ -194,6 +208,54 @@ public class SupplyCacheManager {
             tiers.put(tier, entries);
         }
         return new SupplyProfileData(profile, tierWeights, tiers);
+    }
+
+    private void parseAirdropPresets() {
+        airdropPresets.clear();
+        airdropAvoidRepeat = supplyConfig.getBoolean("airdrop.avoid-repeat", true);
+        ConfigurationSection section = supplyConfig.getConfigurationSection("airdrop.presets");
+        if (section == null) {
+            plugin.getLogger().warning("[SupplyCache] No airdrop.presets in supply.yml — locked airdrop will use signal loot.");
+            return;
+        }
+        for (String id : section.getKeys(false)) {
+            ConfigurationSection presetSec = section.getConfigurationSection(id);
+            if (presetSec == null) continue;
+            String display = presetSec.getString("display", id);
+            int weight = Math.max(1, presetSec.getInt("weight", 10));
+            List<AirdropLootLine> items = parseAirdropLootLines("airdrop.presets." + id + ".items");
+            if (items.isEmpty()) {
+                plugin.getLogger().warning("[SupplyCache] Airdrop preset " + id + " has no items, skipping.");
+                continue;
+            }
+            airdropPresets.add(new AirdropPreset(id, display, weight, items));
+        }
+        plugin.getLogger().info("[SupplyCache] Loaded " + airdropPresets.size() + " airdrop loot presets.");
+    }
+
+    private List<AirdropLootLine> parseAirdropLootLines(String path) {
+        List<AirdropLootLine> lines = new ArrayList<AirdropLootLine>();
+        List<?> raw = supplyConfig.getList(path);
+        if (raw == null) return lines;
+        for (Object obj : raw) {
+            if (obj instanceof String) {
+                String entry = ((String) obj).trim();
+                if (!entry.isEmpty()) {
+                    lines.add(new AirdropLootLine(100, entry));
+                }
+            } else if (obj instanceof Map) {
+                Map<?, ?> map = (Map<?, ?>) obj;
+                int chance = 100;
+                if (map.containsKey("chance") && map.get("chance") instanceof Number) {
+                    chance = ((Number) map.get("chance")).intValue();
+                }
+                String entry = map.containsKey("entry") ? String.valueOf(map.get("entry")) : "";
+                if (!entry.isEmpty()) {
+                    lines.add(new AirdropLootLine(Math.max(0, Math.min(100, chance)), entry));
+                }
+            }
+        }
+        return lines;
     }
 
     public synchronized void saveConfig() {
@@ -373,6 +435,67 @@ public class SupplyCacheManager {
             inv.setItem(empty, item);
             if (containsGrindEmeralds(item)) emeraldsPlaced = true;
         }
+    }
+
+    /**
+     * Weighted pick of an airdrop loot preset. Skips the last id when avoid-repeat is on
+     * and at least two presets exist.
+     */
+    public AirdropPreset pickAirdropPreset(Random random, String lastId) {
+        if (airdropPresets.isEmpty()) return null;
+        List<AirdropPreset> pool = new ArrayList<AirdropPreset>();
+        for (AirdropPreset preset : airdropPresets) {
+            if (airdropAvoidRepeat && lastId != null && airdropPresets.size() > 1
+                    && lastId.equalsIgnoreCase(preset.getId())) {
+                continue;
+            }
+            pool.add(preset);
+        }
+        if (pool.isEmpty()) {
+            pool.addAll(airdropPresets);
+        }
+        int total = 0;
+        for (AirdropPreset preset : pool) {
+            total += Math.max(1, preset.getWeight());
+        }
+        int pick = random.nextInt(Math.max(1, total));
+        int running = 0;
+        for (AirdropPreset preset : pool) {
+            running += Math.max(1, preset.getWeight());
+            if (pick < running) return preset;
+        }
+        return pool.get(0);
+    }
+
+    public void fillAirdropChest(Inventory inv, Random random, AirdropPreset preset) {
+        if (preset == null) {
+            fillSignalChest(inv, random);
+            return;
+        }
+        inv.clear();
+        List<ItemStack> items = new ArrayList<ItemStack>();
+        for (AirdropLootLine line : preset.getItems()) {
+            if (line.getChance() < 100 && random.nextInt(100) >= line.getChance()) {
+                continue;
+            }
+            ItemStack item = resolveEntry(line.getEntry(), random);
+            if (item != null && item.getType() != Material.AIR) {
+                items.add(cacheTag(item, null, "Airdrop"));
+            }
+        }
+        List<Integer> slots = new ArrayList<Integer>();
+        for (int i = 0; i < inv.getSize(); i++) {
+            slots.add(i);
+        }
+        Collections.shuffle(slots, random);
+        int n = Math.min(items.size(), slots.size());
+        for (int i = 0; i < n; i++) {
+            inv.setItem(slots.get(i), items.get(i));
+        }
+    }
+
+    public List<AirdropPreset> getAirdropPresets() {
+        return Collections.unmodifiableList(airdropPresets);
     }
 
     public void fillEnvoyChest(Inventory inv, Random random, int rolls) {
@@ -609,6 +732,8 @@ public class SupplyCacheManager {
                 int punch = parts.length > 1 ? parseInt(parts[1], 2) : 2;
                 return createPunchBow(punch);
             }
+            case "supply_signal":
+                return plugin.getItemManager().getSupplySignal();
             default:
                 plugin.getLogger().warning("[SupplyCache] Unknown preset: item:" + body);
                 return new ItemStack(Material.EXP_BOTTLE);
@@ -675,13 +800,18 @@ public class SupplyCacheManager {
     }
 
     private ItemStack cacheTag(ItemStack item, String displayName) {
+        return cacheTag(item, displayName, "Supply cache");
+    }
+
+    private ItemStack cacheTag(ItemStack item, String displayName, String sourceTag) {
         if (item == null) return new ItemStack(Material.AIR);
         ItemMeta meta = item.getItemMeta();
         if (meta == null) return item;
         if (displayName != null) meta.setDisplayName(color(displayName));
-        List<String> lore = meta.hasLore() ? new ArrayList<>(meta.getLore()) : new ArrayList<>();
-        if (lore.stream().noneMatch(line -> ChatColor.stripColor(line).equalsIgnoreCase("Supply cache"))) {
-            lore.add(color("&8Supply cache"));
+        List<String> lore = meta.hasLore() ? new ArrayList<>(meta.getLore()) : new ArrayList<String>();
+        final String tag = sourceTag != null ? sourceTag : "Supply cache";
+        if (lore.stream().noneMatch(line -> ChatColor.stripColor(line).equalsIgnoreCase(tag))) {
+            lore.add(color("&8" + tag));
         }
         meta.setLore(lore);
         item.setItemMeta(meta);
@@ -1035,5 +1165,37 @@ public class SupplyCacheManager {
 
         public int getWeight() { return weight; }
         public String getEntry() { return entry; }
+    }
+
+    public static final class AirdropLootLine {
+        private final int chance;
+        private final String entry;
+
+        public AirdropLootLine(int chance, String entry) {
+            this.chance = chance;
+            this.entry = entry;
+        }
+
+        public int getChance() { return chance; }
+        public String getEntry() { return entry; }
+    }
+
+    public static final class AirdropPreset {
+        private final String id;
+        private final String display;
+        private final int weight;
+        private final List<AirdropLootLine> items;
+
+        public AirdropPreset(String id, String display, int weight, List<AirdropLootLine> items) {
+            this.id = id;
+            this.display = display;
+            this.weight = weight;
+            this.items = items;
+        }
+
+        public String getId() { return id; }
+        public String getDisplay() { return display; }
+        public int getWeight() { return weight; }
+        public List<AirdropLootLine> getItems() { return items; }
     }
 }

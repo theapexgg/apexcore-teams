@@ -337,6 +337,9 @@ public class BoardTask extends BukkitRunnable {
 
                     if (suffix.length() > 16) {
                         suffix = suffix.substring(0, 16);
+                        if (suffix.charAt(suffix.length() - 1) == ChatColor.COLOR_CHAR) {
+                            suffix = suffix.substring(0, suffix.length() - 1);
+                        }
                     }
                 }
 
@@ -480,7 +483,7 @@ public class BoardTask extends BukkitRunnable {
     }
 
     /**
-     * KoTH / Conquest — event display name + top 3 ({@link #DETAIL}).
+     * KoTH / Conquest — event display name + top 3 (timer before name so 1.8 does not clip it).
      */
     private void addKothScoreboardLeaderboard(List<String> lines, KothEvent koth) {
         String titleColor;
@@ -525,12 +528,48 @@ public class BoardTask extends BukkitRunnable {
                 String value = conquest
                         ? e.getValue() + " pts"
                         : kothMmSs(e.getValue());
-                lines.add(DETAIL + "&e#" + rank + ": &6" + nm + " &7(" + value + ")");
+                lines.add(kothStandingLine(rank, nm, value, true));
             } else {
                 String empty = conquest ? "0 pts" : kothMmSs(0);
-                lines.add(DETAIL + "&7#" + rank + ": &8--- &7(" + empty + ")");
+                lines.add(kothStandingLine(rank, "---", empty, false));
             }
         }
+    }
+
+    /**
+     * 1.8 sidebar is prefix(16)+suffix(16) including color codes, so a trailing
+     * timer used to vanish behind long team names. Rank + time first; name shrinks.
+     */
+    private String kothStandingLine(int rank, String name, String value, boolean occupied) {
+        String rawName = ChatColor.stripColor(name != null ? name : "???");
+        if (rawName.isEmpty()) rawName = "???";
+
+        String rankColor = occupied ? "&e" : "&7";
+        String timeColor = occupied ? "&f" : "&8";
+        String nameColor = occupied ? "&6" : "&8";
+
+        for (int nameLen = rawName.length(); nameLen >= 0; nameLen--) {
+            String shown = rawName.substring(0, nameLen);
+            String line = rankColor + "#" + rank + " " + timeColor + value
+                    + (shown.isEmpty() ? "" : " " + nameColor + shown);
+            if (scoreboardLineFits(cc(line))) {
+                return line;
+            }
+        }
+        return rankColor + "#" + rank + " " + timeColor + value;
+    }
+
+    /** True when {@link #applyFlickerFree} can show the whole translated line. */
+    private static boolean scoreboardLineFits(String coloredLine) {
+        if (coloredLine.length() <= 16) return true;
+        int splitIndex = 16;
+        if (coloredLine.charAt(15) == ChatColor.COLOR_CHAR) {
+            splitIndex = 15;
+        }
+        String prefix = coloredLine.substring(0, splitIndex);
+        String lastColors = ChatColor.getLastColors(prefix);
+        if (lastColors.isEmpty()) lastColors = "§f";
+        return lastColors.length() + (coloredLine.length() - splitIndex) <= 16;
     }
 
     private List<Map.Entry<String, Integer>> sortedEntries(Map<String, Integer> map) {

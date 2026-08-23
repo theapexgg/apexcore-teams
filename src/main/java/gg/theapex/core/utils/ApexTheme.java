@@ -38,9 +38,9 @@ public final class ApexTheme {
         Bukkit.broadcastMessage(ChatUtil.color("  " + rawAmpersandLine));
     }
 
-    /** Warzone boss HUD segment (already translated). */
+    /** Boss fight HUD — {@code BOSS »} channel style. */
     public static String barBoss(String detailWithAmpersands) {
-        return ChatUtil.color("&6&lAPEX &8| &6&lJuggernaut &8| " + detailWithAmpersands);
+        return ChatUtil.channel("BOSS") + ChatUtil.color(detailWithAmpersands);
     }
 
     // ── Season 2 broadcast helpers ────────────────────────────────────────────
@@ -55,9 +55,10 @@ public final class ApexTheme {
         Bukkit.broadcastMessage(prefix(body));
     }
 
-    /** Boss tier scoreboard segment (already translated). */
+    /** Boss rarity / name HUD — {@code WARLORD »} channel style. */
     public static String barBossTier(String tierName, String detail) {
-        return ChatUtil.color("&6&l" + tierName.toUpperCase() + " &8| " + detail);
+        String tag = tierName != null && !tierName.trim().isEmpty() ? tierName : "BOSS";
+        return ChatUtil.channel(tag) + ChatUtil.color(detail);
     }
 
     /** Outpost capture / contest HUD — {@code OUTPOST »} channel style. */
@@ -129,6 +130,79 @@ public final class ApexTheme {
     /** Hill is open — no active capper. */
     public static String barKothOpen() {
         return ChatUtil.channel("KOTH") + ChatUtil.color("&7Hill is open &8· &fstep on cap");
+    }
+
+    /** Hardpoint zone HUD — channel + metadata, same as KoTH. */
+    public static String barHardpoint(String zoneName, String statusAmpersand, int rotateSeconds) {
+        String zone = zoneName != null ? zoneName : "Zone";
+        return ChatUtil.channel("HARDPOINT") + ChatUtil.color("&f" + zone
+                + ApexTypography.SEP_META + statusAmpersand
+                + ApexTypography.SEP_META + "&7Rotates &e" + formatOgClock(rotateSeconds));
+    }
+
+    // ── Boss chat broadcasts (indented announce + inline status) ─────────────
+
+    public static void announceBossIncoming(String displayName, String whenLabel) {
+        announce(
+                eventTitle("BOSS", statusStartingIn(whenLabel)),
+                "&f" + displayName,
+                metaLine("Location", "&f/boss"),
+                metaLine("Rewards", "Team Points + Tokens")
+        );
+    }
+
+    public static void announceBossStart(String displayName) {
+        announce(
+                eventTitle("BOSS", statusNowLive()),
+                "&f" + displayName,
+                metaLine("Objective", "Stay active and deal real damage"),
+                metaLine("Location", "&f/boss"),
+                metaLine("Rewards", "Team Points + Tokens")
+        );
+    }
+
+    public static void announceBossPhase(String displayName, String phaseLabel) {
+        announce(
+                eventTitle("BOSS", "&7" + phaseLabel),
+                "&f" + displayName,
+                "&7Phase shift — stay sharp."
+        );
+    }
+
+    public static void announceBossEnraged(String displayName) {
+        announce(
+                eventTitle("BOSS", "&cEnraged"),
+                "&f" + displayName,
+                "&7Hits harder. Finish the fight."
+        );
+    }
+
+    public static void announceBossCritical(String displayName) {
+        announce(
+                eventTitle("BOSS", "&c10% HP"),
+                "&f" + displayName,
+                "&7Finish it — or get wiped."
+        );
+    }
+
+    public static void announceBossEnded(String displayName, String reason) {
+        announce(
+                eventTitle("BOSS", "&cEnded"),
+                "&f" + displayName,
+                "&7" + reason,
+                "&7No placement rewards."
+        );
+    }
+
+    public static void announceBossDefeated(String displayName, String[] resultLines) {
+        List<String> body = new ArrayList<String>();
+        body.add("&f" + displayName);
+        if (resultLines != null) {
+            for (String line : resultLines) {
+                body.add(line);
+            }
+        }
+        announce(eventTitle("BOSS", "&aDefeated"), body.toArray(new String[0]));
     }
 
     // ── KoTH chat broadcasts (indented announce + inline status) ─────────────

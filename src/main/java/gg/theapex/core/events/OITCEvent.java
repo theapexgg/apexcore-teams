@@ -36,6 +36,7 @@ public class OITCEvent extends GameEvent implements Listener {
 
     private boolean gracePeriod = true;
     private BukkitTask actionbarTask;
+    private final List<BukkitTask> pendingRespawnTasks = new ArrayList<>();
 
     private final int targetKills;
 
@@ -165,8 +166,16 @@ public class OITCEvent extends GameEvent implements Listener {
         ended = true;
         HandlerList.unregisterAll(this);
         if (actionbarTask != null) actionbarTask.cancel();
+        cancelPendingRespawns();
         alivePlayers.clear();
         kills.clear();
+    }
+
+    private void cancelPendingRespawns() {
+        for (BukkitTask task : pendingRespawnTasks) {
+            if (task != null) task.cancel();
+        }
+        pendingRespawnTasks.clear();
     }
 
     // ────────────────────────────────────────────────────────────────────────
@@ -273,21 +282,29 @@ public class OITCEvent extends GameEvent implements Listener {
         // NOTE: victim stays in alivePlayers — OITC has unlimited respawns.
         // Respawn victim at a random spawn after the death-pose delay.
         final UUID victimId = victim.getUniqueId();
-        Bukkit.getScheduler().runTaskLater(plugin, () -> {
-            if (ended || !manager.isEventRunning()) return;
-            Player p = Bukkit.getPlayer(victimId);
-            if (p == null || !p.isOnline()) return;
-            p.spigot().respawn();
-            Bukkit.getScheduler().runTaskLater(plugin, () -> {
+        BukkitTask outer = Bukkit.getScheduler().runTaskLater(plugin, new Runnable() {
+            @Override
+            public void run() {
                 if (ended || !manager.isEventRunning()) return;
-                Player p2 = Bukkit.getPlayer(victimId);
-                if (p2 == null || !alivePlayers.contains(victimId)) return;
-                p2.setGameMode(GameMode.SURVIVAL);
-                p2.teleport(spawnPoints.get(ThreadLocalRandom.current().nextInt(spawnPoints.size())));
-                giveKit(p2);
-                clearRespawnProtection(p2);
-            }, 2L);
+                Player p = Bukkit.getPlayer(victimId);
+                if (p == null || !p.isOnline()) return;
+                p.spigot().respawn();
+                BukkitTask inner = Bukkit.getScheduler().runTaskLater(plugin, new Runnable() {
+                    @Override
+                    public void run() {
+                        if (ended || !manager.isEventRunning()) return;
+                        Player p2 = Bukkit.getPlayer(victimId);
+                        if (p2 == null || !alivePlayers.contains(victimId)) return;
+                        p2.setGameMode(GameMode.SURVIVAL);
+                        p2.teleport(spawnPoints.get(ThreadLocalRandom.current().nextInt(spawnPoints.size())));
+                        giveKit(p2);
+                        clearRespawnProtection(p2);
+                    }
+                }, 2L);
+                pendingRespawnTasks.add(inner);
+            }
         }, (long) DeathRespawnUtil.getOitcAutoRespawnDelayTicks(plugin));
+        pendingRespawnTasks.add(outer);
     }
 
     @EventHandler

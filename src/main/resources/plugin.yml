@@ -164,7 +164,7 @@ commands:
 
   setwarp:
     description: Set new warp
-    usage: /setwarp
+    usage: /setwarp [set|delete] <name>
     permission: apex.admin
 
   trade:
@@ -355,8 +355,8 @@ commands:
     permission-message: ''
 
   help:
-    description: Server Guide and Wiki
-    usage: /<command>
+    description: Interactive server guide and onboarding tour
+    usage: /<command> [start|skip]
     aliases: [guide, wiki, info]
 
   rules:
@@ -706,6 +706,9 @@ commands:
 permissions:
   apex.reclaim:
     description: Allows access to /reclaim through rank-specific permissions
+    default: false
+  apex.rank.warrior:
+    description: Warrior rank reclaim permission
     default: false
   apex.rank.vanguard:
     description: Vanguard rank reclaim permission

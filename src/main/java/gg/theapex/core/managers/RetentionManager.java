@@ -134,7 +134,7 @@ public class RetentionManager {
         playtimeItemGrants[4] = grants(new ItemGrant(items.createTitanStimulant(), 1, "Titan Stimulant x1"));
         playtimeItemGrants[6] = grants(new ItemGrant(items.createInstantHealthSplash(1), 8, "Instant Health II x8"));
         playtimeItemGrants[7] = grants(new ItemGrant(items.getMysteryBook("Common"), 1, "Mystery Book (Common)"));
-        playtimeItemGrants[8] = grants(new ItemGrant(items.getRareCombatWeb(1), 1, "Rare Combat Web x1"));
+        playtimeItemGrants[8] = grants(new ItemGrant(items.getRareCombatWeb(1), 1, "Web Field x1"));
         // 10d: Kill key + cash only (Apex Stim removed)
         playtimeItemGrants[10] = grants(
                 new ItemGrant(StackableItemUtil.createApprovedGoldenApple(1, (short) 1, "playtime"), 1, "Ench. Gapple x1")

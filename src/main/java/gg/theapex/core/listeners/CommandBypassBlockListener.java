@@ -13,19 +13,41 @@ public class CommandBypassBlockListener implements Listener {
 
     @EventHandler(priority = EventPriority.LOWEST, ignoreCancelled = true)
     public void onCommand(PlayerCommandPreprocessEvent event) {
-        Player player = event.getPlayer();
-        if (player.hasPermission("apex.commandbypass.bypass")) return;
-
         String raw = event.getMessage();
         if (raw == null || raw.isEmpty()) return;
 
         String cmd = raw.trim().toLowerCase(Locale.ROOT);
         if (!cmd.startsWith("/")) return;
 
+        Player player = event.getPlayer();
+
+        // Vanilla /me (and namespaced forms) — no LP group, including * / staff.
+        if (isMeCommand(cmd)) {
+            event.setCancelled(true);
+            player.sendMessage(ChatUtil.color("&c&lERROR &8» &7That command is disabled."));
+            return;
+        }
+
+        if (player.hasPermission("apex.commandbypass.bypass")) return;
+
         if (isBlockedProbeCommand(cmd)) {
             event.setCancelled(true);
             player.sendMessage(ChatUtil.color("&c&lERROR &8» &7That command is disabled."));
         }
+    }
+
+    /** `/me`, `/minecraft:me`, `/bukkit:me`, `/essentials:me`. */
+    private static boolean isMeCommand(String cmd) {
+        return "me".equals(commandName(cmd));
+    }
+
+    private static String commandName(String cmd) {
+        String s = cmd.startsWith("/") ? cmd.substring(1) : cmd;
+        int space = s.indexOf(' ');
+        if (space >= 0) s = s.substring(0, space);
+        int colon = s.lastIndexOf(':');
+        if (colon >= 0) s = s.substring(colon + 1);
+        return s;
     }
 
     /** Block server/plugin probe commands only — not /playtime (starts with "pl"). */

@@ -206,6 +206,7 @@ public class VaultManager {
         if (p.hasPermission("apex.vault.apex") || p.hasPermission("apex.vault.bypass")) return 0;
         if (p.hasPermission("apex.vault.serpent")) return 1;
         if (p.hasPermission("apex.vault.vanguard")) return 2;
+        if (p.hasPermission("apex.vault.warrior") || p.hasPermission("apex.rank.warrior")) return 3;
         if (p.hasPermission("apex.vault.vip")) return 3;
         return 5; // Default free player cooldown to prevent DB spam
     }

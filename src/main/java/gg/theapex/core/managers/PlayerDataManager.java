@@ -18,6 +18,7 @@ import org.bukkit.Location;
 import org.bukkit.OfflinePlayer;
 import org.bukkit.Sound;
 import org.bukkit.entity.Player;
+import org.bukkit.inventory.ItemStack;
 
 import java.util.regex.Pattern;
 import java.util.*;
@@ -194,6 +195,7 @@ public class PlayerDataManager {
 
                 // First-login gating
                 data.setHasPlayed(doc.getBoolean("hasPlayed", true));
+                data.setOnboardingComplete(doc.getBoolean("onboardingComplete", false));
                 data.setJoinNumber(getDocInt(doc, "joinNumber", 0));
 
                 // Apex Coins
@@ -510,6 +512,7 @@ public class PlayerDataManager {
         final long    lastSeenAt      = data.getLastSeenAt();
         final long    publicUpdatedAt = System.currentTimeMillis();
         final boolean hasPlayed       = data.hasPlayed();
+        final boolean onboardingComplete = data.isOnboardingComplete();
         final int     joinNumber      = data.getJoinNumber();
         // Apex Coins snapshot
         final int apexCoinsSnap = data.getApexCoins();
@@ -655,6 +658,7 @@ public class PlayerDataManager {
                         .append("lastSeenAt",      lastSeenAt)
                         .append("publicUpdatedAt", publicUpdatedAt)
                         .append("hasPlayed",       hasPlayed)
+                        .append("onboardingComplete", onboardingComplete)
                         .append("balance",           balanceSnap)
                         .append("apexCoins",           apexCoinsSnap)
                         .append("awardedBalances",     awardedBalancesSnap)
@@ -1252,16 +1256,29 @@ public class PlayerDataManager {
     public Location getLastLocation(UUID uuid)             { return lastLocationMap.get(uuid); }
 
     public void saveInventoryToData(Player p) {
+        EventManager em = plugin.getEventManager();
+        if (em != null && em.persistStashedInventoryToData(p)) {
+            return;
+        }
+        saveInventoryToData(p, p.getInventory().getContents(), p.getInventory().getArmorContents());
+    }
+
+    /**
+     * Writes the given contents/armor into the in-memory profile (and queues a Mongo save).
+     * Used for live inventory and for minigame PvP stashes so autosave never persists an event kit.
+     */
+    public void saveInventoryToData(Player p, ItemStack[] contents, ItemStack[] armor) {
+        if (p == null) return;
         UUID uuid = p.getUniqueId();
-        storedInventoryMap.put(uuid, BukkitSerialization.toBase64(p.getInventory().getContents()));
+        storedInventoryMap.put(uuid, BukkitSerialization.toBase64(contents));
 
         // Keep the profile snapshots that offline admin tools read in sync
         // with the player's live inventory state. Custom ender chest uses
         // PlayerData.enderChestData (EnderChestCommand) — not vanilla getEnderChest().
         PlayerData data = playerDataMap.get(uuid);
         if (data != null) {
-            data.setInventoryData(BukkitSerialization.toBase64(p.getInventory().getContents()));
-            data.setArmorData(BukkitSerialization.toBase64(p.getInventory().getArmorContents()));
+            data.setInventoryData(BukkitSerialization.toBase64(contents));
+            data.setArmorData(BukkitSerialization.toBase64(armor != null ? armor : new ItemStack[0]));
         }
 
         saveData(uuid);

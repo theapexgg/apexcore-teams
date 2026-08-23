@@ -661,10 +661,6 @@ public class OutpostManager {
             captureBody.add("&7Open for immediate contest.");
         }
 
-        for (Player p : clan.getOnlineMembers()) {
-            p.playSound(p.getLocation(), Sound.LEVEL_UP, 1f, 1.2f);
-        }
-
         if ("drip".equalsIgnoreCase(outpost.getId())) {
             dripNeutralWarnSent.remove(outpost.getId());
             double captureTp = plugin.getConfig().getDouble("outposts.drip.capture-team-points", 75.0);
@@ -873,8 +869,7 @@ public class OutpostManager {
                     broadcastToClan(owner,
                             ApexTheme.prefix("&eUpcoming reward"),
                             ChatUtil.color("&e" + detail + " &7@ &f" + op.getDisplayName()
-                                    + " &7in &e" + minsLeft + "m&7."),
-                            Sound.NOTE_PLING);
+                                    + " &7in &e" + minsLeft + "m&7."));
                 }
             }
         }
@@ -887,9 +882,6 @@ public class OutpostManager {
                 "&f" + op.getDisplayName() + " &7drops " + rewardDetail + " &7in &e" + minsLeft + "m&7.",
                 "&7Held by &6" + owner.getName() + "&7."
         );
-        for (Player p : Bukkit.getOnlinePlayers()) {
-            p.playSound(p.getLocation(), Sound.NOTE_PLING, 0.85f, 1.35f);
-        }
     }
 
     private String formatUpcomingRewardDetail(Outpost outpost, OutpostRewardType type) {
@@ -1114,8 +1106,7 @@ public class OutpostManager {
                 broadcastToClan(owner,
                         ChatUtil.color("&eOutpost payout"),
                         ChatUtil.color("&a$" + String.format("%,d", amount) + " &7sent to your team bank from &f"
-                                + outpost.getDisplayName() + "&7."),
-                        Sound.ORB_PICKUP);
+                                + outpost.getDisplayName() + "&7."));
                 break;
 
             case CRATE_KEYS:
@@ -1144,8 +1135,7 @@ public class OutpostManager {
                         broadcastToClan(owner,
                                 ChatUtil.color("&eOutpost reward"),
                                 ChatUtil.color("&e" + keyAmount + "x " + crateTypeFinal.toUpperCase()
-                                        + " Key" + (keyAmount > 1 ? "s" : "") + " &7sent to your team vault."),
-                                Sound.LEVEL_UP);
+                                        + " Key" + (keyAmount > 1 ? "s" : "") + " &7sent to your team vault."));
                     }
                 }
                 break;
@@ -1157,8 +1147,7 @@ public class OutpostManager {
                     depositToVault(owner, loot);
                     broadcastToClan(owner,
                             ChatUtil.color("&eOutpost reward"),
-                            ChatUtil.color("&7Loot from &f" + outpost.getDisplayName() + " &7sent to your team vault."),
-                            Sound.LEVEL_UP);
+                            ChatUtil.color("&7Loot from &f" + outpost.getDisplayName() + " &7sent to your team vault."));
                 }
                 break;
 
@@ -1224,8 +1213,7 @@ public class OutpostManager {
         }
         broadcastToClan(owner,
                 ChatUtil.color("&eOutpost reward"),
-                ChatUtil.color("&7Keys sent to your team vault."),
-                Sound.LEVEL_UP);
+                ChatUtil.color("&7Keys sent to your team vault."));
     }
 
     private String pickWeightedCrateFromPool(List<?> poolList) {
@@ -2160,13 +2148,12 @@ public class OutpostManager {
         plugin.getClanManager().saveClan(clan);
     }
 
-    private void broadcastToClan(Clan clan, String line1, String line2, Sound sound) {
+    private void broadcastToClan(Clan clan, String line1, String line2) {
         for (Player p : clan.getOnlineMembers()) {
             p.sendMessage("");
             p.sendMessage(line1);
             p.sendMessage(line2);
             p.sendMessage("");
-            p.playSound(p.getLocation(), sound, 1f, 1f);
         }
     }
 

@@ -2,9 +2,13 @@ package gg.theapex.core.commands;
 
 import gg.theapex.core.ApexCore;
 import gg.theapex.core.enums.ApexEnchant;
+import gg.theapex.core.managers.ShopManager;
+import gg.theapex.core.utils.ApexTypography;
+import gg.theapex.core.utils.ChatUtil;
 import org.bukkit.Bukkit;
 import org.bukkit.ChatColor;
 import org.bukkit.Material;
+import org.bukkit.Sound;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandExecutor;
 import org.bukkit.command.CommandSender;
@@ -21,8 +25,10 @@ import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
 
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 
 public class EnchantListCommand implements CommandExecutor, Listener {
 
@@ -30,8 +36,14 @@ public class EnchantListCommand implements CommandExecutor, Listener {
     private final EnchantAdminCommand adminGuiBridge;
     public static final String TITLE = ChatColor.DARK_GRAY + "Enchantments: ";
 
+    /** Bottom-row shop slots: Common / Rare / Legendary mystery books. */
+    public static final int SLOT_BUY_COMMON = 47;
+    public static final int SLOT_BUY_RARE = 49;
+    public static final int SLOT_BUY_LEGENDARY = 51;
+
     // Cached inventories (O(1) open, no GC per player)
     private final Inventory[] cachedTierMenus = new Inventory[3];
+    private final Map<UUID, Long> buyClickCooldown = new ConcurrentHashMap<>();
 
     public EnchantListCommand(ApexCore plugin) {
         this.plugin = plugin;
@@ -154,14 +166,60 @@ public class EnchantListCommand implements CommandExecutor, Listener {
             sender.sendMessage(ChatColor.RED + "Usage: /" + label + " give <player> <enchant> <level>");
             return true;
         }
-        ((Player) sender).openInventory(cachedTierMenus[0]);
+        openEnchantMenu((Player) sender, 1);
         return true;
     }
 
     /** Open a specific tier page (1=Common, 2=Rare, 3=Legendary). */
     public void openEnchantMenu(Player p, int page) {
         if (page < 1 || page > 3) page = 1;
-        p.openInventory(cachedTierMenus[page - 1]);
+        Inventory src = cachedTierMenus[page - 1];
+        Inventory inv = Bukkit.createInventory(null, src.getSize(), src.getTitle());
+        inv.setContents(src.getContents());
+        overlayBuyButtons(inv, p);
+        p.openInventory(inv);
+    }
+
+    /**
+     * Buy a mystery book of the given tier (1=Common, 2=Rare, 3=Legendary)
+     * using shop mystery-book prices and rank discount.
+     */
+    public void buyBook(Player p, int tier) {
+        if (p == null || tier < 1 || tier > 3) return;
+
+        long now = System.currentTimeMillis();
+        Long last = buyClickCooldown.get(p.getUniqueId());
+        if (last != null && now - last < 250L) return;
+        buyClickCooldown.put(p.getUniqueId(), now);
+
+        double price = getMysteryBookPrice(p, tier);
+        String tierName = getTierName(tier);
+        ChatColor tierColor = getRarityValueColor(tier);
+
+        if (plugin.getEconomyManager() == null || !plugin.getEconomyManager().has(p, price)) {
+            p.sendMessage(ChatUtil.channel("ENCHANT") + ChatUtil.color("&cYou need "
+                    + ApexTypography.money(price) + "&c for this book."));
+            p.playSound(p.getLocation(), Sound.VILLAGER_NO, 1f, 1f);
+            return;
+        }
+        if (p.getInventory().firstEmpty() == -1) {
+            p.sendMessage(ChatUtil.channel("ENCHANT") + ChatUtil.color("&cYour inventory is full."));
+            p.playSound(p.getLocation(), Sound.VILLAGER_NO, 1f, 1f);
+            return;
+        }
+
+        if (!plugin.getEconomyManager().withdraw(p, price)) {
+            p.sendMessage(ChatUtil.channel("ENCHANT") + ChatUtil.color("&cPurchase failed."));
+            p.playSound(p.getLocation(), Sound.VILLAGER_NO, 1f, 1f);
+            return;
+        }
+
+        ItemStack book = plugin.getItemManager().getMysteryBook(tierName);
+        p.getInventory().addItem(book);
+        p.playSound(p.getLocation(), Sound.ORB_PICKUP, 1f, 1.5f);
+        p.sendMessage(ChatUtil.channel("ENCHANT") + ChatUtil.color("&aPurchased a "
+                + tierColor + tierName + " Book &8(" + ApexTypography.money(price) + "&8)&a."));
+        p.updateInventory();
     }
 
     // =========================================================
@@ -203,11 +261,17 @@ public class EnchantListCommand implements CommandExecutor, Listener {
             }
         }
 
-        // Tab slots: 11=Common, 13=Rare, 15=Legendary
+        handleMenuClick(p, slot);
+    }
+
+    /** Tab switch or mystery-book purchase. Called from {@link gg.theapex.core.listeners.GUIListener}. */
+    public void handleMenuClick(Player p, int slot) {
         if (slot == 11) openEnchantMenu(p, 1);
         else if (slot == 13) openEnchantMenu(p, 2);
         else if (slot == 15) openEnchantMenu(p, 3);
-        // All other slots: cancelled (read-only menu)
+        else if (slot == SLOT_BUY_COMMON) buyBook(p, 1);
+        else if (slot == SLOT_BUY_RARE) buyBook(p, 2);
+        else if (slot == SLOT_BUY_LEGENDARY) buyBook(p, 3);
     }
 
     // =========================================================
@@ -234,18 +298,6 @@ public class EnchantListCommand implements CommandExecutor, Listener {
                     inv.setItem(slots[slotIndex++], createEnchantIcon(e));
                 }
             }
-
-            // Info item at bottom
-            ItemStack info = new ItemStack(Material.BOOK);
-            ItemMeta im = info.getItemMeta();
-            im.setDisplayName(ChatColor.YELLOW + "How to Get Books");
-            im.setLore(Arrays.asList(
-                    "",
-                    ChatColor.GRAY + "Buy enchant books at the Enchanter with XP.",
-                    ChatColor.GRAY + "Drag a book onto your gear to apply it."
-            ));
-            info.setItemMeta(im);
-            inv.setItem(49, info);
 
             cachedTierMenus[tier - 1] = inv;
         }
@@ -324,6 +376,62 @@ public class EnchantListCommand implements CommandExecutor, Listener {
 
     private static ChatColor getRarityValueColor(int tier) {
         return tier == 1 ? ChatColor.GREEN : (tier == 2 ? ChatColor.YELLOW : ChatColor.GOLD);
+    }
+
+    private void overlayBuyButtons(Inventory inv, Player p) {
+        inv.setItem(SLOT_BUY_COMMON, createBuyButton(p, 1));
+        inv.setItem(SLOT_BUY_RARE, createBuyButton(p, 2));
+        inv.setItem(SLOT_BUY_LEGENDARY, createBuyButton(p, 3));
+    }
+
+    private ItemStack createBuyButton(Player p, int tier) {
+        String tierName = getTierName(tier);
+        ChatColor color = getRarityValueColor(tier);
+        double listPrice = getMysteryListPrice(tier);
+        double price = getMysteryBookPrice(p, tier);
+        int discount = 0;
+        if (plugin.getShopManager() != null) {
+            discount = plugin.getShopManager().getDiscountPercent(p);
+        }
+
+        ItemStack item = new ItemStack(Material.BOOK);
+        ItemMeta meta = item.getItemMeta();
+        meta.setDisplayName(color + "" + ChatColor.BOLD + "Buy " + tierName + " Book");
+
+        List<String> lore = new ArrayList<String>();
+        lore.add("");
+        lore.add(ChatColor.GRAY + "Random " + color + tierName + ChatColor.GRAY + " custom enchant");
+        lore.add(ChatColor.GRAY + "Right-click the book to reveal it.");
+        lore.add("");
+        if (discount > 0 && price < listPrice) {
+            lore.add(ChatColor.GRAY + "Cost: " + ChatColor.STRIKETHROUGH + "$" + (int) listPrice
+                    + ChatColor.RESET + " " + ChatColor.GREEN + "$" + (int) price);
+            lore.add(ChatColor.YELLOW + "" + discount + "% rank discount");
+        } else {
+            lore.add(ChatColor.GRAY + "Cost: " + ChatColor.GREEN + "$" + (int) price);
+        }
+        lore.add("");
+        lore.add(ChatColor.YELLOW + "Click to purchase");
+        meta.setLore(lore);
+        item.setItemMeta(meta);
+        return item;
+    }
+
+    private double getMysteryListPrice(int tier) {
+        ShopManager shop = plugin.getShopManager();
+        if (shop != null) {
+            String key = tier == 2 ? "mystery-rare" : (tier == 3 ? "mystery-legendary" : "mystery-common");
+            double listed = shop.getBlackMarketPrice(key);
+            if (listed > 0) return listed;
+        }
+        return tier == 2 ? 2000 : (tier == 3 ? 5000 : 750);
+    }
+
+    private double getMysteryBookPrice(Player p, int tier) {
+        double listed = getMysteryListPrice(tier);
+        ShopManager shop = plugin.getShopManager();
+        if (shop == null || p == null) return listed;
+        return shop.getDiscountedPrice(p, listed);
     }
 
     private static String getScalingLabel(ApexEnchant e) {

@@ -25,6 +25,7 @@ public class LockedAirdropManager {
     private final ApexCore plugin;
     private final Random random = new Random();
     private final AtomicBoolean running = new AtomicBoolean(false);
+    private String lastPresetId;
 
     public LockedAirdropManager(ApexCore plugin) {
         this.plugin = plugin;
@@ -62,9 +63,17 @@ public class LockedAirdropManager {
         int announceSeconds = Math.max(30, plugin.getConfig().getInt("locked-airdrop.announce-seconds", 90));
         int lockSeconds = Math.max(60, plugin.getConfig().getInt("locked-airdrop.lock-seconds", 300));
 
+        SupplyCacheManager cache = plugin.getSupplyCacheManager();
+        final SupplyCacheManager.AirdropPreset preset = cache != null
+                ? cache.pickAirdropPreset(random, lastPresetId) : null;
+        if (preset != null) {
+            lastPresetId = preset.getId();
+        }
+        final String lootName = preset != null ? preset.getDisplay() : "Airdrop";
+
         ApexTheme.announce(
                 "&6&lLocked Airdrop",
-                "&7Dropping at &f" + target.getBlockX() + ", " + target.getBlockZ(),
+                "&e" + lootName + " &7dropping at &f" + target.getBlockX() + ", " + target.getBlockZ(),
                 "&7in &e" + announceSeconds + "s &7— locked &e" + (lockSeconds / 60) + "m &7after landing."
         );
         for (Player p : Bukkit.getOnlinePlayers()) {
@@ -74,13 +83,13 @@ public class LockedAirdropManager {
         new BukkitRunnable() {
             @Override
             public void run() {
-                spawnLockedChest(target, lockSeconds);
+                spawnLockedChest(target, lockSeconds, preset);
                 running.set(false);
             }
         }.runTaskLater(plugin, announceSeconds * 20L);
     }
 
-    private void spawnLockedChest(Location loc, int lockSeconds) {
+    private void spawnLockedChest(Location loc, int lockSeconds, SupplyCacheManager.AirdropPreset preset) {
         SupplySignalManager signals = plugin.getSupplySignalManager();
         SupplyCacheManager cache = plugin.getSupplyCacheManager();
         if (signals == null || cache == null) {
@@ -91,14 +100,15 @@ public class LockedAirdropManager {
         b.setType(Material.CHEST);
         if (!(b.getState() instanceof Chest)) return;
         Chest chest = (Chest) b.getState();
-        cache.fillSignalChest(chest.getInventory(), random);
+        cache.fillAirdropChest(chest.getInventory(), random, preset);
         chest.update();
 
-        signals.spawnLockedAirdropChest(loc, lockSeconds);
+        String lootName = preset != null ? preset.getDisplay() : "Airdrop";
+        signals.spawnLockedAirdropChest(loc, lockSeconds, lootName);
 
         ApexTheme.announce(
                 "&6&lLocked Airdrop",
-                "&7Landed at &f" + loc.getBlockX() + ", " + loc.getBlockZ(),
+                "&e" + lootName + " &7landed at &f" + loc.getBlockX() + ", " + loc.getBlockZ(),
                 "&7Locked for &e" + lockSeconds + "s&7."
         );
     }

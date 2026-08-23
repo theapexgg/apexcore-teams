@@ -68,7 +68,7 @@ levels:
         - "eco give %player% 101"
   6:
     free:
-      name: "&7&lCombat Web"
+      name: "&7&lWeb"
       icon: WEB
       commands:
         - "giveitem combatweb %player%"
@@ -178,7 +178,7 @@ levels:
         - "giveitem combatweb %player%"
         - "eco give %player% 165"
     premium:
-      name: "&6&lCombat Web"
+      name: "&6&lWeb"
       icon: WEB
       commands:
         - "giveitem combatweb %player%"
@@ -208,7 +208,7 @@ levels:
         - "giveitem pot_hyper %player%"
   18:
     free:
-      name: "&7&lCombat Web"
+      name: "&7&lWeb"
       icon: WEB
       commands:
         - "giveitem combatweb %player%"
@@ -491,7 +491,7 @@ levels:
         - "giveitem pot_hyper %player%"
   42:
     free:
-      name: "&7&lCombat Web"
+      name: "&7&lWeb"
       icon: WEB
       commands:
         - "giveitem combatweb %player%"
@@ -530,7 +530,7 @@ levels:
         - "giveitem combatweb %player%"
         - "eco give %player% 195"
     premium:
-      name: "&6&lReinforced Web"
+      name: "&6&lWeb Field"
       icon: WEB
       commands:
         - "giveitem rarecombatweb %player%"
@@ -631,7 +631,7 @@ levels:
         - "giveitem pot_hyper %player%"
   54:
     free:
-      name: "&7&lCombat Web"
+      name: "&7&lWeb"
       icon: WEB
       commands:
         - "giveitem combatweb %player%"
@@ -765,7 +765,7 @@ levels:
         - "giveitem combatweb %player%"
         - "eco give %player% 215"
     premium:
-      name: "&6&lCombat Web"
+      name: "&6&lWeb"
       icon: WEB
       commands:
         - "giveitem combatweb %player%"
@@ -773,7 +773,7 @@ levels:
         - "eco give %player% 113"
   66:
     free:
-      name: "&7&lCombat Web"
+      name: "&7&lWeb"
       icon: WEB
       commands:
         - "giveitem combatweb %player%"
@@ -912,7 +912,7 @@ levels:
         - "giveitem pot_hyper %player%"
   78:
     free:
-      name: "&7&lCombat Web"
+      name: "&7&lWeb"
       icon: WEB
       commands:
         - "giveitem combatweb %player%"
@@ -1115,7 +1115,7 @@ levels:
         - "giveitem combatweb %player%"
         - "eco give %player% 245"
     premium:
-      name: "&6&lReinforced Web"
+      name: "&6&lWeb Field"
       icon: WEB
       commands:
         - "giveitem rarecombatweb %player%"
@@ -1194,7 +1194,7 @@ levels:
         - "giveitem pot_hyper %player%"
   102:
     free:
-      name: "&7&lCombat Web"
+      name: "&7&lWeb"
       icon: WEB
       commands:
         - "giveitem combatweb %player%"
@@ -1332,7 +1332,7 @@ levels:
         - "giveitem pot_hyper %player%"
   114:
     free:
-      name: "&7&lCombat Web"
+      name: "&7&lWeb"
       icon: WEB
       commands:
         - "giveitem combatweb %player%"
@@ -1349,7 +1349,7 @@ levels:
         - "giveitem combatweb %player%"
         - "eco give %player% 250"
     premium:
-      name: "&6&lCombat Web"
+      name: "&6&lWeb"
       icon: WEB
       commands:
         - "giveitem combatweb %player%"
@@ -1474,7 +1474,7 @@ levels:
         - "eco give %player% 725"
   126:
     free:
-      name: "&7&lCombat Web"
+      name: "&7&lWeb"
       icon: WEB
       commands:
         - "giveitem combatweb %player%"
@@ -1611,7 +1611,7 @@ levels:
         - "giveitem pot_hyper %player%"
   138:
     free:
-      name: "&7&lCombat Web"
+      name: "&7&lWeb"
       icon: WEB
       commands:
         - "giveitem combatweb %player%"
@@ -1697,7 +1697,7 @@ levels:
         - "giveitem combatweb %player%"
         - "eco give %player% 250"
     premium:
-      name: "&6&lReinforced Web"
+      name: "&6&lWeb Field"
       icon: WEB
       commands:
         - "giveitem rarecombatweb %player%"
@@ -1891,7 +1891,7 @@ levels:
         - "giveitem pot_hyper %player%"
   162:
     free:
-      name: "&7&lCombat Web"
+      name: "&7&lWeb"
       icon: WEB
       commands:
         - "giveitem combatweb %player%"
@@ -1930,7 +1930,7 @@ levels:
         - "giveitem combatweb %player%"
         - "eco give %player% 250"
     premium:
-      name: "&6&lCombat Web"
+      name: "&6&lWeb"
       icon: WEB
       commands:
         - "giveitem combatweb %player%"
@@ -2029,7 +2029,7 @@ levels:
         - "giveitem pot_hyper %player%"
   174:
     free:
-      name: "&7&lCombat Web"
+      name: "&7&lWeb"
       icon: WEB
       commands:
         - "giveitem combatweb %player%"
@@ -2171,7 +2171,7 @@ levels:
         - "eco give %player% 137"
   186:
     free:
-      name: "&7&lCombat Web"
+      name: "&7&lWeb"
       icon: WEB
       commands:
         - "giveitem combatweb %player%"
@@ -2278,7 +2278,7 @@ levels:
         - "giveitem combatweb %player%"
         - "eco give %player% 250"
     premium:
-      name: "&6&lReinforced Web"
+      name: "&6&lWeb Field"
       icon: WEB
       commands:
         - "giveitem rarecombatweb %player%"
@@ -2308,7 +2308,7 @@ levels:
         - "giveitem pot_hyper %player%"
   198:
     free:
-      name: "&7&lCombat Web"
+      name: "&7&lWeb"
       icon: WEB
       commands:
         - "giveitem combatweb %player%"

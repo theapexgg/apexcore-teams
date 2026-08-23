@@ -98,7 +98,7 @@ public final class BattlePassRewardTable {
                     "giveitem combatweb %player%",
                     "giveitem book_common %player%"
             };
-            String[] names = {"&7&lXP Tonic", "&7&lCombat Web", "&7&lCommon Enchant"};
+            String[] names = {"&7&lXP Tonic", "&7&lWeb", "&7&lCommon Enchant"};
             Material[] icons = {Material.EXP_BOTTLE, Material.WEB, Material.BOOK};
             return bundle(names[idx], icons[idx], items[idx]);
         }
@@ -297,8 +297,8 @@ public final class BattlePassRewardTable {
     private static final PremFiveSlot[] PREM_FIVE_ITEMS = {
             new PremFiveSlot("&6&lTitan Stimulant", Material.POTION, "giveitem pot_strength2_burst %player%"),
             new PremFiveSlot("&6&lAPEX Stim", Material.POTION, "giveitem pot_hyper %player%"),
-            new PremFiveSlot("&6&lCombat Web", Material.WEB, "giveitem combatweb %player%"),
-            new PremFiveSlot("&6&lReinforced Web", Material.WEB, "giveitem rarecombatweb %player%"),
+            new PremFiveSlot("&6&lWeb", Material.WEB, "giveitem combatweb %player%"),
+            new PremFiveSlot("&6&lWeb Field", Material.WEB, "giveitem rarecombatweb %player%"),
             new PremFiveSlot("&6&lCommon Enchant", Material.BOOK, "giveitem book_common %player%")
     };
 

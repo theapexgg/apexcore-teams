@@ -6,6 +6,224 @@ Player- and staff-facing notes for shipped changes. Newest first.
 
 ---
 
+## 2026-08-23 — No Team Points on kill/death
+
+### Changed
+- **Team Points** — KitPvP kills and deaths no longer add or subtract Top Team score. Clan kill/death stats still track.
+
+---
+
+## 2026-08-23 — Axe armor shred
+
+### Changed
+- **Axes** — armor drain is a flat **2 per piece** (2x swords). Set chests no longer take 3. Vanilla 1.8 `damage/4` drain is zeroed so it cannot stack on top.
+
+---
+
+## 2026-08-23 — Enchant Guide book shop
+
+### Added
+- **/ce** — buy Common, Rare, and Legendary mystery books from the bottom row (shop prices, rank discount). Right-click the book to reveal a random custom enchant of that tier.
+
+---
+
+## 2026-08-23 — God apple cooldown
+
+### Fixed
+- **God apple** — eat cooldown now uses `combat.god-apple-cooldown-seconds` (105s) instead of a hardcoded 10 minutes.
+
+---
+
+## 2026-08-23 — Sumo winner-stays
+
+### Fixed
+- **Sumo** — a round win no longer puts you straight into the next fight. Winner goes to the back of the queue so the rest of the lobby plays; you fight again after they do. Last player standing still wins.
+
+---
+
+## 2026-08-23 — Minigame XP restore
+
+### Fixed
+- **Minigames** — joining Sumo (and other events) no longer wipes your vanilla XP bar. Levels are stashed on join and restored when you leave, lose, or the match ends.
+
+---
+
+## 2026-08-23 — Fishing area chat
+
+### Changed
+- **Fishing** — outside the fishing region, the catch is still cancelled, but the "must be inside the fishing area" chat line is gone.
+
+---
+
+## 2026-08-23 — Forge outpost no lock
+
+### Changed
+- **The Forge** — no post-capture lock. After a take it stays contestable immediately (same as Shrine / Drip).
+
+---
+
+## 2026-08-23 — Autobroadcast copy (S3)
+
+### Changed
+- **Autobroadcast** — Season 3 copy: vote store credit, NameMC Vote/Kill/Event keys, daily Parkour Key, silvermite contests, plus leaderboards, teams, outposts, and `/guide`.
+
+---
+
+## 2026-08-23 — Outpost sounds
+
+### Changed
+- **Outposts** — capture, upcoming-reward, and payout sounds are off. Chat announces stay.
+
+---
+
+## 2026-08-23 — Supply Signal chat
+
+### Changed
+- **Supply Signal** — no more global `SUPPLY »` call-in / landing spam. Nearby fireworks, lightning, and holograms still mark the drop. Envoy and locked airdrop announces are unchanged.
+
+---
+
+## 2026-08-23 — Web names
+
+### Changed
+- **Webs** — dropped "Combat Web" / "Rare Combat Web" and the filler lore. Common is **Web** (1 block, 3s). Rare is **Web Field** (3x3, 3s). Old named items still place.
+
+---
+
+## 2026-08-23 — Boss Apex typography
+
+### Changed
+- **Boss** — nametags, announces, action bars, `/boss`, `/bosscrate`, cache rolls, and hub lore use `BOSS »` + `·` metadata (no `|` in chat), matching Outposts / KoTH / Hardpoint
+
+---
+
+## 2026-08-23 — Season 3 fishing loot
+
+### Changed
+- **Fishing loot** — no more Prot IV / Sharp V from the rod. Specials are heals, Strength I, apples, steak, cobwebs, and sparse Vote/Kill keys (~4% of bites). Rare jackpot (~0.8%) is worn Prot II / Sharp II plus diamonds and apples (weekly-kit power).
+- **Fish sell** — common ~$12–28 through legendary ~$220–480 (sell multiplier 1.0). Chill money, not a set-upgrade printer now that bites actually land.
+- **Bites** — 4–10s wait (was coded 2–8s). Lure/QuickBite still shave that.
+- **Team Points** — rare/super/legendary fish pay 1 / 3 / 8 (was 5 / 15 / 40). Catch chance 15%. Safe fishing cannot pad Top Team.
+
+---
+
+## 2026-08-23 — Locked airdrop loot presets
+
+### Added
+- **Locked airdrop** — each drop picks a different loot table (`loot-1` Combat, `loot-2` Plate, `loot-3` Brews, `loot-4` Cache, `loot-5` Apex). Announce and hologram name the crate. Edit tables in `supply.yml` under `airdrop.presets`.
+
+---
+
+## 2026-08-23 — Fishing bites with Lure V
+
+### Fixed
+- **Fishing** — God Rods with Lure V could sit for minutes without a bite. Vanilla 1.8 subtracts 25s/level from the wait, so Lure V often hits 0 and Carbon never starts the timer. Wait is now written to the real hook field (`aw`) after the bobber is in water. Lure/Luck V stay on the rod.
+
+---
+
+## 2026-08-23 — /gifts claim CE books
+
+### Fixed
+- **`/gifts`** — clicking a mystery CE book (plain `BOOK`) did nothing because the inbox treated every book as the info button. Claim now uses the slot, so books and glass panes in gifts can be taken.
+
+---
+
+## 2026-08-23 — Fishing rods keep Lure/Luck V
+
+### Changed
+- **Fishing** — Lure/Luck above III are no longer clamped on cast (God Rods stay at V)
+
+---
+
+## 2026-08-22 — NameMC like broadcast
+
+### Added
+- **`/namemc`** — successful claims now broadcast `NAMEMC » {player} liked us and received $500 and 1x {key}! (/namemc)`
+
+---
+
+## 2026-08-22 — Hardpoint Apex typography
+
+### Changed
+- **`/hardpoint`** — live standings, status, info, and help use `HARDPOINT »` + `·` metadata (no `|` in chat)
+- **Hardpoint HUD** — zone action bar matches KoTH (`HARDPOINT » Grass · Contested · Rotates 0:38`)
+- **Hardpoint rewards / starter** — payout lines and Hardpoint Starter broadcast use the same separators; MVP title says **points**
+
+---
+
+## 2026-08-22 — Disable /me
+
+### Changed
+- **`/me`** — blocked for every player (including staff / `*` LuckPerms groups). Namespaced forms (`/minecraft:me`, `/bukkit:me`) are included.
+
+---
+
+## 2026-08-22 — Spawn Team Top hologram (S3 prizes)
+
+### Changed
+- **Spawn Team Top hologram** — restyled for Season 3. Season podium keeps map-end prizes ($200+$150 / $75+$100 / $25+$50). Footer is the weekly sprint ($150 every Monday: #1 $110, #2 $40) with live names and a reset countdown. Copy: `docs/holograms/teams-top.yml`.
+
+### Added
+- **`%apex_top_weekly_clan_name_n%` / `%apex_top_weekly_clan_value_n%`** — weekly sprint standings
+- **`%apex_sprint_reset%`** — time until the next Monday reset
+
+---
+
+## 2026-08-22 — Minigame inventory wipe (OITC)
+
+### Fixed
+- **Minigame leave while dead** — quitting or reloading on the OITC death screen deferred inventory restore by 1 tick, so `player.dat` / Mongo saved the empty event kit. Disconnect and disable now restore the stashed PvP loadout on the same tick.
+- **Autosave / death rollback** — periodic saves and death backups no longer persist the OITC bow/sword. They write the stashed spawn inventory instead (LMS unchanged).
+
+---
+
+## 2026-08-22 — KoTH sidebar timer visible
+
+### Fixed
+- **KoTH / Citadel / Conquest scoreboard** — `#1` time sat after the team name, so 1.8's 32-char line cap cut it off. Rank and timer now come first; long names shrink to fit.
+
+---
+
+## 2026-08-22 — ApexCore owns /warp on Teams
+
+### Fixed
+- **`/warp` / `/setwarp`** — NetworkCore loaded first and kept the unprefixed commands. ApexCore now claims them so Citadel and other warps use the Teams warp list (`warps.yml`), not NetworkCore.
+
+### Changed
+- **`/setwarp <name>`** — also creates a warp (same as `/setwarp set <name>`)
+
+---
+
+## 2026-08-22 — Warrior QoL (shop, vault, reclaim)
+
+### Changed
+- **Warrior shop discount** — 2% off (was falling through to 0%)
+- **Warrior vault cooldown** — 3s (was the free-player 5s)
+- **`/reclaim`** — Warrior (`apex.rank.warrior`) is on the allow-list; pack is **vote + kill** keys instead of TEST-KEY crates
+
+---
+
+## 2026-08-22 — Prot applies to Apex melee writes
+
+### Fixed
+- **Melee through Prot V** — Apex combat writes now scale BASE + ARMOR/MAGIC together. Aggregate `setDamage(double)` on AzuriteSpigot was freezing armor modifiers, so Sharp 5 landed as true damage (18 HP two-shot / crit one-tap in P5).
+
+### Changed
+- **PvP melee multiplier** — `combat-balance.pvp-melee-damage-multiplier` is **1.00** (vanilla 1.8). The old **1.28** leftover was still applying a hidden +28% on every melee hit.
+- **`/combatdebug`** — shows post-armor `final` as well as base, so staff can confirm Prot is applying.
+
+## 2026-08-22 — Interactive player onboarding
+
+### Added
+- **New-player tour** — 6-step GUI walkthrough auto-opens on first join (`/guide start` to replay)
+- **Guide hub redesign** — clickable topics (Warzone, Teams, Economy, Events, Progression, Links) with **Try /command** buttons
+- **Starter bonus** — configurable cash reward on tour completion (`onboarding.complete-reward-money`)
+
+### Changed
+- **Onboarding tour rewrite** — 7-step first-session path (gear → warzone route → shop → teams → events chat); `/warp` not `/spawn`; skip pays smaller bonus; finish closes to world instead of hub
+- **First-login welcome loadout** — unenchanted **diamond armor** (iron sword; `/kit` respawn ladder unchanged)
+- **Join flow** — quieter kit chat when tour is enabled; two-line GUIDE welcome
+
 ## Season 3 Release — ApexCore Teams (2026-08-20)
 
 Ship checklist: `docs/S3_RELEASE_TEST.md`

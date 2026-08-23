@@ -54,7 +54,7 @@ public class CombatWebManager {
     public boolean spawnWeb(Player player, Location centerLocation, boolean isRare) {
         // ✅ 1. Region Check First (Fastest fail)
         if (!canPlaceInRegion(centerLocation)) {
-            player.sendMessage(ChatColor.RED + "You cannot place Combat Webs here!");
+            player.sendMessage(ChatColor.RED + "You cannot place webs here.");
             return false;
         }
 
@@ -67,7 +67,7 @@ public class CombatWebManager {
                 long expireTime = rareCooldowns.get(uuid);
                 if (now < expireTime) {
                     double timeLeft = (expireTime - now) / 1000.0;
-                    player.sendMessage(ChatColor.RED + String.format("Rare Web cooldown: %.1fs", timeLeft));
+                    player.sendMessage(ChatColor.RED + String.format("Web Field cooldown: %.1fs", timeLeft));
                     return false;
                 }
             }
@@ -94,7 +94,7 @@ public class CombatWebManager {
             if (history.size() >= 3) {
                 normalPenaltyCooldowns.put(uuid, now + 18000); // 18s penalty
                 normalWebHistory.remove(uuid);
-                player.sendMessage(ChatColor.RED + "You are placing webs too fast! Cooldown activated");
+                player.sendMessage(ChatColor.RED + "Too many webs. Cooldown started.");
                 return false;
             }
 

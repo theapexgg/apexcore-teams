@@ -153,12 +153,13 @@ public class KitManager {
     // ==========================================================================
 
     private void buildFirstLoginLoadout() {
-        // Iron Protection I starter — matches free /default 247 kit.
+        // Unenchanted diamond armor — one-time welcome loadout (not the /kit ladder).
+        // Weapons stay iron; prot/unb ceiling remains shop, weekly kits, anvil, and sets.
         firstLoginLoadout = new KitLoadout()
-                .helm(armor(Material.IRON_HELMET, 1, 0))
-                .chest(armor(Material.IRON_CHESTPLATE, 1, 0))
-                .legs(armor(Material.IRON_LEGGINGS, 1, 0))
-                .boots(armor(Material.IRON_BOOTS, 1, 0))
+                .helm(armor(Material.DIAMOND_HELMET, 0, 0))
+                .chest(armor(Material.DIAMOND_CHESTPLATE, 0, 0))
+                .legs(armor(Material.DIAMOND_LEGGINGS, 0, 0))
+                .boots(armor(Material.DIAMOND_BOOTS, 0, 0))
                 .weapon(weapon(Material.IRON_SWORD, 1, 0, 0))
                 .bow(bow(1, 0, 0))
                 .extra(gapple(16), cooked(32), arrows(32), fishrod(), speed(2, 2), instantHeal(6));
@@ -168,15 +169,20 @@ public class KitManager {
         firstLoginLoadout.equip(p);
         gg.theapex.core.utils.ItemSinkUtil.tagStarterGear(p);
         claimedDefaultThisLife.add(p.getUniqueId());
-        p.sendMessage(ChatUtil.color("&8&m----------------------------------"));
-        p.sendMessage(ChatUtil.color("  &6&lTHE APEX &8» &fWelcome"));
-        p.sendMessage(ChatUtil.color(""));
-        p.sendMessage(ChatUtil.color("  &7Starter kit equipped &8— &fIron Prot I"));
-        p.sendMessage(ChatUtil.color("  &8» &7Type &f/kit &7for daily & weekly rewards"));
-        p.sendMessage(ChatUtil.color("  &8» &7Store &8— &fstore.theapex.gg"));
-        p.sendMessage(ChatUtil.color("&8&m----------------------------------"));
-        TitleUtils.sendTitle(p, "&6&lTHE APEX", "&7Iron starter ready", 10, 60, 15);
-        p.playSound(p.getLocation(), Sound.LEVEL_UP, 1f, 1f);
+
+        boolean quiet = plugin.getConfig().getBoolean("onboarding.enabled", true)
+                && plugin.getConfig().getBoolean("onboarding.suppress-kit-chat", true);
+        if (!quiet) {
+            p.sendMessage(ChatUtil.color("&8&m----------------------------------"));
+            p.sendMessage(ChatUtil.color("  &6&lTHE APEX &8» &fWelcome"));
+            p.sendMessage(ChatUtil.color(""));
+            p.sendMessage(ChatUtil.color("  &7Welcome loadout equipped &8— &fDiamond armor"));
+            p.sendMessage(ChatUtil.color("  &8» &7Iron sword &8· &7no enchants &8— &7upgrade via &e/shop"));
+            p.sendMessage(ChatUtil.color("  &8» &7Respawn kit: &e/kit &7&8(&7iron&8)"));
+            p.sendMessage(ChatUtil.color("&8&m----------------------------------"));
+        }
+        TitleUtils.sendTitle(p, "&6&lTHE APEX", "&7Diamond armor ready", 10, 50, 12);
+        p.playSound(p.getLocation(), Sound.LEVEL_UP, 0.6f, 1f);
     }
 
     // ==========================================================================

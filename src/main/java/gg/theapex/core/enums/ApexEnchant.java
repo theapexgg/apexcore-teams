@@ -28,7 +28,7 @@ public enum ApexEnchant {
     EXECUTE("Execute", "execute", 2, EnchantType.WEAPON, EnchantRarity.RARE,
             "Retired. No longer applies in combat.", 0),
     WEB("Web", "web", 3, EnchantType.BOW, EnchantRarity.RARE,
-            "Has a chance to trap enemies in cobwebs on arrow hit.", 45),
+            "Chance to web the target on arrow hit.", 45),
     BLAZE("Blaze", "blaze", 1, EnchantType.ARMOR, EnchantRarity.RARE,
             "Grants Fire Resistance while equipped.", 60),
     REPULSE("Repulse", "repulse", 3, EnchantType.ARMOR, EnchantRarity.RARE,

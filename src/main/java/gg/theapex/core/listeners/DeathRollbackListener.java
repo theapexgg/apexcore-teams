@@ -10,6 +10,7 @@ import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.entity.EntityDamageEvent;
 import org.bukkit.event.entity.PlayerDeathEvent;
+import org.bukkit.inventory.ItemStack;
 
 import java.util.UUID;
 
@@ -66,6 +67,20 @@ public class DeathRollbackListener implements Listener {
         String killerName = opponent != null ? opponent.getName() : null;
         UUID killerUuid = opponent != null ? opponent.getUniqueId() : null;
 
-        rm.createDeathBackup(p, reason, dropped, killerName, killerUuid, gapOnCooldown, gapRemaining);
+        ItemStack[] contents = p.getInventory().getContents();
+        ItemStack[] armor = p.getInventory().getArmorContents();
+        boolean allowAutoRollback = true;
+        // Non-LMS minigames stash PvP gear in RAM. Snapshot that, not the event kit,
+        // and never auto-restore it mid-match (would dump diamond into OITC).
+        if (!lmsDeath && em != null && em.isPlayerInEvent(p) && em.hasStashedInventory(p.getUniqueId())) {
+            ItemStack[] stashedInv = em.cloneStashedInventory(p.getUniqueId());
+            ItemStack[] stashedArmor = em.cloneStashedArmor(p.getUniqueId());
+            if (stashedInv != null) contents = stashedInv;
+            if (stashedArmor != null) armor = stashedArmor;
+            allowAutoRollback = false;
+        }
+
+        rm.createDeathBackup(p, reason, dropped, killerName, killerUuid, gapOnCooldown, gapRemaining,
+                contents, armor, allowAutoRollback);
     }
 }

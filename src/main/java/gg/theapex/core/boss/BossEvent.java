@@ -3,6 +3,7 @@ package gg.theapex.core.boss;
 import gg.theapex.core.ApexCore;
 import gg.theapex.core.managers.BossManager;
 import gg.theapex.core.utils.ApexTheme;
+import gg.theapex.core.utils.ApexTypography;
 import gg.theapex.core.utils.ChatUtil;
 import gg.theapex.core.utils.TitleUtils;
 import org.bukkit.Bukkit;
@@ -212,9 +213,7 @@ public class BossEvent implements Listener {
         }
         if (definition.getRarity() == BossRarity.APEX && !tenPercentWarned && hp <= 0.10) {
             tenPercentWarned = true;
-            ApexTheme.announce(definition.getRarity().colorTag + "&l" + definition.getPlainName()
-                            + " &8| &c&l10% HP",
-                    "&8| &7Finish it — or get wiped.");
+            ApexTheme.announceBossCritical(definition.getPlainName());
             for (Player p : Bukkit.getOnlinePlayers()) {
                 TitleUtils.sendTitle(p, cc("&c&l10%"), cc("&7Apex Titan enraged"), 5, 40, 10);
             }
@@ -223,7 +222,7 @@ public class BossEvent implements Listener {
         // Short shield windows for Sentinel
         if (definition.isAbilityShield() && tickCount % 400 == 200) {
             bossImmune = true;
-            alertNearby(barBoss("&5Shield up &8| &720s"), radius);
+            alertNearby(barBoss("&5Shield up" + ApexTypography.SEP_META + "&720s"), radius);
             Bukkit.getScheduler().runTaskLater(plugin, new Runnable() {
                 @Override public void run() {
                     bossImmune = false;
@@ -294,7 +293,7 @@ public class BossEvent implements Listener {
     }
 
     private void doRage() {
-        alertNearby(barBoss("&cRage &8| &75s"), definition.getZoneRadius());
+        alertNearby(barBoss("&cRage" + ApexTypography.SEP_META + "&75s"), definition.getZoneRadius());
         boss.addPotionEffect(new PotionEffect(PotionEffectType.SPEED, 20 * 5, 2, false, false));
         boss.addPotionEffect(new PotionEffect(PotionEffectType.INCREASE_DAMAGE, 20 * 5, 0, false, false));
     }
@@ -319,9 +318,7 @@ public class BossEvent implements Listener {
         enraged = true;
         alertNearby(barBoss("&c&lENRAGE"), definition.getZoneRadius() * 1.5);
         boss.addPotionEffect(new PotionEffect(PotionEffectType.SPEED, Integer.MAX_VALUE, 1, false, false));
-        ApexTheme.announce(definition.getRarity().colorTag + "&l" + definition.getPlainName()
-                        + " &8| &cEnraged",
-                "&8| &7Slams faster. Finish the fight.");
+        ApexTheme.announceBossEnraged(definition.getPlainName());
     }
 
     private Phase computePhase() {
@@ -344,9 +341,7 @@ public class BossEvent implements Listener {
         currentPhase = newPhase;
         if (boss != null) boss.setCustomName(phaseTitle(newPhase));
         String label = phaseTitle(newPhase);
-        ApexTheme.announce(definition.getRarity().colorTag + "&l" + definition.getPlainName()
-                        + " &8| &7" + newPhase.name(),
-                "&8| &7Phase shift — stay sharp.");
+        ApexTheme.announceBossPhase(definition.getPlainName(), newPhase.name());
         for (Player p : getNearbyPlayers(definition.getZoneRadius() * 2)) {
             TitleUtils.sendTitle(p, label, cc("&7New phase"), 5, 30, 10);
         }
@@ -450,10 +445,7 @@ public class BossEvent implements Listener {
         ended = true;
         alive = false;
         cleanup(true);
-        ApexTheme.announce(definition.getRarity().colorTag + "&l" + definition.getPlainName()
-                        + " &8| &cEnded",
-                "&8| &7" + reason,
-                "&8| &7No placement rewards.");
+        ApexTheme.announceBossEnded(definition.getPlainName(), reason);
         plugin.getLogger().info("[Boss] Force end: " + reason + " boss=" + definition.getId());
         manager.onEventEnd();
     }
@@ -472,22 +464,18 @@ public class BossEvent implements Listener {
     }
 
     private void broadcastSpawn() {
-        ApexTheme.announce(
-                definition.getRarity().colorTag + "&lBOSS EVENT &8| "
-                        + definition.getRarity().colorTag + definition.getPlainName(),
-                "&8| &7A contested fight has started.",
-                "&8| &7Location: &f/boss",
-                "&8| &7Stay active & deal real damage for Team Points + Tokens."
-        );
+        ApexTheme.announceBossStart(definition.getPlainName());
     }
 
     public String buildBossBar() {
         int pct = getBossHpPercentRounded();
         String phase = currentPhase.name();
-        return ChatUtil.color(definition.getRarity().colorTag + "&l" + definition.getPlainName()
-                + " &8| &f" + pct + "% &8| &7" + phase
-                + (enraged ? " &cENRAGE" : "")
-                + (bossImmune ? " &5SHIELD" : ""));
+        return ApexTheme.barBoss(
+                definition.getRarity().colorTag + definition.getPlainName()
+                + ApexTypography.SEP_META + "&f" + pct + "%"
+                + ApexTypography.SEP_META + "&7" + phase
+                + (enraged ? ApexTypography.SEP_META + "&cEnraged" : "")
+                + (bossImmune ? ApexTypography.SEP_META + "&5Shield" : ""));
     }
 
     public String getScoreboardLine() {
@@ -536,7 +524,8 @@ public class BossEvent implements Listener {
         double dmg = tracker.getDamage(player.getUniqueId());
         double pct = (dmg / Math.max(1.0, maxHealth)) * 100.0;
         return ChatUtil.color("&7Your dmg: &f" + String.format("%.0f", dmg)
-                + " &8(&f" + String.format("%.1f", pct) + "%&8) &8| &7"
+                + " &8(&f" + String.format("%.1f", pct) + "%&8)"
+                + ApexTypography.SEP_META + "&7"
                 + tracker.eligibilityHint(player.getUniqueId()));
     }
 
@@ -549,11 +538,11 @@ public class BossEvent implements Listener {
 
     private String phaseTitle(Phase phase) {
         return ChatUtil.color(definition.getRarity().colorTag + "&l" + definition.getPlainName()
-                + " &8| &7P" + (phase.ordinal() + 1));
+                + ApexTypography.SEP_META + "&7P" + (phase.ordinal() + 1));
     }
 
     private String barBoss(String detail) {
-        return ChatUtil.color(definition.getRarity().colorTag + "&lBoss &8» " + detail);
+        return ApexTheme.barBoss(detail);
     }
 
     private List<Player> getNearbyPlayers(double radius) {

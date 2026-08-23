@@ -5,6 +5,7 @@ import gg.theapex.core.boss.BossDamageTracker;
 import gg.theapex.core.boss.BossDefinition;
 import gg.theapex.core.boss.BossEvent;
 import gg.theapex.core.managers.BossManager;
+import gg.theapex.core.utils.ApexTypography;
 import gg.theapex.core.utils.ChatUtil;
 import gg.theapex.core.utils.ItemBuilder;
 import org.bukkit.Bukkit;
@@ -181,7 +182,8 @@ public class BossGUI implements Listener {
             for (BossDefinition def : bm.getDefinitions()) {
                 if (!def.isEnabled()) continue;
                 String sched = def.getSchedule().isEmpty() ? "manual" : join(def.getSchedule());
-                lore.add(def.getRarity().colorTag + def.getPlainName() + " &8| &f" + sched);
+                lore.add(def.getRarity().colorTag + def.getPlainName()
+                        + ApexTypography.SEP_META + "&f" + sched);
             }
         }
         lore.add(DIVIDER);
@@ -195,8 +197,8 @@ public class BossGUI implements Listener {
         if (bm != null) {
             for (BossDefinition def : bm.getDefinitions()) {
                 lore.add((def.isEnabled() ? "&a" : "&c") + def.getId()
-                        + " &8| " + def.getRarity().colorTag + def.getRarity().name()
-                        + " &8| &f" + (int) def.getHealth() + " HP");
+                        + ApexTypography.SEP_META + def.getRarity().colorTag + def.getRarity().name()
+                        + ApexTypography.SEP_META + "&f" + (int) def.getHealth() + " HP");
             }
         }
         lore.add(DIVIDER);

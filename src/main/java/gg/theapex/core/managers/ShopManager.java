@@ -407,6 +407,7 @@ public class ShopManager {
         if (p.hasPermission("apex.rank.apex")) return 10;
         if (p.hasPermission("apex.rank.serpent")) return 6;
         if (p.hasPermission("apex.rank.vanguard")) return 3;
+        if (p.hasPermission("apex.rank.warrior")) return 2;
         return 0;
     }
 

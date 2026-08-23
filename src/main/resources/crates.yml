@@ -89,7 +89,7 @@ crates:
         preview-material: REDSTONE_TORCH_ON
         commands:
           - giveitem flare %player%
-      - name: '&c&lCombat Web x2'
+      - name: '&c&lWeb x2'
         chance: 1.53
         preview-material: WEB
         commands:
@@ -104,7 +104,7 @@ crates:
         preview-material: POTION 1 16458
         items:
           - POTION 1 16458
-      - name: '&4&lRare Combat Web x4'
+      - name: '&4&lWeb Field x4'
         chance: 0.94
         broadcast: true
         preview-material: WEB
@@ -272,7 +272,7 @@ crates:
         preview-material: PAPER
         commands:
           - giveitem rename %player%
-      - name: '&c&lRare Combat Web'
+      - name: '&c&lWeb Field'
         chance: 2.65
         preview-material: WEB
         commands:
@@ -375,12 +375,12 @@ crates:
         preview-material: REDSTONE_TORCH_ON
         commands:
           - giveitem supplysignal %player%
-      - name: '&c&lCombat Web'
+      - name: '&c&lWeb'
         chance: 4.16
         preview-material: WEB
         commands:
           - giveitem combatweb %player%
-      - name: '&4&lRare Combat Web'
+      - name: '&4&lWeb Field'
         chance: 2.49
         broadcast: true
         preview-material: WEB
@@ -885,11 +885,11 @@ crates:
         broadcast: false
         items:
           - PAPER 1 name:&b&lRename_Token lore:&7Right-click_to_rename_your_held_item.|&7Supports_color_codes_(&e,_&a,_etc).|
-      - name: '&c&lRare Combat Web'
+      - name: '&c&lWeb Field'
         chance: 6.29
         broadcast: false
         items:
-          - WEB 4 name:&c&lRare_Combat_Web lore:&7Places_a_3x3_web_field|&7(bottom_layer_only)|&cMuch_rarer_than_regular_webs!|
+          - WEB 4 name:&c&lWeb_Field lore:&7Places_a_3x3.|&7Lasts_3s.
   apex:
     name: '&5&lAPEX'
     cosmetic: 3d-view
@@ -1026,90 +1026,6 @@ crates:
         broadcast: false
         items:
           - ENDER_CHEST 1 name:&6&lLarge_Money_Pouch lore:&8&m─────────────────|__&7A_sealed_&5ender_pouch_&7holding|__&7mystery_currency._Open_it_to|__&7reveal_your_balance_reward.|&6|_&7Large_tier_&8-_&6high_roller_rewards||__&7Possible_payout:|__&6&l$5,000_&8»_&6&l$50,000||__&7Result_&emay_broadcast_&7to_chat.|&8&m─────────────────|__&eRight-click_&7to_open| DURABILITY:1
-  TEST-KEY1:
-    name: '&b&lTEST KEY I'
-    cosmetic: gui
-    preview-glass: 3
-    hologram-enabled: true
-    key-name: '&b&lTEST-KEY1'
-    hologram:
-      - '&b&lTEST KEY I CRATE'
-      - '&7(Right-Click to open)'
-    key-lore:
-      - '&8'
-      - '&b&l✦ &fStarter Keys Pack'
-      - '&b&l✦ &fEarly map supplies'
-      - '&7&oRight-click a crate to open.'
-      - ''
-      - '&bTEST-KEY1 &8» &7Starter Crate Key'
-    rewards:
-      - name: '&a&lStarter Pearls'
-        chance: 20.0
-        preview-material: ENDER_PEARL
-        items:
-          - ENDER_PEARL 8
-      - name: '&e&lStarter XP'
-        chance: 20.0
-        preview-material: EXP_BOTTLE
-        items:
-          - EXP_BOTTLE 32
-      - name: '&b&lStarter Diamonds'
-        chance: 20.0
-        preview-material: DIAMOND
-        items:
-          - DIAMOND 16
-      - name: '&6&lStarter Golden Apples'
-        chance: 20.0
-        preview-material: GOLDEN_APPLE
-        items:
-          - GOLDEN_APPLE 8
-      - name: '&f&lStarter Blocks'
-        chance: 20.0
-        preview-material: COBBLESTONE
-        items:
-          - COBBLESTONE 64
-  TEST-KEY2:
-    name: '&d&lTEST KEY II'
-    cosmetic: gui
-    preview-glass: 6
-    hologram-enabled: true
-    key-name: '&d&lTEST-KEY2'
-    hologram:
-      - '&d&lTEST KEY II CRATE'
-      - '&7(Right-Click to open)'
-    key-lore:
-      - '&8'
-      - '&d&l✦ &fStarter Keys Pack'
-      - '&d&l✦ &fRanked reclaim loot'
-      - '&7&oRight-click a crate to open.'
-      - ''
-      - '&dTEST-KEY2 &8» &7Starter Crate Key'
-    rewards:
-      - name: '&e&lStarter Sword'
-        chance: 20.0
-        preview-material: DIAMOND_SWORD
-        items:
-          - DIAMOND_SWORD 1 sharpness:3 unbreaking:3 name:&e&lStarter_Sword
-      - name: '&b&lStarter Pickaxe'
-        chance: 20.0
-        preview-material: DIAMOND_PICKAXE
-        items:
-          - DIAMOND_PICKAXE 1 efficiency:4 unbreaking:3 name:&b&lStarter_Pickaxe
-      - name: '&a&lStarter Helmet'
-        chance: 20.0
-        preview-material: DIAMOND_HELMET
-        items:
-          - DIAMOND_HELMET 1 protection:3 unbreaking:2 name:&a&lStarter_Helmet
-      - name: '&a&lStarter Chestplate'
-        chance: 20.0
-        preview-material: DIAMOND_CHESTPLATE
-        items:
-          - DIAMOND_CHESTPLATE 1 protection:3 unbreaking:2 name:&a&lStarter_Chestplate
-      - name: '&6&lStarter Cash'
-        chance: 20.0
-        preview-material: PAPER
-        commands:
-          - eco give %player% 2500
 locations:
   - world,3998,178,4789,kill
   - world,4014,178,4789,parkour

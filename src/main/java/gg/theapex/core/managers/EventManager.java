@@ -11,6 +11,7 @@ import gg.theapex.core.utils.ActionBar;
 import gg.theapex.core.utils.ApexTheme;
 import gg.theapex.core.utils.BroadcastUtil;
 import gg.theapex.core.utils.ChatUtil;
+import gg.theapex.core.utils.ExperienceManager;
 import gg.theapex.core.utils.VanillaXpUtil;
 import gg.theapex.core.utils.SpawnRegionUtil;
 import net.md_5.bungee.api.chat.BaseComponent;
@@ -71,7 +72,11 @@ public class EventManager {
     private final Map<UUID, GameMode> previousGamemodes = new HashMap<>();
     private final Map<UUID, ItemStack[]> previousInventory = new HashMap<>();
     private final Map<UUID, ItemStack[]> previousArmor = new HashMap<>();
+    /** Vanilla XP bar snapshot (total points). Restored on leave so events cannot wipe levels. */
+    private final Map<UUID, Integer> previousExp = new HashMap<>();
     private final Map<UUID, Integer> pendingEventKeys = new HashMap<>();
+    /** Death-screen leave: restore is deferred 1 tick while online. Cancelled on quit/disable. */
+    private final Map<UUID, BukkitTask> pendingLeaveFinalizations = new HashMap<>();
 
     /**
      * Teams already credited Team Tokens for the current event. {@link #giveToken}
@@ -532,9 +537,16 @@ public class EventManager {
     }
 
     public void endEvent(String reason) {
+        endEvent(reason, false);
+    }
+
+    public void endEvent(String reason, boolean shuttingDown) {
         cancelIdleTask();
         cancelLmsCountdown();
-        if (currentEvent == null) return;
+        if (currentEvent == null) {
+            if (shuttingDown) flushStashesOnShutdown();
+            return;
+        }
         String name = currentEvent.getName();
 
         try { currentEvent.onStop(); } catch (Exception ignored) {}
@@ -556,7 +568,7 @@ public class EventManager {
 
         for (UUID uuid : new HashSet<>(players)) {
             Player p = Bukkit.getPlayer(uuid);
-            if (p != null) leaveEvent(p);
+            if (p != null) leaveEvent(p, shuttingDown);
         }
         for (UUID uuid : new HashSet<>(spectators)) {
             Player p = Bukkit.getPlayer(uuid);
@@ -566,6 +578,7 @@ public class EventManager {
         players.clear();
         spectators.clear();
         lmsParticipants.clear();
+        if (shuttingDown) flushStashesOnShutdown();
         stopScheduler();
 
         if (cancelled) {
@@ -737,9 +750,18 @@ public class EventManager {
     }
 
     public void leaveEvent(Player p) {
+        leaveEvent(p, false);
+    }
+
+    /**
+     * Quit / disable must restore the PvP stash on this tick so {@code player.dat}
+     * and {@code saveInventoryToData} persist real gear, not the empty event kit.
+     * Online death-screen leaves still defer 1 tick so respawn cannot wipe the restore.
+     */
+    public void leaveEvent(Player p, boolean disconnecting) {
         if (!players.contains(p.getUniqueId())) return;
 
-        if (isServerLmsEvent() && isRunning && !p.hasPermission("apex.admin")) {
+        if (!disconnecting && isServerLmsEvent() && isRunning && !p.hasPermission("apex.admin")) {
             p.sendMessage(ChatUtil.color("&6&lLMS &8» &cYou cannot leave the Season Finale."));
             return;
         }
@@ -747,20 +769,55 @@ public class EventManager {
         if (currentEvent != null && isRunning) currentEvent.onPlayerQuit(p);
 
         players.remove(p.getUniqueId());
+        cancelPendingLeaveFinalization(p.getUniqueId());
+
         // If event ends while the player is on a death screen, restoring right now can be lost
         // on the actual respawn tick. Defer finalization by 1 tick and skip respawn auto-kit once.
-        if (p.isDead()) {
+        // Never delay across disconnect/disable — the player (and player.dat save) is already leaving.
+        if (p.isDead() && !disconnecting) {
             skipNextRespawnKit.add(p.getUniqueId());
             p.spigot().respawn();
-            Bukkit.getScheduler().runTaskLater(plugin, () -> finalizeLeaveEvent(p), 1L);
+            BukkitTask task = Bukkit.getScheduler().runTaskLater(plugin, new Runnable() {
+                @Override
+                public void run() {
+                    pendingLeaveFinalizations.remove(p.getUniqueId());
+                    if (!p.isOnline()) return;
+                    finalizeLeaveEvent(p, false);
+                }
+            }, 1L);
+            pendingLeaveFinalizations.put(p.getUniqueId(), task);
             return;
         }
 
-        finalizeLeaveEvent(p);
+        finalizeLeaveEvent(p, disconnecting);
     }
 
-    private void finalizeLeaveEvent(Player p) {
+    /**
+     * Called from {@code PlayerQuitEvent} at LOWEST so the stash is on the live
+     * inventory before {@link gg.theapex.core.listeners.JoinListener} saves to Mongo.
+     */
+    public void onPlayerDisconnect(Player p) {
+        if (p == null) return;
+        cancelPendingLeaveFinalization(p.getUniqueId());
+        if (isPlayerInEvent(p)) {
+            leaveEvent(p, true);
+            return;
+        }
+        if (isSpectating(p)) {
+            stopSpectating(p);
+            return;
+        }
+        if (hasStashedInventory(p.getUniqueId())) {
+            restorePlayer(p);
+        }
+    }
+
+    private void finalizeLeaveEvent(Player p, boolean disconnecting) {
         restorePlayer(p);
+        if (plugin.getQueueManager() != null) {
+            plugin.getQueueManager().onPlayerLeave(p);
+        }
+        if (disconnecting) return;
 
         // Guarantee we never restore a SPECTATOR gamemode back to the world
         if (p.getGameMode() == GameMode.SPECTATOR) {
@@ -776,7 +833,35 @@ public class EventManager {
         else p.teleport(p.getWorld().getSpawnLocation());
 
         givePendingEventKeys(p);
-        plugin.getQueueManager().onPlayerLeave(p);
+    }
+
+    private void cancelPendingLeaveFinalization(UUID uuid) {
+        BukkitTask task = pendingLeaveFinalizations.remove(uuid);
+        if (task != null) task.cancel();
+    }
+
+    /** Restore leftover RAM stashes before plugin unload so autosave cannot persist an event kit. */
+    private void flushStashesOnShutdown() {
+        for (BukkitTask task : new ArrayList<BukkitTask>(pendingLeaveFinalizations.values())) {
+            if (task != null) task.cancel();
+        }
+        pendingLeaveFinalizations.clear();
+        Set<UUID> leftover = new HashSet<UUID>();
+        leftover.addAll(previousInventory.keySet());
+        leftover.addAll(previousArmor.keySet());
+        leftover.addAll(previousGamemodes.keySet());
+        leftover.addAll(previousExp.keySet());
+        for (UUID uuid : leftover) {
+            Player p = Bukkit.getPlayer(uuid);
+            if (p != null) {
+                restorePlayer(p);
+            } else {
+                previousInventory.remove(uuid);
+                previousArmor.remove(uuid);
+                previousGamemodes.remove(uuid);
+                previousExp.remove(uuid);
+            }
+        }
     }
 
 
@@ -829,17 +914,11 @@ public class EventManager {
         if (previousInventory.containsKey(p.getUniqueId())) return;
 
         previousGamemodes.put(p.getUniqueId(), p.getGameMode());
+        previousExp.put(p.getUniqueId(), ExperienceManager.getTotalExperience(p));
 
         // Deep-clone every slot so lobby inventory.clear() cannot corrupt the snapshot.
-        ItemStack[] raw = p.getInventory().getContents();
-        ItemStack[] cloned = new ItemStack[raw.length];
-        for (int i = 0; i < raw.length; i++) cloned[i] = raw[i] != null ? raw[i].clone() : null;
-        previousInventory.put(p.getUniqueId(), cloned);
-
-        ItemStack[] rawArmor = p.getInventory().getArmorContents();
-        ItemStack[] clonedArmor = new ItemStack[rawArmor.length];
-        for (int i = 0; i < rawArmor.length; i++) clonedArmor[i] = rawArmor[i] != null ? rawArmor[i].clone() : null;
-        previousArmor.put(p.getUniqueId(), clonedArmor);
+        previousInventory.put(p.getUniqueId(), cloneItems(p.getInventory().getContents()));
+        previousArmor.put(p.getUniqueId(), cloneItems(p.getInventory().getArmorContents()));
     }
 
     public void stopScheduler() { if (plugin.getQueueManager() != null) plugin.getQueueManager().resetQueue(); }
@@ -879,6 +958,11 @@ public class EventManager {
         }
         if (previousGamemodes.containsKey(p.getUniqueId())) p.setGameMode(previousGamemodes.remove(p.getUniqueId()));
 
+        Integer savedExp = previousExp.remove(p.getUniqueId());
+        if (savedExp != null) {
+            ExperienceManager.setTotalExperience(p, savedExp);
+        }
+
         boolean skipInventory = lmsParticipants.remove(p.getUniqueId());
         if (skipInventory) {
             previousInventory.remove(p.getUniqueId());
@@ -902,9 +986,49 @@ public class EventManager {
         p.updateInventory();
     }
 
+    public boolean hasStashedInventory(UUID uuid) {
+        return uuid != null && previousInventory.containsKey(uuid);
+    }
+
+    /**
+     * Persists the RAM PvP stash into player data instead of the live event kit.
+     * LMS is excluded — live inventory is their real gear. Does not consume the stash.
+     *
+     * @return true if a stash was written (caller should skip live inventory)
+     */
+    public boolean persistStashedInventoryToData(Player p) {
+        if (p == null) return false;
+        UUID uuid = p.getUniqueId();
+        if (lmsParticipants.contains(uuid)) return false;
+        ItemStack[] inv = previousInventory.get(uuid);
+        if (inv == null) return false;
+        plugin.getPlayerDataManager().saveInventoryToData(p, inv, previousArmor.get(uuid));
+        return true;
+    }
+
+    public ItemStack[] cloneStashedInventory(UUID uuid) {
+        return cloneItems(previousInventory.get(uuid));
+    }
+
+    public ItemStack[] cloneStashedArmor(UUID uuid) {
+        return cloneItems(previousArmor.get(uuid));
+    }
+
+    private static ItemStack[] cloneItems(ItemStack[] original) {
+        if (original == null) return null;
+        ItemStack[] copy = new ItemStack[original.length];
+        for (int i = 0; i < original.length; i++) {
+            copy[i] = original[i] != null ? original[i].clone() : null;
+        }
+        return copy;
+    }
+
     private void savePreviousGamemodeOnly(Player p) {
         if (!previousGamemodes.containsKey(p.getUniqueId())) {
             previousGamemodes.put(p.getUniqueId(), p.getGameMode());
+        }
+        if (!previousExp.containsKey(p.getUniqueId())) {
+            previousExp.put(p.getUniqueId(), ExperienceManager.getTotalExperience(p));
         }
     }
 

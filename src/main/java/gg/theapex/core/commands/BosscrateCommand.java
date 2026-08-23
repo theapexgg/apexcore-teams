@@ -3,6 +3,7 @@ package gg.theapex.core.commands;
 import gg.theapex.core.ApexCore;
 import gg.theapex.core.crates.Crate;
 import gg.theapex.core.gui.CratePreviewGUI;
+import gg.theapex.core.utils.ApexTypography;
 import gg.theapex.core.utils.ChatUtil;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandExecutor;
@@ -40,9 +41,11 @@ public class BosscrateCommand implements CommandExecutor {
         Crate crate = plugin.getCrateManager().getCrate(crateId);
         int keys = crate != null ? plugin.getCrateManager().getVirtualKeyBalance(p, crate) : 0;
 
-        p.sendMessage(ChatUtil.color("&6&lBoss Crate &8| &7Virtual keys: &e" + keys
-                + " &8(&7" + crateId + "&8)"));
-        p.sendMessage(ChatUtil.color("&8| &7Open at a placed Boss Crate, or preview below."));
+        p.sendMessage(ApexTypography.channelLine("BOSS",
+                "&7Virtual keys" + ApexTypography.SEP_META + "&e" + keys
+                        + " &8(" + crateId + ")"));
+        p.sendMessage(ApexTypography.channelLine("BOSS",
+                "&7Open at a placed Boss Crate, or preview below."));
         if (crate != null) {
             CratePreviewGUI.open(p, crate);
         } else {

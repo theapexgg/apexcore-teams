@@ -587,11 +587,11 @@ public class GrindingMobManager implements Listener {
             return;
         }
 
-        // Combat Web — 1.00%
+        // Web — 1.00%
         c += CHANCE_COMBAT_WEB;
         if (roll < c) {
             killer.getInventory().addItem(plugin.getItemManager().getCombatWeb(1));
-            notifyDrop(killer, ChatColor.GRAY + "Combat Web x1", Sound.ITEM_PICKUP);
+            notifyDrop(killer, ChatColor.GRAY + "Web x1", Sound.ITEM_PICKUP);
             return;
         }
 

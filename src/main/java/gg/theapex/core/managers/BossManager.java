@@ -6,6 +6,7 @@ import gg.theapex.core.boss.BossEvent;
 import gg.theapex.core.boss.BossRarity;
 import gg.theapex.core.boss.BossRewardService;
 import gg.theapex.core.utils.ApexTheme;
+import gg.theapex.core.utils.ApexTypography;
 import gg.theapex.core.utils.ChatUtil;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
@@ -27,7 +28,7 @@ import java.util.Map;
  */
 public class BossManager {
 
-    public static final String PREFIX = ChatUtil.color("&6&lAPEX &8| &6&lBoss");
+    public static final String PREFIX = ChatUtil.channel("BOSS");
     private static final String BOSSES_PATH = "boss.bosses";
 
     private final ApexCore plugin;
@@ -392,37 +393,33 @@ public class BossManager {
 
     private void broadcastPreAnnounce(BossDefinition def, int minutesOut) {
         String mins = minutesOut <= 1 ? "1 minute" : minutesOut + " minutes";
-        ApexTheme.announce(
-                def.getRarity().colorTag + "&l" + def.getPlainName() + " &8| &7Incoming",
-                "&8| &7Spawns in &c" + mins + "&7. Use &f/boss&7.",
-                "&8| &7Teams contest damage for Points + Tokens."
-        );
+        ApexTheme.announceBossIncoming(def.getPlainName(), mins);
     }
 
     public boolean spawnBoss(CommandSender caller, String bossId, String label) {
         if (activeEvent != null && activeEvent.isAlive()) {
-            caller.sendMessage(PREFIX + ChatUtil.color(" &8| &cA boss is already active (&e"
+            caller.sendMessage(PREFIX + ChatUtil.color("&cA boss is already active (&e"
                     + activeDefinition.getPlainName() + "&c)."));
             return false;
         }
         BossDefinition def = getDefinition(bossId);
         if (def == null) {
-            caller.sendMessage(PREFIX + ChatUtil.color(" &8| &cUnknown boss &e" + bossId));
+            caller.sendMessage(PREFIX + ChatUtil.color("&cUnknown boss &e" + bossId));
             return false;
         }
         if (!def.isEnabled()) {
-            caller.sendMessage(PREFIX + ChatUtil.color(" &8| &cThat boss module is disabled."));
+            caller.sendMessage(PREFIX + ChatUtil.color("&cThat boss module is disabled."));
             return false;
         }
         Location spawn = def.nextSpawn();
         if (spawn == null) {
             caller.sendMessage(PREFIX + ChatUtil.color(
-                    " &8| &cNo spawn pads for &e" + def.getPlainName()
+                    "&cNo spawn pads for &e" + def.getPlainName()
                             + "&c. Use &e/boss setlocation " + def.getId() + " &cor &e/boss edit"));
             return false;
         }
         if (def.getKothCooldownMinutes() > 0 && isKothBlocking()) {
-            caller.sendMessage(PREFIX + ChatUtil.color(" &8| &cCannot spawn while KoTH is active."));
+            caller.sendMessage(PREFIX + ChatUtil.color("&cCannot spawn while KoTH is active."));
             return false;
         }
 
@@ -434,18 +431,18 @@ public class BossManager {
         activeDefinition = def;
         activeEvent = new BossEvent(plugin, this, def, spawn, label != null ? label : "manual");
         activeEvent.start();
-        caller.sendMessage(PREFIX + ChatUtil.color(" &8| &aSpawned &e" + def.getPlainName()
-                + " &8| &7" + label));
+        caller.sendMessage(PREFIX + ChatUtil.color("&aSpawned &e" + def.getPlainName()
+                + ApexTypography.SEP_META + "&7" + label));
         return true;
     }
 
     public void stopBoss(CommandSender caller, String reason) {
         if (activeEvent == null || !activeEvent.isAlive()) {
-            caller.sendMessage(PREFIX + ChatUtil.color(" &8| &cNo active boss."));
+            caller.sendMessage(PREFIX + ChatUtil.color("&cNo active boss."));
             return;
         }
         activeEvent.forceEnd(reason);
-        caller.sendMessage(PREFIX + ChatUtil.color(" &8| &7Stopped: &e" + reason));
+        caller.sendMessage(PREFIX + ChatUtil.color("&7Stopped: &e" + reason));
     }
 
     public void onEventEnd() {
@@ -469,14 +466,14 @@ public class BossManager {
         if (def == null || loc == null) return;
         def.getSpawns().add(loc.clone());
         saveDefinition(def);
-        sender.sendMessage(PREFIX + ChatUtil.color(" &aPad #" + def.getSpawns().size()
+        sender.sendMessage(PREFIX + ChatUtil.color("&aPad #" + def.getSpawns().size()
                 + " saved for &e" + def.getPlainName()));
     }
 
     public void setSpawnLocation(Location loc, String bossId, CommandSender sender) {
         BossDefinition def = getDefinition(bossId);
         if (def == null) {
-            sender.sendMessage(PREFIX + ChatUtil.color(" &cUnknown boss."));
+            sender.sendMessage(PREFIX + ChatUtil.color("&cUnknown boss."));
             return;
         }
         if (def.getSpawns().isEmpty()) {
@@ -485,7 +482,7 @@ public class BossManager {
             def.getSpawns().set(0, loc.clone());
         }
         saveDefinition(def);
-        sender.sendMessage(PREFIX + ChatUtil.color(" &aSpawn updated for &e" + def.getPlainName()));
+        sender.sendMessage(PREFIX + ChatUtil.color("&aSpawn updated for &e" + def.getPlainName()));
     }
 
     public boolean isInsideActiveBossZone(Location loc) {

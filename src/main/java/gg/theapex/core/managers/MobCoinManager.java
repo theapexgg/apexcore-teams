@@ -700,8 +700,8 @@ public class MobCoinManager implements Listener {
                 10, "Splash heal potions", items.createInstantHealthSplash(1), 8));
         rotatingPool.add(new ShopEntry("Instant Health II x16",
                 18, "Bulk splash heals", items.createInstantHealthSplash(1), 16));
-        rotatingPool.add(new ShopEntry("Rare Combat Web x3",
-                35, "3x3 web field trap", items.getRareCombatWeb(3)));
+        rotatingPool.add(new ShopEntry("Web Field x3",
+                35, "Places a 3x3", items.getRareCombatWeb(3)));
         rotatingPool.add(new ShopEntry("Apex Stim",
                 60, "Regen IV + Str II + Resist III", items.createApexStim()));
         rotatingPool.add(new ShopEntry("Titan Stimulant x2",

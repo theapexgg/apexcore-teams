@@ -4,6 +4,7 @@ import de.tr7zw.changeme.nbtapi.NBTItem;
 import gg.theapex.core.ApexCore;
 import gg.theapex.core.enums.ApexEnchant;
 import gg.theapex.core.sets.SetBonus;
+import gg.theapex.core.utils.ApexTypography;
 import gg.theapex.core.utils.ItemSinkUtil;
 import gg.theapex.core.utils.StackableItemUtil;
 import gg.theapex.core.utils.XPBottleUtil;
@@ -1086,10 +1087,10 @@ public class ItemManager implements Listener {
     public ItemStack getCombatWeb(int amount) {
         ItemStack item = new ItemStack(Material.WEB, amount);
         ItemMeta meta = item.getItemMeta();
-        meta.setDisplayName(ChatColor.RED + "Combat Web");
+        meta.setDisplayName(ChatColor.RED + "Web");
         List<String> lore = new ArrayList<>();
-        lore.add(ChatColor.GRAY + "Place anywhere to temporarily");
-        lore.add(ChatColor.GRAY + "trap enemies.");
+        lore.add(ChatColor.GRAY + "Right-click to place.");
+        lore.add(ChatColor.GRAY + "Lasts 3s.");
         meta.setLore(lore);
         item.setItemMeta(meta);
         return item;
@@ -1098,11 +1099,10 @@ public class ItemManager implements Listener {
     public ItemStack getRareCombatWeb(int amount) {
         ItemStack item = new ItemStack(Material.WEB, amount);
         ItemMeta meta = item.getItemMeta();
-        meta.setDisplayName(ChatColor.translateAlternateColorCodes('&', "&c&lRare Combat Web"));
+        meta.setDisplayName(ChatColor.translateAlternateColorCodes('&', "&c&lWeb Field"));
         List<String> lore = new ArrayList<>();
-        lore.add(ChatColor.GRAY + "Places a 3x3 web field");
-        lore.add(ChatColor.GRAY + "(bottom layer only)");
-        lore.add(ChatColor.RED + "Much rarer than regular webs!");
+        lore.add(ChatColor.GRAY + "Places a 3x3.");
+        lore.add(ChatColor.GRAY + "Lasts 3s.");
         meta.setLore(lore);
         item.setItemMeta(meta);
         return item;
@@ -1492,16 +1492,19 @@ public class ItemManager implements Listener {
         if (isHardpointFlare(hand)) {
             e.setCancelled(true);
             if (plugin.getHardpointManager() == null) {
-                p.sendMessage(ChatColor.RED + "Hardpoint is unavailable right now.");
+                p.sendMessage(ApexTypography.channelLine("HARDPOINT",
+                        "&cUnavailable right now."));
                 return;
             }
             if (plugin.getHardpointManager().isActive()) {
-                p.sendMessage(ChatColor.RED + "A Hardpoint is already running!");
+                p.sendMessage(ApexTypography.channelLine("HARDPOINT",
+                        "&cA Hardpoint is already live."));
                 return;
             }
             consumeItem(p, hand);
             plugin.getHardpointManager().startEvent(p);
-            Bukkit.broadcastMessage(ChatColor.translateAlternateColorCodes('&', "&6&lHardpoint &8» &e" + p.getName() + " &7used a &6Hardpoint Starter &7to force start Hardpoint!"));
+            Bukkit.broadcastMessage(ApexTypography.channelLine("HARDPOINT",
+                    "&e" + p.getName() + " &7used a Hardpoint Starter"));
             p.playSound(p.getLocation(), Sound.FIREWORK_LAUNCH, 1f, 1f);
             return;
         }

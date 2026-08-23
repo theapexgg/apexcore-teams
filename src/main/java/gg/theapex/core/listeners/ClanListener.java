@@ -13,7 +13,7 @@ import org.bukkit.event.player.PlayerQuitEvent;
 
 /**
  * Handles:
- *  - Victim clan death tracking (clan stats + point penalty)
+ *  - Victim clan death tracking (clan stats)
  *  - Clan join announcement (MOTD / announcement shown to logging-in player)
  *  - Clan member join/leave broadcast to online members
  */
@@ -37,15 +37,10 @@ public class ClanListener implements Listener {
         if (plugin.getDuelManager() != null && plugin.getDuelManager().isActiveFightDeath(victim, killer)) return;
         if (plugin.getTournamentManager() != null && plugin.getTournamentManager().isFighting(victim)) return;
 
-        // Credit death to victim's clan
+        // Credit death to victim's clan (no Team Points on KitPvP deaths)
         Clan victimClan = plugin.getClanManager().getClanByPlayer(victim);
         if (victimClan != null) {
             victimClan.addDeath();
-            // Deduct points (skip if killer is a team mate) — logged in KillListener for PvP kills
-            if (killer == null || plugin.getClanManager().getClanByPlayer(killer) != victimClan) {
-                plugin.getClanManager().modifyCompetitivePoints(victimClan, -5, false,
-                        "pvp-death", victim.getName(), "clan death penalty");
-            }
             plugin.getClanManager().saveClan(victimClan);
         }
 

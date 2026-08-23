@@ -57,6 +57,29 @@ public class TeamSprintManager {
         return getCurrentEpochMs() > 0L;
     }
 
+    /** Instant of the next weekly reset (or season start if the map has not opened). */
+    public long getNextResetMs() {
+        long now = System.currentTimeMillis();
+        long start = getStartMs();
+        long firstReset = getFirstResetMs();
+        if (now < start) return start;
+        if (now < firstReset) return firstReset;
+        long weeks = (now - firstReset) / WEEK_MS;
+        return firstReset + (weeks + 1L) * WEEK_MS;
+    }
+
+    /** Short remaining time for holograms / TAB, e.g. {@code 2d 4h}. */
+    public String formatResetRemaining() {
+        long ms = getNextResetMs() - System.currentTimeMillis();
+        if (ms <= 0L) return "soon";
+        long days = ms / 86_400_000L;
+        long hours = (ms % 86_400_000L) / 3_600_000L;
+        long mins = (ms % 3_600_000L) / 60_000L;
+        if (days > 0L) return days + "d " + hours + "h";
+        if (hours > 0L) return hours + "h " + mins + "m";
+        return Math.max(1L, mins) + "m";
+    }
+
     /**
      * Zero weekly points when the clan's stored epoch does not match the current sprint.
      * @return true if the clan was reset
