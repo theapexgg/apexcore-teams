@@ -506,9 +506,24 @@ public class ClanCommand implements CommandExecutor, TabCompleter {
         String ffStatus = clan.isFriendlyFire() ? ChatColor.RED + "Enabled" : ChatColor.GREEN + "Disabled";
 
         p.sendMessage(LINE);
-        p.sendMessage(ChatColor.GREEN + clan.getName()
-                + TEXT + " [" + VALUE + clan.getMembers().size() + TEXT + "/"
-                + VALUE + clan.getMaxMembers() + TEXT + "]");
+        if (p.hasPermission("apex.admin") && plugin.getClanAdminGUI() != null) {
+            TextComponent nameLine = new TextComponent(ChatColor.GREEN + clan.getName()
+                    + TEXT + " [" + VALUE + clan.getMembers().size() + TEXT + "/"
+                    + VALUE + clan.getMaxMembers() + TEXT + "] ");
+            TextComponent inspectBtn = new TextComponent(
+                    net.md_5.bungee.api.ChatColor.of("#FFAA00") + "" + net.md_5.bungee.api.ChatColor.BOLD + "[Inspect]");
+            inspectBtn.setClickEvent(new ClickEvent(
+                    ClickEvent.Action.RUN_COMMAND, "/team admin inspect " + clan.getName()));
+            inspectBtn.setHoverEvent(new HoverEvent(HoverEvent.Action.SHOW_TEXT,
+                    new ComponentBuilder(net.md_5.bungee.api.ChatColor.GRAY + "Click to inspect " + clan.getName())
+                            .create()));
+            nameLine.addExtra(inspectBtn);
+            p.spigot().sendMessage(nameLine);
+        } else {
+            p.sendMessage(ChatColor.GREEN + clan.getName()
+                    + TEXT + " [" + VALUE + clan.getMembers().size() + TEXT + "/"
+                    + VALUE + clan.getMaxMembers() + TEXT + "]");
+        }
         p.sendMessage(ChatColor.YELLOW + "Leader: " + formatInfoMember(clan, clan.getLeader()));
         p.sendMessage(ChatColor.YELLOW + "Co-Leaders: " + formatInfoMembers(clan, ClanRole.CAPTAIN));
         p.sendMessage(ChatColor.YELLOW + "Members: " + formatInfoMembers(clan, ClanRole.MEMBER));
