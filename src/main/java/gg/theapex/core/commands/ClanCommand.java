@@ -511,7 +511,7 @@ public class ClanCommand implements CommandExecutor, TabCompleter {
                     + TEXT + " [" + VALUE + clan.getMembers().size() + TEXT + "/"
                     + VALUE + clan.getMaxMembers() + TEXT + "] ");
             TextComponent inspectBtn = new TextComponent(
-                    net.md_5.bungee.api.ChatColor.of("#FFAA00") + "" + net.md_5.bungee.api.ChatColor.BOLD + "[Inspect]");
+                    net.md_5.bungee.api.ChatColor.GOLD + "" + net.md_5.bungee.api.ChatColor.BOLD + "[Inspect]");
             inspectBtn.setClickEvent(new ClickEvent(
                     ClickEvent.Action.RUN_COMMAND, "/team admin inspect " + clan.getName()));
             inspectBtn.setHoverEvent(new HoverEvent(HoverEvent.Action.SHOW_TEXT,
