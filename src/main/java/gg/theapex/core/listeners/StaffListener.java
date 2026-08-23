@@ -579,7 +579,7 @@ public class StaffListener implements Listener {
 
         List<String> potions = new ArrayList<>();
         for (PotionEffect effect : target.getActivePotionEffects()) {
-            potions.add(ChatUtil.color("&7"
+            potions.add(ChatUtil.color(potionColor(effect.getType())
                     + friendlyPotionName(effect.getType())
                     + " " + roman(effect.getAmplifier() + 1)
                     + " - " + formatPotionDuration(
@@ -614,6 +614,36 @@ public class StaffListener implements Listener {
         return ChatUtil.formatMaterial(raw);
     }
 
+    private String potionColor(PotionEffectType type) {
+        String raw = type == null ? "Unknown" : type.getName();
+        switch (raw) {
+            case "SPEED":            return "&b";
+            case "SLOW":             return "&7";
+            case "FAST_DIGGING":     return "&6";
+            case "SLOW_DIGGING":     return "&8";
+            case "INCREASE_DAMAGE":  return "&c";
+            case "HEAL":             return "&d";
+            case "HARM":             return "&4";
+            case "JUMP":             return "&a";
+            case "CONFUSION":        return "&5";
+            case "REGENERATION":     return "&d";
+            case "DAMAGE_RESISTANCE":return "&e";
+            case "FIRE_RESISTANCE":  return "&6";
+            case "WATER_BREATHING":  return "&3";
+            case "INVISIBILITY":     return "&f";
+            case "BLINDNESS":        return "&8";
+            case "NIGHT_VISION":     return "&9";
+            case "HUNGER":           return "&2";
+            case "WEAKNESS":         return "&7";
+            case "POISON":           return "&a";
+            case "WITHER":           return "&5";
+            case "HEALTH_BOOST":     return "&c";
+            case "ABSORPTION":       return "&e";
+            case "SATURATION":       return "&6";
+            default:                 return "&7";
+        }
+    }
+
     private String roman(int value) {
         String[] numerals = {
                 "", "I", "II", "III", "IV", "V", "VI",
@@ -625,10 +655,9 @@ public class StaffListener implements Listener {
 
     private String formatPotionDuration(int totalSeconds) {
         int safe = Math.max(0, totalSeconds);
-        int hours = safe / 3600;
-        int minutes = (safe % 3600) / 60;
+        if (safe >= 3600) return "*";
+        int minutes = safe / 60;
         int seconds = safe % 60;
-        if (hours > 0) return hours + "h " + minutes + "m";
         if (minutes > 0) return minutes + "m " + seconds + "s";
         return seconds + "s";
     }

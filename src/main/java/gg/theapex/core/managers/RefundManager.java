@@ -4,6 +4,7 @@ import gg.theapex.core.ApexCore;
 import gg.theapex.core.utils.ChatUtil;
 import gg.theapex.core.utils.ItemBuilder;
 import org.bukkit.Bukkit;
+import org.bukkit.ChatColor;
 import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.OfflinePlayer;
@@ -64,8 +65,16 @@ public class RefundManager implements Listener {
     @EventHandler(priority = EventPriority.LOWEST)
     public void onPlayerDeath(PlayerDeathEvent event) {
         Player player = event.getEntity();
+        String reason = event.getDeathMessage();
+        if (reason != null) {
+            reason = ChatColor.stripColor(reason);
+            int idx = reason.indexOf(player.getName());
+            if (idx == 0) {
+                reason = reason.substring(player.getName().length()).trim();
+            }
+        }
         refunds.computeIfAbsent(player.getUniqueId(), ignored -> new ArrayList<>())
-                .add(new RefundSnapshot(player));
+                .add(new RefundSnapshot(player, reason));
         saveData();
     }
 
@@ -89,7 +98,7 @@ public class RefundManager implements Listener {
         RefundMenuHolder holder = new RefundMenuHolder(
                 targetId, targetName, page);
         Inventory inventory = Bukkit.createInventory(holder, 36,
-                ChatUtil.color("&8APEX &6Refunds"));
+                ChatUtil.color("&6Refund: &f" + targetName));
 
         ItemStack filler = new ItemBuilder(
                 Material.STAINED_GLASS_PANE, 1, (short) 15)
@@ -122,8 +131,10 @@ public class RefundManager implements Listener {
             String world = location.getWorld() == null
                     ? "Unknown" : location.getWorld().getName();
             List<String> lore = new ArrayList<>();
-            lore.add("&8Apex Refund Record");
-            lore.add("");
+            if (snapshot.getDeathReason() != null
+                    && !snapshot.getDeathReason().isEmpty()) {
+                lore.add("&7Death: &f" + snapshot.getDeathReason());
+            }
             lore.add("&7Location: &f" + world + "&8, &f"
                     + location.getBlockX() + ", "
                     + location.getBlockY() + ", "
@@ -386,6 +397,7 @@ public class RefundManager implements Listener {
                             readItems(config, path + ".contents", 36),
                             readItems(config, path + ".armor", 4),
                             timestamp, expireAt,
+                            config.getString(path + ".death-reason"),
                             config.getString(path + ".last-refunded-by"),
                             config.getInt(path + ".refund-count"));
                     if (!snapshot.isExpired()) loaded.add(snapshot);
@@ -421,6 +433,8 @@ public class RefundManager implements Listener {
                         Arrays.asList(snapshot.getContents()));
                 config.set(path + ".armor",
                         Arrays.asList(snapshot.getArmor()));
+                config.set(path + ".death-reason",
+                        snapshot.getDeathReason());
                 config.set(path + ".last-refunded-by",
                         snapshot.getLastRefundedBy());
                 config.set(path + ".refund-count",
@@ -505,27 +519,29 @@ public class RefundManager implements Listener {
         private final ItemStack[] armor;
         private final long timestamp;
         private final long expireAt;
+        private final String deathReason;
         private String lastRefundedBy;
         private int refundCount;
 
-        private RefundSnapshot(Player player) {
+        private RefundSnapshot(Player player, String deathReason) {
             this(player.getLocation().clone(),
                     player.getInventory().getContents(),
                     player.getInventory().getArmorContents(),
                     System.currentTimeMillis(),
                     System.currentTimeMillis() + REFUND_LIFETIME,
-                    null, 0);
+                    deathReason, null, 0);
         }
 
         private RefundSnapshot(Location location, ItemStack[] contents,
                                ItemStack[] armor, long timestamp,
-                               long expireAt, String lastRefundedBy,
-                               int refundCount) {
+                               long expireAt, String deathReason,
+                               String lastRefundedBy, int refundCount) {
             this.location = location.clone();
             this.contents = cloneItems(contents, 36);
             this.armor = cloneItems(armor, 4);
             this.timestamp = timestamp;
             this.expireAt = expireAt;
+            this.deathReason = deathReason;
             this.lastRefundedBy = lastRefundedBy == null
                     || lastRefundedBy.trim().isEmpty()
                     ? null : lastRefundedBy;
@@ -551,6 +567,10 @@ public class RefundManager implements Listener {
 
         private long getExpireAt() {
             return expireAt;
+        }
+
+        private String getDeathReason() {
+            return deathReason;
         }
 
         private boolean wasRefunded() {
