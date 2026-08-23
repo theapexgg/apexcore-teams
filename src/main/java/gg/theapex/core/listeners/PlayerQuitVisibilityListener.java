@@ -1,5 +1,6 @@
 package gg.theapex.core.listeners;
 
+import gg.theapex.core.ApexCore;
 import gg.theapex.core.utils.PlayerVisibilityUtil;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
@@ -17,5 +18,9 @@ public class PlayerQuitVisibilityListener implements Listener {
     public void onQuit(PlayerQuitEvent event) {
         Player player = event.getPlayer();
         PlayerVisibilityUtil.onPlayerQuit(player);
+        ApexCore plugin = ApexCore.getInstance();
+        if (plugin != null && plugin.getMessageManager() != null) {
+            plugin.getMessageManager().unload(player.getUniqueId());
+        }
     }
 }

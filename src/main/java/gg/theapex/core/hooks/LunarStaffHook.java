@@ -435,10 +435,8 @@ public final class LunarStaffHook {
                     java.util.List<net.kyori.adventure.text.Component> lines =
                             new java.util.ArrayList<net.kyori.adventure.text.Component>();
 
-                    // Bottom → top (Apollo index 0 is nearest the entity)
-                    // Health line
-                    lines.add(legacy.deserialize(LunarNametagHook.formatHealthPublic(player)));
-
+                    // Bottom → top (Apollo index 0 is nearest the entity).
+                    // Health is rendered by the Bukkit showhealth objective.
                     if (isStaff) {
                         // The player sees their own staff-mode name in yellow;
                         // other staff retain the purple staff relation colour.
@@ -636,8 +634,7 @@ public final class LunarStaffHook {
                 java.util.List<net.kyori.adventure.text.Component> lines =
                         new java.util.ArrayList<net.kyori.adventure.text.Component>();
 
-                // Bottom → top
-                lines.add(legacy.deserialize(formatHealthPublic(target)));
+                // Bottom → top; health is rendered by the Bukkit objective.
                 lines.add(legacy.deserialize("\u00A7c" + target.getName()));
                 lines.add(legacy.deserialize("\u00A79\u00A7l[FROZEN]"));
 
@@ -670,8 +667,6 @@ public final class LunarStaffHook {
             }
         }
 
-        private static String formatHealthPublic(Player player) {
-            return LunarNametagHook.formatHealthPublic(player);
-        }
+
     }
 }

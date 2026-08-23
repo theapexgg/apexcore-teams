@@ -11,7 +11,6 @@ import org.bukkit.scheduler.BukkitTask;
  * <pre>
  *   [TEAM]     ← above (only when in a team)
  *   Name       ← no rank prefix; green teammates / red enemies / white solos
- *   20.0❤      ← health
  * </pre>
  * Relation colours are per-viewer (Apollo recipients). Purchased team nametag
  * colours are ignored here so enemy tags always read red.
@@ -25,7 +24,7 @@ public final class LunarNametagHook {
 
     /** null = not checked yet; TRUE/FALSE cached after first use. */
     private static Boolean apolloPresent;
-    private static BukkitTask healthTask;
+    private static BukkitTask refreshTask;
 
     private LunarNametagHook() {}
 
@@ -45,14 +44,14 @@ public final class LunarNametagHook {
     }
 
     /**
-     * Starts the periodic health refresh (HCF nametags update hearts live).
+     * Starts the periodic Apollo name/clan refresh.
      * Safe to call more than once; replaces any previous task.
      */
     public static void start(ApexCore plugin) {
         if (plugin == null) return;
         stop();
-        // Every 10 ticks (~0.5s) — HCF hearts feel live without flooding packets.
-        healthTask = Bukkit.getScheduler().runTaskTimer(plugin, new Runnable() {
+        // Keep relation, clan, staff, and freeze lines synchronized.
+        refreshTask = Bukkit.getScheduler().runTaskTimer(plugin, new Runnable() {
             @Override
             public void run() {
                 // Apply regular HCF nametags FIRST so they're the baseline.
@@ -65,19 +64,19 @@ public final class LunarNametagHook {
                 // visibility are applied last so they override regular tags.
                 LunarStaffHook.refreshAll();
             }
-        }, 20L, 10L);
+        }, 20L, 40L);
     }
 
     public static void stop() {
-        if (healthTask != null) {
-            healthTask.cancel();
-            healthTask = null;
+        if (refreshTask != null) {
+            refreshTask.cancel();
+            refreshTask = null;
         }
     }
 
     /**
      * Pushes HCF-style lines for {@code player} to every Lunar Client viewer.
-     * {@code clan} may be null (name + health only).
+     * {@code clan} may be null (name only).
      */
     public static void updateTeamTag(Player player, Clan clan) {
         if (player == null || !isAvailable()) return;
@@ -88,23 +87,30 @@ public final class LunarNametagHook {
         }
     }
 
-    /** Re-broadcasts every online player's nametag (joins + health tick). */
+    /** Re-broadcasts every online player's Apollo nametag. */
     public static void refreshAll() {
         if (!isAvailable()) return;
         ApexCore plugin = ApexCore.getInstance();
         if (plugin == null || plugin.getClanManager() == null) return;
+        gg.theapex.core.managers.StaffManager staffManager =
+                plugin.getStaffManager();
         for (Player online : Bukkit.getOnlinePlayers()) {
-            updateTeamTag(online, plugin.getClanManager().getClanByPlayer(online));
+            // Staff and frozen players have dedicated Apollo tags. Sending a
+            // normal tag first and replacing it again in the same tick causes
+            // a visible one-frame flash on Lunar Client.
+            if (staffManager != null
+                    && (staffManager.isInStaffMode(online)
+                    || staffManager.isFrozen(online))) {
+                continue;
+            }
+            updateTeamTag(online,
+                    plugin.getClanManager().getClanByPlayer(online));
         }
     }
 
-    /** Public accessor for HCF health formatting — used by {@link LunarStaffHook}. */
-    public static String formatHealthPublic(Player player) {
-        return Bridge.formatHealthPublic(player);
-    }
 
     /**
-     * Builds the HCF-style nametag lines (health, name, clan/target tag) for
+     * Builds the HCF-style nametag lines (name and clan/target tag) for
      * {@code player} as seen by {@code viewer}. Used by {@link LunarStaffHook}
      * to force invisible players' nametags visible to staff while preserving
      * the full HCF colour scheme.
@@ -186,7 +192,7 @@ public final class LunarNametagHook {
         }
         /**
          * Builds the per-viewer HCF nametag lines (bottom → top):
-         * health, coloured name (+bounty), clan/target tag.
+         * coloured name (+bounty), clan/target tag.
          */
         static java.util.List<net.kyori.adventure.text.Component> buildHcfLines(
                 Player player, Clan clan, Player viewer) {
@@ -198,7 +204,8 @@ public final class LunarNametagHook {
             boolean teammate = isTeammate(plugin, viewer, clan);
             boolean eventTarget = isEventTarget(plugin, player);
 
-            // Relationship colour is the fallback; Vault rank colour takes precedence.
+            // Relationship colour is the fallback. Like Pool/FFA, an
+            // equipped cosmetic tag and Vault rank colour take precedence.
             String relColor;
             if (eventTarget) {
                 relColor = "\u00A7c";
@@ -212,9 +219,19 @@ public final class LunarNametagHook {
 
             String nameLine = relColor + player.getName() + bounty;
             try {
-                // Rank colour only — cosmetic /tags stay in chat, not nametag.
                 if (plugin != null && plugin.getChatTagManager() != null) {
-                    nameLine = plugin.getChatTagManager().getRankColoredName(player) + bounty;
+                    gg.theapex.core.managers.ChatTagManager tagManager = plugin.getChatTagManager();
+                    StringBuilder decoratedName = new StringBuilder();
+                    String activeTagId = tagManager.getActiveTagId(player);
+                    if (activeTagId != null && !"default".equalsIgnoreCase(activeTagId)) {
+                        String activeTag = tagManager.getActiveTagDisplay(player);
+                        if (activeTag != null && !activeTag.trim().isEmpty()) {
+                            decoratedName.append(activeTag.trim()).append(' ');
+                        }
+                    }
+                    decoratedName.append(tagManager.getRankColoredName(player));
+                    decoratedName.append(bounty);
+                    nameLine = decoratedName.toString();
                 }
             } catch (Throwable ignored) {
             }
@@ -222,14 +239,14 @@ public final class LunarNametagHook {
             java.util.List<net.kyori.adventure.text.Component> lines =
                     new java.util.ArrayList<net.kyori.adventure.text.Component>();
 
-            // Bottom -> top, matching Pool/FFA's name + faction stack with
-            // the below-name health objective represented as an Apollo line.
-            lines.add(legacy.deserialize(formatHealthPublic(player)));
+            // Bottom -> top, matching Pool/FFA's name + faction stack.
+            // Health is supplied separately by the Bukkit showhealth objective.
             lines.add(legacy.deserialize(nameLine));
             if (eventTarget) {
                 lines.add(legacy.deserialize("\u00A74\u00A7l[TARGET]"));
             } else if (clan != null) {
-                String display = clan.getDisplayTag();
+                String tag = clan.getTag();
+                String display = (tag != null && !tag.isEmpty()) ? tag.toUpperCase() : clan.getName();
                 lines.add(legacy.deserialize("\u00A78[" + relColor + display + "\u00A78]"));
             }
             return lines;
@@ -316,11 +333,6 @@ public final class LunarNametagHook {
             module.resetTeamMembers(apolloPlayer.get());
         }
 
-        /** Pool/FFA-style below-name health: white value followed by a red heart. */
-        static String formatHealthPublic(Player player) {
-            double hp = Math.max(0.0D, player.getHealth());
-            String num = String.valueOf((int) Math.ceil(hp));
-            return "\u00A7f" + num + " \u00A74\u2764";
-        }
+
     }
 }

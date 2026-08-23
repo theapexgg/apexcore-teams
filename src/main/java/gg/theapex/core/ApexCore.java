@@ -234,6 +234,7 @@ public class ApexCore extends JavaPlugin {
     private EnderChestCommand enderChestCommand;
     private KingOfTheLadderManager kingOfTheLadderManager;
     private BackManager backManager;
+    private MessageManager messageManager;
     private ClearLagCommand clearLagCommand;
 
     private DiscordLinkManager discordLinkManager;
@@ -463,6 +464,7 @@ public class ApexCore extends JavaPlugin {
         this.altAuditManager = new AltAuditManager(this);
         this.clearLagCommand = new ClearLagCommand(this);
         this.backManager = new BackManager();
+        this.messageManager = new MessageManager(this);
         this.giftManager = new GiftManager(this);
         this.npcManager = new NPCManager(this);
         this.clanTopNPCManager = new ClanTopNPCManager(this);
@@ -873,6 +875,9 @@ public class ApexCore extends JavaPlugin {
         // Tinker removed — Custom Enchants now roll on vanilla enchanting (EnchantListener).
 
         reg("ce", enchantListCommand);
+        EnchantAdminCommand enchantAdminCmd = new EnchantAdminCommand(this);
+        reg("ceadmin", enchantAdminCmd);
+        getServer().getPluginManager().registerEvents(enchantAdminCmd, this);
         reg("ct", new CombatTagCommand(this));
         reg("combattag", new CombatTagCommand(this));
         reg("baltop", new BalanceTopCommand(balanceTopManager));
@@ -933,7 +938,17 @@ public class ApexCore extends JavaPlugin {
         getCommand("player").setExecutor(new PlayerAdminCommand(this));
 
         // ── Player utilities ──────────────────────────────────────────────
-        // /msg /r /ignore — NetworkCore global PM (MessagingCore); not registered here.
+        MsgCommand msgCmd = new MsgCommand(this);
+        reg("msg", msgCmd);
+        reg("tell", msgCmd);
+        reg("w", msgCmd);
+
+        ReplyCommand replyCmd = new ReplyCommand(this);
+        reg("r", replyCmd);
+        reg("reply", replyCmd);
+
+        reg("ignore", new IgnoreCommand(this));
+        reg("spy", new SocialSpyCommand(this));
         reg("pay", new PayCommand(this));
         reg("balance", new BalanceCommand(this));
         reg("back", new BackCommand(this));
@@ -1262,6 +1277,7 @@ public class ApexCore extends JavaPlugin {
     public VoteGUI getVoteGUI() { return voteGUI; }
     public KingOfTheLadderManager getKingOfTheLadderManager() { return kingOfTheLadderManager; }
     public BackManager getBackManager() { return backManager; }
+    public MessageManager getMessageManager() { return messageManager; }
 
     public DiscordLinkManager getDiscordLinkManager() {
         return discordLinkManager;

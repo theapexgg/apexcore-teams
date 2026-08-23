@@ -575,6 +575,30 @@ commands:
     permission: apex.admin
     permission-message: "&cYou don't have permission to use /back."
 
+  msg:
+    description: Send a private message to a player
+    usage: /msg <player> <message>
+    aliases: [tell, pm, w, m]
+
+  r:
+    description: Reply to your last private message
+    usage: /r <message>
+    aliases: [reply]
+
+  ignore:
+    description: Toggle ignoring a player's messages
+    usage: /ignore <player>
+
+  spy:
+    description: Toggle social spy — see all private messages
+    usage: /spy
+    permission: apex.staff
+
+  ceadmin:
+    description: Custom enchant admin GUI — give books, browse by tier
+    usage: /ceadmin [give <player> <enchant> <level>]
+    permission: apex.admin
+
   # ── Essentials-style admin shortcuts (Vault/ApexEconomy era) ──────────────
   gamemode:
     description: Change gamemode

@@ -1,6 +1,7 @@
 package gg.theapex.core.listeners;
 
 import gg.theapex.core.ApexCore;
+import gg.theapex.core.commands.ReportCommand;
 import gg.theapex.core.managers.StaffItems;
 import gg.theapex.core.managers.StaffManager;
 import gg.theapex.core.utils.ChatUtil;
@@ -16,6 +17,8 @@ import org.bukkit.event.entity.EntityDamageEvent;
 import org.bukkit.event.inventory.InventoryClickEvent;
 import org.bukkit.event.player.*;
 import org.bukkit.potion.PotionEffect;
+import org.bukkit.potion.PotionEffectType;
+import org.bukkit.scheduler.BukkitRunnable;
 import org.bukkit.inventory.*;
 import org.bukkit.inventory.meta.SkullMeta;
 
@@ -39,8 +42,8 @@ public class StaffListener implements Listener {
     private final Map<UUID, Double> kbSamples = new HashMap<>();
 
     public StaffListener(ApexCore plugin) {
-        this.plugin       = plugin;
-        this.staffManager = plugin.getStaffManager();
+        this.plugin        = plugin;
+        this.staffManager  = plugin.getStaffManager();
     }
 
     // ─────────────────────────────────────────────
@@ -58,6 +61,10 @@ public class StaffListener implements Listener {
         ItemStack hand = p.getItemInHand();
         if (hand == null || hand.getType() == Material.AIR) return;
 
+        // Apex owns the styled hotbar actions even when Pool owns the
+        // underlying staff-mode state. This keeps the custom item metadata
+        // from breaking Pool's exact item comparisons.
+
         // Debounce double-fire
         long now = System.currentTimeMillis();
         Long last = interactCooldown.get(p.getUniqueId());
@@ -66,93 +73,36 @@ public class StaffListener implements Listener {
 
         boolean isRight = e.getAction() == Action.RIGHT_CLICK_AIR
                 || e.getAction() == Action.RIGHT_CLICK_BLOCK;
-        boolean isLeft  = e.getAction() == Action.LEFT_CLICK_AIR
-                || e.getAction() == Action.LEFT_CLICK_BLOCK;
-
-        Material m = hand.getType();
-
-        // ── Freeze Stick: hit-only, prompt on right-click
-        if (m == Material.PACKED_ICE && isRight) {
-            p.sendMessage(ChatUtil.color("&8[&b&lFREEZE&8] &7Hit a player to freeze them."));
-            return;
-        }
-
-        // ── Random Teleport
-        if (m == Material.ENDER_PEARL && isRight) {
-            List<Player> targets = new ArrayList<>();
-            for (Player online : Bukkit.getOnlinePlayers()) {
-                if (!online.equals(p) && !staffManager.isVanished(online) && !staffManager.isInStaffMode(online))
-                    targets.add(online);
+        /*
+         * Apex hotbar behavior. Item similarity is used so ordinary books,
+         * clocks, compasses and dyes can never trigger staff actions.
+         */
+        if (isRight && hand.isSimilar(StaffItems.RANDOM_TP.build())) {
+            if (!staffManager.teleportToRandomPlayer(p)) {
+                p.sendMessage(ChatUtil.color("&cThere are no players found."));
             }
-            if (targets.isEmpty()) { p.sendMessage(ChatUtil.color("&cNo valid players online.")); return; }
-            Player target = targets.get(new Random().nextInt(targets.size()));
-            p.teleport(target.getLocation());
-            p.sendMessage(ChatUtil.color("&8[&d&lRANDOM TP&8] &7Teleported to &f" + target.getName() + "&7."));
             return;
         }
 
-        // ── Player Teleporter GUI
-        if (m == Material.COMPASS && isRight) {
-            openPlayerTeleportGUI(p);
-            return;
-        }
-
-        // ── Inspect Inventory: hit-only, prompt on right-click
-        if (m == Material.CHEST && isRight) {
-            openInspectGUI(p);
-            return;
-        }
-
-        // ── Jail Stick: right-click → type name
-        if (m == Material.BLAZE_ROD && isRight) {
-            p.sendMessage(ChatUtil.color("&8[&c&lJAIL&8] &7Type the player's name in chat, or type &ccancel&7."));
-            awaitingJailTarget.put(p.getUniqueId(), "awaiting");
-            return;
-        }
-
-        // ── Player Editor: open player selector GUI
-        if (m == Material.BOOK_AND_QUILL && isRight) {
-            openPlayerEditorSelectorGUI(p);
-            return;
-        }
-
-        // ── Staff Menu (NETHER_STAR)
-        if (m == Material.NETHER_STAR && isRight) {
-            openStaffMenuGUI(p);
-            return;
-        }
-
-        // ── Chat Controls (BOOK — NOT BOOK_AND_QUILL, no open-book issue)
-        if (m == Material.BOOK) {
-            if (isLeft)  p.performCommand("chat lock");
-            if (isRight) p.performCommand("chat clear");
-            return;
-        }
-
-        // ── AntiCheat Panel
-        if (m == Material.WATCH) {
-            if (isLeft)  p.performCommand("karhu alerts");
-            if (isRight) openAntiCheatLogsGUI(p);
-            return;
-        }
-
-        // ── Vanish Toggle
-        if (m == Material.INK_SACK) {
+        if (isRight && (hand.isSimilar(StaffItems.VANISH_ON.build())
+                || hand.isSimilar(StaffItems.VANISH_OFF.build()))) {
             staffManager.toggleVanish(p);
             return;
         }
 
-        // ── Reports
-        if (m == Material.PAPER) {
-            if (isLeft)  p.performCommand("report list");
-            if (isRight) p.performCommand("report list all");
+        if (isRight && hand.isSimilar(StaffItems.STAFF_MENU.build())) {
+            openStaffMenuGUI(p);
             return;
         }
 
-        // ── Exit Staff Mode
-        if (m == Material.BARRIER) {
-            staffManager.disableStaffMode(p);
+        if (hand.isSimilar(StaffItems.ZOOM.build())
+                || hand.isSimilar(StaffItems.INVENTORY_VIEWER.build())
+                || hand.isSimilar(StaffItems.FREEZE.build())
+                || hand.isSimilar(StaffItems.BETTER_VIEW.build())) {
+            return;
         }
+
+        // No legacy Apex hotbar actions remain.
     }
 
     // ─────────────────────────────────────────────
@@ -165,32 +115,49 @@ public class StaffListener implements Listener {
         Player staff = (Player) e.getDamager();
         if (!staffManager.isInStaffMode(staff)) return;
 
+        // Pool staff cannot damage players; tools are activated by right-click.
         e.setCancelled(true);
+    }
 
-        if (!(e.getEntity() instanceof Player)) return;
-        Player target = (Player) e.getEntity();
+    @EventHandler(priority = EventPriority.HIGHEST)
+    public void onPoolStylePlayerInteract(PlayerInteractAtEntityEvent e) {
+        Player staff = e.getPlayer();
+        if (!staffManager.isInStaffMode(staff)) return;
+        if (!(e.getRightClicked() instanceof Player)) return;
 
+        Player target = (Player) e.getRightClicked();
         ItemStack hand = staff.getItemInHand();
-        if (hand == null) return;
+        if (hand == null || hand.getType() == Material.AIR) return;
 
-        switch (hand.getType()) {
+        if (hand.isSimilar(StaffItems.FREEZE.build())) {
+            e.setCancelled(true);
+            if (staffManager.isFrozen(target)) {
+                staffManager.unfreezePlayer(target, staff);
+            } else {
+                staffManager.freezePlayer(target, staff);
+            }
+            return;
+        }
 
-            case PACKED_ICE: // Freeze Stick — toggle freeze
-                if (staffManager.isFrozen(target)) staffManager.unfreezePlayer(target, staff);
-                else staffManager.freezePlayer(target, staff);
-                break;
+        if (hand.isSimilar(StaffItems.INVENTORY_VIEWER.build())) {
+            e.setCancelled(true);
+            openTargetInventoryView(staff, target);
+        }
+    }
 
-            case BLAZE_ROD: // Jail Stick — confirm flow
-                staff.sendMessage(ChatUtil.color("&8[&c&lJAIL&8] &7Jail &f" + target.getName() + "&7? Type &aconfirm &7or &ccancel&7."));
-                awaitingJailTarget.put(staff.getUniqueId(), target.getName());
-                break;
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    public void onPoolStyleItemHeld(PlayerItemHeldEvent e) {
+        Player staff = e.getPlayer();
+        if (!staffManager.isInStaffMode(staff)) return;
 
-            case CHEST: // Inspect Inventory — open their inventory
-                openTargetInventoryView(staff, target);
-                break;
-
-            default:
-                break;
+        ItemStack selected = staff.getInventory().getItem(e.getNewSlot());
+        if (selected != null
+                && selected.isSimilar(StaffItems.BETTER_VIEW.build())) {
+            staff.addPotionEffect(new PotionEffect(
+                    PotionEffectType.NIGHT_VISION,
+                    Integer.MAX_VALUE, 255, false, false));
+        } else {
+            staff.removePotionEffect(PotionEffectType.NIGHT_VISION);
         }
     }
 
@@ -402,7 +369,7 @@ public class StaffListener implements Listener {
         staffManager.applyVanishToNewPlayer(e.getPlayer());
     }
 
-    @EventHandler
+    @EventHandler(priority = EventPriority.HIGHEST)
     public void onQuit(PlayerQuitEvent e) {
         staffManager.handleQuit(e.getPlayer());
         awaitingJailTarget.remove(e.getPlayer().getUniqueId());
@@ -500,35 +467,210 @@ public class StaffListener implements Listener {
     }
 
     /**
-     * Opens a read-only snapshot of the target's inventory for the staff member.
-     * Items are cloned so staff cannot take them.
+     * Pool/FFA-style live inventory viewer.
      */
-    private void openTargetInventoryView(Player staff, Player target) {
-        Inventory inv = Bukkit.createInventory(new InspectViewHolder(target.getUniqueId()), 54,
-                ChatUtil.color("&8Inspecting: &f" + target.getName()));
+    private void openTargetInventoryView(final Player staff, final Player target) {
+        final InspectViewHolder holder =
+                new InspectViewHolder(target.getUniqueId());
+        final Inventory inv = Bukkit.createInventory(holder, 54,
+                ChatUtil.color("&b" + target.getName() + "'s &eInventory"));
+
+        updatePoolInventoryView(inv, staff, target);
+        staff.openInventory(inv);
+
+        new BukkitRunnable() {
+            @Override
+            public void run() {
+                if (!staff.isOnline() || !target.isOnline()
+                        || !(staff.getOpenInventory().getTopInventory()
+                        .getHolder() instanceof InspectViewHolder)) {
+                    cancel();
+                    return;
+                }
+
+                InspectViewHolder openHolder = (InspectViewHolder)
+                        staff.getOpenInventory().getTopInventory().getHolder();
+                if (!target.getUniqueId().equals(openHolder.getTargetUUID())) {
+                    cancel();
+                    return;
+                }
+
+                updatePoolInventoryView(
+                        staff.getOpenInventory().getTopInventory(),
+                        staff, target);
+            }
+        }.runTaskTimer(plugin, 20L, 20L);
+    }
+
+    private void updatePoolInventoryView(
+            Inventory inv, Player staff, Player target) {
+        inv.clear();
+
+        ItemStack blackPane = new ItemStack(
+                Material.STAINED_GLASS_PANE, 1, (short) 15);
+        for (int slot = 0; slot < 9; slot++) {
+            inv.setItem(slot, blackPane);
+        }
+        for (int slot = 45; slot < 54; slot++) {
+            inv.setItem(slot, blackPane);
+        }
+
+        ItemStack[] armor = target.getInventory().getArmorContents();
+        for (int i = 0; i < 4; i++) {
+            ItemStack piece = armor[i];
+            inv.setItem(i, piece != null && piece.getType() != Material.AIR
+                    ? piece.clone()
+                    : new ItemStack(Material.STAINED_GLASS_PANE,
+                            1, (short) 14));
+        }
+
+        if (staff.hasPermission("core.command.refund")
+                || staff.hasPermission("apex.staff.refund")) {
+            inv.setItem(7, new ItemBuilder(Material.CHEST)
+                    .setName("&6&lRefund Inventory")
+                    .setLore(
+                            "&8Apex Staff Tool",
+                            "",
+                            "&7Click to view saved death inventories",
+                            "&7for &f" + target.getName() + "&7."
+                    )
+                    .addGlow()
+                    .build());
+        }
+
+        inv.setItem(6, new ItemBuilder(Material.BOOK_AND_QUILL)
+                .setName("&6&lPlayer Editor")
+                .setLore(
+                        "&8Apex Staff Tool",
+                        "",
+                        "&7Click to edit &f" + target.getName() + "&7."
+                )
+                .addGlow()
+                .build());
+
+        if (staff.hasPermission("core.command.freeze")
+                || staff.hasPermission("apex.staff.freeze")) {
+            inv.setItem(8, new ItemBuilder(Material.PACKED_ICE)
+                    .setName("&bClick to freeze").build());
+        }
 
         ItemStack[] contents = target.getInventory().getContents();
-        for (int i = 0; i < Math.min(contents.length, 36); i++) {
-            if (contents[i] != null) inv.setItem(i, contents[i].clone());
+        for (int i = 0; i < contents.length && i < 36; i++) {
+            ItemStack item = contents[i];
+            inv.setItem(i + 9, item == null ? null : item.clone());
         }
 
-        // Armor in last 4 slots (rows 5)
-        ItemStack[] armor = target.getInventory().getArmorContents();
-        for (int i = 0; i < armor.length; i++) {
-            if (armor[i] != null) inv.setItem(36 + i, armor[i].clone());
+        int food = target.getFoodLevel();
+        inv.setItem(48, new ItemBuilder(
+                Material.COOKED_BEEF, Math.max(food, 1))
+                .setName("&aHunger")
+                .setLore("&7" + food + " / 20")
+                .build());
+
+        double health = target.getHealth();
+        double maxHealth = target.getMaxHealth();
+        inv.setItem(49, new ItemBuilder(
+                Material.SPECKLED_MELON,
+                Math.max((int) health, 1))
+                .setName("&aHealth")
+                .setLore("&7" + displayNumber(health)
+                        + " / " + displayNumber(maxHealth))
+                .build());
+
+        List<String> potions = new ArrayList<>();
+        for (PotionEffect effect : target.getActivePotionEffects()) {
+            potions.add(ChatUtil.color("&7"
+                    + friendlyPotionName(effect.getType())
+                    + " " + roman(effect.getAmplifier() + 1)
+                    + " - " + formatPotionDuration(
+                            effect.getDuration() / 20)));
+        }
+        if (potions.isEmpty()) {
+            potions.add(ChatUtil.color("&7No active effects."));
         }
 
-        staff.openInventory(inv);
-        staff.sendMessage(ChatUtil.color("&8[&b&lINSPECT&8] &7Viewing &f" + target.getName() + "&7's inventory."));
+        inv.setItem(50, new ItemBuilder(Material.BREWING_STAND_ITEM)
+                .setName("&aPlayer Potions")
+                .setLore(potions)
+                .build());
+    }
+
+    private String displayNumber(double value) {
+        return value % 1.0D == 0.0D
+                ? String.valueOf((int) value)
+                : String.format(Locale.ENGLISH, "%.1f", value);
+    }
+
+    private String friendlyPotionName(PotionEffectType type) {
+        String raw = type == null ? "Unknown" : type.getName();
+        if ("INCREASE_DAMAGE".equals(raw)) return "Strength";
+        if ("DAMAGE_RESISTANCE".equals(raw)) return "Resistance";
+        if ("FAST_DIGGING".equals(raw)) return "Haste";
+        if ("SLOW_DIGGING".equals(raw)) return "Mining Fatigue";
+        if ("CONFUSION".equals(raw)) return "Nausea";
+        if ("JUMP".equals(raw)) return "Jump Boost";
+        if ("HEAL".equals(raw)) return "Instant Health";
+        if ("HARM".equals(raw)) return "Instant Damage";
+        return ChatUtil.formatMaterial(raw);
+    }
+
+    private String roman(int value) {
+        String[] numerals = {
+                "", "I", "II", "III", "IV", "V", "VI",
+                "VII", "VIII", "IX", "X"
+        };
+        return value >= 1 && value < numerals.length
+                ? numerals[value] : String.valueOf(value);
+    }
+
+    private String formatPotionDuration(int totalSeconds) {
+        int safe = Math.max(0, totalSeconds);
+        int hours = safe / 3600;
+        int minutes = (safe % 3600) / 60;
+        int seconds = safe % 60;
+        if (hours > 0) return hours + "h " + minutes + "m";
+        if (minutes > 0) return minutes + "m " + seconds + "s";
+        return seconds + "s";
     }
 
     @EventHandler
     public void onInspectViewClick(InventoryClickEvent e) {
-        // Read-only — cancel all clicks
-        if (!(e.getInventory().getHolder() instanceof InspectViewHolder)) return;
+        if (!(e.getInventory().getHolder()
+                instanceof InspectViewHolder)) return;
         e.setCancelled(true);
-    }
+        if (!(e.getWhoClicked() instanceof Player)) return;
 
+        Player staff = (Player) e.getWhoClicked();
+        InspectViewHolder holder =
+                (InspectViewHolder) e.getInventory().getHolder();
+        Player target = Bukkit.getPlayer(holder.getTargetUUID());
+        if (target == null) {
+            staff.closeInventory();
+            staff.sendMessage(ChatUtil.color("&cPlayer is no longer online."));
+            return;
+        }
+
+        int slot = e.getRawSlot();
+        if (slot == 6) {
+            openPlayerEditorActionGUI(staff, target);
+            return;
+        }
+
+        if (slot == 7 && (staff.hasPermission("core.command.refund")
+                || staff.hasPermission("apex.staff.refund"))) {
+            plugin.getRefundManager().openRefundMenu(staff, target);
+            return;
+        }
+
+        if (slot == 8 && (staff.hasPermission("core.command.freeze")
+                || staff.hasPermission("apex.staff.freeze"))) {
+            if (staffManager.isFrozen(target)) {
+                staffManager.unfreezePlayer(target, staff);
+            } else {
+                staffManager.freezePlayer(target, staff);
+            }
+        }
+    }
     // ═══════════════════════════════════════════════════════════════
     // GUI: ANTICHEAT LOGS
     // ═══════════════════════════════════════════════════════════════
@@ -654,7 +796,7 @@ public class StaffListener implements Listener {
                 break;
 
             case NAME_TAG:
-                staff.sendMessage(ChatUtil.color("&8[&6APEX STAFF&8] &7Use &f/staffmode randomtp&7, &f/staffmode tools&7, &f/staffmode inspect <player>"));
+                staff.sendMessage(ChatUtil.color("&8[&6APEX STAFF&8] &7Use the Pool staff hotbar for teleporting and inventory inspection."));
                 break;
             case BOOK_AND_QUILL:
                 openCommandLogTargetGUI(staff);
