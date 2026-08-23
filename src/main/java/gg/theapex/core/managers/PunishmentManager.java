@@ -46,6 +46,7 @@ public class PunishmentManager {
     /** ip -> UUID strings of blacklisted accounts that used that IP */
     private Map<String, Set<String>> blacklistedIpsByIp = new ConcurrentHashMap<>();
     private final NetworkCorePunishmentBridge networkCore;
+    private final Set<String> hydratedHistory = ConcurrentHashMap.newKeySet();
 
     public PunishmentManager(ApexCore plugin) {
         this.plugin   = plugin;
@@ -58,8 +59,36 @@ public class PunishmentManager {
         loadBlacklistedIps();
         reconcileBlacklistedIps();
         if (this.networkCore.isUsingNetworkCore()) {
-            plugin.getLogger().info("Punishment records owned by NetworkCore (Apex keeps jail gameplay).");
+            plugin.getLogger().info("Punishment records sync through NetworkCore. Staff /punish lives on NetworkCore.");
         }
+    }
+
+    public void startNetworkSync() {
+        if (!this.networkCore.isUsingNetworkCore()) {
+            return;
+        }
+        this.networkCore.start(new NetworkCorePunishmentBridge.RemoteHandler() {
+            @Override
+            public void onRemote(String action, String sourceNode, Punishment punishment) {
+                applyRemote(action, sourceNode, punishment);
+            }
+        });
+        plugin.getServer().getScheduler().runTaskAsynchronously(plugin, new Runnable() {
+            @Override
+            public void run() {
+                final List<Punishment> actives = networkCore.listActive(null, 5000);
+                plugin.getServer().getScheduler().runTask(plugin, new Runnable() {
+                    @Override
+                    public void run() {
+                        mergeNetworkActives(actives);
+                    }
+                });
+            }
+        });
+    }
+
+    public void shutdownNetworkSync() {
+        this.networkCore.stop();
     }
 
     public NetworkCorePunishmentBridge networkCore() {
@@ -304,7 +333,10 @@ public class PunishmentManager {
     public void issueLadderPunishment(String targetName, UUID targetUUID,
                                       CommandSender issuer, Punishment.Type type, String category) {
         long duration = getNextDuration(targetUUID, category, type);
-        issueLadderPunishment(targetName, targetUUID, issuer.getName(), type, category);
+        int tier = getNextTier(targetUUID, category, type);
+        String reason = category + " (Tier " + tier + ")";
+        UUID issuerId = issuer instanceof Player ? ((Player) issuer).getUniqueId() : null;
+        issuePunishment(targetName, targetUUID, issuer.getName(), issuerId, type, reason, duration);
         issuer.sendMessage(ChatUtil.color(staffLadderIssueMessage(type, targetName, category, duration)));
     }
 
@@ -319,12 +351,19 @@ public class PunishmentManager {
     public void issuePunishment(String targetName, UUID targetUUID,
                                 CommandSender issuer, Punishment.Type type,
                                 String reason, long duration) {
-        issuePunishment(targetName, targetUUID, issuer.getName(), type, reason, duration);
+        UUID issuerId = issuer instanceof Player ? ((Player) issuer).getUniqueId() : null;
+        issuePunishment(targetName, targetUUID, issuer.getName(), issuerId, type, reason, duration);
         issuer.sendMessage(ChatUtil.color(staffIssueMessage(type, targetName, reason, duration)));
     }
 
     public void issuePunishment(String targetName, UUID targetUUID,
                                 String issuerName, Punishment.Type type,
+                                String reason, long duration) {
+        issuePunishment(targetName, targetUUID, issuerName, null, type, reason, duration);
+    }
+
+    public void issuePunishment(String targetName, UUID targetUUID,
+                                String issuerName, UUID issuerId, Punishment.Type type,
                                 String reason, long duration) {
         Punishment active = getActivePunishment(targetUUID, type);
         if (active != null) {
@@ -343,13 +382,14 @@ public class PunishmentManager {
             punishment.setOriginalDurationMs(duration);
         }
 
-        boolean wroteNetwork = false;
-        if (this.networkCore.isUsingNetworkCore()) {
-            wroteNetwork = this.networkCore.create(
+        // BAN = Teams jail only. Publishing BAN to NetworkCore makes Velocity deny Hub.
+        // BLACKLIST / MUTE still sync network-wide.
+        if (this.networkCore.isUsingNetworkCore() && type != Punishment.Type.BAN) {
+            this.networkCore.create(
                 type,
                 targetUUID,
                 targetName,
-                null,
+                issuerId,
                 issuerName,
                 reason,
                 duration,
@@ -357,13 +397,8 @@ public class PunishmentManager {
             );
         }
 
-        if (!wroteNetwork || this.networkCore.dualWriteLegacy() || !this.networkCore.isUsingNetworkCore()) {
-            getHistory(targetUUID).add(punishment);
-            saveData();
-        } else if (wroteNetwork) {
-            // Keep a local mirror for jail/ladder UX without treating JSON as source of truth.
-            getHistory(targetUUID).add(punishment);
-        }
+        getHistoryCache(targetUUID).add(punishment);
+        saveData();
 
         Player target = Bukkit.getPlayer(targetUUID);
         int tier = parseTierFromReason(reason);
@@ -469,7 +504,10 @@ public class PunishmentManager {
         }
 
         if (found) {
-            if (!this.networkCore.isUsingNetworkCore() || this.networkCore.dualWriteLegacy()) {
+            // BAN is Teams-local jail — always persist. Other types follow NetworkCore dual-write rules.
+            if (type == Punishment.Type.BAN
+                    || !this.networkCore.isUsingNetworkCore()
+                    || this.networkCore.dualWriteLegacy()) {
                 saveData();
             }
             issuer.sendMessage(ChatUtil.color(staffRevokeMessage(type, targetName, countsTowardLadder)));
@@ -492,16 +530,7 @@ public class PunishmentManager {
     }
 
     public Punishment getActivePunishment(UUID uuid, Punishment.Type type) {
-        if (this.networkCore.isUsingNetworkCore()) {
-            Punishment remote = this.networkCore.getActive(uuid, type);
-            if (remote != null) {
-                return remote;
-            }
-            if (!this.networkCore.dualWriteLegacy()) {
-                return null;
-            }
-        }
-        List<Punishment> list = getHistory(uuid);
+        List<Punishment> list = getHistoryCache(uuid);
         for (Punishment p : list) {
             if (p.getType() != type || !p.isActive()) continue;
             if (p.getExpiry() != -1L && System.currentTimeMillis() > p.getExpiry()) {
@@ -520,15 +549,24 @@ public class PunishmentManager {
 
     /** Reduces active ban expiry by {@code reduceMs}; returns remaining ms or -1 for permanent. */
     public long reduceActiveBanExpiry(UUID uuid, long reduceMs) {
+        // Jail BANs are Teams-local. Only touch NetworkCore if a leftover network BAN exists.
         if (this.networkCore.isUsingNetworkCore()) {
-            Punishment ban = this.networkCore.getActive(uuid, Punishment.Type.BAN);
-            if (ban == null) return 0L;
-            if (ban.getExpiry() == -1L) return -1L;
-            this.networkCore.reduceDuration(uuid, Math.max(0L, reduceMs), "Jail credits/labor");
-            Punishment updated = this.networkCore.getActive(uuid, Punishment.Type.BAN);
-            if (updated == null) return 0L;
-            if (updated.getExpiry() == -1L) return -1L;
-            return Math.max(0L, updated.getExpiry() - System.currentTimeMillis());
+            Punishment remote = this.networkCore.getActive(uuid, Punishment.Type.BAN);
+            if (remote != null) {
+                if (remote.getExpiry() == -1L) return -1L;
+                this.networkCore.reduceDuration(uuid, Math.max(0L, reduceMs), "Jail credits/labor");
+                Punishment updated = this.networkCore.getActive(uuid, Punishment.Type.BAN);
+                if (updated == null) return 0L;
+                if (updated.getExpiry() == -1L) return -1L;
+                long remaining = Math.max(0L, updated.getExpiry() - System.currentTimeMillis());
+                // Mirror onto local jail ban so Teams history stays accurate.
+                Punishment local = getActivePunishment(uuid, Punishment.Type.BAN);
+                if (local != null && local.getExpiry() != -1L) {
+                    local.setExpiry(updated.getExpiry());
+                    saveData();
+                }
+                return remaining;
+            }
         }
 
         Punishment ban = getActivePunishment(uuid, Punishment.Type.BAN);
@@ -561,6 +599,86 @@ public class PunishmentManager {
         return active;
     }
 
+    /**
+     * Staff active list: NetworkCore BLACKLIST / MUTE (and leftover network BANs),
+     * plus Teams-local jail BANs. Safe to call off the main thread for the NC fetch.
+     */
+    public List<Punishment> listNetworkAwareActives(Punishment.Type filter) {
+        if (!this.networkCore.isUsingNetworkCore()) {
+            return collectLocalActive(filter);
+        }
+
+        List<Punishment> out = new ArrayList<Punishment>();
+        Set<String> seen = new HashSet<String>();
+
+        if (filter == null || filter == Punishment.Type.BLACKLIST) {
+            addUniqueActives(out, seen, this.networkCore.listActive(Punishment.Type.BLACKLIST, 5000));
+        }
+        if (filter == null || filter == Punishment.Type.MUTE) {
+            addUniqueActives(out, seen, this.networkCore.listActive(Punishment.Type.MUTE, 5000));
+        }
+        // Leftover NetworkCore BANs still block Hub until /unban — show them.
+        if (filter == null || filter == Punishment.Type.BAN) {
+            addUniqueActives(out, seen, this.networkCore.listActive(Punishment.Type.BAN, 5000));
+        }
+
+        if (filter == null || filter == Punishment.Type.BAN) {
+            for (Punishment local : collectLocalActive(Punishment.Type.BAN)) {
+                addUniqueActive(out, seen, local);
+            }
+        }
+
+        if (filter != null
+                && filter != Punishment.Type.BAN
+                && filter != Punishment.Type.MUTE
+                && filter != Punishment.Type.BLACKLIST) {
+            return collectLocalActive(filter);
+        }
+
+        out.sort(new Comparator<Punishment>() {
+            @Override
+            public int compare(Punishment a, Punishment b) {
+                return Long.compare(b.getAddedAt(), a.getAddedAt());
+            }
+        });
+        return out;
+    }
+
+    /** Local actives only — no NetworkCore fetch, no save. Safe for async reads. */
+    private List<Punishment> collectLocalActive(Punishment.Type filter) {
+        List<Punishment> active = new ArrayList<Punishment>();
+        for (List<Punishment> list : historyCache.values()) {
+            for (Punishment p : list) {
+                if (!p.isActive()) continue;
+                if (p.getExpiry() != -1L && System.currentTimeMillis() > p.getExpiry()) continue;
+                if (filter != null && p.getType() != filter) continue;
+                active.add(p);
+            }
+        }
+        active.sort(new Comparator<Punishment>() {
+            @Override
+            public int compare(Punishment a, Punishment b) {
+                return Long.compare(b.getAddedAt(), a.getAddedAt());
+            }
+        });
+        return active;
+    }
+
+    private void addUniqueActives(List<Punishment> out, Set<String> seen, List<Punishment> incoming) {
+        if (incoming == null) return;
+        for (Punishment p : incoming) {
+            addUniqueActive(out, seen, p);
+        }
+    }
+
+    private void addUniqueActive(List<Punishment> out, Set<String> seen, Punishment p) {
+        if (p == null || p.getTargetID() == null || !p.isActive()) return;
+        if (p.getExpiry() != -1L && System.currentTimeMillis() > p.getExpiry()) return;
+        String key = p.getType().name() + ":" + p.getTargetID().toString();
+        if (!seen.add(key)) return;
+        out.add(p);
+    }
+
     public String getBlacklistDenyMessage(Punishment bl) {
         String reason = bl != null ? bl.getReason() : "Blacklisted";
         return ChatUtil.color(blacklistKickMessage.replace("%reason%", reason));
@@ -571,10 +689,6 @@ public class PunishmentManager {
     }
 
     public boolean tryBlockMutedChat(Player player) {
-        if (this.networkCore.isUsingNetworkCore()) {
-            // NetworkCore owns network mute enforcement when present.
-            return false;
-        }
         Punishment mute = player == null ? null
                 : getActivePunishment(player.getUniqueId(), Punishment.Type.MUTE);
         if (mute == null) return false;
@@ -589,7 +703,13 @@ public class PunishmentManager {
     }
 
     public List<Punishment> getHistory(UUID uuid) {
-        return historyCache.computeIfAbsent(uuid.toString(), k -> new ArrayList<>());
+        List<Punishment> local = getHistoryCache(uuid);
+        hydrateHistory(uuid, local);
+        return local;
+    }
+
+    private List<Punishment> getHistoryCache(UUID uuid) {
+        return historyCache.computeIfAbsent(uuid.toString(), k -> new ArrayList<Punishment>());
     }
 
     public Map<String, List<Punishment>> exportHistorySnapshot() {
@@ -597,6 +717,12 @@ public class PunishmentManager {
     }
 
     public List<Punishment> getStaffHistory(UUID staffUUID) {
+        if (this.networkCore.isUsingNetworkCore()) {
+            List<Punishment> remote = this.networkCore.staffHistory(staffUUID, 500);
+            if (!remote.isEmpty()) {
+                return remote;
+            }
+        }
         String staffName = Bukkit.getOfflinePlayer(staffUUID).getName();
         if (staffName == null) return Collections.emptyList();
         List<Punishment> all = new ArrayList<>();
@@ -619,6 +745,128 @@ public class PunishmentManager {
     public Map<String, List<Long>> getMuteLadders() { return muteLadders; }
     public Set<String> getCategories() { return ladders.keySet(); }
     public Set<String> getMuteCategories() { return muteLadders.keySet(); }
+
+    private void hydrateHistory(UUID uuid, List<Punishment> local) {
+        if (uuid == null || !this.networkCore.isUsingNetworkCore()) return;
+        if (!this.hydratedHistory.add(uuid.toString())) return;
+        List<Punishment> remote = this.networkCore.history(uuid, 500);
+        for (Punishment incoming : remote) {
+            mergeRecord(local, incoming);
+        }
+    }
+
+    private void mergeNetworkActives(List<Punishment> actives) {
+        if (actives == null) return;
+        for (Punishment incoming : actives) {
+            if (incoming == null || incoming.getTargetID() == null) continue;
+            List<Punishment> local = historyCache.computeIfAbsent(
+                incoming.getTargetID().toString(), k -> new ArrayList<>());
+            mergeRecord(local, incoming);
+            if (incoming.getType() == Punishment.Type.BAN) {
+                Player online = Bukkit.getPlayer(incoming.getTargetID());
+                if (online != null && plugin.getJailManager() != null
+                        && !plugin.getJailManager().isJailed(online)) {
+                    plugin.getJailManager().jailPlayer(incoming.getTargetID());
+                }
+            }
+        }
+        reconcileBlacklistedIps();
+    }
+
+    private void applyRemote(String action, String sourceNode, Punishment incoming) {
+        if (incoming == null || incoming.getTargetID() == null) return;
+        String localServer = this.networkCore.localNodeId();
+        boolean fromHere = sourceNode != null && localServer != null
+                && sourceNode.equalsIgnoreCase(localServer);
+
+        List<Punishment> local = historyCache.computeIfAbsent(
+            incoming.getTargetID().toString(), k -> new ArrayList<>());
+
+        if ("revoked".equalsIgnoreCase(action)) {
+            for (Punishment p : local) {
+                if (p.getType() == incoming.getType() && p.isActive()) {
+                    p.setActive(false);
+                    p.setRemovedBy(incoming.getIssuer());
+                    p.setRemoveReason(incoming.getReason());
+                }
+            }
+            if (incoming.getType() == Punishment.Type.BAN && !fromHere && plugin.getJailManager() != null) {
+                Player target = Bukkit.getPlayer(incoming.getTargetID());
+                if (target != null) plugin.getJailManager().unjailPlayer(target);
+                else plugin.getJailManager().forceOfflineUnjail(incoming.getTargetID());
+            } else if (incoming.getType() == Punishment.Type.BLACKLIST) {
+                unregisterBlacklistIps(incoming.getTargetID());
+            }
+            saveData();
+            return;
+        }
+
+        if ("updated".equalsIgnoreCase(action)) {
+            Punishment active = getActivePunishment(incoming.getTargetID(), incoming.getType());
+            if (active != null) {
+                active.setExpiry(incoming.getExpiry());
+            } else {
+                mergeRecord(local, incoming);
+            }
+            saveData();
+            return;
+        }
+
+        if (fromHere) {
+            return;
+        }
+
+        mergeRecord(local, incoming);
+        saveData();
+
+        Player target = Bukkit.getPlayer(incoming.getTargetID());
+        if (incoming.getType() == Punishment.Type.BAN && plugin.getJailManager() != null) {
+            plugin.getJailManager().jailPlayer(incoming.getTargetID());
+            if (target != null) {
+                target.sendMessage(ChatUtil.color("&8&m--------------------------------------------------"));
+                target.sendMessage(ChatUtil.color("&c&lYOU HAVE BEEN JAILED"));
+                target.sendMessage(ChatUtil.color("&7Reason: &f" + incoming.getReason()));
+                target.sendMessage(ChatUtil.color("&8&m--------------------------------------------------"));
+            }
+        } else if (incoming.getType() == Punishment.Type.MUTE && target != null) {
+            target.sendMessage(ChatUtil.color("&c&lYOU HAVE BEEN MUTED"));
+            target.sendMessage(ChatUtil.color("&7Reason: &f" + incoming.getReason()));
+        } else if (incoming.getType() == Punishment.Type.BLACKLIST) {
+            registerBlacklistIps(incoming.getTargetID(), incoming.getTargetName(), target);
+            if (target != null) {
+                target.kickPlayer(getBlacklistDenyMessage(incoming));
+            }
+        } else if (incoming.getType() == Punishment.Type.KICK && target != null) {
+            target.kickPlayer(ChatUtil.color(
+                    "&c&lKICKED\n\n&7Reason: &f" + incoming.getReason()
+                            + "\n&7Issued by: &f" + incoming.getIssuer()
+            ));
+        }
+    }
+
+    private void mergeRecord(List<Punishment> local, Punishment incoming) {
+        if (incoming == null) return;
+        for (int i = 0; i < local.size(); i++) {
+            Punishment existing = local.get(i);
+            if (existing.getId() != null && existing.getId().equals(incoming.getId())) {
+                local.set(i, incoming);
+                return;
+            }
+        }
+        if (incoming.isActive()
+                && (incoming.getType() == Punishment.Type.BAN
+                || incoming.getType() == Punishment.Type.MUTE
+                || incoming.getType() == Punishment.Type.BLACKLIST)) {
+            for (Punishment existing : local) {
+                if (existing.getType() == incoming.getType() && existing.isActive()
+                        && (existing.getId() == null || !existing.getId().equals(incoming.getId()))) {
+                    existing.setActive(false);
+                    existing.setRemoveReason("Replaced by network update");
+                }
+            }
+        }
+        local.add(incoming);
+    }
 
     private long parseDuration(String input) {
         if (input == null || input.equalsIgnoreCase("perm")) return -1L;
@@ -649,12 +897,19 @@ public class PunishmentManager {
     public void updateActiveExpiry(Punishment p, long newExpiry) {
         if (p == null) return;
         p.setExpiry(newExpiry);
-        if (this.networkCore.isUsingNetworkCore() && p.getTargetID() != null) {
+        // Jail BANs are Teams-local; only push expiry to NetworkCore for leftover remote BANs.
+        if (p.getType() != Punishment.Type.BAN
+                && this.networkCore.isUsingNetworkCore()
+                && p.getTargetID() != null) {
+            this.networkCore.updateExpiry(p.getTargetID(), newExpiry, "Jail labor update");
+        } else if (p.getType() == Punishment.Type.BAN
+                && this.networkCore.isUsingNetworkCore()
+                && p.getTargetID() != null
+                && this.networkCore.getActive(p.getTargetID(), Punishment.Type.BAN) != null) {
             this.networkCore.updateExpiry(p.getTargetID(), newExpiry, "Jail labor update");
         }
-        if (!this.networkCore.isUsingNetworkCore() || this.networkCore.dualWriteLegacy()) {
-            saveData();
-        }
+        // Always persist local jail/mute expiry (BAN no longer lives on NetworkCore).
+        saveData();
     }
 
     public String formatDuration(long millis) {

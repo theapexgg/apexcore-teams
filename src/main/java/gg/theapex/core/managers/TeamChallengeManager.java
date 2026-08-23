@@ -106,9 +106,18 @@ public class TeamChallengeManager {
     public void regenerate(Clan clan) {
         if (clan == null) return;
         List<TeamChallenge> pool = loadTemplatePool();
-        List<TeamChallenge> offered = new ArrayList<TeamChallenge>();
         Collections.shuffle(pool, ThreadLocalRandom.current());
         int want = getOfferedCount();
+        List<TeamChallenge> offered = new ArrayList<TeamChallenge>();
+
+        // Always offer at least one Team Points challenge when the pool has any.
+        for (int i = 0; i < pool.size(); i++) {
+            if (pool.get(i).getPointsReward() > 0) {
+                offered.add(pool.remove(i));
+                break;
+            }
+        }
+
         for (int i = 0; i < pool.size() && offered.size() < want; i++) {
             offered.add(pool.get(i));
         }
@@ -120,8 +129,10 @@ public class TeamChallengeManager {
                     "Team Kills",
                     "Get eligible team kills.",
                     25,
-                    40));
+                    40,
+                    offered.isEmpty() ? 35 : 0));
         }
+        Collections.shuffle(offered, ThreadLocalRandom.current());
         clan.setWeeklyChallenges(offered);
         clan.setWeeklyChallengesClaimed(0);
         clan.setWeeklyChallengeEpochMs(weekEpochMs);
@@ -176,6 +187,47 @@ public class TeamChallengeManager {
     }
 
     /**
+     * Feed a fishing catch into challenge progress (FISH_CATCHES / RARE_FISH).
+     * Called from {@code FishingManager.handleCatch} — one call per landed catch.
+     */
+    public void onFishCaught(Player player, boolean rareOrBetter) {
+        if (!isEnabled() || player == null) return;
+        if (plugin.getClanManager() == null) return;
+
+        Clan clan = plugin.getClanManager().getClanByPlayer(player);
+        if (clan == null) return;
+        if (!isEligibleContributor(clan, player)) return;
+
+        boolean changed = false;
+        for (TeamChallenge challenge : getOrRefreshChallenges(clan)) {
+            if (challenge.addFishProgress(rareOrBetter)) {
+                changed = true;
+            }
+        }
+        if (changed) {
+            plugin.getClanManager().saveClan(clan);
+        }
+    }
+
+    /**
+     * Feed a clan-level event win/capture into challenge progress.
+     * No playtime/tenure gate — the event itself is the contest.
+     */
+    public void onEventProgress(Clan clan, TeamChallengeType type) {
+        if (!isEnabled() || clan == null || type == null) return;
+
+        boolean changed = false;
+        for (TeamChallenge challenge : getOrRefreshChallenges(clan)) {
+            if (challenge.addEventProgress(type)) {
+                changed = true;
+            }
+        }
+        if (changed && plugin.getClanManager() != null) {
+            plugin.getClanManager().saveClan(clan);
+        }
+    }
+
+    /**
      * Claim a completed challenge. Enforces the 2-of-3 weekly claim cap.
      *
      * @return null on success, otherwise an error message
@@ -196,19 +248,36 @@ public class TeamChallengeManager {
         challenge.setClaimed(true);
         clan.setWeeklyChallengesClaimed(clan.getWeeklyChallengesClaimed() + 1);
 
+        String source = "challenge-" + challenge.getTemplateId();
         if (plugin.getTeamTokenManager() != null && challenge.getTokenReward() > 0) {
             plugin.getTeamTokenManager().award(clan, challenge.getTokenReward(),
-                    "challenge-" + challenge.getTemplateId(),
-                    player.getName(),
-                    challenge.getDisplayName());
+                    source, player.getName(), challenge.getDisplayName());
+        }
+        if (plugin.getClanManager() != null && challenge.getPointsReward() > 0) {
+            plugin.getClanManager().modifyCompetitivePoints(clan, challenge.getPointsReward(), true,
+                    source, player.getName(), challenge.getDisplayName());
         }
         if (plugin.getClanManager() != null) plugin.getClanManager().saveClan(clan);
         if (plugin.getAccoladeManager() != null) plugin.getAccoladeManager().onChallengeClaimed(clan);
 
-        clan.broadcast(ChatUtil.color("&b&l✦ &7" + player.getName()
-                + " claimed &b" + challenge.getDisplayName()
-                + " &7(+&b" + challenge.getTokenReward() + " &7Team Tokens)."));
+        clan.broadcast(ChatUtil.channel("TEAM")
+                + ChatUtil.color("&f" + player.getName()
+                + " &7claimed &b" + challenge.getDisplayName()
+                + formatClaimRewards(challenge)));
         return null;
+    }
+
+    private static String formatClaimRewards(TeamChallenge challenge) {
+        StringBuilder sb = new StringBuilder();
+        if (challenge.getTokenReward() > 0) {
+            sb.append("&b+").append(challenge.getTokenReward()).append(" &7Team Tokens");
+        }
+        if (challenge.getPointsReward() > 0) {
+            if (sb.length() > 0) sb.append("&7, ");
+            sb.append("&6+").append(challenge.getPointsReward()).append(" &7Team Points");
+        }
+        if (sb.length() == 0) return ".";
+        return " &7(" + sb.toString() + "&7).";
     }
 
     private void startTasks() {
@@ -234,8 +303,9 @@ public class TeamChallengeManager {
         ServerMetaStore meta = plugin.getServerMetaStore();
         if (meta != null) meta.saveLastTeamChallengeResetMs(weekEpochMs);
 
-        Bukkit.broadcastMessage(ChatUtil.color(
-                "&e&l✦ &b&lTEAM CHALLENGES &8» &7A new week of Team Challenges is available."));
+        Bukkit.broadcastMessage(ChatUtil.channel("TEAM")
+                + ChatUtil.color("&7A new week of Team Challenges is available."));
+        Bukkit.broadcastMessage(ChatUtil.color("&7Open &e/team challenges &7to view them."));
         if (plugin.getClanManager() == null) return;
         for (Clan clan : plugin.getClanManager().getAllClans()) {
             regenerate(clan);
@@ -264,13 +334,13 @@ public class TeamChallengeManager {
         ConfigurationSection root = plugin.getConfig().getConfigurationSection("team-challenges.pool");
         if (root == null) {
             pool.add(new TeamChallenge("kills-25", TeamChallengeType.TEAM_KILLS,
-                    "Bloodied Banner", "Score 25 eligible team kills.", 25, 40));
+                    "Bloodied Banner", "Score 25 eligible team kills.", 25, 40, 0));
             pool.add(new TeamChallenge("unique-15", TeamChallengeType.UNIQUE_OPPONENTS,
-                    "Wide Net", "Eliminate 15 unique opponents.", 15, 50));
+                    "Wide Net", "Eliminate 15 unique opponents.", 15, 50, 0));
             pool.add(new TeamChallenge("contributors-3", TeamChallengeType.UNIQUE_CONTRIBUTORS,
-                    "Squad Work", "3 unique members each score a kill.", 3, 45));
-            pool.add(new TeamChallenge("online-4", TeamChallengeType.MEMBERS_ONLINE,
-                    "Full Muster", "Have 4 eligible members online at once.", 4, 35));
+                    "Squad Work", "3 unique members each score a kill.", 3, 45, 0));
+            pool.add(new TeamChallenge("koth-1", TeamChallengeType.KOTH_WINS,
+                    "Hill Taken", "Win 1 KoTH as a team.", 1, 20, 100));
             return pool;
         }
 
@@ -285,7 +355,8 @@ public class TeamChallengeManager {
                     sec.getString("name", key),
                     sec.getString("description", ""),
                     sec.getInt("target", 10),
-                    sec.getInt("tokens", 40)));
+                    sec.getInt("tokens", 40),
+                    sec.getInt("points", 0)));
         }
         return pool;
     }

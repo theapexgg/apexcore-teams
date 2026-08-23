@@ -70,7 +70,6 @@ public class SetsCommand implements CommandExecutor, Listener {
                 "&7standalone synergy weapons.",
                 "&8",
                 "&8┃ &7Wear &f4 matching &7pieces to activate.",
-                "&8┃ &7Upgrade pieces: &e/setupgrade",
                 "&8┃ &7Axes shred armor &c2x &7faster than swords.",
                 "&8"));
 
@@ -100,15 +99,15 @@ public class SetsCommand implements CommandExecutor, Listener {
         inv.setItem(16, sectionLabel(Material.DIAMOND_AXE, "&4&lSynergy Weapons"));
         if (items != null) {
             inv.setItem(15, withCatalogFooter(items.createCorsairsCleave(),
-                    "&7+2% PvP damage &8| &7Stacks with Blackbeard."));
+                    "&7+2% PvP damage &8| &7Stacks with Arsenal."));
             inv.setItem(24, withCatalogFooter(items.createWarlordsFury(),
-                    "&7+5% PvP damage &8| &7Stacks with Immortal."));
+                    "&7+5% PvP damage &8| &7Stacks with Drip."));
             inv.setItem(25, withCatalogFooter(items.createBlackbeardSword(),
-                    "&7+2% PvP damage &8| &7Stacks with Blackbeard."));
+                    "&7+2% PvP damage &8| &7Stacks with Arsenal."));
             inv.setItem(33, withCatalogFooter(items.createImmortalSword(),
-                    "&7+2% PvP damage &8| &7Stacks with Immortal."));
+                    "&7+2% PvP damage &8| &7Stacks with Drip."));
             inv.setItem(34, withCatalogFooter(items.createArmandosSword(),
-                    "&7Fire Aspect II &8| &7Pairs with Armando set."));
+                    "&7Fire Aspect II &8| &7Pairs with Titan set."));
             inv.setItem(42, withCatalogFooter(items.createDamageSword(3),
                     "&7PvP Blade — +3% PvP (no set required)."));
             inv.setItem(43, withCatalogFooter(items.createDamageSword(5),
@@ -121,10 +120,7 @@ public class SetsCommand implements CommandExecutor, Listener {
                 "",
                 "&7Synergy swords/axes add their &f+%",
                 "&7on top when you also wear the",
-                "&7matching set (see weapon lore).",
-                "",
-                "&7Set level upgrades raise the %",
-                "&7via &e/setupgrade&7."));
+                "&7matching set (see weapon lore)."));
 
         player.openInventory(inv);
         player.playSound(player.getLocation(), Sound.CLICK, 0.5f, 1.1f);

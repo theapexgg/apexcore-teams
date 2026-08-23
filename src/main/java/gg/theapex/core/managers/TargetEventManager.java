@@ -8,6 +8,7 @@ import gg.theapex.core.ApexCore;
 import gg.theapex.core.data.Clan;
 import gg.theapex.core.data.PlayerData;
 import gg.theapex.core.util.WeekendRewardBoost;
+import gg.theapex.core.util.OnlinePopulation;
 import gg.theapex.core.hooks.LunarTargetHook;
 import gg.theapex.core.hooks.NametagHook;
 import gg.theapex.core.utils.ApexTheme;
@@ -81,15 +82,13 @@ public class TargetEventManager implements Listener {
     private static final int TARGET_TIER_3_MAX = 1250;
     private static final int TARGET_TIER_4_MIN = 1250;
     private static final int TARGET_TIER_4_MAX = 1500;
-    private static final int CLAN_PTS_TIER_1_MIN = 200;
-    private static final int CLAN_PTS_TIER_1_MAX = 220;
-    private static final int CLAN_PTS_TIER_2_MIN = 220;
-    private static final int CLAN_PTS_TIER_2_MAX = 250;
-    private static final int CLAN_PTS_TIER_3_MIN = 250;
-    private static final int CLAN_PTS_TIER_3_MAX = 275;
-    private static final int CLAN_PTS_TIER_4_MIN = 275;
-    private static final int CLAN_PTS_TIER_4_MAX = 300;
     private static final int DEFAULT_CLAN_POINTS = 150;
+
+    // Consecutive streaks (in-memory; restart resets them, which is fine for a
+    // ~35-minute event cadence). Lifetime targetProgress still drives bounty tiers.
+    private final Map<UUID, Integer> surviveStreaks = new ConcurrentHashMap<>();
+    private final Map<UUID, Integer> hunterStreaks = new ConcurrentHashMap<>();
+    private UUID lastBountyWinner;
 
     public TargetEventManager(ApexCore plugin) {
         this.plugin = plugin;
@@ -127,6 +126,14 @@ public class TargetEventManager implements Listener {
         if (!force && System.currentTimeMillis() - lastEventEndTime < MIN_COOLDOWN_MS) {
             return;
         }
+
+        // Strict alternation with Bloodbath — never both at once, take turns.
+        if (!force && plugin.getBloodbathManager() != null
+                && !plugin.getBloodbathManager().mayTargetStart()) {
+            return;
+        }
+
+        if (!force && !OnlinePopulation.allow(plugin, "TARGET")) return;
 
         List<Player> eligible = getCachedWarzonePlayers();
         if (eligible.size() >= MIN_PLAYERS) {
@@ -171,7 +178,8 @@ public class TargetEventManager implements Listener {
         currentTarget = target.getUniqueId();
         int tier = getTargetTier(target.getUniqueId());
         currentBounty = WeekendRewardBoost.scaleInt(plugin, WeekendRewardBoost.EVENT_CFG, rollBountyForTier(tier));
-        currentClanPoints = rollClanPointsForTier(tier);
+        // Flat team points, paid on survive AND claim — the action bar shows the real number.
+        currentClanPoints = getRewardClanPoints();
         timeRemainingSeconds = EVENT_DURATION_SECONDS;
 
         broadcastStartMessage(target, currentBounty);
@@ -274,7 +282,8 @@ public class TargetEventManager implements Listener {
 
     // ==================== WORLDGUARD CHECK ====================
 
-    private boolean isInWarzone(Player player) {
+    /** Shared with BloodbathManager — both events use the same warzone rules. */
+    public boolean isInWarzone(Player player) {
         UUID uuid = player.getUniqueId();
         long now = System.currentTimeMillis();
 
@@ -384,9 +393,15 @@ public class TargetEventManager implements Listener {
             plugin.getPlayerDataManager().addTargetProgress(target.getUniqueId(), 1);
             plugin.getPlayerDataManager().saveData(target.getUniqueId());
 
-            awardTargetWinRewards(target, true);
+            // Dying as the Target also breaks a hunter run — surviving keeps yours alive.
+            int streak = surviveStreaks.merge(target.getUniqueId(), 1, Integer::sum);
 
             ApexTheme.announceTargetSurvived(target.getName(), "$" + moneyFormat.format(currentBounty));
+            if (streak >= 2) {
+                ApexTheme.broadcastTarget("&e" + streak + " in a row");
+            }
+            payTeamWin(target, "survived as the Target", streak);
+
             TitleUtils.sendTitle(target, ChatColor.GREEN + "SURVIVED!",
                     ChatColor.YELLOW + "You kept the bounty.", 10, 60, 10);
             target.playSound(target.getLocation(), Sound.LEVEL_UP, 1f, 1f);
@@ -401,17 +416,38 @@ public class TargetEventManager implements Listener {
     public void handleTargetDeath(Player victim, Player killer) {
         if (victim == null || !isActive() || !victim.getUniqueId().equals(currentTarget)) return;
 
+        // Dying as the Target breaks both of the victim's runs.
+        surviveStreaks.remove(victim.getUniqueId());
+        hunterStreaks.remove(victim.getUniqueId());
+
         if (killer != null && killer.isOnline()) {
+            if (isFarmedClaim(killer, victim)) {
+                ApexTheme.broadcastTarget("&c" + victim.getName()
+                        + " &7was taken out by their own side — &cno bounty paid&7.");
+                stopEventInternal(true, false);
+                return;
+            }
+
             plugin.getEconomyManager().deposit(killer, currentBounty);
             PlayerData kd = plugin.getPlayerDataManager().getData(killer);
             if (kd != null) kd.addTargetKill();
             plugin.getPlayerDataManager().addTargetProgress(killer.getUniqueId(), 1);
             plugin.getPlayerDataManager().saveData(killer.getUniqueId());
 
-            awardTargetWinRewards(killer, false);
+            // Hunter streak: broken as soon as somebody else claims a bounty.
+            if (lastBountyWinner != null && !lastBountyWinner.equals(killer.getUniqueId())) {
+                hunterStreaks.remove(lastBountyWinner);
+            }
+            int streak = hunterStreaks.merge(killer.getUniqueId(), 1, Integer::sum);
+            lastBountyWinner = killer.getUniqueId();
 
             ApexTheme.announceTargetClaimed(victim.getName(), killer.getName(),
                     "$" + moneyFormat.format(currentBounty));
+            if (streak >= 2) {
+                ApexTheme.broadcastTarget("&ehunter streak " + streak);
+            }
+            payTeamWin(killer, "claimed the Target bounty", streak);
+
             killer.sendMessage(ChatColor.GREEN + "You claimed the $" + moneyFormat.format(currentBounty) + " bounty!");
             killer.playSound(killer.getLocation(), Sound.LEVEL_UP, 1f, 1.2f);
             VanillaXpUtil.giveBottles(plugin, killer, "target-event-win");
@@ -424,7 +460,81 @@ public class TargetEventManager implements Listener {
         plugin.markTargetEventFinished();
     }
 
+    /**
+     * Pays the team side of a Target win — same on survive and claim:
+     * flat team points + target-win tokens, plus the streak bonus at x2/x3/x4+.
+     * Cancelled events never reach this.
+     */
+    private void payTeamWin(Player winner, String detail, int streak) {
+        Clan clan = plugin.getClanManager().getClanByPlayer(winner);
+        if (clan == null) return;
+
+        int points = currentClanPoints > 0 ? currentClanPoints : getRewardClanPoints();
+        int bonusPoints = streakBonusPoints(streak);
+        if (points + bonusPoints > 0) {
+            plugin.getClanManager().modifyCompetitivePoints(clan, points + bonusPoints, true,
+                    "target-event", winner.getName(),
+                    detail + (streak >= 2 ? " (streak " + streak + ")" : ""));
+        }
+        if (plugin.getTeamTokenManager() != null) {
+            plugin.getTeamTokenManager().awardFromConfig(clan, "target-win", winner.getName(), detail);
+            int bonusTokens = streakBonusTokens(streak);
+            if (bonusTokens > 0) {
+                plugin.getTeamTokenManager().award(clan, bonusTokens, "target-streak",
+                        winner.getName(), "streak " + streak);
+            }
+        }
+        if (bonusPoints > 0) {
+            ApexTheme.broadcastTarget("&e" + winner.getName() + "&7's streak pays &6+" + bonusPoints
+                    + " Team Points &7and &b+" + streakBonusTokens(streak) + " Tokens &7extra!");
+        }
+    }
+
+    /** Extra team points on top of the base payout, keyed by consecutive wins. */
+    private int streakBonusPoints(int streak) {
+        if (streak >= 4) return 150;
+        if (streak == 3) return 100;
+        if (streak == 2) return 50;
+        return 0;
+    }
+
+    /** Extra team tokens on top of the base payout, keyed by consecutive wins. */
+    private int streakBonusTokens(int streak) {
+        if (streak >= 4) return 30;
+        if (streak == 3) return 20;
+        if (streak == 2) return 10;
+        return 0;
+    }
+
+    /**
+     * Read-only farm check (never touches KillFarmGuard state): same team or same
+     * IP as the Target means the claim pays nothing and breaks no records.
+     */
+    private boolean isFarmedClaim(Player killer, Player victim) {
+        try {
+            Clan kc = plugin.getClanManager().getClanByPlayer(killer);
+            Clan vc = plugin.getClanManager().getClanByPlayer(victim);
+            if (kc != null && kc.equals(vc)) return true;
+        } catch (Exception ignored) {
+        }
+        try {
+            if (killer.getAddress() != null && victim.getAddress() != null
+                    && killer.getAddress().getAddress() != null && victim.getAddress().getAddress() != null
+                    && killer.getAddress().getAddress().getHostAddress()
+                            .equals(victim.getAddress().getAddress().getHostAddress())) {
+                return true;
+            }
+        } catch (Exception ignored) {
+        }
+        return false;
+    }
+
     private void handleDisconnect() {
+        // Dodging by logging out costs both runs.
+        if (currentTarget != null) {
+            surviveStreaks.remove(currentTarget);
+            hunterStreaks.remove(currentTarget);
+        }
         ApexTheme.broadcastTarget("&cThe Target disconnected! Event cancelled.");
         stopEventInternal(false, true); // Abnormal, retry
     }
@@ -465,6 +575,9 @@ public class TargetEventManager implements Listener {
             scheduleRetry();
         } else {
             lastEventEndTime = System.currentTimeMillis(); // Start 30min cooldown
+            if (plugin.getBloodbathManager() != null) {
+                plugin.getBloodbathManager().notifyTargetEnded(); // Bloodbath's turn next
+            }
         }
     }
 
@@ -501,13 +614,17 @@ public class TargetEventManager implements Listener {
     // ==================== VISUALS ====================
 
     private void broadcastStartMessage(Player target, double amount) {
-        String targetName = target.getName();
-        String reward = "$" + moneyFormat.format(amount);
         int minutes = EVENT_DURATION_SECONDS / 60;
         String duration = minutes + (minutes == 1 ? " minute" : " minutes");
         int tp = getRewardClanPoints();
+        int tokens = plugin.getTeamTokenManager() != null
+                ? plugin.getTeamTokenManager().getConfiguredTokens("target-win") : 0;
+        String reward = "$" + moneyFormat.format(amount);
+        if (tokens > 0) {
+            reward = reward + " &7+ &b" + tokens + " Tokens";
+        }
 
-        ApexTheme.announceTargetStart(targetName, duration, reward, tp);
+        ApexTheme.announceTargetStart(target.getName(), duration, reward, tp);
 
         for (Player p : Bukkit.getOnlinePlayers()) {
             p.playSound(p.getLocation(), Sound.ENDERDRAGON_GROWL, 0.8f, 1.2f);
@@ -585,19 +702,6 @@ public class TargetEventManager implements Listener {
                 return randomRange(TARGET_TIER_4_MIN, TARGET_TIER_4_MAX);
             default:
                 return randomRange(TARGET_TIER_1_MIN, TARGET_TIER_1_MAX);
-        }
-    }
-
-    private int rollClanPointsForTier(int tier) {
-        switch (tier) {
-            case 2:
-                return randomRange(CLAN_PTS_TIER_2_MIN, CLAN_PTS_TIER_2_MAX);
-            case 3:
-                return randomRange(CLAN_PTS_TIER_3_MIN, CLAN_PTS_TIER_3_MAX);
-            case 4:
-                return randomRange(CLAN_PTS_TIER_4_MIN, CLAN_PTS_TIER_4_MAX);
-            default:
-                return randomRange(CLAN_PTS_TIER_1_MIN, CLAN_PTS_TIER_1_MAX);
         }
     }
 

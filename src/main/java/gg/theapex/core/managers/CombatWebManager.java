@@ -111,20 +111,9 @@ public class CombatWebManager {
         boolean placedSuccessfully = false;
 
         if (isRare) {
-            // 3x3 Logic
-            for (int x = -1; x <= 1; x++) {
-                for (int z = -1; z <= 1; z++) {
-                    Location loc = centerLocation.clone().add(x, 0, z);
-                    Block block = loc.getBlock();
-                    // Validate each block in 3x3 is safe & in region
-                    if ((block.getType() == Material.AIR || block.getType() == Material.LONG_GRASS) && canPlaceInRegion(loc)) {
-                        block.setType(Material.WEB);
-                        activeWebs.add(loc);
-                        placedLocations.add(loc);
-                    }
-                }
-            }
-            if (!placedLocations.isEmpty()) {
+            Set<Location> field = placeWebFloor(centerLocation, 3, true);
+            if (!field.isEmpty()) {
+                placedLocations.addAll(field);
                 placedSuccessfully = true;
                 rareCooldowns.put(uuid, now + 9000); // 9s cooldown
             }
@@ -152,6 +141,41 @@ public class CombatWebManager {
         }
 
         return placedSuccessfully;
+    }
+
+    /**
+     * One-block-high cobweb floor ({@code size} x {@code size}). Never stacks upward.
+     * Only replaces air / tall grass. {@code checkRegion} is for player-placed rare webs.
+     */
+    public Set<Location> placeWebFloor(Location centerLocation, int size, boolean checkRegion) {
+        Set<Location> placed = new HashSet<Location>();
+        if (centerLocation == null || size < 1) return placed;
+        int min = -(size / 2);
+        int max = min + size - 1;
+        for (int x = min; x <= max; x++) {
+            for (int z = min; z <= max; z++) {
+                Location loc = centerLocation.clone().add(x, 0, z);
+                Block block = loc.getBlock();
+                if (block.getType() != Material.AIR && block.getType() != Material.LONG_GRASS) continue;
+                if (checkRegion && !canPlaceInRegion(loc)) continue;
+                block.setType(Material.WEB);
+                activeWebs.add(loc);
+                placed.add(loc);
+            }
+        }
+        return placed;
+    }
+
+    public void scheduleWebRemoval(final Set<Location> placed, long ticks) {
+        if (placed == null || placed.isEmpty()) return;
+        new BukkitRunnable() {
+            @Override
+            public void run() {
+                for (Location loc : placed) {
+                    removeWeb(loc);
+                }
+            }
+        }.runTaskLater(plugin, ticks);
     }
 
     private boolean canPlaceInRegion(Location loc) {

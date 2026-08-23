@@ -43,9 +43,11 @@ public class ClanManager {
     private final List<String> strikeDisbandAnnounceLines = new ArrayList<>();
 
     /** Base roster cap for new teams. Expanded via Team Token roster nodes. */
-    public static final int MAX_MEMBERS = 6;
+    public static final int MAX_MEMBERS = 8;
+    /** Cap after Expanded Roster I. */
+    public static final int ROSTER_I_MEMBERS = 12;
     /** Hard ceiling after Expanded Roster II. */
-    public static final int ABSOLUTE_MAX_MEMBERS = 12;
+    public static final int ABSOLUTE_MAX_MEMBERS = 16;
 
     public ClanManager(ApexCore plugin) {
         this.plugin = plugin;
@@ -145,16 +147,7 @@ public class ClanManager {
 
             if (priorMax >= 8) clan.setUpgradeLevel(TeamUpgrade.EXPANDED_ROSTER_I, 1);
             if (priorMax >= 10) clan.setUpgradeLevel(TeamUpgrade.EXPANDED_ROSTER_II, 1);
-
-            int migratedCap = priorMax;
-            if (clan.hasUpgrade(TeamUpgrade.EXPANDED_ROSTER_II)) {
-                migratedCap = Math.max(migratedCap, ABSOLUTE_MAX_MEMBERS);
-            } else if (clan.hasUpgrade(TeamUpgrade.EXPANDED_ROSTER_I)) {
-                migratedCap = Math.max(migratedCap, 8);
-            } else {
-                migratedCap = Math.max(migratedCap, MAX_MEMBERS);
-            }
-            clan.setMaxMembers(migratedCap);
+            applyRosterCap(clan);
 
             if (priorVault >= 2) clan.setUpgradeLevel(TeamUpgrade.VAULT_EXPANSION_I, 1);
             if (priorVault >= 3) clan.setUpgradeLevel(TeamUpgrade.VAULT_EXPANSION_II, 1);
@@ -186,6 +179,12 @@ public class ClanManager {
         if (clan.getSchemaVersion() < 3) {
             clan.collapseRecruitRanks();
             clan.setSchemaVersion(3);
+            changed = true;
+        }
+
+        if (clan.getSchemaVersion() < 4) {
+            applyRosterCap(clan);
+            clan.setSchemaVersion(4);
             changed = true;
         }
 
@@ -243,10 +242,10 @@ public class ClanManager {
             case GARRISON:            fallback = 250; break;
             case ENTRENCHMENT:        fallback = 400; break;
             case OUTPOST_RECOVERY:    fallback = 550; break;
-            case EXPANDED_ROSTER_I:   fallback = 125; break;
+            case EXPANDED_ROSTER_I:   fallback = 25; break;
             case VAULT_EXPANSION_I:   fallback = 175; break;
             case BANK_STORAGE_I:      fallback = 100; break;
-            case EXPANDED_ROSTER_II:  fallback = 325; break;
+            case EXPANDED_ROSTER_II:  fallback = 50; break;
             case VAULT_EXPANSION_II:  fallback = 250; break;
             case BANK_STORAGE_II:     fallback = 175; break;
             case VAULT_EXPANSION_III: fallback = 325; break;
@@ -300,10 +299,8 @@ public class ClanManager {
         if (clan == null || upgrade == null) return;
         switch (upgrade) {
             case EXPANDED_ROSTER_I:
-                clan.setMaxMembers(Math.max(clan.getMaxMembers(), 8));
-                break;
             case EXPANDED_ROSTER_II:
-                clan.setMaxMembers(Math.max(clan.getMaxMembers(), ABSOLUTE_MAX_MEMBERS));
+                applyRosterCap(clan);
                 break;
             case VAULT_EXPANSION_I:
                 clan.setVaultLevel(Math.max(clan.getVaultLevel(), 2));
@@ -323,6 +320,18 @@ public class ClanManager {
                 // Outpost nodes are checked live via clan.hasUpgrade(...).
                 break;
         }
+    }
+
+    /** Never decreases an existing cap. Base 8, Roster I 12, Roster II 16. */
+    public void applyRosterCap(Clan clan) {
+        if (clan == null) return;
+        int cap = MAX_MEMBERS;
+        if (clan.hasUpgrade(TeamUpgrade.EXPANDED_ROSTER_II)) {
+            cap = ABSOLUTE_MAX_MEMBERS;
+        } else if (clan.hasUpgrade(TeamUpgrade.EXPANDED_ROSTER_I)) {
+            cap = ROSTER_I_MEMBERS;
+        }
+        clan.setMaxMembers(Math.max(clan.getMaxMembers(), cap));
     }
 
     public void saveClan(Clan clan) {
@@ -475,6 +484,12 @@ public class ClanManager {
     public Clan createClan(Player owner, String name) {
         if (clansByName.containsKey(name.toLowerCase())) return null;
         Clan clan = new Clan(name, owner.getUniqueId());
+        String seed = name.toUpperCase(Locale.ROOT);
+        if (seed.length() > 4) {
+            seed = seed.substring(0, 4);
+        }
+        clan.setTag(seed);
+        clan.setMaxMembers(MAX_MEMBERS);
         cacheClan(clan);
         saveClan(clan);
         NametagHook.update(owner, clan);
@@ -827,6 +842,10 @@ public class ClanManager {
         if (applyMultiplier && plugin.getOutpostManager() != null) {
             double boost = plugin.getOutpostManager().getPointsBoost(clan);
             if (boost > 0) finalPoints *= (1.0 + boost / 100.0);
+        }
+        // Team Point Booster consumable: boosts every positive gain, never deepens losses.
+        if (finalPoints > 0 && plugin.getClanBoosterManager() != null) {
+            finalPoints *= plugin.getClanBoosterManager().getPointsMultiplier(clan);
         }
         double before = clan.getPoints();
         double after = before + finalPoints;

@@ -54,5 +54,6 @@ public class GuideCommand implements CommandExecutor {
         player.sendMessage(ChatUtil.color("  &e/guide &8· &7full reference menu"));
         player.sendMessage(ChatUtil.color("  &e/guide start &8· &7interactive new-player tour"));
         player.sendMessage(ChatUtil.color("  &e/rules &8· &7network rules"));
+        player.sendMessage(ChatUtil.color("  &e/ranks &8· &7rank perks"));
     }
 }

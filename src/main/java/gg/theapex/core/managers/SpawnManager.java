@@ -70,9 +70,12 @@ public class SpawnManager {
             return;
         }
 
-        // Catch any stray spectator state
-        if (player.getGameMode() == GameMode.SPECTATOR) {
+        if (em != null) {
+            em.clearMinigameSpectator(player);
+        } else if (player.getGameMode() == GameMode.SPECTATOR) {
             player.setGameMode(GameMode.SURVIVAL);
+            player.setAllowFlight(false);
+            player.setFlying(false);
         }
 
         DuelManager duelManager = plugin.getDuelManager();
@@ -90,8 +93,13 @@ public class SpawnManager {
 
     /** Spawn teleport only — no event/duel leave branches (used during duel release to avoid recursion). */
     public void teleportToSpawnDirect(Player player) {
-        if (player.getGameMode() == GameMode.SPECTATOR) {
+        EventManager em = plugin.getEventManager();
+        if (em != null) {
+            em.clearMinigameSpectator(player);
+        } else if (player.getGameMode() == GameMode.SPECTATOR) {
             player.setGameMode(GameMode.SURVIVAL);
+            player.setAllowFlight(false);
+            player.setFlying(false);
         }
         Location spawn = getSpawnLocation();
         if (spawn != null) player.teleport(spawn);

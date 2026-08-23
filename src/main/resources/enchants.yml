@@ -1,0 +1,68 @@
+# Custom Enchant live settings — edited via /ce editor
+# Roll weights overlay enum defaults (0 = stop new rolls; retired CEs stay enum weight 0).
+# ce-on-vanilla-chance is the level-30 stamp rate. Lower table slots scale down.
+
+enchanting:
+  table-seed: 2
+  ce-on-vanilla-chance: 0.35
+  rarity-bias:
+    common: 48
+    rare: 36
+    legendary: 22
+  combat-type-divisor: 2
+  enchanter-prices:
+    common: 1200
+    rare: 3500
+    legendary: 10000
+  book-level-weights:
+    # Relative odds for mystery / enchanter book levels (max-level capped per CE).
+    level-1: 60
+    level-2: 30
+    level-3: 10
+
+# Per-enchant roll weight (defaults match ApexEnchant enum). Omit to use enum.
+weights: {}
+
+# Proc chances / cooldowns (base + per-level). Magnitude knobs stay in combat-balance.
+procs:
+  life_leech:
+    proc-chance-base: 0.025
+    proc-chance-per-level: 0.01
+    cooldown-ms: 4000
+  plasma:
+    proc-chance-base: 0.02
+    proc-chance-per-level: 0.01
+    cooldown-ms: 8000
+  poison:
+    proc-chance-base: 0.06
+    proc-chance-per-level: 0.015
+    cooldown-ms: 6000
+  wither:
+    proc-chance-base: 0.04
+    proc-chance-per-level: 0.01
+    cooldown-ms: 6000
+  thunderstrike:
+    proc-chance-base: 0.025
+    proc-chance-per-level: 0.01
+    cooldown-ms: 10000
+  repulse:
+    proc-chance-base: 0.06
+    proc-chance-per-level: 0.015
+    cooldown-ms: 10000
+  cripple:
+    proc-chance-base: 0.08
+    proc-chance-per-level: 0.03
+    cooldown-ms: 4000
+  web:
+    proc-chance-base: 0.05
+    proc-chance-per-level: 0.025
+    cooldown-ms: 10000
+  explosive:
+    proc-chance-base: 0.06
+    proc-chance-per-level: 0.02
+    cooldown-ms: 3000
+  multicatch:
+    # Multi-Catch: chance = base + level * per-level (was 0.12 + level * 0.05)
+    proc-chance-base: 0.12
+    proc-chance-per-level: 0.05
+    cooldown-ms: 0

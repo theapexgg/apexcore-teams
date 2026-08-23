@@ -4,7 +4,7 @@ import org.bukkit.event.entity.EntityDamageEvent;
 
 /**
  * 1.8-safe damage writes. Aggregate {@code setDamage(double)} only updates BASE;
- * on forks that freeze ARMOR/MAGIC modifiers (AzuriteSpigot), that leaks as
+ * on forks that freeze ARMOR/MAGIC modifiers (CarbonSpigot / AzuriteSpigot), that leaks as
  * true damage. These helpers scale every applicable modifier by the same ratio.
  */
 public final class DamageUtil {

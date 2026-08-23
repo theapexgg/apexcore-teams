@@ -135,6 +135,12 @@ public final class TagsAdminGUI implements Listener {
     }
 
     public void openMain(Player player, int page) {
+        if (player == null || !player.hasPermission("apex.admin")) {
+            if (player != null) {
+                player.sendMessage(ApexTheme.prefix("&cNo permission."));
+            }
+            return;
+        }
         ChatTagManager tags = plugin.getChatTagManager();
         if (tags == null) {
             player.sendMessage(ApexTheme.prefix("&cTag manager is not loaded."));
@@ -147,7 +153,8 @@ public final class TagsAdminGUI implements Listener {
         if (page > totalPages) page = totalPages;
 
         MainHolder holder = new MainHolder(page);
-        Inventory inv = Bukkit.createInventory(holder, 54, MAIN_TITLE + " &7(" + page + "/" + totalPages + ")");
+        Inventory inv = Bukkit.createInventory(holder, 54,
+                MAIN_TITLE + color(" &7(" + page + "/" + totalPages + ")"));
 
         int start = (page - 1) * PAGE_SIZE;
         int end = Math.min(start + PAGE_SIZE, ids.size());
@@ -196,6 +203,7 @@ public final class TagsAdminGUI implements Listener {
     }
 
     public void openEditor(Player player, String tagId) {
+        if (player == null || !player.hasPermission("apex.admin")) return;
         ChatTagManager tags = plugin.getChatTagManager();
         if (tags == null) return;
 
@@ -292,6 +300,10 @@ public final class TagsAdminGUI implements Listener {
         if (e.getCurrentItem().getType() == Material.AIR) return;
 
         Player player = (Player) e.getWhoClicked();
+        if (!player.hasPermission("apex.admin")) {
+            player.closeInventory();
+            return;
+        }
         ChatTagManager tags = plugin.getChatTagManager();
         if (tags == null) return;
 
@@ -480,17 +492,19 @@ public final class TagsAdminGUI implements Listener {
                     player.sendMessage(ApexTheme.prefix("&aCreated tag &f" + id + "&a. Save when done editing."));
                     break;
                 case DISPLAY:
-                    session.draft.displayRaw = input;
-                    session.draft.dirty = true;
-                    refreshEditor(player, session.draft);
-                    break;
                 case TAG_TEXT:
-                    session.draft.formattedTagRaw = input;
-                    session.draft.dirty = true;
-                    refreshEditor(player, session.draft);
-                    break;
                 case DESCRIPTION:
-                    session.draft.descriptionRaw = input;
+                    if (session.draft == null) {
+                        openMain(player, session.listPage);
+                        return;
+                    }
+                    if (type == AwaitingInput.DISPLAY) {
+                        session.draft.displayRaw = input;
+                    } else if (type == AwaitingInput.TAG_TEXT) {
+                        session.draft.formattedTagRaw = input;
+                    } else {
+                        session.draft.descriptionRaw = input;
+                    }
                     session.draft.dirty = true;
                     refreshEditor(player, session.draft);
                     break;
@@ -522,12 +536,12 @@ public final class TagsAdminGUI implements Listener {
 
     private ItemStack listTagItem(ChatTag tag) {
         List<String> lore = new ArrayList<>();
-        lore.add(color("&8&m─────────────────"));
+        lore.add(color("&8&m\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500"));
         lore.add(color("&7Chat: &f" + tag.formattedTagRaw));
         lore.add(color("&7Cost: &a$" + tag.costDollars));
         lore.add(color("&7Purchaseable: " + (tag.purchaseable ? "&aYes" : "&cNo")));
         lore.add(color("&7Voucher: " + (tag.voucherRequired ? "&aYes" : "&cNo")));
-        lore.add(color("&8&m─────────────────"));
+        lore.add(color("&8&m\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500"));
         lore.add(color("&eClick to edit"));
         lore.add(ChatColor.BLACK + "ID:" + tag.id);
 

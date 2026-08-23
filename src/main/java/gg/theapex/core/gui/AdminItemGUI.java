@@ -17,6 +17,7 @@ import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
 
 import java.util.*;
+import java.util.concurrent.ThreadLocalRandom;
 
 public class AdminItemGUI implements Listener {
 
@@ -98,9 +99,12 @@ public class AdminItemGUI implements Listener {
         registerItem(AdminCategory.UTILITIES, plugin.getItemManager().createApexPass(), "apexpass");
         registerItem(AdminCategory.UTILITIES, plugin.getItemManager().getStatTrak(), "stattrak");
         registerItem(AdminCategory.UTILITIES, plugin.getItemManager().getRenameToken(), "rename");
+        registerItem(AdminCategory.UTILITIES, plugin.getItemManager().createEnchantRemovalToken(), "enchant_removal");
         registerItem(AdminCategory.UTILITIES, plugin.getItemManager().createPrivateVaultUnlocker(), "vault_unlocker");
         registerItem(AdminCategory.UTILITIES, plugin.getItemManager().createMobcoinBooster(), "mobcoin_booster");
         registerItem(AdminCategory.UTILITIES, plugin.getItemManager().createKillMoneyBooster(), "kill_money_booster");
+        registerItem(AdminCategory.UTILITIES, plugin.getItemManager().createTeamPointBooster(), "team_point_booster");
+        registerItem(AdminCategory.UTILITIES, plugin.getItemManager().createTeamTokenBooster(), "team_token_booster");
         registerMoneyPouchItems();
         registerItem(AdminCategory.UTILITIES, plugin.getItemManager().createBankNote(10000), "banknote_10k");
         registerItem(AdminCategory.UTILITIES, plugin.getItemManager().createXPBottle(5000), "xpbottle_5k");
@@ -130,6 +134,7 @@ public class AdminItemGUI implements Listener {
 
         if (plugin.getPetManager() != null) {
             for (PetType pet : PetType.values()) {
+                if (pet == PetType.LION) continue; // retired S3 — activation refused, no giveitem id
                 for (int lv = 1; lv <= 3; lv++) {
                     String id = "pet_" + pet.name().toLowerCase() + "_" + lv;
                     registerItem(AdminCategory.PETS, plugin.getPetManager().createPetItem(pet, lv), id);
@@ -501,6 +506,11 @@ public class AdminItemGUI implements Listener {
         if (commandId == null) {
             return null;
         }
+        // _random catalog icons are chestplates; actual give rolls helm/chest/legs/boots.
+        ItemStack rolledSet = rollRandomSetGiveItem(commandId);
+        if (rolledSet != null) {
+            return rolledSet;
+        }
         ItemStack dynamic = resolveDynamicItem(commandId);
         if (dynamic != null) {
             return stripAdminGuiLore(dynamic.clone());
@@ -510,6 +520,39 @@ public class AdminItemGUI implements Listener {
             return null;
         }
         return stripAdminGuiLore(adminItem.getDisplayItem().clone());
+    }
+
+    /**
+     * Rolls a random armor piece for {@code set_<id>_random} / {@code setp4u3_<id>_random}.
+     * Catalog display still uses the registered chestplate icon.
+     */
+    private ItemStack rollRandomSetGiveItem(String commandId) {
+        String id = commandId.toLowerCase(Locale.ROOT).trim();
+        boolean p4u3 = id.startsWith("setp4u3_");
+        if (!p4u3 && !id.startsWith("set_")) {
+            return null;
+        }
+        if (!id.endsWith("_random")) {
+            return null;
+        }
+        String remainder = p4u3 ? id.substring("setp4u3_".length()) : id.substring("set_".length());
+        if (!remainder.endsWith("_random") || remainder.length() <= "_random".length()) {
+            return null;
+        }
+        String setKey = remainder.substring(0, remainder.length() - "_random".length());
+        SetBonus set = SetBonus.fromAlias(setKey);
+        if (set == null) {
+            return null;
+        }
+        List<Material> pieces = getValidSetPieces(set);
+        if (pieces.isEmpty()) {
+            return null;
+        }
+        Material piece = pieces.get(ThreadLocalRandom.current().nextInt(pieces.size()));
+        if (p4u3) {
+            return plugin.getItemManager().createSetPieceP4U3(set, piece);
+        }
+        return createSetPiece(set, piece);
     }
 
     private ItemStack resolveDisplayItem(AdminItem adminItem) {

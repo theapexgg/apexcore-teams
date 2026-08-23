@@ -1,11 +1,10 @@
 package gg.theapex.core.npc;
 
-import com.google.gson.JsonObject;
-import com.google.gson.JsonParser;
 import com.mojang.authlib.GameProfile;
 import com.mojang.authlib.properties.Property;
 import gg.theapex.core.ApexCore;
 import gg.theapex.core.utils.ChatUtil;
+import gg.theapex.core.utils.SkullTextureUtil;
 import io.netty.channel.ChannelDuplexHandler;
 import io.netty.channel.ChannelHandlerContext;
 import io.netty.channel.ChannelPipeline;
@@ -25,10 +24,7 @@ import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.scheduler.BukkitRunnable;
 
 import java.io.File;
-import java.io.InputStreamReader;
 import java.lang.reflect.Field;
-import java.net.HttpURLConnection;
-import java.net.URL;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ThreadLocalRandom;
@@ -541,48 +537,38 @@ public class NPCManager implements Listener {
     // SKIN UPDATE
     // -------------------------------------------------------------------------
 
+    public void applySkin(CustomNPC npc, String texture, String signature) {
+        if (npc == null || texture == null || signature == null) return;
+        npc.setTexture(texture);
+        npc.setSignature(signature);
+        Set<UUID> viewers = npcViewers.getOrDefault(npc.getId(), Collections.emptySet());
+        for (UUID uid : new HashSet<>(viewers)) {
+            Player p = Bukkit.getPlayer(uid);
+            if (p != null) {
+                destroyNPCPacket(npc, p);
+                destroyNameTagPacket(npc, p);
+                destroySubtitlePacket(npc, p);
+                sendNPCPackets(npc, p);
+            }
+        }
+    }
+
     public void updateSkinAsync(CustomNPC npc, String username, Player sender) {
         Bukkit.getScheduler().runTaskAsynchronously(plugin, () -> {
-            try {
-                URL url1 = new URL("https://api.mojang.com/users/profiles/minecraft/" + username);
-                HttpURLConnection conn1 = (HttpURLConnection) url1.openConnection();
-                conn1.setConnectTimeout(3000); conn1.setReadTimeout(3000);
-                JsonObject json1 = new JsonParser().parse(
-                        new InputStreamReader(conn1.getInputStream())).getAsJsonObject();
-                String uuid = json1.get("id").getAsString();
-
-                URL url2 = new URL("https://sessionserver.mojang.com/session/minecraft/profile/"
-                        + uuid + "?unsigned=false");
-                HttpURLConnection conn2 = (HttpURLConnection) url2.openConnection();
-                conn2.setConnectTimeout(3000); conn2.setReadTimeout(3000);
-                JsonObject json2 = new JsonParser().parse(
-                        new InputStreamReader(conn2.getInputStream())).getAsJsonObject();
-                JsonObject property = json2.getAsJsonArray("properties").get(0).getAsJsonObject();
-
-                String texture   = property.get("value").getAsString();
-                String signature = property.get("signature").getAsString();
-
-                Bukkit.getScheduler().runTask(plugin, () -> {
-                    npc.setTexture(texture);
-                    npc.setSignature(signature);
-                    saveData();
-                    Set<UUID> viewers = npcViewers.getOrDefault(npc.getId(), Collections.emptySet());
-                    for (UUID uid : new HashSet<>(viewers)) {
-                        Player p = Bukkit.getPlayer(uid);
-                        if (p != null) {
-                            destroyNPCPacket(npc, p);
-                            destroyNameTagPacket(npc, p);
-                            destroySubtitlePacket(npc, p);
-                            sendNPCPackets(npc, p);
-                        }
-                    }
-                    if (sender != null && sender.isOnline())
-                        sender.sendMessage(ChatUtil.color("&6&lNPC &8» &aSkin applied: &f" + username));
-                });
-            } catch (Exception e) {
-                if (sender != null && sender.isOnline())
+            SkullTextureUtil.Skin skin = SkullTextureUtil.fetchByName(username);
+            if (skin == null || !skin.hasSignedTexture()) {
+                if (sender != null && sender.isOnline()) {
                     sender.sendMessage(ChatUtil.color("&6&lNPC &8» &cFailed to fetch skin."));
+                }
+                return;
             }
+            Bukkit.getScheduler().runTask(plugin, () -> {
+                applySkin(npc, skin.texture, skin.signature);
+                saveData();
+                if (sender != null && sender.isOnline()) {
+                    sender.sendMessage(ChatUtil.color("&6&lNPC &8» &aSkin applied: &f" + username));
+                }
+            });
         });
     }
 

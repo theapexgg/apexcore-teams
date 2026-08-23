@@ -43,8 +43,13 @@ Tier ladder (Cheating): **1d → 3d → 7d → 14d → perm** (jail/prison, not 
 | `acban <player> [category]` | Console / Karhu | Auto-tier jail ban |
 | `blacklist <player>` | Staff | Login deny (not anticheat) |
 | `unban <player> -f` | Staff | False positive — does not escalate next tier |
+| `punishments` / `banlist` | Staff | Network actives (blacklist/mute) + Teams jail BANs |
 
 ## Ban vs blacklist
 
-- **Ban / acban** — sent to mining camp, can rejoin and mine
-- **Blacklist** — cannot join at all
+- **Ban / acban** — Teams jail (mining camp). Player **can** join Hub, then connect to Teams and mine out the sentence. Not published as a NetworkCore network BAN (Velocity would block Hub).
+- **Blacklist** — cannot join Hub or any server (proxy deny when `proxy-owns-blacklist` is true)
+
+If someone already has a Hub kick from an older Teams BAN, `/unban` them (clears leftover NetworkCore BAN) then re-issue the Teams jail with `/acban` or `/ban`.
+
+Use `/punishments` or `/banlist` to see who is network-blacklisted/muted and who is in the Teams jail mine.

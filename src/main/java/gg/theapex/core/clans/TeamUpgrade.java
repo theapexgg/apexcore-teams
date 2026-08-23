@@ -33,7 +33,7 @@ public enum TeamUpgrade {
 
     EXPANDED_ROSTER_I(
             "expanded-roster-i", Branch.TEAM, "Expanded Roster I",
-            "Raise roster cap from 6 to 8 members.",
+            "Raise roster cap from 8 to 12 members.",
             null, Material.SKULL_ITEM, 1),
 
     VAULT_EXPANSION_I(
@@ -48,7 +48,7 @@ public enum TeamUpgrade {
 
     EXPANDED_ROSTER_II(
             "expanded-roster-ii", Branch.TEAM, "Expanded Roster II",
-            "Raise roster cap from 8 to 12 members.",
+            "Raise roster cap from 12 to 16 members.",
             "expanded-roster-i", Material.SKULL_ITEM, 1),
 
     VAULT_EXPANSION_II(

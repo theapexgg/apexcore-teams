@@ -442,10 +442,8 @@ public class RedRoverEvent extends GameEvent implements Listener {
 
         Location spec = specSpawn.clone();
         Bukkit.getScheduler().runTaskLater(plugin, () -> {
-            if (!p.isOnline() || ended || !manager.isEventRunning()) return;
-            p.teleport(spec);
-            p.setGameMode(GameMode.SPECTATOR);
-            p.sendMessage(ChatUtil.color("&c&lELIMINATED! &7You are now spectating."));
+            if (ended) return;
+            manager.applyEliminatedSpectator(p, spec);
         }, 1L);
     }
 

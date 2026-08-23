@@ -56,6 +56,12 @@ public class EnderChestCommand implements CommandExecutor, Listener {
         if (event.getAction() != Action.RIGHT_CLICK_BLOCK) return;
         Block clicked = event.getClickedBlock();
         if (clicked == null || clicked.getType() != Material.ENDER_CHEST) return;
+        // Locked airdrop ender chests explode loot on click — never open EC.
+        if (plugin.getLockedAirdropManager() != null
+                && plugin.getLockedAirdropManager().isAirdropBlock(clicked)) {
+            event.setCancelled(true);
+            return;
+        }
 
         event.setCancelled(true);
         if (!tryBeginSession(event.getPlayer())) return;

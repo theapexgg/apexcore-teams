@@ -90,6 +90,36 @@ public class CooldownManager {
     public void clearPearlCooldown(Player p) {
         if (p != null) pearlCooldowns.remove(p.getUniqueId());
     }
+
+    public void setPearlCooldown(Player p, int seconds) {
+        if (p == null || seconds <= 0) return;
+        long durationMs = seconds * 1000L;
+        pearlCooldowns.put(p.getUniqueId(), System.currentTimeMillis() + durationMs);
+
+        new BukkitRunnable() {
+            @Override
+            public void run() {
+                if (p.isOnline()) {
+                    p.sendMessage("§e§lCOOLDOWN §8» §eYou can pearl again");
+                }
+                pearlCooldowns.remove(p.getUniqueId());
+            }
+        }.runTaskLater(plugin, seconds * 20L);
+    }
+
+    public void setGodAppleCooldown(Player p, int seconds) {
+        if (p == null || seconds <= 0) return;
+        long durationMs = seconds * 1000L;
+        godAppleCooldowns.put(p.getUniqueId(), System.currentTimeMillis() + durationMs);
+
+        new BukkitRunnable() {
+            @Override
+            public void run() {
+                godAppleCooldowns.remove(p.getUniqueId());
+            }
+        }.runTaskLater(plugin, seconds * 20L);
+    }
+
     public void applyCooldown(Player player, String identifier, int cooldownSeconds) {
         UUID uuid = player.getUniqueId();
         long expiryTime = System.currentTimeMillis() + (cooldownSeconds * 1000L);

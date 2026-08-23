@@ -6,6 +6,7 @@ import com.sk89q.worldguard.protection.managers.RegionManager;
 import com.sk89q.worldguard.protection.regions.ProtectedRegion;
 import gg.theapex.core.ApexCore;
 import gg.theapex.core.clans.ClanRole;
+import gg.theapex.core.clans.TeamChallengeType;
 import gg.theapex.core.clans.TeamUpgrade;
 import gg.theapex.core.data.Clan;
 import gg.theapex.core.data.Outpost;
@@ -13,12 +14,12 @@ import gg.theapex.core.data.Outpost.*;
 import gg.theapex.core.utils.ApexTheme;
 import gg.theapex.core.utils.ChatUtil;
 import gg.theapex.core.utils.TitleUtils;
+import gg.theapex.core.utils.VanillaXpUtil;
 import org.bukkit.*;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
-import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.plugin.Plugin;
 import org.bukkit.scheduler.BukkitRunnable;
 import org.bukkit.scheduler.BukkitTask;
@@ -95,6 +96,9 @@ public class OutpostManager {
     private final Map<String, Boolean> dripNeutralWarnSent = new ConcurrentHashMap<String, Boolean>();
     private BukkitTask dripTeamTickerTask;
 
+    /** One global "~2 min until auto-neutral" warning per max-hold window. */
+    private final Set<String> holdNeutralWarnSent = Collections.newSetFromMap(new ConcurrentHashMap<String, Boolean>());
+
     // Buff tracking
     private BukkitRunnable buffTask;
     private final Set<UUID> buffedPlayers = Collections.newSetFromMap(new ConcurrentHashMap<>());
@@ -114,6 +118,9 @@ public class OutpostManager {
         loadOutpostsFromConfig();
         migrateOwnersToStateFile();
         rebuildRegionIndex();
+        if (!capturedAtTime.isEmpty()) {
+            saveOutposts();
+        }
         startTickTask();
         startBuffTask();
     }
@@ -151,9 +158,14 @@ public class OutpostManager {
         rewardUpcomingWarnSentForCycle.clear();
         lastAlarmTime.clear();
         lastHolderCache.clear();
+        capturedAtTime.clear();
+        holdNeutralWarnSent.clear();
         loadOutpostStateFile();
         loadOutpostsFromConfig();
         rebuildRegionIndex();
+        if (!capturedAtTime.isEmpty()) {
+            saveOutposts();
+        }
     }
 
     /**
@@ -170,6 +182,7 @@ public class OutpostManager {
             String path = outpost.getId().toLowerCase(Locale.ROOT);
             if (outpostState != null) {
                 outpostState.set(path + ".owner", "None");
+                outpostState.set(path + ".captured-at", null);
             }
         }
 
@@ -185,6 +198,7 @@ public class OutpostManager {
         lastAlarmTime.clear();
         lastHolderCache.clear();
         capturedAtTime.clear();
+        holdNeutralWarnSent.clear();
 
         saveOutpostStateFile();
         plugin.getLogger().info("[OutpostManager] Cleared all outpost owners for season reset.");
@@ -352,6 +366,8 @@ public class OutpostManager {
     }
 
     private void tickOutpost(Outpost outpost, Map<UUID, List<Player>> byClan, Map<UUID, Clan> clanLookup) {
+        if (tickMaxHold(outpost)) return;
+
         Long lockUntil = outpostLocks.get(outpost.getId());
         long nowMs = System.currentTimeMillis();
         if (lockUntil != null && nowMs < lockUntil) {
@@ -378,10 +394,8 @@ public class OutpostManager {
             long lastAlert = lastContestedBroadcastTime.getOrDefault(outpost.getId(), 0L);
             if (now - lastAlert > contestedCooldown) {
                 lastContestedBroadcastTime.put(outpost.getId(), now);
-                ApexTheme.announce(
-                        "&6&lOutpost Contested",
-                        "&f" + outpost.getDisplayName() + " &7is being contested by &f" + byClan.size() + " teams&7."
-                );
+                ApexTheme.announceOutpostContested(
+                        formatContestedBroadcast(outpost, byClan, clanLookup));
             }
         }
 
@@ -499,36 +513,60 @@ public class OutpostManager {
         }
     }
 
+    /**
+     * Wall-clock max hold: drops a captured site even if it is camped.
+     * Runs every tick (lock, occupied, or empty) so sitting on the plate cannot freeze the timer.
+     *
+     * @return true if the outpost was neutralized this tick
+     */
+    private boolean tickMaxHold(Outpost outpost) {
+        if (outpost.getController() == null) return false;
+        int maxHoldMin = resolveMaxHoldMinutes(outpost);
+        if (maxHoldMin < 1) return false;
+
+        long now = System.currentTimeMillis();
+        Long capturedAt = capturedAtTime.get(outpost.getId());
+        if (capturedAt == null) {
+            capturedAt = now;
+            capturedAtTime.put(outpost.getId(), capturedAt);
+        }
+        long maxHoldMs = maxHoldMin * 60_000L;
+        long heldFor = now - capturedAt;
+        if (heldFor >= maxHoldMs) {
+            neutralizeOutpost(outpost, "&7Max hold reached (&e" + maxHoldMin + "m&7).");
+            return true;
+        }
+        if (maxHoldMs > 120_000L && heldFor >= maxHoldMs - 120_000L
+                && holdNeutralWarnSent.add(outpost.getId())) {
+            Clan holder = controllerCache.get(outpost.getId());
+            ApexTheme.announceOutpostMaxHoldWarning(
+                    outpost.getDisplayName(),
+                    holder != null ? holder.getName() : null);
+        }
+        return false;
+    }
+
+    /** Per-site {@code max-hold-minutes}, else global {@code outposts.max-hold-minutes}. 0 = disabled. */
+    private int resolveMaxHoldMinutes(Outpost outpost) {
+        String perPath = "outposts." + outpost.getId().toLowerCase(Locale.ROOT) + ".max-hold-minutes";
+        if (plugin.getConfig().contains(perPath)) {
+            int per = plugin.getConfig().getInt(perPath);
+            return per < 0 ? 0 : per;
+        }
+        int global = plugin.getConfig().getInt("outposts.max-hold-minutes", 60);
+        return global < 0 ? 0 : global;
+    }
+
+    public int getMaxHoldMinutes(Outpost outpost) {
+        return outpost == null ? 0 : resolveMaxHoldMinutes(outpost);
+    }
+
     private void tickPassive(Outpost outpost) {
         if (outpost.getController() != null) {
             Long lastContest = lastContestTime.get(outpost.getId());
             long now = System.currentTimeMillis();
             if ("drip".equalsIgnoreCase(outpost.getId())) {
-                int maxHoldMin = (int) plugin.getConfig().getLong("outposts.drip.max-hold-minutes", 60L);
-                if (maxHoldMin < 1) maxHoldMin = 60;
-                long maxHoldMs = maxHoldMin * 60_000L;
-                long heldFor = now - capturedAtTime.getOrDefault(outpost.getId(), now);
-                long warnMs = Math.max(60_000L, maxHoldMs - (2L * 60_000L));
-                if (heldFor >= warnMs && !Boolean.TRUE.equals(dripNeutralWarnSent.get(outpost.getId()))) {
-                    dripNeutralWarnSent.put(outpost.getId(), true);
-                    Clan holder = controllerCache.get(outpost.getId());
-                    ApexTheme.announce(
-                            "&d&lDrip Outpost",
-                            "&f" + outpost.getDisplayName() + " &7auto-neutralizes in &e~2 minutes&7.",
-                            holder != null ? "&7Held by &6" + holder.getName() + "&7." : null
-                    );
-                }
-                if (heldFor >= maxHoldMs) {
-                    neutralizeOutpost(outpost);
-                    dripNeutralWarnSent.remove(outpost.getId());
-                    ApexTheme.announce(
-                            "&d&lDrip Outpost",
-                            "&f" + outpost.getDisplayName() + " &7was auto-neutralized after &e"
-                                    + maxHoldMin + " minutes&7."
-                    );
-                    return;
-                }
-                // Drip only drops from the hold timer above — not the global idle-neutralize rule.
+                // Drip only drops from the max-hold timer — not the global idle-neutralize rule.
                 outpost.incrementCap();
                 return;
             }
@@ -541,10 +579,11 @@ public class OutpostManager {
                 idleMs = plugin.getConfig().getLong(
                         "team-upgrades.garrison.idle-neutralize-ms", 10_800_000L);
             }
+            if (lastContest == null) {
+                lastContest = capturedAtTime.get(outpost.getId());
+            }
             if (lastContest != null && now - lastContest >= idleMs) {
-                neutralizeOutpost(outpost);
-                Bukkit.broadcastMessage(ChatUtil.color("&f" + outpost.getDisplayName()
-                        + " &7has gone &eneutral &7due to inactivity."));
+                neutralizeOutpost(outpost, "&7Gone neutral due to inactivity.");
                 return;
             }
 
@@ -631,9 +670,13 @@ public class OutpostManager {
         controllerCache.put(outpost.getId(), clan);
         lastHolderCache.put(outpost.getId(), clan);
         capperCache.remove(outpost.getId());
+        holdNeutralWarnSent.remove(outpost.getId());
 
         if (plugin.getAccoladeManager() != null) {
             plugin.getAccoladeManager().onOutpostCaptured(clan);
+        }
+        if (plugin.getTeamChallengeManager() != null) {
+            plugin.getTeamChallengeManager().onEventProgress(clan, TeamChallengeType.OUTPOST_CAPTURES);
         }
 
         // Schedule rewards first so REWARD_AWARE lock can read next payout times.
@@ -653,8 +696,19 @@ public class OutpostManager {
 
         saveOutpostsDeferred();
 
+        // Per-site capture bonus (Drip uses its own capture-team-points path below).
+        double captureBonus = plugin.getConfig().getDouble(
+                "outposts." + outpost.getId().toLowerCase(Locale.ENGLISH) + ".capture-points", 0.0);
+        if (captureBonus > 0 && !"drip".equalsIgnoreCase(outpost.getId())) {
+            plugin.getClanManager().modifyCompetitivePoints(clan, captureBonus, true,
+                    "outpost-capture", "system", outpost.getId() + " capture bonus");
+        }
+
         List<String> captureBody = new ArrayList<String>();
         captureBody.add("&6" + clan.getName() + " &ehas captured &f" + outpost.getDisplayName() + "&e.");
+        if (captureBonus > 0 && !"drip".equalsIgnoreCase(outpost.getId())) {
+            captureBody.add("&6+" + (int) captureBonus + " team points &7for the capture.");
+        }
         if (appliedLockMs > 0L) {
             captureBody.add("&7Locked for &f" + formatLockCountdown(appliedLockMs / 1000L) + "&7.");
         } else {
@@ -679,8 +733,10 @@ public class OutpostManager {
         }
 
         int progressionXp = plugin.getConfig().getInt("progression-xp.outpost-capture", 120);
+        int vanillaXp = plugin.getConfig().getInt("vanilla-xp.outpost-capture", 12);
         for (Player member : clan.getOnlineMembers()) {
             plugin.getPlayerDataManager().addProgressionXp(member, progressionXp);
+            VanillaXpUtil.awardFlat(plugin, member, vanillaXp);
         }
 
         // Domination check: clan now controls 3+ outposts simultaneously
@@ -691,10 +747,7 @@ public class OutpostManager {
         }
         if (ownedCount >= 3 && !dominationAlerted.contains(clan.getId())) {
             dominationAlerted.add(clan.getId());
-            ApexTheme.announce(
-                    "&eOutpost Dominance",
-                    "&6" + clan.getName() + " &7controls &f" + ownedCount + " outposts&7."
-            );
+            ApexTheme.announceOutpostDominance(clan.getName(), ownedCount);
         }
     }
 
@@ -760,11 +813,17 @@ public class OutpostManager {
     }
 
     private void neutralizeOutpost(Outpost outpost) {
+        neutralizeOutpost(outpost, null);
+    }
+
+    private void neutralizeOutpost(Outpost outpost, String extraLine) {
         Clan previousOwner = controllerCache.get(outpost.getId());
         if (previousOwner != null) {
             lastHolderCache.put(outpost.getId(), previousOwner);
         }
 
+        holdNeutralWarnSent.remove(outpost.getId());
+        outpostLocks.remove(outpost.getId());
         outpost.setController(null);
         outpost.resetCap();
         controllerCache.remove(outpost.getId());
@@ -786,20 +845,23 @@ public class OutpostManager {
 
         saveOutpostsDeferred();
 
-        if (previousOwner != null) {
-            ApexTheme.announce(
-                    "&cOutpost Neutralized",
-                    "&f" + outpost.getDisplayName() + " &7has been neutralized from &6" + previousOwner.getName() + "&7."
-            );
-        } else {
-            ApexTheme.announce(
-                    "&cOutpost Neutralized",
-                    "&f" + outpost.getDisplayName() + " &7has been neutralized."
-            );
-        }
+        String hover = (extraLine != null && !extraLine.isEmpty()) ? extraLine : null;
+        ApexTheme.announceOutpostNeutralized(
+                outpost.getDisplayName(),
+                previousOwner != null ? previousOwner.getName() : null,
+                hover);
+
 
         // Stop reward tasks
         stopRewardTasks(outpost.getId());
+    }
+
+    /** Whole numbers render without a decimal (8 not 8.0). */
+    private static String formatPoints(double value) {
+        if (Math.abs(value - Math.rint(value)) < 0.001) {
+            return String.valueOf((int) Math.rint(value));
+        }
+        return String.format(Locale.US, "%.1f", value);
     }
 
     private double rollClanPointsDripAmount(RewardConfig config) {
@@ -861,27 +923,20 @@ public class OutpostManager {
                 if (rewardUpcomingWarnSentForCycle.containsKey(cycleKey)) continue;
                 rewardUpcomingWarnSentForCycle.put(cycleKey, now);
 
+                // S3: Drip ticks every 2 minutes — a pre-warn would spam every cycle.
+                // Its global pings are the capture announce + the ~2-min-to-neutral alert.
+                if ("drip".equalsIgnoreCase(outpostId) && te.getKey() == OutpostRewardType.CLAN_POINTS_DRIP) {
+                    continue;
+                }
+
                 String detail = formatUpcomingRewardDetail(op, te.getKey());
                 long minsLeft = Math.max(1L, (diff + 59_999L) / 60_000L);
-                if ("drip".equalsIgnoreCase(outpostId) && te.getKey() == OutpostRewardType.CLAN_POINTS_DRIP) {
-                    broadcastDripDropUpcoming(op, owner, detail, minsLeft);
-                } else {
-                    broadcastToClan(owner,
-                            ApexTheme.prefix("&eUpcoming reward"),
-                            ChatUtil.color("&e" + detail + " &7@ &f" + op.getDisplayName()
-                                    + " &7in &e" + minsLeft + "m&7."));
-                }
+                broadcastToClan(owner,
+                        ApexTheme.prefix("&eUpcoming reward"),
+                        ChatUtil.color("&e" + detail + " &7@ &f" + op.getDisplayName()
+                                + " &7in &e" + minsLeft + "m&7."));
             }
         }
-    }
-
-    /** Server-wide heads-up when The Drip clan-points payout is ~5 minutes away. */
-    private void broadcastDripDropUpcoming(Outpost op, Clan owner, String rewardDetail, long minsLeft) {
-        ApexTheme.announce(
-                "&d&lDrip Outpost",
-                "&f" + op.getDisplayName() + " &7drops " + rewardDetail + " &7in &e" + minsLeft + "m&7.",
-                "&7Held by &6" + owner.getName() + "&7."
-        );
     }
 
     private String formatUpcomingRewardDetail(Outpost outpost, OutpostRewardType type) {
@@ -1154,8 +1209,13 @@ public class OutpostManager {
             case CLAN_POINTS_DRIP: {
                 Double preview = nextClanPointsDripPreview.remove(outpost.getId());
                 double points = preview != null ? preview : rollClanPointsDripAmount(config);
-                plugin.getClanManager().modifyCompetitivePoints(owner, points, true,
+                double applied = plugin.getClanManager().modifyCompetitivePoints(owner, points, true,
                         "outpost-drip", "system", outpost.getId());
+                // Team chat only — frequent small ticks must never hit global chat.
+                broadcastToClan(owner,
+                        ApexTheme.prefix("&eOutpost payout"),
+                        ChatUtil.color("&6+" + formatPoints(applied) + " team points &7from &f"
+                                + outpost.getDisplayName() + "&7."));
                 // Roll the *following* payout so holos show "12 Team Points in 7m …" until it fires
                 nextClanPointsDripPreview.put(outpost.getId(), rollClanPointsDripAmount(config));
                 break;
@@ -1268,9 +1328,7 @@ public class OutpostManager {
             LootDropEntry entry = parseLootDropEntry(shuffled.get(i));
             if (entry == null) continue;
             int amount = entry.minAmount + r.nextInt(entry.maxAmount - entry.minAmount + 1);
-            ItemStack stack = new ItemStack(entry.material, amount);
-            applyOutpostLootLore(stack, entry.rarity);
-            items.add(stack);
+            items.add(new ItemStack(entry.material, amount));
         }
 
         return items;
@@ -1280,9 +1338,7 @@ public class OutpostManager {
         if (raw == null || raw.trim().isEmpty()) return null;
         String[] parts = raw.trim().split(":");
         int offset = 0;
-        String rarity = "COMMON";
         if (parts.length >= 4 && isLootRarity(parts[0])) {
-            rarity = parts[0].toUpperCase(Locale.ROOT);
             offset = 1;
         }
         try {
@@ -1296,7 +1352,7 @@ public class OutpostManager {
                 min = Math.max(1, Integer.parseInt(parts[offset + 1]));
                 max = min;
             }
-            return new LootDropEntry(rarity, material, min, max);
+            return new LootDropEntry(material, min, max);
         } catch (Exception ignored) {
             plugin.getLogger().warning("[Outpost] Invalid loot drop entry: " + raw);
             return null;
@@ -1309,34 +1365,12 @@ public class OutpostManager {
         return upper.equals("COMMON") || upper.equals("RARE") || upper.equals("LEGENDARY") || upper.equals("EPIC");
     }
 
-    private void applyOutpostLootLore(ItemStack stack, String rarity) {
-        if (stack == null || stack.getType() == Material.AIR) return;
-        ItemMeta meta = stack.getItemMeta();
-        if (meta == null) return;
-        List<String> lore = meta.hasLore() ? new ArrayList<String>(meta.getLore()) : new ArrayList<String>();
-        if (!lore.isEmpty()) lore.add("");
-        lore.add(ChatUtil.color("&8Outpost Reward"));
-        lore.add(ChatUtil.color("&7Rarity: " + rarityColor(rarity) + rarity.toUpperCase(Locale.ROOT)));
-        meta.setLore(lore);
-        stack.setItemMeta(meta);
-    }
-
-    private String rarityColor(String rarity) {
-        if (rarity == null) return "&7";
-        if (rarity.equalsIgnoreCase("LEGENDARY")) return "&6";
-        if (rarity.equalsIgnoreCase("EPIC")) return "&5";
-        if (rarity.equalsIgnoreCase("RARE")) return "&b";
-        return "&7";
-    }
-
     private static final class LootDropEntry {
-        private final String rarity;
         private final Material material;
         private final int minAmount;
         private final int maxAmount;
 
-        private LootDropEntry(String rarity, Material material, int minAmount, int maxAmount) {
-            this.rarity = rarity == null ? "COMMON" : rarity;
+        private LootDropEntry(Material material, int minAmount, int maxAmount) {
             this.material = material;
             this.minAmount = minAmount;
             this.maxAmount = maxAmount;
@@ -1422,8 +1456,28 @@ public class OutpostManager {
                 }
             }
         }
-        double cap = plugin.getConfig().getDouble("combat-balance.outpost-max-damage-boost-percent", 4.0D);
+        double cap = plugin.getConfig().getDouble("combat-balance.outpost-max-damage-boost-percent", 5.0D);
         return Math.min(boost, Math.max(0.0D, cap));
+    }
+
+    /**
+     * True while the player stands inside any loaded outpost WG region.
+     * Used by CombatManager to suppress enchant knockback on live capture points.
+     */
+    public boolean isInsideOutpostRegion(Player p) {
+        if (p == null || wg == null || outpostsByRegionIdLower.isEmpty()) return false;
+        try {
+            RegionManager rm = wg.getRegionManager(p.getWorld());
+            if (rm == null) return false;
+            ApplicableRegionSet set = rm.getApplicableRegions(p.getLocation());
+            for (ProtectedRegion r : set) {
+                if (r != null && outpostsByRegionIdLower.containsKey(r.getId().toLowerCase())) {
+                    return true;
+                }
+            }
+        } catch (Throwable ignored) {
+        }
+        return false;
     }
 
     public double getDamageReduction(Player p) {
@@ -1626,7 +1680,114 @@ public class OutpostManager {
             outposts.put(key, outpost);
         }
 
+        refreshRegionCoordinates();
+
         plugin.getLogger().info("[OutpostManager] Loaded " + outposts.size() + " outposts");
+    }
+
+    /**
+     * Uses each configured WorldGuard region as the source of truth for the
+     * outpost location. Changes are reflected in memory and persisted so the
+     * GUI never depends on manually maintained coords.x/y/z values.
+     */
+    public synchronized void refreshRegionCoordinates() {
+        if (wg == null || outposts.isEmpty()) return;
+
+        boolean configDirty = false;
+        boolean stateDirty = false;
+        int updated = 0;
+
+        for (Outpost outpost : outposts.values()) {
+            Location center = resolveWorldGuardRegionCenter(outpost.getRegionName());
+            if (center == null || center.getWorld() == null) continue;
+
+            Location previous = outpost.getCenterEffectLocation();
+            if (!sameBlock(previous, center)) updated++;
+            outpost.setCenterEffectLocation(center);
+            configDirty |= syncConfigCoordinates(outpost.getId(), center);
+            stateDirty |= syncStateCenter(outpost.getId(), center);
+        }
+
+        if (configDirty) plugin.saveConfig();
+        if (stateDirty) saveOutpostStateFile();
+        if (updated > 0) {
+            plugin.getLogger().info("[OutpostManager] Auto-updated "
+                    + updated + " outpost location(s) from WorldGuard regions.");
+        }
+    }
+
+    private Location resolveWorldGuardRegionCenter(String regionName) {
+        if (wg == null || regionName == null
+                || regionName.trim().isEmpty()) return null;
+
+        String id = regionName.trim();
+        for (World world : Bukkit.getWorlds()) {
+            try {
+                RegionManager manager = wg.getRegionManager(world);
+                if (manager == null) continue;
+                ProtectedRegion region = manager.getRegion(id);
+                if (region == null) {
+                    region = manager.getRegion(id.toLowerCase(Locale.ROOT));
+                }
+                if (region == null) continue;
+
+                int minX = region.getMinimumPoint().getBlockX();
+                int minY = region.getMinimumPoint().getBlockY();
+                int minZ = region.getMinimumPoint().getBlockZ();
+                int maxX = region.getMaximumPoint().getBlockX();
+                int maxY = region.getMaximumPoint().getBlockY();
+                int maxZ = region.getMaximumPoint().getBlockZ();
+                return new Location(world,
+                        (minX + maxX + 1) / 2.0D,
+                        (minY + maxY + 1) / 2.0D,
+                        (minZ + maxZ + 1) / 2.0D);
+            } catch (Throwable ignored) {
+                // Try the next loaded world.
+            }
+        }
+        return null;
+    }
+
+    private boolean syncConfigCoordinates(String outpostId, Location center) {
+        String path = "outposts." + outpostId + ".coords";
+        int x = center.getBlockX();
+        int y = center.getBlockY();
+        int z = center.getBlockZ();
+        boolean changed = !Objects.equals(plugin.getConfig().get(path + ".x"), x)
+                || !Objects.equals(plugin.getConfig().get(path + ".y"), y)
+                || !Objects.equals(plugin.getConfig().get(path + ".z"), z);
+        if (changed) {
+            plugin.getConfig().set(path + ".x", x);
+            plugin.getConfig().set(path + ".y", y);
+            plugin.getConfig().set(path + ".z", z);
+        }
+        return changed;
+    }
+
+    private boolean syncStateCenter(String outpostId, Location center) {
+        if (outpostState == null || center.getWorld() == null) return false;
+        String path = outpostId.toLowerCase(Locale.ROOT) + ".center";
+        boolean changed = !center.getWorld().getName().equals(
+                outpostState.getString(path + ".world"))
+                || Math.abs(outpostState.getDouble(path + ".x") - center.getX()) > 0.0001D
+                || Math.abs(outpostState.getDouble(path + ".y") - center.getY()) > 0.0001D
+                || Math.abs(outpostState.getDouble(path + ".z") - center.getZ()) > 0.0001D;
+        if (changed) {
+            outpostState.set(path + ".world", center.getWorld().getName());
+            outpostState.set(path + ".x", center.getX());
+            outpostState.set(path + ".y", center.getY());
+            outpostState.set(path + ".z", center.getZ());
+        }
+        return changed;
+    }
+
+    private boolean sameBlock(Location first, Location second) {
+        return first != null && second != null
+                && first.getWorld() != null && second.getWorld() != null
+                && first.getWorld().equals(second.getWorld())
+                && first.getBlockX() == second.getBlockX()
+                && first.getBlockY() == second.getBlockY()
+                && first.getBlockZ() == second.getBlockZ();
     }
 
     private void loadOutpostStateFile() {
@@ -1675,6 +1836,21 @@ public class OutpostManager {
             return outpostState.getString(id + ".owner");
         }
         return configOwner;
+    }
+
+    /**
+     * Restores wall-clock capture time from {@code outposts_state.yml}.
+     * Missing timestamps start now so a restart does not instantly expire a hold.
+     */
+    private void restoreCapturedAt(Outpost outpost) {
+        String path = outpost.getId().toLowerCase(Locale.ROOT) + ".captured-at";
+        long stored = outpostState != null ? outpostState.getLong(path, 0L) : 0L;
+        long now = System.currentTimeMillis();
+        long capturedAt = (stored > 0L && stored <= now) ? stored : now;
+        capturedAtTime.put(outpost.getId(), capturedAt);
+        if (!lastContestTime.containsKey(outpost.getId())) {
+            lastContestTime.put(outpost.getId(), capturedAt);
+        }
     }
 
     private Location resolveCenterLocation(String outpostId, ConfigurationSection opSec) {
@@ -1733,6 +1909,7 @@ public class OutpostManager {
                     outpost.setController(ownerId);
                     outpost.setCapTimer(outpost.getMaxCapTime());
                     controllerCache.put(outpost.getId(), owner);
+                    restoreCapturedAt(outpost);
                     startRewardTasks(outpost);
                 }
             } else {
@@ -1793,6 +1970,12 @@ public class OutpostManager {
             String path = op.getId().toLowerCase(Locale.ROOT);
             outpostState.set(path + ".owner",
                     op.getController() != null ? op.getController().toString() : "None");
+            Long capturedAt = capturedAtTime.get(op.getId());
+            if (op.getController() != null && capturedAt != null) {
+                outpostState.set(path + ".captured-at", capturedAt.longValue());
+            } else {
+                outpostState.set(path + ".captured-at", null);
+            }
             Location center = op.getCenterEffectLocation();
             if (center != null && center.getWorld() != null) {
                 outpostState.set(path + ".center.world", center.getWorld().getName());
@@ -1850,18 +2033,41 @@ public class OutpostManager {
         return holoRow(ChatColor.GRAY + "Neutral " + ChatColor.DARK_GRAY + "· " + ChatColor.GRAY + "Open");
     }
 
-    /** %apex_outpost_holo_lock_<id>% — active post-capture lock countdown, or blank when unlocked. */
+    /** %apex_outpost_holo_lock_<id>% — post-capture lock, else remaining max-hold, else blank. */
     public String getHoloLockLine(String rawId) {
         String id = resolveOutpostIdKey(rawId);
         Long lockUntil = outpostLocks.get(id);
-        if (lockUntil == null) return " ";
+        if (lockUntil != null) {
+            long remainSec = Math.max(0L, (lockUntil - System.currentTimeMillis()) / 1000L);
+            if (remainSec > 0L) {
+                return holoRow(ChatColor.RED + "Locked"
+                        + ChatColor.GRAY + " · "
+                        + ChatColor.YELLOW + formatLockCountdown(remainSec));
+            }
+        }
+        String holdLeft = getMaxHoldRemainingCompact(id);
+        if (holdLeft != null) {
+            return holoRow(ChatColor.YELLOW + "Drops in"
+                    + ChatColor.GRAY + " · "
+                    + ChatColor.WHITE + holdLeft);
+        }
+        return " ";
+    }
 
-        long remainSec = Math.max(0L, (lockUntil - System.currentTimeMillis()) / 1000L);
-        if (remainSec <= 0L) return " ";
-
-        return holoRow(ChatColor.RED + "Locked"
-                + ChatColor.GRAY + " · "
-                + ChatColor.YELLOW + formatLockCountdown(remainSec));
+    /**
+     * Remaining max-hold as {@code 48m} / {@code 1h 2m}, or {@code null} if not held or no timer.
+     */
+    public String getMaxHoldRemainingCompact(String outpostId) {
+        if (outpostId == null) return null;
+        Outpost op = getOutpost(resolveOutpostIdKey(outpostId));
+        if (op == null || op.getController() == null) return null;
+        int maxHoldMin = resolveMaxHoldMinutes(op);
+        if (maxHoldMin < 1) return null;
+        Long capturedAt = capturedAtTime.get(op.getId());
+        if (capturedAt == null) return formatLockCountdown(maxHoldMin * 60L);
+        long remainMs = capturedAt + (maxHoldMin * 60_000L) - System.currentTimeMillis();
+        if (remainMs <= 0L) return "0s";
+        return formatLockCountdown(remainMs / 1000L);
     }
 
     /** %apex_outpost_holo_perks_<id>% — static passive buffs from config (all configured buffs). */
@@ -2063,21 +2269,38 @@ public class OutpostManager {
 
     // For %outpost_line_<id>% (tab / sidebar — includes outpost name)
     public String getOutpostLine(String id) {
-        Outpost op = getOutpost(id);
-        if (op == null) return ChatColor.DARK_GRAY + "·";
+        return getOutpostLine(id, null);
+    }
 
+    /**
+     * TAB line: name stays readable; color tracks state (yours / held / contest / open).
+     */
+    public String getOutpostLine(String id, Player viewer) {
+        Outpost op = getOutpost(id);
+        if (op == null) return ChatColor.GRAY + "·";
+
+        String name = op.getDisplayName();
         Clan owner = getOutpostOwner(id);
+        ChatColor nameColor = ChatColor.WHITE;
+        String status;
+
         if (owner != null) {
-            return ChatColor.GRAY + op.getDisplayName()
-                    + ChatColor.DARK_GRAY + " · " + ChatColor.GOLD + owner.getName();
+            boolean yours = false;
+            if (viewer != null && plugin.getClanManager() != null) {
+                Clan viewerClan = plugin.getClanManager().getClanByPlayer(viewer);
+                yours = viewerClan != null && viewerClan.getId() != null
+                        && viewerClan.getId().equals(owner.getId());
+            }
+            nameColor = yours ? ChatColor.GREEN : ChatColor.WHITE;
+            status = ChatColor.GOLD + owner.getName();
+        } else if (op.getPercentage() > 0) {
+            nameColor = ChatColor.YELLOW;
+            status = ChatColor.YELLOW.toString() + op.getPercentage() + "%";
+        } else {
+            status = ChatColor.GRAY + "Neutral";
         }
-        int pct = op.getPercentage();
-        if (pct > 0) {
-            return ChatColor.YELLOW + op.getDisplayName()
-                    + ChatColor.DARK_GRAY + " · " + ChatColor.YELLOW + pct + "%";
-        }
-        return ChatColor.DARK_GRAY + op.getDisplayName()
-                + ChatColor.DARK_GRAY + " · " + ChatColor.GRAY + "Neutral";
+
+        return nameColor + name + ChatColor.DARK_GRAY + " » " + status;
     }
 
     // For %outpost_status_<id>%

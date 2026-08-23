@@ -5,7 +5,7 @@ author: Felix
 api-version: 1.8
 load: POSTWORLD
 depend: [Vault]
-softdepend: [WorldGuard, PlaceholderAPI, NetworkCore]
+softdepend: [WorldGuard, PlaceholderAPI, NetworkCore, DecentHolograms]
 
 commands:
   apexpass:
@@ -31,6 +31,10 @@ commands:
     description: Toggle staff mode
     aliases: [ sm ]
     permission: apex.staff.mode
+  refund:
+    description: Restore a saved death inventory
+    usage: /<command> <player>
+    aliases: [restore]
   vanish:
     description: Toggle vanish
     permission: apex.staff.vanish
@@ -56,6 +60,12 @@ commands:
     description: View your active item and combat cooldowns
     usage: /cooldown
     aliases: [cooldowns, cd]
+
+  cooldownadmin:
+    description: Admin command to clear or set player cooldowns (pearl, godapple, combat, generic)
+    usage: /cooldownadmin <player> <pearl|godapple|combat|generic|view> [clear|set] [seconds|identifier]
+    aliases: [cda, cdadmin]
+    permission: apex.admin.cooldown
 
   setupgrade:
     description: Upgrade equipped special set
@@ -102,9 +112,22 @@ commands:
     permission: apex.playtime
     permission-message: "No permission!"
 
+  retention:
+    description: Edit daily and playtime rewards
+    usage: /<command> [editor|reload|reset]
+    permission: apex.retention.admin
+    permission-message: "No permission!"
+
   afk:
     description: Teleport to the AFK pool
     usage: /afk [rewards]
+    aliases: [pool, afkzone]
+
+  afkpool:
+    description: Configure WorldEdit AFK Pool regions and rewards
+    usage: /afkpool <claim|remove|list|edit|settimer|setspawn|reload>
+    aliases: [afkpooladmin]
+    permission: apex.afkpool.admin
 
   rewards:
     description: Opens rewards GUI
@@ -183,7 +206,7 @@ commands:
 
   tag:
     description: Manage player tags
-    usage: /<command> [list|set|remove]
+    usage: /<command> [clear|edit|give|voucher|reload|list|info]
     aliases: [tags]
 
   nightvision:
@@ -193,13 +216,22 @@ commands:
 
   chat:
     description: Chat controls
-    usage: /chat <lock|unlock|clear>
+    usage: /chat <lock|unlock|clear|slow>
     permission: apex.staff.chat
+
+  apexshowcase:
+    description: Open a chat inventory showcase
+    usage: /apexshowcase <id>
 
   chatcolor:
     description: Open chat color selector
     usage: /chatcolor
     aliases: [ccolor, cchat]
+
+  rankcolor:
+    description: Open rank color selector
+    usage: /rankcolor
+    aliases: [rcolor, rankcolour]
 
   nick:
     description: Set a custom nickname
@@ -270,6 +302,22 @@ commands:
     usage: /<command>
     permission: apex.admin
 
+  forcebloodbath:
+    description: Force start or stop a Bloodbath event (Admin)
+    usage: /<command> [stop]
+    permission: apex.admin
+
+  forceairdrop:
+    description: Force start a locked airdrop sequence (Admin)
+    usage: /<command>
+    permission: apex.admin
+
+  airdrop:
+    description: Locked airdrop admin — edit loot, force start/stop
+    usage: /airdrop <edit|start|stop|reload>
+    aliases: [lockedairdrop]
+    permission: apex.airdrop.admin
+
   starmerchant:
     description: NPC/console sell hook for grind stars
     usage: /starmerchant
@@ -282,6 +330,11 @@ commands:
     description: Mini game management system
     usage: /<command>
     aliases: [minigame, mg]
+
+  leave:
+    description: Leave a minigame, or stop spectating after a death
+    usage: /leave
+    aliases: [unspec, unspectate]
 
   koth:
     description: KoTH management
@@ -359,6 +412,11 @@ commands:
     usage: /<command> [start|skip]
     aliases: [guide, wiki, info]
 
+  ranks:
+    description: View rank commands, perks, and features
+    usage: /<command>
+    aliases: [rank, perks, benefits, rankinfo]
+
   rules:
     description: Network rules and policies
     usage: /<command> [section]
@@ -417,6 +475,10 @@ commands:
     usage: /<command> key <player> <type> <amount>
     permission: apex.admin
 
+  keys:
+    description: View your crate key balances
+    usage: /keys [player]
+
   giveitem:
     description: Admin command to spawn special items
     usage: /<command> <type> [player]
@@ -425,12 +487,12 @@ commands:
 
   enchants:
     description: View list of custom enchants
-    usage: /<command>
+    usage: /<command> [recycle]
     aliases: [ce, enchantlist, elist]
 
   ce:
-    description: View list of custom enchants
-    usage: /<command>
+    description: Custom enchants help, recycle, or admin editor
+    usage: /<command> [editor|recycle|give|table]
     aliases: [customenchant, apexenchant]
 
   ct:
@@ -456,62 +518,18 @@ commands:
     description: Toggle staff chat
     aliases: [sc]
     permission: apex.staff
-  punish:
-    description: Open punishment menu for a player
-    usage: /punish <player>
-    permission: apex.staff
   alts:
     description: View IP history and linked accounts for a player
     usage: /alts <player> | audit <player>
-    permission: apex.staff
-  ban:
-    description: Ban a player
-    usage: /ban <player> <reason>
-    permission: apex.staff
-  mute:
-    description: Mute a player
-    usage: /mute <player> <reason>
-    permission: apex.staff
-  kick:
-    description: Kick a player
-    usage: /kick <player> <reason>
-    permission: apex.staff
-  unban:
-    description: Unban a player
-    usage: /unban <player>
-    permission: apex.staff
-  unmute:
-    description: Unmute a player
-    usage: /unmute <player>
-    permission: apex.staff
-  history:
-    description: View player punishment history
-    usage: /history <player>
-    permission: apex.staff
-  staffhistory:
-    description: View staff punishment history
-    usage: /staffhistory <player>
-    permission: apex.admin
-  warn:
-    description: Warn a player
-    usage: /warn <player> [reason]
     permission: apex.staff
   acban:
     description: Anticheat ladder ban (console/Karhu)
     usage: /acban <player> [category]
     permission: apex.punish.ac
   punishments:
-    description: List and manage active punishments
-    usage: /punishments [BAN|MUTE|BLACKLIST|KICK|WARN]
-    aliases: [banlist, punishlist]
-    permission: apex.staff
-  blacklist:
-    description: Blacklist a player (login deny)
-    usage: /blacklist <player> [reason]
-    permission: apex.staff
-  unblacklist:
-    description: Remove a blacklist
-    usage: /unblacklist <player> [-f]
+    description: View active network punishments and Teams jail bans
+    usage: /punishments [BAN|MUTE|BLACKLIST]
+    aliases: [banlist, activelist]
     permission: apex.staff
   migratepunishments:
     description: Import local punishments.json into NetworkCore
@@ -555,6 +573,21 @@ commands:
     usage: /npc
     permission: apex.admin
 
+  pay:
+    description: Pay coins to another player
+    usage: /pay <player> <amount>
+
+  balance:
+    description: Check your or another player's balance
+    usage: /balance [player]
+    aliases: [ bal, money ]
+
+  back:
+    description: Teleport to your previous location
+    usage: /back
+    permission: apex.admin
+    permission-message: "&cYou don't have permission to use /back."
+
   msg:
     description: Send a private message to a player
     usage: /msg <player> <message>
@@ -574,20 +607,10 @@ commands:
     usage: /spy
     permission: apex.staff
 
-  pay:
-    description: Pay coins to another player
-    usage: /pay <player> <amount>
-
-  balance:
-    description: Check your or another player's balance
-    usage: /balance [player]
-    aliases: [ bal, money ]
-
-  back:
-    description: Teleport to your previous location
-    usage: /back
+  ceadmin:
+    description: Custom enchant admin GUI — give books, browse by tier
+    usage: /ceadmin [give <player> <enchant> <level>]
     permission: apex.admin
-    permission-message: "&cYou don't have permission to use /back."
 
   # ── Essentials-style admin shortcuts (Vault/ApexEconomy era) ──────────────
   gamemode:
@@ -688,8 +711,9 @@ commands:
     permission: apex.admin
 
   apexcore:
-    description: ApexCore administration (manage config + season finale GUIs)
-    usage: /apexcore <manage|seasonend|seasonreset>
+    description: ApexCore administration (reload config, manage GUI, season finale)
+    usage: /apexcore <reload|manage|seasonend|seasonreset>
+    aliases: [apex]
     permission: apex.admin
 
   economyimport:
@@ -731,6 +755,15 @@ permissions:
   apex.admin.migratepunishments:
     description: Import local punishments.json into NetworkCore
     default: op
+  apex.punish.history:
+    description: View punishment history and active network list (/punishments /banlist)
+    default: op
+  apex.punish.revoke:
+    description: Revoke bans, mutes, and blacklists
+    default: op
+  apex.punish.ac:
+    description: Issue anticheat ladder bans via /acban
+    default: op
   apex.boss.admin:
     description: Spawn/stop bosses and open /boss edit module editor
     default: op
@@ -740,11 +773,26 @@ permissions:
   apex.playtime:
     description: Open playtime rewards
     default: true
+  apex.retention.admin:
+    description: Edit daily and playtime rewards via /retention editor
+    default: op
   apex.rewards:
     description: Open rewards menu (daily GUI)
     default: true
   apex.cooldownbypass.admin:
     description: Allows staff to toggle cooldown bypass with /cooldownbypass
+    default: op
+  apex.admin.cooldown:
+    description: Allows staff to manage player cooldowns with /cooldownadmin
+    default: op
+  apex.staff.refund:
+    description: Open death inventory refund menus with /refund
+    default: op
+  apex.afkpool.admin:
+    description: Claim AFK Pool regions and edit their rewards
+    default: op
+  apex.airdrop.admin:
+    description: Edit locked airdrop loot and force start/stop drops
     default: op
   apex.cooldownbypass.egap:
     description: Always bypasses enchanted golden apple cooldown

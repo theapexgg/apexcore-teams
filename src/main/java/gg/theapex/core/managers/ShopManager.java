@@ -5,6 +5,7 @@ import gg.theapex.core.gui.ShopAdminGUI;
 import gg.theapex.core.gui.ShopGUI;
 import gg.theapex.core.enums.ApexEnchant;
 import gg.theapex.core.utils.ChatUtil;
+import gg.theapex.core.utils.CustomEnchantUtil;
 import gg.theapex.core.utils.StackableItemUtil;
 import org.bukkit.Bukkit;
 import org.bukkit.ChatColor;
@@ -50,7 +51,7 @@ public class ShopManager {
     public static String TITLE_PAGE_1 = ChatUtil.color("&8Item Shop");
     public static String TITLE_PAGE_2 = ChatUtil.color("&8Enchant Shop");
 
-    /** Inner rows only â€” avoids overwriting the glass frame (see shop.yml comments). */
+    /** Inner rows only — avoids overwriting the glass frame (see shop.yml comments). */
     private static final int[] VALID_ITEM_SLOTS = {
             10, 11, 12, 13, 14, 15, 16,
             19, 20, 21, 22, 23, 24, 25,
@@ -130,7 +131,7 @@ public class ShopManager {
                     slot = remapInvalidShopSlot(slot, "page1-items");
                     if (!isValidShopItemSlot(slot)) {
                         plugin.getLogger().warning("[Shop] page1-items slot " + slot
-                                + " overlaps the glass border â€” use rows 10-16, 19-25, 28-34, 37-43.");
+                                + " overlaps the glass border — use rows 10-16, 19-25, 28-34, 37-43.");
                         continue;
                     }
                     pageOneItems.put(slot, parsed);
@@ -164,6 +165,7 @@ public class ShopManager {
                         if (parsed.getMaxStock() > 0) initStock(2, slot, parsed.getMaxStock());
                     }
                 }
+                fillDefaultCeShopSlots();
             }
         } catch (Throwable t) {
             plugin.getLogger().log(Level.WARNING, "[Shop] Failed to load shop.yml; using built-in shop.", t);
@@ -178,6 +180,39 @@ public class ShopManager {
         TITLE_PAGE_1 = ChatUtil.color("&8Item Shop");
         TITLE_PAGE_2 = ChatUtil.color("&8Enchant Shop");
         rotationMillis = TimeUnit.HOURS.toMillis(3);
+    }
+
+    /**
+     * Live shop.yml often predates CE listings. Fill leftover enchant-shop slots
+     * so last-resort books appear without wiping existing vanilla books.
+     */
+    private void fillDefaultCeShopSlots() {
+        int added = 0;
+        added += putCeIfEmpty(32, new ShopItem(createMysteryBook("Common"), 1500.0, "Common", null, -1));
+        added += putCeIfEmpty(33, new ShopItem(createMysteryBook("Rare"), 4000.0, "Rare", null, -1));
+        added += putCeIfEmpty(34, new ShopItem(createMysteryBook("Legendary"), 12000.0, "Legendary", null, -1));
+        added += putCeIfEmpty(16, namedCe(ApexEnchant.REPULSE, 1, 6500.0));
+        added += putCeIfEmpty(37, namedCe(ApexEnchant.POISON, 1, 2500.0));
+        added += putCeIfEmpty(38, namedCe(ApexEnchant.CRIPPLE, 1, 2500.0));
+        added += putCeIfEmpty(39, namedCe(ApexEnchant.AUTOSPEED, 1, 2500.0));
+        added += putCeIfEmpty(40, namedCe(ApexEnchant.JUMPBOOST, 1, 2500.0));
+        added += putCeIfEmpty(41, namedCe(ApexEnchant.WITHER, 1, 6500.0));
+        added += putCeIfEmpty(42, namedCe(ApexEnchant.WEB, 1, 6500.0));
+        added += putCeIfEmpty(43, namedCe(ApexEnchant.BLAZE, 1, 6500.0));
+        if (added > 0) {
+            plugin.getLogger().info("[Shop] Filled " + added
+                    + " empty enchant-shop slot(s) with last-resort custom enchants.");
+        }
+    }
+
+    private int putCeIfEmpty(int slot, ShopItem item) {
+        if (item == null || pageTwoItems.containsKey(slot)) return 0;
+        pageTwoItems.put(slot, item);
+        return 1;
+    }
+
+    private ShopItem namedCe(ApexEnchant enchant, int level, double price) {
+        return new ShopItem(createCustomEnchantBook(enchant, level), price);
     }
 
     private static String color(String raw) {
@@ -261,6 +296,10 @@ public class ShopManager {
             ItemStack pot = parsePotionRow(m, false);
             return pot == null ? null : new ShopItem(pot, price, null, null, maxStock);
         }
+        if (type != null && type.equalsIgnoreCase("custom_enchant")) {
+            ItemStack book = parseCustomEnchantRow(m);
+            return book == null ? null : new ShopItem(book, price, null, null, maxStock);
+        }
         if (type != null && type.equalsIgnoreCase("enchanted_book")) {
             ItemStack book = parseEnchantedBookRow(m);
             return book == null ? null : new ShopItem(book, price, null, null, maxStock);
@@ -296,6 +335,40 @@ public class ShopManager {
             return createSplashPotion(pt, level, display);
         }
         return createPotion(pt, level, extended, display);
+    }
+
+    private ItemStack parseCustomEnchantRow(Map<?, ?> m) {
+        ApexEnchant enchant = resolveApexEnchant(str(m, "enchant"));
+        if (enchant == null) {
+            plugin.getLogger().warning("[Shop] Unknown custom enchant: " + str(m, "enchant"));
+            return null;
+        }
+        if (enchant.getWeight() <= 0) {
+            plugin.getLogger().warning("[Shop] Retired custom enchant cannot be sold: " + enchant.getName());
+            return null;
+        }
+        if (enchant.getRarity() == ApexEnchant.EnchantRarity.LEGENDARY) {
+            plugin.getLogger().warning("[Shop] Legendary CE books stay off the named list ("
+                    + enchant.getDisplayName() + "). Use mystery-tier: Legendary.");
+            return null;
+        }
+        int level = intFrom(m.get("level"), 1);
+        if (level < 1) level = 1;
+        if (level > enchant.getMaxLevel()) level = enchant.getMaxLevel();
+        return createCustomEnchantBook(enchant, level);
+    }
+
+    private static ApexEnchant resolveApexEnchant(String raw) {
+        if (raw == null) return null;
+        String key = raw.trim().toUpperCase(Locale.ROOT).replace(' ', '_').replace('-', '_');
+        for (ApexEnchant ae : ApexEnchant.values()) {
+            if (ae.name().equals(key)) return ae;
+            String id = ae.getName().toUpperCase(Locale.ROOT).replace('-', '_');
+            if (id.equals(key)) return ae;
+            String display = ae.getDisplayName().toUpperCase(Locale.ROOT).replace(' ', '_');
+            if (display.equals(key)) return ae;
+        }
+        return null;
     }
 
     @SuppressWarnings("deprecation")
@@ -431,7 +504,12 @@ public class ShopManager {
         addItem(pageTwoItems, 15, createEnchantedBook(Enchantment.DEPTH_STRIDER, 3, "&bDepth Strider III"), 9000);
 
         // --- ROW 2: RANDOM ROTATION (Custom Enchants + utility items) ---
-        List<ApexEnchant> pool = new ArrayList<>(Arrays.asList(ApexEnchant.values()));
+        List<ApexEnchant> pool = new ArrayList<>();
+        EnchantSettings settings = plugin.getEnchantSettings();
+        for (ApexEnchant ench : ApexEnchant.values()) {
+            int w = settings != null ? settings.getRollWeight(ench) : ench.getWeight();
+            if (w > 0) pool.add(ench);
+        }
         Collections.shuffle(pool);
 
         int[] slots = {20, 21, 22};
@@ -494,7 +572,7 @@ public class ShopManager {
      */
     private int remapInvalidShopSlot(int slot, String section) {
         if (slot == 17) {
-            plugin.getLogger().info("[Shop] " + section + " slot 17 is border glass â€” remapped to slot 25.");
+            plugin.getLogger().info("[Shop] " + section + " slot 17 is border glass — remapped to slot 25.");
             return 25;
         }
         return slot;
@@ -634,17 +712,18 @@ public class ShopManager {
     }
 
     private ItemStack createCustomEnchantBook(ApexEnchant enchant, int level) {
+        if (plugin.getEnchantManager() != null) {
+            return plugin.getEnchantManager().createSecureBook(enchant, level);
+        }
         ItemStack book = new ItemStack(Material.ENCHANTED_BOOK);
         ItemMeta meta = book.getItemMeta();
-        int tier = enchant.getRarityTier();
-        String color = (tier == 1 ? "&a" : (tier == 2 ? "&b" : "&6"));
-        meta.setDisplayName(ChatColor.translateAlternateColorCodes('&', color + enchant.getDisplayName(level) + " Book"));
+        meta.setDisplayName(enchant.getRarity().getColor() + enchant.getDisplayName(level));
         List<String> lore = new ArrayList<>();
-        lore.add(ChatColor.DARK_GRAY + "" + ChatColor.STRIKETHROUGH + "------------------");
-        for (String line : enchant.getDescriptionLines()) lore.add(ChatColor.GOLD + line);
+        lore.add(ChatColor.DARK_GRAY + "" + ChatColor.STRIKETHROUGH + "------------------------");
+        lore.addAll(CustomEnchantUtil.descriptionBulletLines(enchant));
         lore.add("");
         lore.add(ChatColor.YELLOW + "Drag & Drop to Apply!");
-        lore.add(ChatColor.DARK_GRAY + "" + ChatColor.STRIKETHROUGH + "------------------");
+        lore.add(ChatColor.DARK_GRAY + "" + ChatColor.STRIKETHROUGH + "------------------------");
         meta.setLore(lore);
         book.setItemMeta(meta);
         return book;
@@ -654,20 +733,29 @@ public class ShopManager {
         ItemStack item = new ItemStack(Material.BOOK);
         ItemMeta meta = item.getItemMeta();
         meta.setDisplayName(ChatColor.translateAlternateColorCodes('&', "&6&lMystery Book &7(" + tier + ")"));
-        meta.setLore(Arrays.asList(ChatColor.GRAY + "Contains a random custom enchant", ChatColor.YELLOW + "Tier: " + tier));
+        meta.setLore(Arrays.asList(
+                ChatColor.GRAY + "Gives a random " + tier + " custom enchant.",
+                ChatColor.DARK_GRAY + "You don't pick which one.",
+                ChatColor.YELLOW + "Last-resort buy - skip the table."
+        ));
         item.setItemMeta(meta);
         return item;
     }
 
     public ItemStack resolveMysteryBook(String tier) {
+        if (plugin.getEnchantManager() != null) {
+            int targetTier = "Legendary".equalsIgnoreCase(tier) ? 3 : ("Rare".equalsIgnoreCase(tier) ? 2 : 1);
+            return plugin.getEnchantManager().getCustomBook(targetTier);
+        }
         ThreadLocalRandom r = ThreadLocalRandom.current();
-        ApexEnchant[] all = ApexEnchant.values();
         List<ApexEnchant> possible = new ArrayList<>();
-        int targetTier = tier.equalsIgnoreCase("Legendary") ? 3 : (tier.equalsIgnoreCase("Rare") ? 2 : 1);
-        for (ApexEnchant ae : all) { if (ae.getTier() == targetTier) possible.add(ae); }
-
+        int targetTier = "Legendary".equalsIgnoreCase(tier) ? 3 : ("Rare".equalsIgnoreCase(tier) ? 2 : 1);
+        EnchantSettings settings = plugin.getEnchantSettings();
+        for (ApexEnchant ae : ApexEnchant.values()) {
+            int w = settings != null ? settings.getRollWeight(ae) : ae.getWeight();
+            if (ae.getTier() == targetTier && w > 0) possible.add(ae);
+        }
         if (possible.isEmpty()) possible.add(ApexEnchant.POISON);
-
         ApexEnchant picked = possible.get(r.nextInt(possible.size()));
         return createCustomEnchantBook(picked, r.nextInt(picked.getMaxLevel()) + 1);
     }
@@ -941,6 +1029,7 @@ public class ShopManager {
 
         ItemStack stack = item.getRealItem();
         if (stack.getType() == Material.ENCHANTED_BOOK) {
+            if (appendCustomEnchantFields(row, stack)) return row;
             return appendEnchantedBookFields(row, stack);
         }
         if (stack.getType() == Material.POTION) {
@@ -973,6 +1062,25 @@ public class ShopManager {
         if (meta.hasItemFlag(ItemFlag.HIDE_ATTRIBUTES)) {
             row.put("hide-attributes", true);
         }
+    }
+
+    private boolean appendCustomEnchantFields(Map<String, Object> row, ItemStack stack) {
+        ItemMeta meta = stack.getItemMeta();
+        if (meta == null || !meta.hasDisplayName()) return false;
+        String raw = ChatColor.stripColor(meta.getDisplayName()).trim();
+        if (raw.endsWith(" Book")) {
+            raw = raw.substring(0, raw.length() - 5).trim();
+        }
+        for (ApexEnchant ae : ApexEnchant.values()) {
+            if (!raw.startsWith(ae.getDisplayName())) continue;
+            int level = CustomEnchantUtil.parseRoman(raw.substring(ae.getDisplayName().length()).trim());
+            if (level <= 0) level = 1;
+            row.put("type", "custom_enchant");
+            row.put("enchant", ae.getName());
+            row.put("level", level);
+            return true;
+        }
+        return false;
     }
 
     @SuppressWarnings("deprecation")

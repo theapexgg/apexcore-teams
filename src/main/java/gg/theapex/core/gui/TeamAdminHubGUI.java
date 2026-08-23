@@ -195,7 +195,7 @@ public final class TeamAdminHubGUI implements Listener {
         }
 
         inv.setItem(HUB_INFO, named(Material.NETHER_STAR, "&6&lAPEX TEAM ADMIN",
-                "&8⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯",
+                "&7&l&m----------------",
                 "&7Teams: &f" + clans.size(),
                 "&7Online in teams: &f" + onlineInTeams,
                 "",
@@ -666,14 +666,14 @@ public final class TeamAdminHubGUI implements Listener {
 
     private ItemStack buildTeamIcon(Clan clan, BrowserMode mode) {
         List<String> lore = new ArrayList<String>();
-        lore.add(cc("&8⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯"));
+        lore.add(cc("&7&l&m----------------"));
         lore.add(cc("&7Tag: &f[" + clan.getTag() + "]"));
         lore.add(cc("&7Members: &f" + clan.getMembers().size() + "/" + clan.getMaxMembers()));
         lore.add(cc("&7Points: &e" + DF.format(clan.getPoints())));
         lore.add(cc("&7Bank: &a$" + DF.format(clan.getBalance())));
         lore.add(cc("&7Tokens: &b" + clan.getTeamTokens()));
         lore.add(cc("&7Strikes: " + (clan.getStrikes() >= 2 ? "&c" : "&e") + clan.getStrikes() + "/3"));
-        lore.add(cc("&8⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯"));
+        lore.add(cc("&7&l&m----------------"));
         if (mode == BrowserMode.FORCE_JOIN_PICK) {
             lore.add(cc("&6Left-click &7to force-join here"));
         } else {
@@ -691,13 +691,13 @@ public final class TeamAdminHubGUI implements Listener {
 
         List<String> lore = new ArrayList<String>();
         Clan clan = plugin.getClanManager().getClanByPlayer(target);
-        lore.add(cc("&8⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯"));
+        lore.add(cc("&7&l&m----------------"));
         if (clan != null) {
             lore.add(cc("&7Team: &f" + clan.getName() + " &7[" + clan.getTag() + "]"));
         } else {
             lore.add(cc("&7Team: &8none"));
         }
-        lore.add(cc("&8⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯"));
+        lore.add(cc("&7&l&m----------------"));
         if (mode == PickerMode.FORCE_JOIN) {
             lore.add(cc("&6Left-click &7→ pick destination team"));
         } else {

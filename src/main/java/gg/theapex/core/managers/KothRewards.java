@@ -154,19 +154,20 @@ public final class KothRewards {
             );
         }
 
+        /** S3: Conquest is admin-run only and pays like Citadel — no $20k jackpot. */
         public static Set defaultsConquest() {
             return new Set(
-                    new Tier(20000, 8, 8, 5000, "conquest"),
-                    new Tier(10000, 4, 4, 1000, "conquest"),
-                    new Tier(5000, 2, 2, 500, "conquest")
+                    new Tier(8000, 3, 4, 2000, "conquest"),
+                    new Tier(4000, 2, 2, 800, "conquest"),
+                    new Tier(2000, 1, 1, 400, "conquest")
             );
         }
 
         public static Set defaultsCitadel() {
             return new Set(
-                    new Tier(20000, 8, 8, 5000, "conquest"),
-                    new Tier(10000, 4, 4, 2500, "conquest"),
-                    new Tier(5000, 2, 2, 1250, "conquest")
+                    new Tier(8000, 3, 4, 2000, "conquest"),
+                    new Tier(4000, 2, 2, 800, "conquest"),
+                    new Tier(2000, 1, 1, 400, "conquest")
             );
         }
 

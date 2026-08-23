@@ -81,6 +81,26 @@ public class TeamSprintManager {
     }
 
     /**
+     * 0 before SOTW, 1 during the opening window, then 2, 3, … after each Monday reset.
+     */
+    public int getWeekNumber() {
+        long now = System.currentTimeMillis();
+        long start = getStartMs();
+        long firstReset = getFirstResetMs();
+        if (now < start) return 0;
+        if (now < firstReset) return 1;
+        return 2 + (int) ((now - firstReset) / WEEK_MS);
+    }
+
+    /** Weekly points that belong to the current sprint epoch (0 if the clan is still on last week). */
+    public double currentWeeklyPoints(Clan clan) {
+        if (clan == null) return 0D;
+        long epoch = getCurrentEpochMs();
+        if (epoch == 0L || clan.getWeeklyPointsEpochMs() != epoch) return 0D;
+        return clan.getWeeklyPoints();
+    }
+
+    /**
      * Zero weekly points when the clan's stored epoch does not match the current sprint.
      * @return true if the clan was reset
      */

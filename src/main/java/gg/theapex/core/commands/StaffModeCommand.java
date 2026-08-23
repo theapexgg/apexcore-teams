@@ -23,7 +23,7 @@ public class StaffModeCommand implements CommandExecutor {
         String name = cmd.getName().toLowerCase();
 
         if (name.equals("staffmode") || name.equals("sm")) {
-            if (!p.hasPermission("apex.staff.mode")) {
+            if (!p.hasPermission("apex.staff.mode") && !p.hasPermission("core.command.staffmode")) {
                 p.sendMessage(ChatUtil.color("&cNo permission.")); return true;
             }
             if (args.length == 0) {
@@ -149,7 +149,7 @@ public class StaffModeCommand implements CommandExecutor {
         }
 
         if (name.equals("freeze")) {
-            if (!p.hasPermission("apex.staff.freeze")) {
+            if (!p.hasPermission("apex.staff.freeze") && !p.hasPermission("core.command.freeze")) {
                 p.sendMessage(ChatUtil.color("&cNo permission.")); return true;
             }
             if (args.length < 1) {
@@ -168,7 +168,7 @@ public class StaffModeCommand implements CommandExecutor {
         }
 
         if (name.equals("vanish") || name.equals("v")) {
-            if (!p.hasPermission("apex.staff.vanish")) {
+            if (!p.hasPermission("apex.staff.vanish") && !p.hasPermission("core.command.vanish")) {
                 p.sendMessage(ChatUtil.color("&cNo permission.")); return true;
             }
             plugin.getStaffManager().toggleVanish(p);
@@ -176,7 +176,7 @@ public class StaffModeCommand implements CommandExecutor {
         }
 
         if (name.equals("unfreeze")) {
-            if (!p.hasPermission("apex.staff.freeze")) {
+            if (!p.hasPermission("apex.staff.freeze") && !p.hasPermission("core.command.freeze")) {
                 p.sendMessage(ChatUtil.color("&cNo permission.")); return true;
             }
             if (args.length < 1) {

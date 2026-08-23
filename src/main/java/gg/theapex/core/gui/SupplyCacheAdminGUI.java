@@ -387,8 +387,9 @@ public class SupplyCacheAdminGUI implements Listener {
             openMain(player);
         } else if (slot == 49) {
             if (plugin.getEnvoyManager() != null) {
-                plugin.getEnvoyManager().startEnvoyEvent();
-                player.sendMessage(color("&aEnvoy started."));
+                String err = plugin.getEnvoyManager().forceStart("admin-gui:" + player.getName());
+                if (err != null) player.sendMessage(color("&c" + err));
+                else player.sendMessage(color("&aSupply caches started."));
             }
         }
     }

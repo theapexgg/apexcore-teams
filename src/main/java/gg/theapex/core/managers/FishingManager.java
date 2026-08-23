@@ -3,6 +3,7 @@ package gg.theapex.core.managers;
 import gg.theapex.core.ApexCore;
 import gg.theapex.core.events.FishingContest;
 import gg.theapex.core.util.ContestDailyScheduler;
+import gg.theapex.core.util.OnlinePopulation;
 import gg.theapex.core.quests.QuestType;
 import gg.theapex.core.listeners.FishingCaptchaListener;
 import gg.theapex.core.sets.SetBonus;
@@ -55,6 +56,10 @@ public class FishingManager {
     private final ApexCore plugin;
     private FishingContest contest;
     private ContestDailyScheduler dailyScheduler;
+
+    /** Rarity of the most recent {@link #rollFishingCatch} roll, consumed by {@link #handleCatch}. */
+    public enum CatchTier { COMMON, UNCOMMON, RARE, SUPER_RARE, LEGENDARY, SPECIAL }
+    private CatchTier lastCatchTier = CatchTier.COMMON;
 
     /**
      * UUID → unban timestamp (epoch ms).
@@ -139,7 +144,9 @@ public class FishingManager {
 
         dailyScheduler = new ContestDailyScheduler(plugin, zone,
                 ContestDailyScheduler.parseTimes(times),
-                () -> startContest(duration));
+                () -> {
+                    if (OnlinePopulation.allow(plugin, "FISHING")) startContest(duration);
+                });
         dailyScheduler.start();
     }
 
@@ -221,7 +228,7 @@ public class FishingManager {
         player.sendMessage(ChatUtil.color("  &7Sold &e" + sold + " &7fish for &a$" + money + "&7."));
         if (davy) {
             player.sendMessage(ChatUtil.color(
-                    "  &b&lDavy Jones &8· &7Sell bonus &f+" + (int) davyPercent + "% &7applied to this payout."));
+                    "  &b&lLeviathan &8· &7Sell bonus &f+" + (int) davyPercent + "% &7applied to this payout."));
         }
         player.sendMessage("");
         player.updateInventory();
@@ -294,6 +301,7 @@ public class FishingManager {
             }
         }
 
+        // Weekly team challenge progress (FISH_CATCHES / RARE_FISH).
         if (plugin.getTeamChallengeManager() != null) {
             plugin.getTeamChallengeManager().onFishCatch(player,
                     tier != null && tier.isRareOrBetter());
@@ -474,10 +482,11 @@ public class FishingManager {
         double superRareCutoff = Math.min(99.5, rareCutoff + Math.min(4.0, 2.5 + shift * 0.2));
 
         double roll = ThreadLocalRandom.current().nextDouble(100.0);
-        if (roll < commonCutoff) return getCommonFish();
-        if (roll < uncommonCutoff) return getUncommonFish();
-        if (roll < rareCutoff) return getRareFish();
-        if (roll < superRareCutoff) return getSuperRareFish();
+        if (roll < commonCutoff)    { lastCatchTier = CatchTier.COMMON;     return getCommonFish(); }
+        if (roll < uncommonCutoff)  { lastCatchTier = CatchTier.UNCOMMON;   return getUncommonFish(); }
+        if (roll < rareCutoff)      { lastCatchTier = CatchTier.RARE;       return getRareFish(); }
+        if (roll < superRareCutoff) { lastCatchTier = CatchTier.SUPER_RARE; return getSuperRareFish(); }
+        lastCatchTier = CatchTier.LEGENDARY;
         return getLegendaryFish();
     }
 
@@ -518,7 +527,7 @@ public class FishingManager {
         pm.setLore(Arrays.asList(
                 ChatUtil.color("&8"),
                 ChatUtil.color("&5&l✦ &5Very Rare Special Catch"),
-                ChatUtil.color("&7Caught from the special fishing table.")
+                ChatUtil.color("&7Caught from the lakes")
         ));
         pot.setItemMeta(pm);
         return pot;

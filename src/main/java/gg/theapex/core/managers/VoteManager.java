@@ -4,6 +4,7 @@ import gg.theapex.core.ApexCore;
 import gg.theapex.core.data.Clan;
 import gg.theapex.core.util.WeekendRewardBoost;
 import gg.theapex.core.utils.ChatUtil;
+import gg.theapex.core.utils.VanillaXpUtil;
 import org.bukkit.Bukkit;
 import org.bukkit.ChatColor;
 import org.bukkit.Sound;
@@ -162,6 +163,9 @@ public class VoteManager {
             int baseXp = ThreadLocalRandom.current().nextInt(105, 305);
             int totalXp = baseXp * multiplier;
             plugin.getPlayerDataManager().addApexXp(player, totalXp);
+
+            int vanillaXp = plugin.getConfig().getInt("vanilla-xp.vote", 15) * multiplier;
+            VanillaXpUtil.awardFlat(plugin, player, vanillaXp);
 
             int mobMin = plugin.getConfig().getInt("vote.rewards.mobcoins-min", 50);
             int mobMax = plugin.getConfig().getInt("vote.rewards.mobcoins-max", 100);

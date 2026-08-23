@@ -169,13 +169,7 @@ public class SetBonusManager implements Listener {
     }
 
     private SetBonus parseSet(String raw) {
-        if (raw == null || raw.trim().isEmpty()) return null;
-        for (SetBonus set : SetBonus.values()) {
-            if (set.name().equalsIgnoreCase(raw) || set.getName().equalsIgnoreCase(raw)) {
-                return set;
-            }
-        }
-        return null;
+        return SetBonus.fromAlias(raw);
     }
 
     /**
@@ -257,8 +251,14 @@ public class SetBonusManager implements Listener {
 
     @EventHandler
     public void onPlayerJoin(PlayerJoinEvent e) {
-        // Evaluate on join so they get the action bar if they log in with a set
-        Bukkit.getScheduler().runTaskLater(plugin, () -> reevaluateSet(e.getPlayer()), 5L);
+        Bukkit.getScheduler().runTaskLater(plugin, () -> {
+            Player p = e.getPlayer();
+            if (!p.isOnline()) return;
+            if (plugin.getItemManager() != null) {
+                plugin.getItemManager().restylePlayerLegendaryGear(p);
+            }
+            reevaluateSet(p);
+        }, 5L);
     }
 
     @EventHandler

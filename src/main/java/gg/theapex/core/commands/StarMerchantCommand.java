@@ -10,8 +10,8 @@ import org.bukkit.command.ConsoleCommandSender;
 import org.bukkit.entity.Player;
 
 /**
- * Selling is NPC/console only ({@code [CONSOLE] starmerchant sell %player%}).
- * {@link gg.theapex.core.managers.GrindingMobManager#sellGrindingNetherStars}
+ * Player interact / {@code /starmerchant} opens the Star Merchant sell GUI.
+ * Console {@code starmerchant sell <player>} sells immediately (admin).
  */
 public class StarMerchantCommand implements CommandExecutor {
 
@@ -43,7 +43,7 @@ public class StarMerchantCommand implements CommandExecutor {
                 return true;
             }
             p.sendMessage(ChatUtil.color(
-                    "&6&lSTAR MERCHANT &8» &7Packet NPC: &f/npc create \"Star Merchant\" &8— &f/npc add Star_Merchant command [CONSOLE] starmerchant sell %player%"));
+                    "&6&lSTAR MERCHANT &8» &7Packet NPC: &f/npc create \"Star Merchant\" &8— &f/npc add Star_Merchant command starmerchant"));
             return true;
         }
 

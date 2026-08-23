@@ -3,6 +3,7 @@ package gg.theapex.core.managers;
 import gg.theapex.core.ApexCore;
 import gg.theapex.core.data.Clan;
 import gg.theapex.core.util.EventBonusLoot;
+import gg.theapex.core.util.OnlinePopulation;
 import gg.theapex.core.util.WeekendRewardBoost;
 import gg.theapex.core.events.*;
 import gg.theapex.core.listeners.EventListener;
@@ -12,9 +13,9 @@ import gg.theapex.core.utils.ApexTheme;
 import gg.theapex.core.utils.BroadcastUtil;
 import gg.theapex.core.utils.ChatUtil;
 import gg.theapex.core.utils.ExperienceManager;
+import gg.theapex.core.utils.TitleUtils;
 import gg.theapex.core.utils.VanillaXpUtil;
 import gg.theapex.core.utils.SpawnRegionUtil;
-import net.md_5.bungee.api.chat.BaseComponent;
 import net.md_5.bungee.api.chat.ClickEvent;
 import net.md_5.bungee.api.chat.ComponentBuilder;
 import net.md_5.bungee.api.chat.HoverEvent;
@@ -85,6 +86,7 @@ public class EventManager {
      */
     private final Set<String> eventTokenAwardedClans = new HashSet<>();
     private final Set<UUID> skipNextRespawnKit = new HashSet<>();
+    private final Map<UUID, BukkitTask> spectatorExitHints = new HashMap<>();
 
     private long lastBroadcast = 0;
 
@@ -246,6 +248,7 @@ public class EventManager {
 
     public void hostRandomEvent() {
         if (currentEvent != null || isRunning) return;
+        if (!OnlinePopulation.allow(plugin, "MINIGAME")) return;
 
         String selectedMode = nextScheduledMinigameMode;
         if (selectedMode == null || getMaps(selectedMode).isEmpty()) {
@@ -299,7 +302,7 @@ public class EventManager {
         int minP = event.getMinPlayers();
         int maxP = event.getMaxPlayers();
 
-        // Compact gray/white announcement — details live in the hover, click joins.
+        // Centered stack — rewards teased in chat; exact amounts live in the hover. Click joins.
         StringBuilder hover = new StringBuilder();
         hover.append("&6&l").append(event.getName()).append("\n\n");
         hover.append("&7Event Details\n");
@@ -309,23 +312,20 @@ public class EventManager {
         for (String bullet : formatHostRewardBullets(event)) {
             hover.append(bullet).append("\n");
         }
-        hover.append("\n&7Stand at spawn &8· &7Click to join &8(&f/event join&8)");
+        hover.append("\n&aClick to join &8· &7Must be at spawn");
 
-        TextComponent line = new TextComponent("");
-        String mainLegacy = ChatUtil.color("&7A minigame of &f" + event.getName()
-                + " &7is starting soon... &7Join here &8(&7Click to join&8)");
-        for (BaseComponent part : TextComponent.fromLegacyText(mainLegacy)) {
-            line.addExtra(part);
-        }
-        line.setClickEvent(new ClickEvent(ClickEvent.Action.RUN_COMMAND, "/event join"));
-        line.setHoverEvent(new HoverEvent(HoverEvent.Action.SHOW_TEXT,
-                new ComponentBuilder(ChatUtil.color(hover.toString())).create()));
+        BroadcastUtil.centeredStackInteractive(
+                "&6&lMINIGAMES",
+                hover.toString(),
+                joinClickEvent(),
+                "&7A minigame of &f" + event.getName() + " &7is starting soon.",
+                formatHostRewardTease(event),
+                "&a&nClick here to participate"
+        );
 
         for (Player p : Bukkit.getOnlinePlayers()) {
-            p.spigot().sendMessage(line);
             p.playSound(p.getLocation(), Sound.NOTE_PLING, 2f, 2f);
         }
-        Bukkit.getConsoleSender().sendMessage(line.toLegacyText());
     }
 
     public boolean isServerLmsEvent() {
@@ -413,8 +413,23 @@ public class EventManager {
         cancelLmsCountdown();
 
         int warningSeconds = plugin.getConfig().getInt("events.lms.warning-seconds", 60);
-        ApexTheme.announce("&6&lLMS &8| &e&lLAST MAN STANDING", announceBody);
-        Bukkit.broadcastMessage(ChatUtil.color("&6&lLMS &8» &eStarting in &f" + warningSeconds + " &7seconds. Prepare your loadout."));
+        StringBuilder hover = new StringBuilder("&6&lLast Man Standing\n\n");
+        if (announceBody != null) {
+            for (String line : announceBody) {
+                if (line != null && !line.isEmpty()) {
+                    hover.append(line).append("\n");
+                }
+            }
+        }
+        hover.append("\n&7Starting in &f").append(warningSeconds).append(" &7seconds.\n");
+        hover.append("&8Prepare your loadout — death drops your inventory.");
+
+        BroadcastUtil.centeredStackHover(
+                "&6&lLast Man Standing",
+                hover.toString(),
+                "&eHas Begun",
+                "&7Starting in &f" + warningSeconds + " &7seconds"
+        );
 
         final int[] secondsLeft = {warningSeconds};
         lmsCountdownTask = new BukkitRunnable() {
@@ -574,6 +589,7 @@ public class EventManager {
             Player p = Bukkit.getPlayer(uuid);
             if (p != null) stopSpectating(p);
         }
+        cancelAllSpectatorExitHints();
 
         players.clear();
         spectators.clear();
@@ -594,16 +610,30 @@ public class EventManager {
         if (isCountdownJoinReminder(secondsLeft)) {
             int current = players.size();
             int max = currentEvent != null ? currentEvent.getMaxPlayers() : 100;
-            ApexTheme.announce(
-                    "&6&lMINIGAME &8| &eStarts in " + formatCountdownTime(secondsLeft),
-                    "&7Lobby &f" + current + "&7/&f" + max + " &7players",
-                    null,
-                    "&7Stand at spawn and type &f/event join"
-            );
+            Bukkit.broadcastMessage("");
+            Bukkit.broadcastMessage(ChatUtil.color("  &6&lMINIGAME &8| &eStarts in " + formatCountdownTime(secondsLeft)));
+            Bukkit.broadcastMessage(ChatUtil.color("  &7Lobby &f" + current + "&7/&f" + max + " &7players"));
+            sendJoinCtaLine();
+            Bukkit.broadcastMessage("");
         } else {
             ApexTheme.line("&6&lMINIGAME &8| &e&lSTARTS IN " + formatCountdownTime(secondsLeft));
         }
         playMinigameCountdownSound(secondsLeft);
+    }
+
+    private static ClickEvent joinClickEvent() {
+        return new ClickEvent(ClickEvent.Action.RUN_COMMAND, "/event join");
+    }
+
+    private static void sendJoinCtaLine() {
+        TextComponent line = new TextComponent(ChatUtil.color("  &a&nClick here to participate"));
+        line.setClickEvent(joinClickEvent());
+        line.setHoverEvent(new HoverEvent(HoverEvent.Action.SHOW_TEXT,
+                new ComponentBuilder(ChatUtil.color("&aJoin the lobby\n&8* &7Must be at &fspawn")).create()));
+        for (Player p : Bukkit.getOnlinePlayers()) {
+            p.spigot().sendMessage(line);
+        }
+        Bukkit.getConsoleSender().sendMessage(line.toLegacyText());
     }
 
     /** Server-wide when lobby countdown stops but the mini game stays open. */
@@ -618,9 +648,7 @@ public class EventManager {
     public void announceMinigameCancelled(String eventName, String detail) {
         ApexTheme.announce(
                 "&6&lMINIGAME &8| &c&lCancelled",
-                "&7" + eventName,
-                null,
-                "&c" + formatCancellationDetail(detail)
+                "&7" + eventName + " &8— &c" + formatCancellationDetail(detail)
         );
     }
 
@@ -766,6 +794,8 @@ public class EventManager {
             return;
         }
 
+        stopSpectatorExitHint(p.getUniqueId());
+
         if (currentEvent != null && isRunning) currentEvent.onPlayerQuit(p);
 
         players.remove(p.getUniqueId());
@@ -813,6 +843,10 @@ public class EventManager {
     }
 
     private void finalizeLeaveEvent(Player p, boolean disconnecting) {
+        if (plugin.getCombatManager() != null) {
+            plugin.getCombatManager().clearTag(p);
+            plugin.getCombatManager().allowNextTeleport(p);
+        }
         restorePlayer(p);
         if (plugin.getQueueManager() != null) {
             plugin.getQueueManager().onPlayerLeave(p);
@@ -823,6 +857,8 @@ public class EventManager {
         if (p.getGameMode() == GameMode.SPECTATOR) {
             p.setGameMode(GameMode.SURVIVAL);
         }
+        clearMinigameSpectator(p);
+        groundAfterMinigame(p);
 
         p.setHealth(p.getMaxHealth());
         p.setFoodLevel(20);
@@ -833,6 +869,7 @@ public class EventManager {
         else p.teleport(p.getWorld().getSpawnLocation());
 
         givePendingEventKeys(p);
+        reassertSurvivalAfterLeave(p);
     }
 
     private void cancelPendingLeaveFinalization(UUID uuid) {
@@ -883,25 +920,190 @@ public class EventManager {
         spectators.add(p.getUniqueId());
         p.setGameMode(GameMode.SPECTATOR);
         p.teleport(target.getLocation());
-        p.sendMessage(ChatUtil.color("&6&lSPECTATE &8| &7Watching &f" + target.getName()
-                + " &8| &7Type &f/event spectate leave &7to exit."));
-
-        // Repeating actionbar reminder every 5 seconds.
-        new BukkitRunnable() {
-            @Override public void run() {
-                if (!spectators.contains(p.getUniqueId()) || !p.isOnline()) { cancel(); return; }
-                ActionBar.send(p, "&7Spectating &f" + target.getName() + " &8| &f/event spectate leave &7to exit");
-            }
-        }.runTaskTimer(plugin, 0L, 100L);
+        p.sendMessage(ChatUtil.color("&6&lSPECTATE &8| &7Watching &f" + target.getName() + "&7."));
+        offerSpectatorExit(p, false);
     }
 
     public void stopSpectating(Player p) {
         if (!spectators.contains(p.getUniqueId())) return;
         spectators.remove(p.getUniqueId());
+        stopSpectatorExitHint(p.getUniqueId());
+        if (plugin.getCombatManager() != null) {
+            plugin.getCombatManager().clearTag(p);
+            plugin.getCombatManager().allowNextTeleport(p);
+        }
         restorePlayer(p);
+        clearMinigameSpectator(p);
+        groundAfterMinigame(p);
         Location spawn = getSpawn();
         if (spawn != null) p.teleport(spawn);
         p.sendMessage(ChatUtil.color("&6&lSPECTATE &8| &7Stopped watching."));
+        reassertSurvivalAfterLeave(p);
+    }
+
+    /**
+     * True while this player should stay in match spectate. Delayed FFA/TDM
+     * respawn tasks must check this so {@code /spawn} cannot be overwritten
+     * a tick later.
+     */
+    public boolean shouldKeepEventSpectator(Player p) {
+        return p != null && p.isOnline() && isRunning && isPlayerInEvent(p);
+    }
+
+    /** Teleport + spectator + exit hint, or no-op if they already left. */
+    public void applyEliminatedSpectator(Player p, Location spec) {
+        if (!shouldKeepEventSpectator(p)) return;
+        if (spec != null && spec.getWorld() != null) p.teleport(spec);
+        p.setGameMode(GameMode.SPECTATOR);
+        offerSpectatorExit(p, true);
+    }
+
+    /**
+     * Strip leftover 1.8 spectator (fly + noclip). No-op if not spectating.
+     */
+    public void clearMinigameSpectator(Player p) {
+        if (p == null || !p.isOnline()) return;
+        if (p.getGameMode() != GameMode.SPECTATOR) return;
+        p.setGameMode(GameMode.SURVIVAL);
+        p.setAllowFlight(false);
+        p.setFlying(false);
+    }
+
+    private void groundAfterMinigame(Player p) {
+        if (p == null || !p.isOnline()) return;
+        if (p.getGameMode() == GameMode.CREATIVE) return;
+        p.setAllowFlight(false);
+        p.setFlying(false);
+    }
+
+    /**
+     * FFA/TDM schedule spectator 1 tick after respawn. If {@code /spawn} ran
+     * on the respawn tick, that task would put them back — re-assert here.
+     */
+    private void reassertSurvivalAfterLeave(final Player p) {
+        if (p == null) return;
+        Bukkit.getScheduler().runTaskLater(plugin, () -> {
+            if (!p.isOnline()) return;
+            if (isPlayerInEvent(p) || isSpectating(p)) return;
+            DuelManager dm = plugin.getDuelManager();
+            if (dm != null && dm.isSpectating(p)) return;
+            TournamentManager tm = plugin.getTournamentManager();
+            if (tm != null && (tm.isSpectator(p) || tm.isMatchSpectator(p))) return;
+            if (p.getGameMode() == GameMode.SPECTATOR) {
+                clearMinigameSpectator(p);
+            }
+        }, 1L);
+    }
+
+    /**
+     * External {@code /event spectate} watchers, plus anyone still in the match
+     * as {@link GameMode#SPECTATOR} after being eliminated.
+     */
+    public boolean isPassiveSpectator(Player p) {
+        if (p == null) return false;
+        if (spectators.contains(p.getUniqueId())) return true;
+        return isRunning && players.contains(p.getUniqueId()) && p.getGameMode() == GameMode.SPECTATOR;
+    }
+
+    /**
+     * Leave spectator mode or the mini game. Returns {@code true} if the player left.
+     */
+    public boolean leaveSpectatorOrEvent(Player p) {
+        if (p == null) return false;
+        if (isSpectating(p)) {
+            stopSpectating(p);
+            return true;
+        }
+        if (!isPlayerInEvent(p)) return false;
+
+        boolean wasSpectator = p.getGameMode() == GameMode.SPECTATOR;
+        boolean matchLive = isRunning;
+        leaveEvent(p);
+        boolean left = !players.contains(p.getUniqueId());
+        if (left && wasSpectator && matchLive) {
+            p.sendMessage(ChatUtil.color("&6&lMINIGAME &8| &7Returned to spawn."));
+        }
+        return left;
+    }
+
+    /**
+     * Chat buttons, title, and repeating action bar so eliminated players are not stuck
+     * watching with no way out. Season Finale LMS stays locked in.
+     */
+    public void offerSpectatorExit(Player p, boolean eliminated) {
+        if (p == null || !p.isOnline()) return;
+        startSpectatorExitHint(p);
+        if (!canLeaveSpectator(p)) {
+            if (eliminated) {
+                p.sendMessage(ChatUtil.color("&c&lELIMINATED &8» &7Watch the rest of the Season Finale."));
+                TitleUtils.sendTitle(p, "&c&lELIMINATED", "&7Spectating until LMS ends", 5, 50, 10);
+            }
+            return;
+        }
+
+        if (eliminated) {
+            p.sendMessage(ChatUtil.color("&c&lELIMINATED &8» &7You're spectating. Leave whenever:"));
+            TitleUtils.sendTitle(p, "&c&lELIMINATED", "&7/leave  or  click below", 5, 50, 10);
+        } else {
+            p.sendMessage(ChatUtil.color("&7Leave anytime:"));
+        }
+        sendSpectatorExitButtons(p);
+    }
+
+    private boolean canLeaveSpectator(Player p) {
+        return !(isServerLmsEvent() && isRunning && !p.hasPermission("apex.admin"));
+    }
+
+    private void sendSpectatorExitButtons(Player p) {
+        TextComponent line = new TextComponent(ChatUtil.color("  "));
+
+        TextComponent leave = new TextComponent(ChatUtil.color("&c&l[Leave]"));
+        leave.setClickEvent(new ClickEvent(ClickEvent.Action.RUN_COMMAND, "/leave"));
+        leave.setHoverEvent(new HoverEvent(HoverEvent.Action.SHOW_TEXT,
+                new ComponentBuilder(ChatUtil.color("&cReturn to spawn\n&7/event leave &8| &7/spawn &8| &7/leave")).create()));
+
+        TextComponent stay = new TextComponent(ChatUtil.color("&a&l[Stay]"));
+        stay.setHoverEvent(new HoverEvent(HoverEvent.Action.SHOW_TEXT,
+                new ComponentBuilder(ChatUtil.color("&aKeep watching until the match ends")).create()));
+
+        line.addExtra(leave);
+        line.addExtra(new TextComponent(ChatUtil.color("  ")));
+        line.addExtra(stay);
+        p.spigot().sendMessage(line);
+    }
+
+    private void startSpectatorExitHint(final Player p) {
+        final UUID uuid = p.getUniqueId();
+        stopSpectatorExitHint(uuid);
+        BukkitTask task = new BukkitRunnable() {
+            @Override
+            public void run() {
+                Player online = Bukkit.getPlayer(uuid);
+                if (online == null || !online.isOnline() || !isPassiveSpectator(online)) {
+                    spectatorExitHints.remove(uuid);
+                    cancel();
+                    return;
+                }
+                if (!canLeaveSpectator(online)) {
+                    ActionBar.send(online, "&7Spectating &8| &cSeason Finale");
+                    return;
+                }
+                ActionBar.send(online, "&7Spectating &8| &f/leave &7or &f/spawn &7to exit");
+            }
+        }.runTaskTimer(plugin, 20L, 80L);
+        spectatorExitHints.put(uuid, task);
+    }
+
+    private void stopSpectatorExitHint(UUID uuid) {
+        BukkitTask task = spectatorExitHints.remove(uuid);
+        if (task != null) task.cancel();
+    }
+
+    private void cancelAllSpectatorExitHints() {
+        for (BukkitTask task : spectatorExitHints.values()) {
+            if (task != null) task.cancel();
+        }
+        spectatorExitHints.clear();
     }
 
     public void sendEventMessage(Player p, GameEvent e) {
@@ -1098,6 +1300,7 @@ public class EventManager {
 
         awardEventWinTokens(p);
 
+        VanillaXpUtil.awardFromConfig(plugin, p, "vanilla-xp.minigame-win");
         VanillaXpUtil.giveBottles(plugin, p, "minigame-win");
 
         if (players.contains(p.getUniqueId())) {
@@ -1137,7 +1340,26 @@ public class EventManager {
         double clanPts = WeekendRewardBoost.scaleDouble(plugin, WeekendRewardBoost.EVENT_CFG,
                 plugin.getConfig().getDouble("clan-points.minigame-win", DEFAULT_MINIGAME_WIN_CLAN_POINTS));
         int mobCoins = plugin.getConfig().getInt("events.settings.win-mobcoins", DEFAULT_WIN_MOBCOINS) * keys;
-        return formatWinRewardBullets(keys, clanPts, mobCoins);
+        List<String> lines = formatWinRewardBullets(keys, clanPts, mobCoins);
+        if (minigameBonusLootChancePercent() > 0) {
+            lines.add("&8- &eRare shot at bonus loot");
+        }
+        return lines;
+    }
+
+    /** Short visible hook under the host punchline — exact amounts stay in the hover. */
+    private String formatHostRewardTease(GameEvent event) {
+        String who = isTeamMinigame(event) ? "&7Each winner takes " : "&7Winner takes ";
+        int keys = displayEventKeys(1);
+        String keyBit = keys > 1
+                ? "&6×" + keys + " Event Keys"
+                : "&6Event Keys";
+        return who + keyBit + "&7, &6MobCoins &7& &6Team Points";
+    }
+
+    private double minigameBonusLootChancePercent() {
+        return plugin.getConfig().getDouble("events.bonus-loot.minigame.p5u5-piece-chance-percent", 0)
+                + plugin.getConfig().getDouble("events.bonus-loot.minigame.special-set-piece-chance-percent", 0);
     }
 
     private List<String> formatWinRewardBullets(int keys, MinigameWinReward reward, String... extraParts) {

@@ -5,6 +5,7 @@ import gg.theapex.core.utils.ApexTypography;
 import gg.theapex.core.utils.ChatUtil;
 import gg.theapex.core.utils.GuiTypography;
 import gg.theapex.core.utils.ItemBuilder;
+import gg.theapex.core.utils.SkullTextureUtil;
 import org.bukkit.Bukkit;
 import org.bukkit.Material;
 import org.bukkit.enchantments.Enchantment;
@@ -155,9 +156,9 @@ public class ClanTopGUI {
         }
         lore.add("");
         lore.add(ChatUtil.color("&6Scoring"));
-        lore.add(ChatUtil.color("  &8- &7Kill &8» &a+5"));
-        lore.add(ChatUtil.color("  &8- &7Death &8» &c-5"));
-        lore.add(ChatUtil.color("  &8- &7KoTH cap &8» &a+50"));
+        lore.add(ChatUtil.color("  &8- &7Kill &8» &a+1 &8· &7Death &8» &c-5"));
+        lore.add(ChatUtil.color("  &8- &7KoTH / HP &8» &a400 &7#1"));
+        lore.add(ChatUtil.color("  &8- &7Target &8» &a150 &8· &7Minigame &8» &a200"));
         lore.add(ChatUtil.color(GuiTypography.DIV));
 
         String name = mode == Mode.WEEKLY
@@ -224,14 +225,19 @@ public class ClanTopGUI {
 
     /** Built async in {@link ClanTopCache} — avoid calling from main thread in hot paths. */
     public static ItemStack buildClanSkullItem(ClanTopCache.CachedClan cache, int rank) {
-        return buildClanSkullItem(cache.clan, cache.leaderName, rank, Mode.SEASON);
+        return buildClanSkullItem(cache.clan, cache.leaderName, rank, Mode.SEASON, cache.skin);
     }
 
     public static ItemStack buildClanSkullItem(gg.theapex.core.data.Clan clan, String leaderName, int rank) {
-        return buildClanSkullItem(clan, leaderName, rank, Mode.SEASON);
+        return buildClanSkullItem(clan, leaderName, rank, Mode.SEASON, null);
     }
 
     public static ItemStack buildClanSkullItem(gg.theapex.core.data.Clan clan, String leaderName, int rank, Mode mode) {
+        return buildClanSkullItem(clan, leaderName, rank, mode, null);
+    }
+
+    public static ItemStack buildClanSkullItem(gg.theapex.core.data.Clan clan, String leaderName, int rank, Mode mode,
+                                               SkullTextureUtil.Skin skin) {
         RankStyle style = RankStyle.forRank(rank, mode);
 
         String tag = clan.getTag();
@@ -263,9 +269,13 @@ public class ClanTopGUI {
         lore.add("&8&m▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬");
 
         ItemBuilder b = new ItemBuilder(Material.SKULL_ITEM, 1, (short) 3)
-                .setSkullOwner(leaderName)
                 .setName(style.namePrefix + "#" + rank + " " + tagBracket + "&f" + clan.getName())
                 .setLore(lore);
+        if (skin != null && skin.hasTexture()) {
+            b.setSkullTexture(clan.getLeader(), leaderName, skin.texture);
+        } else {
+            b.setSkullOwner(leaderName);
+        }
 
         if (rank <= 3) {
             b.addEnchant(Enchantment.DURABILITY, 1);

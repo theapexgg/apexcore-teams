@@ -1,6 +1,7 @@
 package gg.theapex.core.commands;
 
 import gg.theapex.core.ApexCore;
+import gg.theapex.core.clans.ClanRole;
 import gg.theapex.core.clans.TeamPermission;
 import gg.theapex.core.data.Clan;
 import gg.theapex.core.gui.ClanAdminGUI;
@@ -21,11 +22,12 @@ import org.bukkit.ChatColor;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandExecutor;
 import org.bukkit.command.CommandSender;
+import org.bukkit.command.TabCompleter;
 import org.bukkit.entity.Player;
 
 import java.util.*;
 
-public class ClanCommand implements CommandExecutor {
+public class ClanCommand implements CommandExecutor, TabCompleter {
 
     private final ApexCore plugin;
     private final ClanManager clanManager;
@@ -37,7 +39,7 @@ public class ClanCommand implements CommandExecutor {
     private final String ERROR_PREFIX = ChatColor.RED + "X " + ChatColor.GRAY;
     private final String SUCCESS_PREFIX = ChatColor.GREEN + "+ " + ChatColor.GRAY;
 
-    private final String LINE = ChatColor.DARK_GRAY + "  ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯  ";
+    private final String LINE = ChatColor.GRAY + "" + ChatColor.BOLD + "" + ChatColor.STRIKETHROUGH + "  ----------------------------------------  ";
 
     public ClanCommand(ApexCore plugin) {
         this.plugin = plugin;
@@ -71,6 +73,7 @@ public class ClanCommand implements CommandExecutor {
             case "w": handleWithdraw(p, clan, args); break;
             case "info":
             case "who":
+            case "show":
                 handleInfo(p, args.length > 1 ? args[1] : null, clan);
                 break;
             case "vault":
@@ -404,9 +407,13 @@ public class ClanCommand implements CommandExecutor {
 
         if (clanManager.createClan(p, name) != null) {
             p.sendMessage("");
-            p.sendMessage(ChatColor.DARK_GRAY + "        " + ChatColor.GOLD + ChatColor.BOLD + "CLAN CREATED");
-            p.sendMessage(ChatColor.GRAY + "  You are now the leader of " + ChatColor.GOLD + ChatColor.BOLD + name.toUpperCase());
+            p.sendMessage(LINE);
+            p.sendMessage(" " + ChatColor.GOLD + ChatColor.BOLD + "CLAN CREATED");
             p.sendMessage("");
+            p.sendMessage(ChatColor.GRAY + "  You are now the leader of " + ChatColor.GOLD + ChatColor.BOLD + name.toUpperCase());
+            p.sendMessage(ChatColor.GRAY + "  Use " + ChatColor.YELLOW + "/team invite <player>" + ChatColor.GRAY + " to recruit members.");
+            p.sendMessage("");
+            p.sendMessage(LINE);
         } else {
             p.sendMessage(ERROR_PREFIX + "Name unavailable.");
         }
@@ -429,15 +436,20 @@ public class ClanCommand implements CommandExecutor {
         p.sendMessage(SUCCESS_PREFIX + "Invited " + VALUE + target.getName() + TEXT + ".");
 
         target.sendMessage("");
-        target.sendMessage(ChatColor.DARK_GRAY + " » " + PRIMARY + ChatColor.BOLD + "CLAN INVITE");
-        target.sendMessage(TEXT + "   You have been invited to " + VALUE + clan.getName());
+        target.sendMessage(LINE);
+        target.sendMessage(" " + PRIMARY + ChatColor.BOLD + "CLAN INVITE");
+        target.sendMessage("");
+        target.sendMessage(TEXT + "  You have been invited to join " + ChatColor.GOLD + ChatColor.BOLD + clan.getName());
+        target.sendMessage(TEXT + "  Members: " + VALUE + clan.getMembers().size() + TEXT + "/" + VALUE + clan.getMaxMembers());
+        target.sendMessage("");
 
-        TextComponent acceptBtn = new TextComponent(ChatColor.GREEN + "" + ChatColor.BOLD + "   [ACCEPT]");
+        TextComponent acceptBtn = new TextComponent(ChatColor.GREEN + "" + ChatColor.BOLD + "  [ACCEPT]");
         acceptBtn.setHoverEvent(new HoverEvent(HoverEvent.Action.SHOW_TEXT, new ComponentBuilder(ChatColor.GRAY + "Click to join " + clan.getName()).create()));
         acceptBtn.setClickEvent(new ClickEvent(ClickEvent.Action.RUN_COMMAND, "/team join " + clan.getName()));
 
         target.spigot().sendMessage(acceptBtn);
         target.sendMessage("");
+        target.sendMessage(LINE);
     }
 
     private void handleJoin(Player p, String[] args) {
@@ -464,8 +476,15 @@ public class ClanCommand implements CommandExecutor {
 
         clanManager.joinClan(p, target);
 
-        target.broadcast(ChatColor.DARK_GRAY + "[" + ChatColor.GREEN + "+" + ChatColor.DARK_GRAY + "] " + ACCENT + p.getName());
-        p.sendMessage(SUCCESS_PREFIX + "Joined " + PRIMARY + target.getName());
+        target.broadcast(LINE);
+        target.broadcast(" " + ChatColor.GREEN + ChatColor.BOLD + "+ " + ACCENT + p.getName() + ChatColor.GRAY + " has joined the team!");
+        target.broadcast(LINE);
+        p.sendMessage("");
+        p.sendMessage(LINE);
+        p.sendMessage(" " + ChatColor.GREEN + ChatColor.BOLD + "TEAM JOINED");
+        p.sendMessage(ChatColor.GRAY + "  Welcome to " + ChatColor.GOLD + ChatColor.BOLD + target.getName().toUpperCase());
+        p.sendMessage("");
+        p.sendMessage(LINE);
     }
 
     private void handleInfo(Player p, String targetName, Clan selfClan) {
@@ -498,78 +517,55 @@ public class ClanCommand implements CommandExecutor {
 
         String kdrStr = String.format("%.2f", clan.getKDR());
 
-        p.sendMessage(LINE);
-
-        p.sendMessage("         " + PRIMARY + ChatColor.BOLD + clan.getName().toUpperCase()
-                + ChatColor.DARK_GRAY + " ┃ " + VALUE + clan.getMembers().size() + "/" + clan.getMaxMembers());
-        p.sendMessage("");
-
-        p.sendMessage(TEXT + "  Leader: " + VALUE + resolveLeaderName(clan)
-                + TEXT + "  Rank: " + ChatColor.GOLD + "#" + resolveClanRank(clan));
-
-        p.sendMessage(TEXT + "  Points: " + ChatColor.GOLD + String.format("%.0f", clan.getPoints())
-                + TEXT + "  Kills: " + VALUE + clan.getKills()
-                + TEXT + "  Deaths: " + VALUE + clan.getDeaths()
-                + TEXT + "  KDR: " + VALUE + kdrStr);
-        p.sendMessage(TEXT + "  KoTH wins: " + ChatColor.GOLD + clan.getKothWins()
-                + TEXT + "  Bank: " + ChatColor.GREEN + "$" + String.format("%,.0f", clan.getBalance())
-                + TEXT + "/" + VALUE + "$" + String.format("%,d", clanManager.getBankCapacity(clan)));
-
         String strikesColor = clan.getStrikes() >= 2 ? ChatColor.RED.toString()
                 : (clan.getStrikes() == 1 ? ChatColor.YELLOW.toString() : ChatColor.GREEN.toString());
         int vaultSlots = clan.getVaultLevel() * 9;
-        String ffStatus = clan.isFriendlyFire() ? ChatColor.RED + "On" : ChatColor.GREEN + "Off";
-        p.sendMessage(TEXT + "  Vault: " + ACCENT + "Lv " + clan.getVaultLevel()
-                + TEXT + " (" + VALUE + vaultSlots + TEXT + " slots)  Strikes: " + strikesColor + clan.getStrikes() + "/3"
-                + TEXT + "  FF: " + ffStatus);
+        String ffStatus = clan.isFriendlyFire() ? ChatColor.RED + "Enabled" : ChatColor.GREEN + "Disabled";
 
-        if (clan.getNametagColorCode() != null) {
-            p.sendMessage(TEXT + "  Nametag: " + clan.getNametagColorFormatted() + "■ " + ChatColor.GREEN + "Unlocked");
+        p.sendMessage(LINE);
+        if (p.hasPermission("apex.admin") && plugin.getClanAdminGUI() != null) {
+            TextComponent nameLine = new TextComponent(ChatColor.GREEN + clan.getName()
+                    + TEXT + " [" + VALUE + clan.getMembers().size() + TEXT + "/"
+                    + VALUE + clan.getMaxMembers() + TEXT + "] ");
+            TextComponent inspectBtn = new TextComponent(
+                    net.md_5.bungee.api.ChatColor.GOLD + "" + net.md_5.bungee.api.ChatColor.BOLD + "[Inspect]");
+            inspectBtn.setClickEvent(new ClickEvent(
+                    ClickEvent.Action.RUN_COMMAND, "/team admin inspect " + clan.getName()));
+            inspectBtn.setHoverEvent(new HoverEvent(HoverEvent.Action.SHOW_TEXT,
+                    new ComponentBuilder(net.md_5.bungee.api.ChatColor.GRAY + "Click to inspect " + clan.getName())
+                            .create()));
+            nameLine.addExtra(inspectBtn);
+            p.spigot().sendMessage(nameLine);
         } else {
-            p.sendMessage(TEXT + "  Nametag: " + TEXT + "Not unlocked");
+            p.sendMessage(ChatColor.GREEN + clan.getName()
+                    + TEXT + " [" + VALUE + clan.getMembers().size() + TEXT + "/"
+                    + VALUE + clan.getMaxMembers() + TEXT + "]");
         }
-
-        p.sendMessage(TEXT + "  Roster Cap: " + VALUE + clan.getMaxMembers()
-                + TEXT + "  Tokens: " + ChatColor.AQUA + clan.getTeamTokens());
+        p.sendMessage(ChatColor.YELLOW + "Leader: " + formatInfoMember(clan, clan.getLeader()));
+        p.sendMessage(ChatColor.YELLOW + "Captains: " + formatInfoMembers(clan, ClanRole.CAPTAIN));
+        p.sendMessage(ChatColor.YELLOW + "Members: " + formatInfoMembers(clan, ClanRole.MEMBER));
+        p.sendMessage(ChatColor.YELLOW + "Balance: " + ChatColor.GOLD + "$" + String.format("%,.0f", clan.getBalance())
+                + TEXT + "/" + ChatColor.GOLD + "$" + String.format("%,d", clanManager.getBankCapacity(clan)));
+        p.sendMessage(ChatColor.YELLOW + "Points: " + ChatColor.GOLD + String.format("%.0f", clan.getPoints())
+                + TEXT + " (#" + resolveClanRank(clan) + ")");
+        p.sendMessage(ChatColor.YELLOW + "KOTH Captures: " + ChatColor.GOLD + clan.getKothWins());
+        p.sendMessage(ChatColor.AQUA + "Team Tokens: " + VALUE + clan.getTeamTokens());
+        p.sendMessage(ChatColor.YELLOW + "Vault: " + ACCENT + "Lv " + clan.getVaultLevel()
+                + TEXT + " (" + VALUE + vaultSlots + TEXT + " slots)");
+        if (clan.getNametagColorCode() != null) {
+            p.sendMessage(ChatColor.LIGHT_PURPLE + "Nametag: " + clan.getNametagColorFormatted()
+                    + "■ " + ChatColor.GREEN + "Unlocked");
+        }
         if (!clan.getAccolades().isEmpty()) {
-            p.sendMessage(TEXT + "  Accolades: " + ACCENT + clan.getAccolades().size()
+            p.sendMessage(ChatColor.LIGHT_PURPLE + "Accolades: " + VALUE + clan.getAccolades().size()
                     + ChatColor.DARK_GRAY + " (/team accolades)");
         }
-
-        p.sendMessage("");
-        p.sendMessage(TEXT + "  Team Members:");
-
-        final Clan rosterClan = clan;
-        List<UUID> sortedMembers = new ArrayList<>(rosterClan.getMembers().keySet());
-        sortedMembers.sort((id1, id2) -> {
-            int w1 = getWeight(rosterClan, id1);
-            int w2 = getWeight(rosterClan, id2);
-            return Integer.compare(w2, w1);
-        });
-
-        StringBuilder roster = new StringBuilder();
-        for (UUID id : sortedMembers) {
-            Player online = Bukkit.getPlayer(id);
-            boolean isOnline = online != null && online.isOnline();
-
-            String name = clan.getCachedMemberName(id);
-            if (name == null) name = "Unknown";
-
-            String rolePrefix;
-            if (clan.isLeader(id)) {
-                rolePrefix = ChatColor.GOLD + "**";
-            } else if (clan.isCaptain(id)) {
-                rolePrefix = ChatColor.YELLOW + "*";
-            } else {
-                rolePrefix = "";
-            }
-
-            String statusColor = isOnline ? ChatColor.GREEN + "●" : ChatColor.RED + "●";
-
-            roster.append(statusColor).append(" ").append(rolePrefix).append(name).append(ChatColor.RESET).append(" ");
-        }
-
-        p.sendMessage("  " + roster.toString());
+        p.sendMessage(ChatColor.YELLOW + "State: " + VALUE + "Inviting Only"
+                + TEXT + " / FF: " + ffStatus
+                + TEXT + " / Strikes: " + strikesColor + clan.getStrikes() + "/3");
+        p.sendMessage(ChatColor.GREEN + "Stats: " + VALUE + clan.getKills() + TEXT + " Kills / "
+                + ChatColor.RED + clan.getDeaths() + TEXT + " Deaths / "
+                + ChatColor.GOLD + kdrStr + TEXT + " KDR");
         p.sendMessage(LINE);
     }
 
@@ -589,9 +585,27 @@ public class ClanCommand implements CommandExecutor {
             return;
         }
 
+        String targetName = clan.getCachedMemberName(targetId);
+        if (targetName == null) targetName = Bukkit.getOfflinePlayer(targetId).getName();
+        if (targetName == null) targetName = args[1];
+
         clan.setRank(targetId, "CAPTAIN");
         clanManager.saveClan(clan);
-        clan.broadcast(SUCCESS_PREFIX + Bukkit.getOfflinePlayer(targetId).getName() + " promoted to Captain!");
+
+        clan.broadcast(LINE);
+        clan.broadcast(" " + ChatColor.GREEN + ChatColor.BOLD + "PROMOTION");
+        clan.broadcast(ChatColor.GRAY + "  " + ChatColor.GOLD + targetName + ChatColor.GRAY + " has been promoted to " + ChatColor.YELLOW + "Captain" + ChatColor.GRAY + "!");
+        clan.broadcast(LINE);
+
+        Player promoted = Bukkit.getPlayer(targetId);
+        if (promoted != null && promoted.isOnline() && !promoted.equals(p)) {
+            promoted.sendMessage("");
+            promoted.sendMessage(LINE);
+            promoted.sendMessage(" " + ChatColor.GREEN + ChatColor.BOLD + "PROMOTED");
+            promoted.sendMessage(ChatColor.GRAY + "  You have been promoted to " + ChatColor.YELLOW + "Captain" + ChatColor.GRAY + " in " + ChatColor.GOLD + clan.getName().toUpperCase());
+            promoted.sendMessage("");
+            promoted.sendMessage(LINE);
+        }
     }
 
     private void handleDemote(Player p, Clan clan, String[] args) {
@@ -610,9 +624,27 @@ public class ClanCommand implements CommandExecutor {
             return;
         }
 
+        String targetName = clan.getCachedMemberName(targetId);
+        if (targetName == null) targetName = Bukkit.getOfflinePlayer(targetId).getName();
+        if (targetName == null) targetName = args[1];
+
         clan.setRank(targetId, "MEMBER");
         clanManager.saveClan(clan);
-        clan.broadcast(SUCCESS_PREFIX + Bukkit.getOfflinePlayer(targetId).getName() + " demoted to Member.");
+
+        clan.broadcast(LINE);
+        clan.broadcast(" " + ChatColor.RED + ChatColor.BOLD + "DEMOTION");
+        clan.broadcast(ChatColor.GRAY + "  " + ChatColor.GOLD + targetName + ChatColor.GRAY + " has been demoted to " + ChatColor.YELLOW + "Member" + ChatColor.GRAY + ".");
+        clan.broadcast(LINE);
+
+        Player demoted = Bukkit.getPlayer(targetId);
+        if (demoted != null && demoted.isOnline() && !demoted.equals(p)) {
+            demoted.sendMessage("");
+            demoted.sendMessage(LINE);
+            demoted.sendMessage(" " + ChatColor.RED + ChatColor.BOLD + "DEMOTED");
+            demoted.sendMessage(ChatColor.GRAY + "  You have been demoted to " + ChatColor.YELLOW + "Member" + ChatColor.GRAY + " in " + ChatColor.GOLD + clan.getName().toUpperCase());
+            demoted.sendMessage("");
+            demoted.sendMessage(LINE);
+        }
     }
 
     private void handleChat(Player p, Clan clan, String[] args) {
@@ -651,7 +683,11 @@ public class ClanCommand implements CommandExecutor {
     private void handleDisband(Player p, Clan clan) {
         if (!checkClan(p, clan)) return;
         if (!clan.isLeader(p.getUniqueId())) { p.sendMessage(ERROR_PREFIX + "Leader only."); return; }
-        clan.broadcast(ChatColor.RED + "Team disbanded by " + p.getName());
+        String clanName = clan.getName();
+        clan.broadcast(LINE);
+        clan.broadcast(" " + ChatColor.RED + ChatColor.BOLD + "TEAM DISBANDED");
+        clan.broadcast(ChatColor.GRAY + "  " + clanName + " has been disbanded by " + ChatColor.RED + p.getName());
+        clan.broadcast(LINE);
         clanManager.disbandClan(clan);
     }
 
@@ -662,8 +698,20 @@ public class ClanCommand implements CommandExecutor {
             return;
         }
 
+        String clanName = clan.getName();
         clanManager.leaveClan(p, clan);
 
+        for (Player member : clan.getOnlineMembers()) {
+            member.sendMessage(LINE);
+            member.sendMessage(" " + ChatColor.RED + ChatColor.BOLD + "- " + ACCENT + p.getName() + ChatColor.GRAY + " has left the team.");
+            member.sendMessage(LINE);
+        }
+        p.sendMessage("");
+        p.sendMessage(LINE);
+        p.sendMessage(" " + ChatColor.YELLOW + ChatColor.BOLD + "TEAM LEFT");
+        p.sendMessage(ChatColor.GRAY + "  You have left " + ChatColor.GOLD + clanName.toUpperCase());
+        p.sendMessage("");
+        p.sendMessage(LINE);
     }
 
     private void handleKick(Player p, Clan clan, String[] args) {
@@ -692,8 +740,32 @@ public class ClanCommand implements CommandExecutor {
             return;
         }
 
+        String kickedName = clan.getCachedMemberName(targetId);
+        if (kickedName == null) kickedName = args[1];
         clanManager.kickMember(targetId, clan);
-        p.sendMessage(SUCCESS_PREFIX + "Player kicked.");
+
+        for (Player member : clan.getOnlineMembers()) {
+            if (member.equals(p)) continue;
+            member.sendMessage(LINE);
+            member.sendMessage(" " + ChatColor.RED + ChatColor.BOLD + "- " + ACCENT + kickedName + ChatColor.GRAY + " was kicked from the team.");
+            member.sendMessage(LINE);
+        }
+        p.sendMessage("");
+        p.sendMessage(LINE);
+        p.sendMessage(" " + ChatColor.RED + ChatColor.BOLD + "MEMBER KICKED");
+        p.sendMessage(ChatColor.GRAY + "  You kicked " + ChatColor.RED + kickedName + ChatColor.GRAY + " from the team.");
+        p.sendMessage("");
+        p.sendMessage(LINE);
+
+        Player kicked = Bukkit.getPlayer(targetId);
+        if (kicked != null && kicked.isOnline()) {
+            kicked.sendMessage("");
+            kicked.sendMessage(LINE);
+            kicked.sendMessage(" " + ChatColor.RED + ChatColor.BOLD + "YOU WERE KICKED");
+            kicked.sendMessage(ChatColor.GRAY + "  You have been removed from " + ChatColor.GOLD + clan.getName().toUpperCase());
+            kicked.sendMessage("");
+            kicked.sendMessage(LINE);
+        }
     }
 
     private void handleAdminList(Player p, String[] args) {
@@ -1093,87 +1165,53 @@ public class ClanCommand implements CommandExecutor {
 
     private void sendHelp(Player p) {
         p.sendMessage("");
-        p.sendMessage(ChatUtil.channel("TEAM") + ChatColor.YELLOW + "Commands"
-                + ChatColor.DARK_GRAY + "  ·  " + TEXT + "hover for info, click to fill");
+        p.sendMessage(ChatUtil.channel("TEAM") + ChatUtil.color("&7Help Menu"));
+        p.sendMessage("");
 
-        sendHelpRow(p, "Look",
-                helpChip("create", "/team create <name>", "/team create ", "Start a team. You become Leader.", false),
-                helpChip("info", "/team info [name]", "/team info ", "Leader, rank, upgrades, roster.", false),
-                helpChip("top", "/team top", "/team top", "Season standings.", true),
-                helpChip("chat", "/team chat <msg>", "/team chat ", "Message your roster.", false));
-
-        sendHelpRow(p, "Bank",
-                helpChip("bank", "/team bank", "/team bank", "Balance, cap, and history.", true),
-                helpChip("deposit", "/team deposit <amount>", "/team deposit ", "Put gold in the team bank.", false),
-                helpChip("withdraw", "/team withdraw <amount>", "/team withdraw ", "Take gold from the team bank.", false),
-                helpChip("vault", "/team vault", "/team vault", "Shared Team Vault.", true));
-
-        sendHelpRow(p, "Progress",
-                helpChip("upgrades", "/team upgrades", "/team upgrades", "Spend Team Tokens on upgrades.", true),
-                helpChip("tokens", "/team tokens", "/team tokens", "Token balance and log.", true),
-                helpChip("challenges", "/team challenges", "/team challenges", "Weekly team challenges.", true),
-                helpChip("accolades", "/team accolades", "/team accolades", "Accolades this map.", true));
-
-        sendHelpRow(p, "Roster",
-                helpChip("invite", "/team invite <player>", "/team invite ", "Invite a player (Invite perm).", false),
-                helpChip("join", "/team join <team>", "/team join ", "Accept a pending invite.", false),
-                helpChip("kick", "/team kick <player>", "/team kick ", "Kick a member (Kick perm).", false),
-                helpChip("leave", "/team leave", "/team leave", "Leave your team.", true));
-
-        sendHelpRow(p, "Lead",
-                helpChip("perms", "/team perms", "/team perms", "Rank permissions. Leader only.", true),
-                helpChip("promote", "/team promote <player>", "/team promote ", "Member to Captain. Leader only.", false),
-                helpChip("demote", "/team demote <player>", "/team demote ", "Captain to Member. Leader only.", false),
-                helpChip("ff", "/team ff", "/team ff", "Toggle friendly fire. Leader only.", true),
-                helpChip("disband", "/team disband", "/team disband", "Delete the team. Leader only.", true));
+        sendHelpLine(p, "create", "/team create <name>", "/team create ", "Start a team.", false);
+        sendHelpLine(p, "invite", "/team invite <player>", "/team invite ", "Invite a player.", false);
+        sendHelpLine(p, "join", "/team join <team>", "/team join ", "Accept a pending invite.", false);
+        sendHelpLine(p, "leave", "/team leave", "/team leave", "Leave your team.", true);
+        sendHelpLine(p, "kick", "/team kick <player>", "/team kick ", "Kick a member.", false);
+        sendHelpLine(p, "info", "/team info [name]", "/team info ", "View team info.", false);
+        sendHelpLine(p, "top", "/team top", "/team top", "Season standings.", true);
+        sendHelpLine(p, "chat", "/team chat <msg>", "/team chat ", "Message your roster.", false);
+        sendHelpLine(p, "bank", "/team bank", "/team bank", "View the team bank.", true);
+        sendHelpLine(p, "deposit", "/team deposit <amount>", "/team deposit ", "Deposit gold.", false);
+        sendHelpLine(p, "withdraw", "/team withdraw <amount>", "/team withdraw ", "Withdraw gold.", false);
+        sendHelpLine(p, "vault", "/team vault", "/team vault", "Open the team vault.", true);
+        sendHelpLine(p, "upgrades", "/team upgrades", "/team upgrades", "Spend Team Tokens.", true);
+        sendHelpLine(p, "tokens", "/team tokens", "/team tokens", "View token balance.", true);
+        sendHelpLine(p, "challenges", "/team challenges", "/team challenges", "Weekly goals for tokens and Team Points.", true);
+        sendHelpLine(p, "accolades", "/team accolades", "/team accolades", "View accolades.", true);
+        sendHelpLine(p, "perms", "/team perms", "/team perms", "Edit rank permissions.", true);
+        sendHelpLine(p, "promote", "/team promote <player>", "/team promote ", "Promote a member.", false);
+        sendHelpLine(p, "demote", "/team demote <player>", "/team demote ", "Demote a captain.", false);
+        sendHelpLine(p, "ff", "/team ff", "/team ff", "Toggle friendly fire.", true);
+        sendHelpLine(p, "disband", "/team disband", "/team disband", "Disband the team.", true);
 
         if (p.hasPermission("apex.admin")) {
-            sendHelpRow(p, "Staff",
-                    helpChip("admin", "/team admin", "/team admin", "Admin control panel.", true));
+            sendHelpLine(p, "admin", "/team admin", "/team admin", "Open the admin panel.", true);
         }
         p.sendMessage("");
     }
 
-    private static HelpChip helpChip(String label, String usage, String fill, String desc, boolean run) {
-        HelpChip chip = new HelpChip();
-        chip.label = label;
-        chip.usage = usage;
-        chip.fill = fill;
-        chip.desc = desc;
-        chip.run = run;
-        return chip;
-    }
+    private void sendHelpLine(Player p, String label, String usage, String fill, String desc, boolean run) {
+        TextComponent cmd = new TextComponent("  /team " + label);
+        cmd.setColor(ChatColor.YELLOW.asBungee());
+        cmd.setHoverEvent(new HoverEvent(HoverEvent.Action.SHOW_TEXT,
+                new ComponentBuilder(ChatUtil.color("&e" + usage))
+                        .append("\n")
+                        .append(ChatUtil.color("&7" + desc))
+                        .create()));
+        cmd.setClickEvent(new ClickEvent(
+                run ? ClickEvent.Action.RUN_COMMAND : ClickEvent.Action.SUGGEST_COMMAND,
+                fill));
 
-    private void sendHelpRow(Player p, String category, HelpChip... chips) {
-        TextComponent row = new TextComponent("  " + ChatColor.DARK_GRAY + category + "  ");
-        for (int i = 0; i < chips.length; i++) {
-            if (i > 0) {
-                row.addExtra(new TextComponent(ChatColor.DARK_GRAY + " · "));
-            }
-            HelpChip chip = chips[i];
-            TextComponent link = new TextComponent(ACCENT + chip.label);
-            ComponentBuilder hover = new ComponentBuilder(ChatColor.YELLOW + chip.usage)
-                    .append("\n")
-                    .append(ChatColor.GRAY + chip.desc)
-                    .append("\n\n")
-                    .append(ChatColor.DARK_GRAY + (chip.run ? "Click to run." : "Click to fill."));
-            link.setHoverEvent(new HoverEvent(HoverEvent.Action.SHOW_TEXT, hover.create()));
-            if (chip.run) {
-                link.setClickEvent(new ClickEvent(ClickEvent.Action.RUN_COMMAND, chip.fill));
-            } else {
-                link.setClickEvent(new ClickEvent(ClickEvent.Action.SUGGEST_COMMAND, chip.fill));
-            }
-            row.addExtra(link);
-        }
-        p.spigot().sendMessage(row);
-    }
-
-    private static final class HelpChip {
-        String label;
-        String usage;
-        String fill;
-        String desc;
-        boolean run;
+        TextComponent line = new TextComponent("");
+        line.addExtra(cmd);
+        line.addExtra(new TextComponent(ChatColor.DARK_GRAY + " » " + ChatColor.GRAY + desc));
+        p.spigot().sendMessage(line);
     }
 
 
@@ -1280,10 +1318,44 @@ public class ClanCommand implements CommandExecutor {
         p.sendMessage(LINE);
     }
 
-    private int getWeight(Clan c, UUID id) {
-        if (c.isLeader(id)) return 3;
-        if (c.isCaptain(id)) return 2;
-        return 1;
+    private String formatInfoMembers(Clan clan, ClanRole role) {
+        List<UUID> members = new ArrayList<>();
+        for (UUID id : clan.getMembers().keySet()) {
+            if (clan.getRole(id) == role) {
+                members.add(id);
+            }
+        }
+
+        members.sort((first, second) ->
+                getInfoMemberName(clan, first).compareToIgnoreCase(getInfoMemberName(clan, second)));
+
+        if (members.isEmpty()) {
+            return TEXT + "None";
+        }
+
+        StringBuilder formatted = new StringBuilder();
+        for (UUID id : members) {
+            if (formatted.length() > 0) {
+                formatted.append(ChatColor.DARK_GRAY).append(", ");
+            }
+            formatted.append(formatInfoMember(clan, id));
+        }
+        return formatted.toString();
+    }
+
+    private String formatInfoMember(Clan clan, UUID id) {
+        if (id == null) {
+            return TEXT + "Unknown";
+        }
+
+        Player online = Bukkit.getPlayer(id);
+        String name = getInfoMemberName(clan, id);
+        return (online != null && online.isOnline() ? ChatColor.GREEN : ChatColor.GRAY) + name;
+    }
+
+    private String getInfoMemberName(Clan clan, UUID id) {
+        String cached = clan.getCachedMemberName(id);
+        return cached != null && !cached.isEmpty() ? cached : "Unknown";
     }
 
     private String resolveLeaderName(Clan clan) {
@@ -1316,6 +1388,71 @@ public class ClanCommand implements CommandExecutor {
             if (cachedName != null && cachedName.equalsIgnoreCase(name)) return id;
         }
         return null;
+    }
+
+    @Override
+    public List<String> onTabComplete(CommandSender sender, Command command, String alias, String[] args) {
+        if (args.length == 1) {
+            List<String> subs = new ArrayList<String>(Arrays.asList(
+                    "create", "disband", "invite", "join", "leave", "kick",
+                    "bank", "deposit", "d", "withdraw", "w", "info", "who",
+                    "vault", "v", "perms", "permissions", "vaultperms",
+                    "upgrade", "upgrades", "tokens", "token",
+                    "challenges", "challenge", "accolades", "accolade",
+                    "ff", "friendlyfire", "promote", "demote",
+                    "chat", "c", "top", "list", "show", "admin"));
+            return filter(args[0], subs);
+        }
+        if (args.length == 2) {
+            String sub = args[0].toLowerCase();
+            if (sub.equals("invite") || sub.equals("kick") || sub.equals("promote") || sub.equals("demote")) {
+                return matchPlayers(args[1]);
+            }
+            if (sub.equals("info") || sub.equals("who") || sub.equals("show")) {
+                List<String> out = new ArrayList<String>();
+                String p = args[1].toLowerCase();
+                for (Clan c : clanManager.getAllClans()) {
+                    if (c.getName().toLowerCase().startsWith(p)) out.add(c.getName());
+                }
+                for (Player pl : Bukkit.getOnlinePlayers()) {
+                    if (pl.getName().toLowerCase().startsWith(p)) out.add(pl.getName());
+                }
+                return out;
+            }
+            if (sub.equals("admin") && sender.hasPermission("apex.admin")) {
+                return filter(args[1], Arrays.asList("inspect", "list", "history", "summary"));
+            }
+        }
+        if (args.length == 3 && args[0].equalsIgnoreCase("admin") && sender.hasPermission("apex.admin")) {
+            String action = args[1].toLowerCase();
+            if (action.equals("inspect") || action.equals("summary") || action.equals("history")) {
+                List<String> out = new ArrayList<String>();
+                String p = args[2].toLowerCase();
+                for (Clan c : clanManager.getAllClans()) {
+                    if (c.getName().toLowerCase().startsWith(p)) out.add(c.getName());
+                }
+                return out;
+            }
+        }
+        return Collections.emptyList();
+    }
+
+    private List<String> filter(String prefix, List<String> options) {
+        List<String> out = new ArrayList<String>();
+        String p = prefix == null ? "" : prefix.toLowerCase();
+        for (String o : options) {
+            if (o.toLowerCase().startsWith(p)) out.add(o);
+        }
+        return out;
+    }
+
+    private List<String> matchPlayers(String prefix) {
+        List<String> out = new ArrayList<String>();
+        String p = prefix == null ? "" : prefix.toLowerCase();
+        for (Player pl : Bukkit.getOnlinePlayers()) {
+            if (pl.getName().toLowerCase().startsWith(p)) out.add(pl.getName());
+        }
+        return out;
     }
 
 }

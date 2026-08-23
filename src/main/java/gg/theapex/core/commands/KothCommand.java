@@ -446,7 +446,7 @@ public class KothCommand implements CommandExecutor {
         sender.sendMessage(c("  &f/koth setconquestspawn add|clear|list|remove <#>"));
         sender.sendMessage(c("  &f/koth setdinosaurspawn add|clear|list|remove <#>"));
         sender.sendMessage(c("  &f/koth setcap add|clear|list|remove <#>"));
-        sender.sendMessage(c("  &f/koth editor             &8— &7Interactive editor (zones, timing, start/stop)"));
+        sender.sendMessage(c("  &f/koth editor             &8— &7Interactive editor (zones, names, timing, start/stop)"));
         sender.sendMessage(c("  &f/koth where              &8— &7WG regions at feet"));
         sender.sendMessage(c("  &f/koth schedule gui        &8— &7Edit auto-start times"));
         sender.sendMessage(c("  &f/koth rewards             &8— &7Edit #1/#2/#3 payouts"));

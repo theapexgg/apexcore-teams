@@ -5,6 +5,7 @@ import gg.theapex.core.ApexCore;
 import gg.theapex.core.enums.ApexEnchant;
 import gg.theapex.core.sets.SetBonus;
 import gg.theapex.core.utils.ApexTypography;
+import gg.theapex.core.utils.ChatUtil;
 import gg.theapex.core.utils.ItemSinkUtil;
 import gg.theapex.core.utils.StackableItemUtil;
 import gg.theapex.core.utils.XPBottleUtil;
@@ -162,7 +163,7 @@ public class ItemManager implements Listener {
         return createSetPieceInternal(set, armorType, level, 4, 3);
     }
 
-    /** Blackbeard set piece at P4U3 (MobShop standard tier). */
+    /** Arsenal set piece at P4U3 (MobShop standard tier). */
     public ItemStack createBlackbeardSetPieceP4U3(Material armorType) {
         return createSetPieceP4U3(SetBonus.BLACKBEARD, armorType, 1);
     }
@@ -172,8 +173,8 @@ public class ItemManager implements Listener {
         int safeLevel = Math.max(1, Math.min(3, level));
         ItemStack item = new ItemStack(armorType);
         ItemMeta meta = item.getItemMeta();
-        String primary = getSetPrimaryColor(set);
-        String accent = getSetAccentColor(set);
+        String primary = set.getPrimaryColor();
+        String accent = set.getAccentColor();
 
         // Piece-specific name (Helmet / Chestplate / Leggings / Boots)
         String pieceSuffix = "";
@@ -184,7 +185,7 @@ public class ItemManager implements Listener {
         else if (mName.endsWith("_BOOTS"))      pieceSuffix = " Boots";
 
         meta.setDisplayName(ChatColor.translateAlternateColorCodes('&',
-                primary + "&l" + set.getName() + pieceSuffix));
+                primary + "&l" + set.getShortName() + pieceSuffix));
 
         int effectivePercent = (int) Math.round(
                 plugin.getSetBonusManager().getConfiguredSetPercent(set, safeLevel));
@@ -245,7 +246,7 @@ public class ItemManager implements Listener {
         NBTItem nbt = new NBTItem(item);
         nbt.setString(SetBonusManager.TAG_SET, set.name());
         nbt.setInteger(SetBonusManager.TAG_SET_LEVEL, safeLevel);
-        return ItemSinkUtil.applyUnrepairableTag(nbt.getItem());
+        return nbt.getItem();
     }
 
     /**
@@ -329,56 +330,161 @@ public class ItemManager implements Listener {
      * Recognizes Apex custom enchant lore lines on gear ({@link gg.theapex.core.listeners.AnvilListener} format).
      */
     private static ApexEnchant resolveApexEnchantFromGearLoreLine(String line) {
-        if (line == null) return null;
-        String stripped = ChatColor.stripColor(line).trim().toLowerCase();
-        if (stripped.isEmpty()) return null;
-        for (ApexEnchant ae : ApexEnchant.values()) {
-            if (stripped.startsWith(ae.getDisplayName().toLowerCase())) return ae;
-            if (stripped.startsWith(ae.getName().toLowerCase())) return ae;
+        return gg.theapex.core.utils.CustomEnchantUtil.parseNameLine(line);
+    }
+
+    /**
+     * Rewrites S3 display names/colors on owned legendary set pieces and synergy
+     * weapons. Internal NBT ids stay the same so bonuses still apply.
+     */
+    public void restylePlayerLegendaryGear(Player player) {
+        if (player == null) return;
+        restyleStoredContents(player.getInventory().getContents(), true, player);
+        ItemStack[] armor = player.getInventory().getArmorContents();
+        if (restyleArrayInPlace(armor)) {
+            player.getInventory().setArmorContents(armor);
+        }
+        ItemStack[] ender = player.getEnderChest().getContents();
+        if (restyleArrayInPlace(ender)) {
+            player.getEnderChest().setContents(ender);
+        }
+    }
+
+    public ItemStack restyleLegendaryGear(ItemStack item) {
+        if (item == null || item.getType() == Material.AIR) return item;
+        ItemStack asSet = restyleSetPieceIfStale(item);
+        ItemStack result = (asSet != item) ? asSet : restyleSynergyWeaponIfStale(item);
+        return stripUnrepairableFromLegendary(result);
+    }
+
+    /** Set armor / synergy weapons must stay repairable and anvil-combinable. */
+    private ItemStack stripUnrepairableFromLegendary(ItemStack item) {
+        if (item == null || !ItemSinkUtil.isUnrepairable(item)) return item;
+        if (SetBonus.detectSetFromSinglePiece(item) == null && readSynergySet(item) == null) {
+            return item;
+        }
+        ItemStack copy = item.clone();
+        ItemSinkUtil.stripUnrepairableTag(copy);
+        return copy;
+    }
+
+    private void restyleStoredContents(ItemStack[] contents, boolean writeBack, Player player) {
+        if (!restyleArrayInPlace(contents)) return;
+        if (writeBack && player != null) {
+            player.getInventory().setContents(contents);
+        }
+    }
+
+    private boolean restyleArrayInPlace(ItemStack[] contents) {
+        if (contents == null) return false;
+        boolean changed = false;
+        for (int i = 0; i < contents.length; i++) {
+            ItemStack current = contents[i];
+            if (current == null || current.getType() == Material.AIR) continue;
+            ItemStack restyled = restyleLegendaryGear(current);
+            if (restyled != current) {
+                contents[i] = restyled;
+                changed = true;
+            }
+        }
+        return changed;
+    }
+
+    private ItemStack restyleSetPieceIfStale(ItemStack piece) {
+        SetBonus set = SetBonus.detectSetFromSinglePiece(piece);
+        if (set == null) return piece;
+
+        int prot = piece.getEnchantmentLevel(Enchantment.PROTECTION_ENVIRONMENTAL);
+        int unb = piece.getEnchantmentLevel(Enchantment.DURABILITY);
+        if (prot <= 0) prot = 5;
+        if (unb <= 0) unb = 5;
+
+        int level = 1;
+        try {
+            NBTItem nbt = new NBTItem(piece);
+            if (nbt.hasKey(SetBonusManager.TAG_SET_LEVEL)) {
+                level = nbt.getInteger(SetBonusManager.TAG_SET_LEVEL);
+            }
+        } catch (Throwable ignored) { }
+        if (level < 1 && piece.hasItemMeta() && piece.getItemMeta().hasLore()) {
+            for (String line : piece.getItemMeta().getLore()) {
+                String stripped = ChatColor.stripColor(line);
+                if (stripped != null && stripped.toLowerCase(Locale.ROOT).contains("lv3")) level = 3;
+                else if (stripped != null && stripped.toLowerCase(Locale.ROOT).contains("lv2") && level < 2) level = 2;
+            }
+        }
+
+        ItemStack fresh = createSetPieceInternal(set, piece.getType(), level, prot, unb);
+        if (sameStrippedName(piece, fresh)) return piece;
+
+        ItemStack merged = mergeDonorOntoUpgradedSetPiece(fresh, piece);
+        merged.setAmount(piece.getAmount());
+        merged.setDurability(piece.getDurability());
+        return merged;
+    }
+
+    private ItemStack restyleSynergyWeaponIfStale(ItemStack item) {
+        SetBonus synergy = readSynergySet(item);
+        if (synergy == null) return item;
+
+        String typeName = item.getType().name();
+        ItemStack fresh;
+        if (synergy == SetBonus.BLACKBEARD) {
+            fresh = typeName.endsWith("_AXE") ? createCorsairsCleave() : createBlackbeardSword();
+        } else if (synergy == SetBonus.IMMORTAL) {
+            fresh = typeName.endsWith("_AXE") ? createWarlordsFury() : createImmortalSword();
+        } else if (synergy == SetBonus.ARMANDO) {
+            fresh = createArmandosSword();
+        } else {
+            return item;
+        }
+
+        if (sameStrippedName(item, fresh)) return item;
+
+        ItemStack merged = mergeDonorOntoUpgradedSetPiece(fresh, item);
+        merged.setAmount(item.getAmount());
+        merged.setDurability(item.getDurability());
+        return merged;
+    }
+
+    private SetBonus readSynergySet(ItemStack item) {
+        try {
+            NBTItem nbt = new NBTItem(item);
+            if (nbt.hasKey("apex_set_synergy")) {
+                SetBonus byNbt = SetBonus.fromAlias(nbt.getString("apex_set_synergy"));
+                if (byNbt != null) return byNbt;
+            }
+        } catch (Throwable ignored) { }
+
+        if (!item.hasItemMeta() || !item.getItemMeta().hasDisplayName()) return null;
+        String name = ChatColor.stripColor(item.getItemMeta().getDisplayName());
+        if (name == null) return null;
+        if (containsAny(name, "Arsenal Blade", "Arsenal Axe", "Raid Blade", "Raid Cleave",
+                "Blackbeard's Blade", "Corsair's Cleave", "Blackbeard's Sword")) {
+            return SetBonus.BLACKBEARD;
+        }
+        if (containsAny(name, "Drip Blade", "Drip Axe", "Sovereign Edge", "Sovereign Fury",
+                "Immortal Sword", "Immortal's Sword", "Warlord's Fury")) {
+            return SetBonus.IMMORTAL;
+        }
+        if (containsAny(name, "Titan Blade", "Starfall Blade", "Armando's Blade", "Armando's Sword")) {
+            return SetBonus.ARMANDO;
         }
         return null;
     }
 
-    private String getSetPrimaryColor(SetBonus set) {
-        switch (set) {
-            case BLACKBEARD:
-                return "&4";
-            case BARBOSSA:
-                return "&6";
-            case DAVY_JONES:
-                return "&3";
-            case ARMANDO:
-                return "&5";
-            case AETHER:
-                return "&b";
-            case OBLIVION:
-                return "&5";
-            case IMMORTAL:
-                return "&d";
-            default:
-                return "&6";
+    private static boolean containsAny(String haystack, String... needles) {
+        for (int i = 0; i < needles.length; i++) {
+            if (haystack.contains(needles[i])) return true;
         }
+        return false;
     }
 
-    private String getSetAccentColor(SetBonus set) {
-        switch (set) {
-            case BLACKBEARD:
-                return "&c";
-            case BARBOSSA:
-                return "&e";
-            case DAVY_JONES:
-                return "&b";
-            case ARMANDO:
-                return "&d";
-            case AETHER:
-                return "&3";
-            case OBLIVION:
-                return "&d";
-            case IMMORTAL:
-                return "&5";
-            default:
-                return "&e";
-        }
+    private static boolean sameStrippedName(ItemStack a, ItemStack b) {
+        if (a == null || b == null || !a.hasItemMeta() || !b.hasItemMeta()) return false;
+        String left = a.getItemMeta().hasDisplayName() ? ChatColor.stripColor(a.getItemMeta().getDisplayName()) : "";
+        String right = b.getItemMeta().hasDisplayName() ? ChatColor.stripColor(b.getItemMeta().getDisplayName()) : "";
+        return left != null && left.equals(right);
     }
 
     public ItemStack createHead(String owner) {
@@ -435,12 +541,38 @@ public class ItemManager implements Listener {
         return item;
     }
 
+    public ItemStack createEnchantRemovalToken() {
+        ItemStack item = new ItemStack(Material.PAPER);
+        ItemMeta meta = item.getItemMeta();
+        meta.setDisplayName(ChatColor.RED + "" + ChatColor.BOLD + "Enchant Removal Token");
+        List<String> lore = new ArrayList<>();
+        lore.add(ChatColor.GRAY + "Strip one CE or vanilla enchant");
+        lore.add(ChatColor.GRAY + "from a piece of gear.");
+        lore.add("");
+        lore.add(ChatColor.YELLOW + "Drag & Drop onto an enchanted item.");
+        meta.setLore(lore);
+        meta.addEnchant(Enchantment.DURABILITY, 1, true);
+        meta.addItemFlags(org.bukkit.inventory.ItemFlag.HIDE_ENCHANTS);
+        item.setItemMeta(meta);
+        NBTItem nbt = new NBTItem(item);
+        nbt.setString("apex_item_type", "enchant_removal");
+        return nbt.getItem();
+    }
+
+    public boolean isEnchantRemovalToken(ItemStack item) {
+        return hasApexItemType(item, "enchant_removal");
+    }
+
     public int getMobcoinBoosterItemSeconds() {
         return Math.max(1, plugin.getConfig().getInt("mobcoins.booster-item-seconds", 600));
     }
 
     public int getKillMoneyBoosterItemSeconds() {
-        return Math.max(1, plugin.getConfig().getInt("kill-money-booster.item-seconds", 600));
+        int seconds = plugin.getConfig().getInt("kill-money-booster.item-seconds", -1);
+        if (seconds < 1) {
+            seconds = plugin.getConfig().getInt("boosters.kill-money.item-seconds", 600);
+        }
+        return Math.max(1, seconds);
     }
 
     public ItemStack createMobcoinBooster() {
@@ -493,16 +625,19 @@ public class ItemManager implements Listener {
         return getMobcoinBoosterItemSeconds();
     }
 
+    // ─── S3 booster consumables ──────────────────────────────────────────────
+
+    /** Personal 2x kill-money booster (capped at 2x total — never stacks with Mint). */
     public ItemStack createKillMoneyBooster() {
         int seconds = getKillMoneyBoosterItemSeconds();
-        ItemStack item = new ItemStack(Material.EMERALD);
+        ItemStack item = new ItemStack(Material.BLAZE_POWDER);
         ItemMeta meta = item.getItemMeta();
-        meta.setDisplayName(ChatColor.translateAlternateColorCodes('&', "&a&lKill Money Booster"));
+        meta.setDisplayName(ChatColor.translateAlternateColorCodes('&', "&6&l2x Kill Money Booster"));
         List<String> lore = new ArrayList<String>();
         lore.add(ChatColor.translateAlternateColorCodes('&', "&8&m─────────────────"));
         lore.add(ChatColor.translateAlternateColorCodes('&', "  &7Doubles kill-money payouts"));
         lore.add(ChatColor.translateAlternateColorCodes('&', "  &7while active &8(&ex2.0&8)"));
-        lore.add(ChatColor.translateAlternateColorCodes('&', "  &7Caps with Barbossa set"));
+        lore.add(ChatColor.translateAlternateColorCodes('&', "  &7Caps with Mint set"));
         lore.add(ChatColor.translateAlternateColorCodes('&', "  &7Duration: &e" + formatBoosterDuration(seconds)));
         lore.add(ChatColor.translateAlternateColorCodes('&', "&8&m─────────────────"));
         lore.add(ChatColor.translateAlternateColorCodes('&', "  &eRight-click to activate"));
@@ -513,19 +648,12 @@ public class ItemManager implements Listener {
         NBTItem nbt = new NBTItem(item);
         nbt.setString("apex_item_type", "kill_money_booster");
         nbt.setInteger("apex_kill_money_booster_seconds", seconds);
+        nbt.setInteger("apex_kill_booster_seconds", seconds);
         return nbt.getItem();
     }
 
     public boolean isKillMoneyBooster(ItemStack item) {
-        if (item == null || item.getType() != Material.EMERALD || !item.hasItemMeta()) {
-            return false;
-        }
-        try {
-            NBTItem nbt = new NBTItem(item);
-            return "kill_money_booster".equalsIgnoreCase(nbt.getString("apex_item_type"));
-        } catch (Exception ignored) {
-        }
-        return false;
+        return hasApexItemType(item, "kill_money_booster");
     }
 
     public int getKillMoneyBoosterSeconds(ItemStack item) {
@@ -535,9 +663,82 @@ public class ItemManager implements Listener {
             if (nbt.hasKey("apex_kill_money_booster_seconds")) {
                 return Math.max(1, nbt.getInteger("apex_kill_money_booster_seconds"));
             }
+            if (nbt.hasKey("apex_kill_booster_seconds")) {
+                return Math.max(1, nbt.getInteger("apex_kill_booster_seconds"));
+            }
         } catch (Exception ignored) {
         }
         return getKillMoneyBoosterItemSeconds();
+    }
+
+    /** Team-wide +X% team point booster — the "clutch before a Hardpoint" item. */
+    public ItemStack createTeamPointBooster() {
+        int percent = Math.max(1, plugin.getConfig().getInt("boosters.team-points.percent", 25));
+        int minutes = Math.max(1, plugin.getConfig().getInt("boosters.team-points.minutes", 15));
+        ItemStack item = new ItemStack(Material.EMERALD);
+        ItemMeta meta = item.getItemMeta();
+        meta.setDisplayName(ChatColor.translateAlternateColorCodes('&', "&b&lTeam Point Booster"));
+        List<String> lore = new ArrayList<>();
+        lore.add(ChatColor.translateAlternateColorCodes('&', "&8&m─────────────────"));
+        lore.add(ChatColor.translateAlternateColorCodes('&', "  &7Your whole team earns"));
+        lore.add(ChatColor.translateAlternateColorCodes('&', "  &6+" + percent + "% team points &7for &e" + minutes + "m"));
+        lore.add(ChatColor.translateAlternateColorCodes('&', "  &7Pop it before a Hardpoint or KoTH."));
+        lore.add(ChatColor.translateAlternateColorCodes('&', "  &8One active per team at a time."));
+        lore.add(ChatColor.translateAlternateColorCodes('&', "&8&m─────────────────"));
+        lore.add(ChatColor.translateAlternateColorCodes('&', "  &eRight-click to activate"));
+        meta.setLore(lore);
+        meta.addEnchant(org.bukkit.enchantments.Enchantment.DURABILITY, 1, true);
+        meta.addItemFlags(org.bukkit.inventory.ItemFlag.HIDE_ENCHANTS);
+        item.setItemMeta(meta);
+        NBTItem nbt = new NBTItem(item);
+        nbt.setString("apex_item_type", "team_point_booster");
+        nbt.setInteger("apex_team_booster_percent", percent);
+        nbt.setInteger("apex_team_booster_minutes", minutes);
+        return nbt.getItem();
+    }
+
+    public boolean isTeamPointBooster(ItemStack item) {
+        return hasApexItemType(item, "team_point_booster");
+    }
+
+    /** Team-wide 2x team token booster. */
+    public ItemStack createTeamTokenBooster() {
+        double mult = Math.max(1.1, plugin.getConfig().getDouble("boosters.team-tokens.multiplier", 2.0));
+        int minutes = Math.max(1, plugin.getConfig().getInt("boosters.team-tokens.minutes", 15));
+        ItemStack item = new ItemStack(Material.QUARTZ);
+        ItemMeta meta = item.getItemMeta();
+        meta.setDisplayName(ChatColor.translateAlternateColorCodes('&', "&b&lTeam Token Booster"));
+        List<String> lore = new ArrayList<>();
+        lore.add(ChatColor.translateAlternateColorCodes('&', "&8&m─────────────────"));
+        lore.add(ChatColor.translateAlternateColorCodes('&', "  &7Your whole team earns"));
+        lore.add(ChatColor.translateAlternateColorCodes('&', "  &b" + (mult == Math.rint(mult) ? String.valueOf((int) mult) : String.valueOf(mult))
+                + "x team tokens &7for &e" + minutes + "m"));
+        lore.add(ChatColor.translateAlternateColorCodes('&', "  &7Pop it before a token event."));
+        lore.add(ChatColor.translateAlternateColorCodes('&', "  &8One active per team at a time."));
+        lore.add(ChatColor.translateAlternateColorCodes('&', "&8&m─────────────────"));
+        lore.add(ChatColor.translateAlternateColorCodes('&', "  &eRight-click to activate"));
+        meta.setLore(lore);
+        meta.addEnchant(org.bukkit.enchantments.Enchantment.DURABILITY, 1, true);
+        meta.addItemFlags(org.bukkit.inventory.ItemFlag.HIDE_ENCHANTS);
+        item.setItemMeta(meta);
+        NBTItem nbt = new NBTItem(item);
+        nbt.setString("apex_item_type", "team_token_booster");
+        nbt.setDouble("apex_team_booster_multiplier", mult);
+        nbt.setInteger("apex_team_booster_minutes", minutes);
+        return nbt.getItem();
+    }
+
+    public boolean isTeamTokenBooster(ItemStack item) {
+        return hasApexItemType(item, "team_token_booster");
+    }
+
+    private boolean hasApexItemType(ItemStack item, String type) {
+        if (item == null || item.getType() == Material.AIR || !item.hasItemMeta()) return false;
+        try {
+            return type.equalsIgnoreCase(new NBTItem(item).getString("apex_item_type"));
+        } catch (Exception ignored) {
+            return false;
+        }
     }
 
     private static String formatBoosterDuration(int seconds) {
@@ -803,10 +1004,12 @@ public class ItemManager implements Listener {
         List<String> lore = new ArrayList<>();
         lore.add(ChatColor.GRAY + "Right-click to cash in.");
         lore.add(ChatColor.YELLOW + "Redeems for $" + amount + " instantly.");
-        lore.add(ChatColor.DARK_GRAY + "SecureTxID: " + UUID.randomUUID().toString().substring(0, 8));
         meta.setLore(lore);
         note.setItemMeta(meta);
-        return note;
+        NBTItem nbt = new NBTItem(note);
+        nbt.setString("apex_item_type", "bank_note");
+        nbt.setInteger("apex_bank_note_amount", amount);
+        return nbt.getItem();
     }
 
     public ItemStack createXPBottle(int xpAmount) {
@@ -823,19 +1026,18 @@ public class ItemManager implements Listener {
         return bottle;
     }
 
-    // ----- Rage Serum — Strength 2, 3-5 seconds (nerfed from Strength 3) -----
+    // ----- Rage Serum — Strength I, 3-5 seconds -----
     public ItemStack createRageSerum() {
-        // data 8265 = Strength II drinkable = orange-red bottle appearance
-        ItemStack potion = new ItemStack(Material.POTION, 1, (short) 8265);
+        // data 8201 = Strength I drinkable
+        ItemStack potion = new ItemStack(Material.POTION, 1, (short) 8201);
         ItemMeta meta = potion.getItemMeta();
         meta.setDisplayName(ChatColor.translateAlternateColorCodes('&', "&c&lRage Serum"));
         List<String> lore = new ArrayList<>();
         lore.add(ChatColor.translateAlternateColorCodes('&', "&8▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬"));
-        lore.add(ChatColor.translateAlternateColorCodes('&', "&e| &cStrength &42"));
+        lore.add(ChatColor.translateAlternateColorCodes('&', "&e| &cStrength &41"));
         lore.add(ChatColor.translateAlternateColorCodes('&', "&e| &7Duration: &f3-5 seconds"));
         lore.add(ChatColor.translateAlternateColorCodes('&', "&8▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬"));
         lore.add(ChatColor.translateAlternateColorCodes('&', "&7Drink to consume"));
-        lore.add(ChatColor.DARK_GRAY + "SpecialPotion:strength2");
         meta.setLore(lore);
         potion.setItemMeta(meta);
         NBTItem nbt = new NBTItem(potion);
@@ -847,7 +1049,7 @@ public class ItemManager implements Listener {
     /** @deprecated use {@link #createRageSerum()} */
     public ItemStack createStrengthIIICombatPotion() { return createTitanStimulant(); }
 
-    // ----- Titan Stimulant — Strength 2, 3-5 seconds -----
+    // ----- Titan Stimulant — Strength I, 3-5 seconds -----
     public ItemStack createTitanStimulant() {
         // data 8201 = Strength I drinkable = lighter orange bottle appearance
         ItemStack potion = new ItemStack(Material.POTION, 1, (short) 8201);
@@ -855,11 +1057,10 @@ public class ItemManager implements Listener {
         meta.setDisplayName(ChatColor.translateAlternateColorCodes('&', "&6&lTitan Stimulant"));
         List<String> lore = new ArrayList<>();
         lore.add(ChatColor.translateAlternateColorCodes('&', "&8▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬"));
-        lore.add(ChatColor.translateAlternateColorCodes('&', "&e| &6Strength &62"));
+        lore.add(ChatColor.translateAlternateColorCodes('&', "&e| &6Strength &61"));
         lore.add(ChatColor.translateAlternateColorCodes('&', "&e| &7Duration: &f3-5 seconds"));
         lore.add(ChatColor.translateAlternateColorCodes('&', "&8▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬"));
         lore.add(ChatColor.translateAlternateColorCodes('&', "&7Drink to consume"));
-        lore.add(ChatColor.DARK_GRAY + "SpecialPotion:strength2");
         meta.setLore(lore);
         potion.setItemMeta(meta);
         NBTItem nbt = new NBTItem(potion);
@@ -880,13 +1081,12 @@ public class ItemManager implements Listener {
         List<String> lore = new ArrayList<>();
         lore.add(ChatColor.translateAlternateColorCodes('&', "&8▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬"));
         lore.add(ChatColor.translateAlternateColorCodes('&', "&e| &dRegeneration &d4"));
-        lore.add(ChatColor.translateAlternateColorCodes('&', "&e| &cStrength &c3"));
+        lore.add(ChatColor.translateAlternateColorCodes('&', "&e| &cStrength &c1"));
         lore.add(ChatColor.translateAlternateColorCodes('&', "&e| &7Resistance &f3"));
         lore.add(ChatColor.translateAlternateColorCodes('&', "&e| &8Slowness 2"));
         lore.add(ChatColor.translateAlternateColorCodes('&', "&e| &7Duration: &f3-5 seconds"));
         lore.add(ChatColor.translateAlternateColorCodes('&', "&8▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬"));
         lore.add(ChatColor.translateAlternateColorCodes('&', "&7Drink to consume"));
-        lore.add(ChatColor.DARK_GRAY + "SpecialPotion:hyper");
         meta.setLore(lore);
         potion.setItemMeta(meta);
         NBTItem nbt = new NBTItem(potion);
@@ -910,7 +1110,6 @@ public class ItemManager implements Listener {
         lore.add(ChatColor.translateAlternateColorCodes('&', "&e| &7Armor, sword & extras fly to you."));
         lore.add(ChatColor.translateAlternateColorCodes('&', "&8▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬"));
         lore.add(ChatColor.translateAlternateColorCodes('&', "&7Right-click to open."));
-        lore.add(ChatColor.DARK_GRAY + "LoadoutVoucher:" + normalizedId);
         meta.setLore(lore);
         voucher.setItemMeta(meta);
         NBTItem nbt = new NBTItem(voucher);
@@ -925,7 +1124,7 @@ public class ItemManager implements Listener {
      * 
      * @param tagId The tag ID to unlock (e.g. "og", "legend", "apex")
      * @param displayName The display name for the voucher (e.g. "OG Tag")
-     * @return ItemStack voucher with lore-based identification
+     * @return ItemStack voucher identified via NBT ({@code apex_tag_id})
      */
     public ItemStack createTagVoucher(String tagId, String displayName) {
         ItemStack voucher = new ItemStack(Material.NAME_TAG);
@@ -938,12 +1137,14 @@ public class ItemManager implements Listener {
         lore.add(ChatColor.translateAlternateColorCodes('&', "  &7Use &f/tags &7to equip after unlocking."));
         lore.add(ChatColor.translateAlternateColorCodes('&', "&8&m─────────────────"));
         lore.add(ChatColor.translateAlternateColorCodes('&', "  &eRight-click to redeem"));
-        lore.add(ChatColor.DARK_GRAY + "TagVoucher:" + tagId.toLowerCase());
         meta.setLore(lore);
         meta.addEnchant(org.bukkit.enchantments.Enchantment.DURABILITY, 1, true);
         meta.addItemFlags(org.bukkit.inventory.ItemFlag.HIDE_ENCHANTS);
         voucher.setItemMeta(meta);
-        return voucher;
+        NBTItem nbt = new NBTItem(voucher);
+        nbt.setString("apex_item_type", "tag_voucher");
+        nbt.setString("apex_tag_id", tagId.toLowerCase());
+        return nbt.getItem();
     }
 
     public ItemStack createPrivateVaultUnlocker() {
@@ -953,7 +1154,6 @@ public class ItemManager implements Listener {
         List<String> lore = new ArrayList<>();
         lore.add(ChatColor.GRAY + "Right-click to unlock +1 private vault.");
         lore.add(ChatColor.GRAY + "Maximum total vaults: " + ChatColor.YELLOW + "6");
-        lore.add(ChatColor.DARK_GRAY + "VaultUnlocker:+1");
         meta.setLore(lore);
         item.setItemMeta(meta);
         NBTItem nbt = new NBTItem(item);
@@ -974,7 +1174,6 @@ public class ItemManager implements Listener {
                 "&e| &8[P" + protectionLevel + " U" + unbreakingLevel + "]"));
         lore.add(ChatColor.translateAlternateColorCodes('&', "&8▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬"));
         lore.add(ChatColor.translateAlternateColorCodes('&', "&7Right-click to open."));
-        lore.add(ChatColor.DARK_GRAY + "SpecialSetBox:" + setName.toLowerCase() + ":" + protectionLevel + ":" + unbreakingLevel);
         meta.setLore(lore);
         box.setItemMeta(meta);
         NBTItem nbt = new NBTItem(box);
@@ -1048,8 +1247,8 @@ public class ItemManager implements Listener {
         piece.addUnsafeEnchantment(Enchantment.DURABILITY, 3);
         ItemMeta meta = piece.getItemMeta();
         if (meta != null) {
-            meta.setDisplayName(ChatColor.AQUA + "" + ChatColor.BOLD
-                    + type.name().replace("DIAMOND_", "").replace("_", " ") + " P4U3");
+            meta.setDisplayName(ChatColor.translateAlternateColorCodes('&',
+                    "&bDiamond " + armorPieceLabel(type)));
             piece.setItemMeta(meta);
         }
         return piece;
@@ -1061,12 +1260,20 @@ public class ItemManager implements Listener {
         piece.addUnsafeEnchantment(Enchantment.DURABILITY, 5);
         ItemMeta meta = piece.getItemMeta();
         if (meta != null) {
-            String pieceLabel = type.name().replace("DIAMOND_", "").toLowerCase(Locale.ROOT).replace('_', ' ');
             meta.setDisplayName(ChatColor.translateAlternateColorCodes('&',
-                    "&b&lP5U5 " + capitalizeWords(pieceLabel)));
+                    "&b&lDiamond " + armorPieceLabel(type)));
             piece.setItemMeta(meta);
         }
         return piece;
+    }
+
+    private static String armorPieceLabel(Material type) {
+        String name = type.name();
+        if (name.endsWith("_HELMET")) return "Helmet";
+        if (name.endsWith("_CHESTPLATE")) return "Chestplate";
+        if (name.endsWith("_LEGGINGS")) return "Leggings";
+        if (name.endsWith("_BOOTS")) return "Boots";
+        return capitalizeWords(name.replace("DIAMOND_", "").replace("IRON_", "").replace('_', ' ').toLowerCase(Locale.ROOT));
     }
 
     private static String capitalizeWords(String raw) {
@@ -1186,36 +1393,32 @@ public class ItemManager implements Listener {
         return nbt.getItem();
     }
 
-    /** Synergy blade for {@link SetBonus#BLACKBEARD} — percent from combat-balance.synergy-weapons. */
+    /** Synergy blade for {@link SetBonus#BLACKBEARD} (Arsenal). */
     public ItemStack createBlackbeardSword() {
         int pct = plugin.getConfig().getInt("combat-balance.synergy-weapons.blackbeard-percent", 2);
         return createSetSynergyDamageSword(
-                "&4&lBlackbeard's Blade", "&c", pct, "Blackbeard's Set");
+                SetBonus.BLACKBEARD.getPrimaryColor() + "&lArsenal Blade",
+                SetBonus.BLACKBEARD.getAccentColor(), pct, SetBonus.BLACKBEARD);
     }
 
-    /** Synergy blade for {@link SetBonus#IMMORTAL} — percent from combat-balance.synergy-weapons. */
+    /** Synergy blade for {@link SetBonus#IMMORTAL} (Drip). */
     public ItemStack createImmortalSword() {
         int pct = plugin.getConfig().getInt("combat-balance.synergy-weapons.immortal-percent", 2);
-        ItemStack sword = createSetSynergyDamageSword(
-                "&d&lImmortal Sword", "&5", pct, "Immortal Set");
-        NBTItem nbt = new NBTItem(sword);
-        nbt.setString("apex_set_synergy", SetBonus.IMMORTAL.name());
-        return nbt.getItem();
+        return createSetSynergyDamageSword(
+                SetBonus.IMMORTAL.getPrimaryColor() + "&lDrip Blade",
+                SetBonus.IMMORTAL.getAccentColor(), pct, SetBonus.IMMORTAL);
     }
 
     public boolean isImmortalSynergyWeapon(ItemStack item) {
-        if (item == null || item.getType() == Material.AIR) return false;
-        try {
-            NBTItem nbt = new NBTItem(item);
-            return nbt.hasKey("apex_set_synergy")
-                    && SetBonus.IMMORTAL.name().equalsIgnoreCase(nbt.getString("apex_set_synergy"));
-        } catch (Throwable ignored) {
-            return false;
-        }
+        return readSynergySet(item) == SetBonus.IMMORTAL;
+    }
+
+    public boolean isTitanSynergyWeapon(ItemStack item) {
+        return readSynergySet(item) == SetBonus.ARMANDO;
     }
 
     private ItemStack createSetSynergyDamageSword(String displayName, String accentColor,
-                                                  int percentBonus, String synergySetName) {
+                                                  int percentBonus, SetBonus synergySet) {
         percentBonus = Math.min(getWeaponDamageCapPercent(), Math.max(0, percentBonus));
         ItemStack sword = new ItemStack(Material.DIAMOND_SWORD);
         sword.addUnsafeEnchantment(org.bukkit.enchantments.Enchantment.DAMAGE_ALL, 5);
@@ -1232,32 +1435,34 @@ public class ItemManager implements Listener {
         lore.add("");
         lore.add(ChatColor.GRAY + "Synergy:");
         lore.add(ChatColor.translateAlternateColorCodes('&',
-                accentColor + "Stacks with " + synergySetName));
+                accentColor + "Stacks with " + synergySet.getName()));
         lore.add(ChatColor.DARK_GRAY + "" + ChatColor.STRIKETHROUGH + "------------------------");
         meta.setLore(lore);
         sword.setItemMeta(meta);
         NBTItem nbt = new NBTItem(sword);
         nbt.setInteger("apex_pvp_damage_bonus", percentBonus);
-        return ItemSinkUtil.applyUnrepairableTag(nbt.getItem());
-    }
-
-    /** Sharp 5 axe — small Blackbeard synergy %. */
-    public ItemStack createCorsairsCleave() {
-        int pct = plugin.getConfig().getInt("combat-balance.synergy-weapons.blackbeard-percent", 2);
-        return createDamageAxe("&4&lCorsair's Cleave", "&c", pct, "Blackbeard's Set");
-    }
-
-    /** Sharp 5 axe — Immortal synergy; capped at weapon damage cap. */
-    public ItemStack createWarlordsFury() {
-        int pct = Math.min(5, getWeaponDamageCapPercent());
-        ItemStack axe = createDamageAxe("&5&lWarlord's Fury", "&d", pct, "Immortal Set");
-        NBTItem nbt = new NBTItem(axe);
-        nbt.setString("apex_set_synergy", SetBonus.IMMORTAL.name());
+        nbt.setString("apex_set_synergy", synergySet.name());
         return nbt.getItem();
     }
 
-    private ItemStack createDamageAxe(String displayName, String accentColor,
-                                      int percentBonus, String synergySetName) {
+    /** Sharp 5 axe — Arsenal synergy. */
+    public ItemStack createCorsairsCleave() {
+        int pct = plugin.getConfig().getInt("combat-balance.synergy-weapons.blackbeard-percent", 2);
+        return createSetSynergyDamageAxe(
+                SetBonus.BLACKBEARD.getPrimaryColor() + "&lArsenal Axe",
+                SetBonus.BLACKBEARD.getAccentColor(), pct, SetBonus.BLACKBEARD);
+    }
+
+    /** Sharp 5 axe — Drip synergy; capped at weapon damage cap. */
+    public ItemStack createWarlordsFury() {
+        int pct = Math.min(5, getWeaponDamageCapPercent());
+        return createSetSynergyDamageAxe(
+                SetBonus.IMMORTAL.getPrimaryColor() + "&lDrip Axe",
+                SetBonus.IMMORTAL.getAccentColor(), pct, SetBonus.IMMORTAL);
+    }
+
+    private ItemStack createSetSynergyDamageAxe(String displayName, String accentColor,
+                                                int percentBonus, SetBonus synergySet) {
         percentBonus = Math.min(getWeaponDamageCapPercent(), Math.max(0, percentBonus));
         ItemStack axe = new ItemStack(Material.DIAMOND_AXE);
         axe.addUnsafeEnchantment(org.bukkit.enchantments.Enchantment.DAMAGE_ALL, 5);
@@ -1274,13 +1479,14 @@ public class ItemManager implements Listener {
         lore.add("");
         lore.add(ChatColor.GRAY + "Synergy:");
         lore.add(ChatColor.translateAlternateColorCodes('&',
-                accentColor + "Stacks with " + synergySetName));
+                accentColor + "Stacks with " + synergySet.getName()));
         lore.add(ChatColor.DARK_GRAY + "" + ChatColor.STRIKETHROUGH + "------------------------");
         meta.setLore(lore);
         axe.setItemMeta(meta);
         NBTItem nbt = new NBTItem(axe);
         nbt.setInteger("apex_pvp_damage_bonus", percentBonus);
-        return ItemSinkUtil.applyUnrepairableTag(nbt.getItem());
+        nbt.setString("apex_set_synergy", synergySet.name());
+        return nbt.getItem();
     }
 
     public ItemStack createArmandosSword() {
@@ -1289,20 +1495,25 @@ public class ItemManager implements Listener {
         sword.addUnsafeEnchantment(org.bukkit.enchantments.Enchantment.DURABILITY, 3);
         sword.addUnsafeEnchantment(org.bukkit.enchantments.Enchantment.FIRE_ASPECT, 2);
         ItemMeta meta = sword.getItemMeta();
-        meta.setDisplayName(ChatColor.DARK_PURPLE + "" + ChatColor.BOLD + "Armando's Blade");
+        meta.setDisplayName(ChatColor.translateAlternateColorCodes('&',
+                SetBonus.ARMANDO.getPrimaryColor() + "&lTitan Blade"));
         List<String> lore = new ArrayList<>();
         lore.add(ChatColor.DARK_GRAY + "" + ChatColor.STRIKETHROUGH + "------------------------");
-        lore.add(ChatColor.DARK_PURPLE + "" + ChatColor.BOLD + "Legendary Weapon");
+        lore.add(ChatColor.translateAlternateColorCodes('&',
+                SetBonus.ARMANDO.getAccentColor() + "&lLegendary Weapon"));
         lore.add("");
         lore.add(ChatColor.GRAY + "Passive:");
         lore.add(ChatColor.GREEN + "20% increased chance for Double Netherstar Drops");
         lore.add("");
         lore.add(ChatColor.GRAY + "Synergy:");
-        lore.add(ChatColor.LIGHT_PURPLE + "Stacks with Armando's Set");
+        lore.add(ChatColor.translateAlternateColorCodes('&',
+                SetBonus.ARMANDO.getAccentColor() + "Stacks with " + SetBonus.ARMANDO.getName()));
         lore.add(ChatColor.DARK_GRAY + "" + ChatColor.STRIKETHROUGH + "------------------------");
         meta.setLore(lore);
         sword.setItemMeta(meta);
-        return ItemSinkUtil.applyUnrepairableTag(sword);
+        NBTItem nbt = new NBTItem(sword);
+        nbt.setString("apex_set_synergy", SetBonus.ARMANDO.name());
+        return nbt.getItem();
     }
 
     private static final ApexEnchant[] PREMIUM_WEAPON_CUSTOMS = {
@@ -1336,13 +1547,7 @@ public class ItemManager implements Listener {
             enchantLines.add(customEnchantLoreColor(ae) + ae.getDisplayName(ae.getMaxLevel()));
         }
 
-        List<String> extra = new ArrayList<>();
-        if (meta.hasLore()) {
-            for (String line : meta.getLore()) {
-                if (resolveApexEnchantFromGearLoreLine(line) != null) continue;
-                extra.add(line);
-            }
-        }
+        List<String> extra = gg.theapex.core.utils.CustomEnchantUtil.extractNonEnchantLore(result);
 
         List<String> newLore = new ArrayList<>(enchantLines);
         newLore.addAll(extra);
@@ -1458,7 +1663,7 @@ public class ItemManager implements Listener {
             return;
         }
 
-        // Kill-money Booster
+        // 2x Kill Money Booster (personal)
         if (isKillMoneyBooster(hand)) {
             e.setCancelled(true);
             if (plugin.getKillMoneyBoosterManager() == null) {
@@ -1468,9 +1673,37 @@ public class ItemManager implements Listener {
             int seconds = getKillMoneyBoosterSeconds(hand);
             consumeItem(p, hand);
             plugin.getKillMoneyBoosterManager().activate(p, seconds);
-            p.sendMessage(ChatColor.GREEN + "Kill-money booster active for "
-                    + formatBoosterDuration(seconds) + "!");
-            p.playSound(p.getLocation(), Sound.LEVEL_UP, 1f, 1.35f);
+            p.sendMessage(ChatColor.translateAlternateColorCodes('&',
+                    "&6&lBooster &8» &7Kill money doubled for &e" + formatBoosterDuration(seconds) + "&7."));
+            p.playSound(p.getLocation(), Sound.LEVEL_UP, 1f, 1.5f);
+            return;
+        }
+
+        // Team Point Booster (whole team)
+        if (isTeamPointBooster(hand)) {
+            e.setCancelled(true);
+            if (plugin.getClanBoosterManager() == null) {
+                p.sendMessage(ChatColor.RED + "Boosters are unavailable right now.");
+                return;
+            }
+            if (plugin.getClanBoosterManager().activateTeamPointBooster(p, hand)) {
+                consumeItem(p, hand);
+                p.playSound(p.getLocation(), Sound.LEVEL_UP, 1f, 1.2f);
+            }
+            return;
+        }
+
+        // Team Token Booster (whole team)
+        if (isTeamTokenBooster(hand)) {
+            e.setCancelled(true);
+            if (plugin.getClanBoosterManager() == null) {
+                p.sendMessage(ChatColor.RED + "Boosters are unavailable right now.");
+                return;
+            }
+            if (plugin.getClanBoosterManager().activateTeamTokenBooster(p, hand)) {
+                consumeItem(p, hand);
+                p.playSound(p.getLocation(), Sound.LEVEL_UP, 1f, 1.2f);
+            }
             return;
         }
 
@@ -1736,8 +1969,58 @@ public class ItemManager implements Listener {
 
     @EventHandler
     public void onInventoryClick(InventoryClickEvent e) {
+        if (!(e.getWhoClicked() instanceof Player)) return;
+        Player p = (Player) e.getWhoClicked();
         ItemStack module = e.getCursor();
         ItemStack weapon = e.getCurrentItem();
+
+        if (isEnchantRemovalToken(module)) {
+            if (e.getClickedInventory() == null
+                    || !e.getClickedInventory().equals(p.getInventory())) {
+                return;
+            }
+            // Allow placing the token into empty slots / rearranging inventory.
+            if (weapon == null || weapon.getType() == Material.AIR) {
+                return;
+            }
+            e.setCancelled(true);
+
+            if (weapon.getType() == Material.ENCHANTED_BOOK
+                    || isEnchantRemovalToken(weapon)
+                    || !gg.theapex.core.gui.EnchantRemovalGUI.hasRemovableEnchants(weapon)) {
+                p.sendMessage(ChatUtil.channel("Enchant") + ChatUtil.color("&cThat item has no enchants to remove."));
+                return;
+            }
+
+            final int slot = e.getSlot();
+            if (module.getAmount() > 1) {
+                module.setAmount(module.getAmount() - 1);
+            } else {
+                e.setCursor(new ItemStack(Material.AIR));
+            }
+
+            Bukkit.getScheduler().runTask(plugin, () -> {
+                if (!p.isOnline()) {
+                    return;
+                }
+                ItemStack live = p.getInventory().getItem(slot);
+                if (live == null || !gg.theapex.core.gui.EnchantRemovalGUI.hasRemovableEnchants(live)) {
+                    Map<Integer, ItemStack> left = p.getInventory().addItem(createEnchantRemovalToken());
+                    left.values().forEach(stack ->
+                            p.getWorld().dropItemNaturally(p.getLocation(), stack));
+                    p.sendMessage(ChatUtil.channel("Enchant") + ChatUtil.color("&cThat item has no enchants to remove."));
+                    return;
+                }
+                if (plugin.getEnchantRemovalGUI() != null) {
+                    plugin.getEnchantRemovalGUI().open(p, slot, live);
+                } else {
+                    Map<Integer, ItemStack> left = p.getInventory().addItem(createEnchantRemovalToken());
+                    left.values().forEach(stack ->
+                            p.getWorld().dropItemNaturally(p.getLocation(), stack));
+                }
+            });
+            return;
+        }
 
         if (module != null && module.getType() == Material.NAME_TAG && module.hasItemMeta() &&
                 ChatColor.stripColor(module.getItemMeta().getDisplayName()).equals("StatTrak™ Module")) {
@@ -1749,7 +2032,6 @@ public class ItemManager implements Listener {
                 List<String> lore = meta.hasLore() ? new ArrayList<>(meta.getLore()) : new ArrayList<>();
 
                 if (hasStatTrak(weapon)) {
-                    Player p = (Player) e.getWhoClicked();
                     p.sendMessage(ChatColor.RED + "Weapon already has StatTrak™!");
                     return;
                 }
@@ -1764,7 +2046,6 @@ public class ItemManager implements Listener {
                     e.setCursor(new ItemStack(Material.AIR)); // SAFE CURSOR WIPE
                 }
 
-                Player p = (Player) e.getWhoClicked();
                 p.playSound(p.getLocation(), Sound.ANVIL_USE, 1f, 2f);
                 p.sendMessage(ChatColor.GOLD + "✓ StatTrak™ Module applied!");
 
@@ -1980,18 +2261,18 @@ public class ItemManager implements Listener {
     private void applySpecialPotionEffects(Player p, String potionType) {
         if ("strength3".equals(potionType) || "rage_serum".equals(potionType)) {
             int ticks = 60 + stimulantRng.nextInt(41); // 3-5s
-            applyStimulantEffect(p, PotionEffectType.INCREASE_DAMAGE, 1, ticks);
+            applyStimulantEffect(p, PotionEffectType.INCREASE_DAMAGE, 0, ticks);
             p.sendMessage(ChatColor.translateAlternateColorCodes('&',
-                    "&8[&c&lRage Serum&8] &cStrength II &7for &f" + String.format("%.1f", ticks / 20.0D) + "s&7!"));
+                    "&8[&c&lRage Serum&8] &cStrength I &7for &f" + String.format("%.1f", ticks / 20.0D) + "s&7!"));
         } else if ("strength2".equals(potionType) || "titan".equals(potionType)) {
             int ticks = 60 + stimulantRng.nextInt(41); // 3-5s
-            applyStimulantEffect(p, PotionEffectType.INCREASE_DAMAGE, 1, ticks);
+            applyStimulantEffect(p, PotionEffectType.INCREASE_DAMAGE, 0, ticks);
             p.sendMessage(ChatColor.translateAlternateColorCodes('&',
-                    "&8[&6&lTitan Stimulant&8] &6Strength II &7for &f" + String.format("%.1f", ticks / 20.0D) + "s&7!"));
+                    "&8[&6&lTitan Stimulant&8] &6Strength I &7for &f" + String.format("%.1f", ticks / 20.0D) + "s&7!"));
         } else if ("hyper".equals(potionType) || "apex_stim".equals(potionType)) {
             int ticks = 60 + stimulantRng.nextInt(41); // 3-5s
             applyStimulantEffect(p, PotionEffectType.REGENERATION, 3, ticks);
-            applyStimulantEffect(p, PotionEffectType.INCREASE_DAMAGE, 1, ticks);
+            applyStimulantEffect(p, PotionEffectType.INCREASE_DAMAGE, 0, ticks);
             applyStimulantEffect(p, PotionEffectType.DAMAGE_RESISTANCE, 2, ticks);
             applyStimulantEffect(p, PotionEffectType.SLOW, 1, ticks);
             p.sendMessage(ChatColor.translateAlternateColorCodes('&',

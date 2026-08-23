@@ -463,7 +463,9 @@ public class Crate3DViewCosmetic {
     private static void equipDisplayStand(ArmorStand stand, ItemStack display) {
         if (display == null || display.getType() == Material.AIR) return;
         String typeName = display.getType().name();
-        if (typeName.endsWith("_HELMET")) {
+        if (typeName.endsWith("_HELMET")
+                || (display.getType() == Material.SKULL_ITEM && display.getDurability() == 3)) {
+            // Player heads (pets) must sit on the helmet or the skin never shows as a floating head.
             stand.setHelmet(display);
         } else if (typeName.endsWith("_CHESTPLATE")) {
             stand.setChestplate(display);

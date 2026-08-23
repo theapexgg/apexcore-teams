@@ -4,6 +4,7 @@ import gg.theapex.core.ApexCore;
 import gg.theapex.core.commands.AuctionCommand;
 import gg.theapex.core.commands.EnchantListCommand;
 import gg.theapex.core.commands.GuideCommand;
+import gg.theapex.core.commands.RanksCommand;
 import gg.theapex.core.commands.SetsCommand;
 import gg.theapex.core.crates.Crate;
 import gg.theapex.core.data.Clan;
@@ -105,6 +106,7 @@ public class GUIListener implements Listener {
                 GuideGUI.HUB_TITLE.equals(title) ||
                 (plugin.getGuideGUI() != null && plugin.getGuideGUI().isGuideTitle(title)) ||
                 (plugin.getOnboardingGUI() != null && plugin.getOnboardingGUI().isOnboardingTitle(title)) ||
+                title.equals(RanksCommand.GUI_MENU_TITLE) ||
                 (plugin.getRulesGUI() != null && plugin.getRulesGUI().isRulesInventory(title)) ||
                 title.equals(SetsCommand.GUI_MENU_TITLE) ||
                 title.equals(KothGUI.TITLE) ||
@@ -122,6 +124,7 @@ public class GUIListener implements Listener {
                 title.equals(StatsGUI.TITLE) ||
                 title.equals(UpgradeGUI.TITLE) ||
                 title.equals(SwordUpgradeGUI.TITLE) ||
+                title.equals(EnchantRemovalGUI.TITLE) ||
                 title.contains("Player Statistics") ||
                 title.equals(ClanTopGUI.TITLE) ||
                 isClanAdminActionTitle(title) ||
@@ -203,6 +206,7 @@ public class GUIListener implements Listener {
         if (topHolder instanceof AuctionCommand.StaffCollectionBinHolder) return;
         if (topHolder instanceof SetUpgradeGUI.SetUpgradeHolder) return;
         if (topHolder instanceof SwordUpgradeGUI.SwordUpgradeHolder) return;
+        if (topHolder instanceof EnchantRemovalGUI.EnchantRemovalHolder) return;
 
         // Holder-routed protected GUIs (immune to title renames)
         boolean holderProtected = topHolder instanceof CoinflipRollGUI.RollHolder
@@ -252,6 +256,8 @@ public class GUIListener implements Listener {
         if (event.getView().getTopInventory().getHolder() instanceof SetUpgradeGUI.SetUpgradeHolder) return;
         // Sword upgrade: handled exclusively in SwordUpgradeGUI (input slot uses vanilla transfer path)
         if (event.getView().getTopInventory().getHolder() instanceof SwordUpgradeGUI.SwordUpgradeHolder) return;
+        // Enchant removal: handled exclusively in EnchantRemovalGUI
+        if (event.getView().getTopInventory().getHolder() instanceof EnchantRemovalGUI.EnchantRemovalHolder) return;
 
         // Tournament arena CRUD: handled exclusively in TournamentArenaGUIHandler
         if (event.getView().getTopInventory().getHolder() instanceof TournamentArenaGUI) return;
@@ -719,7 +725,9 @@ public class GUIListener implements Listener {
                 openSafe(p, () -> retentionGUI.openDailyGUI(p));
                 return;
             }
-            for (int i = 0; i < RetentionGUI.PLAYTIME_REWARD_SLOTS.length; i++) {
+            int milestones = plugin.getRetentionManager().getPlaytimeMilestones().length;
+            int shown = Math.min(milestones, RetentionGUI.PLAYTIME_REWARD_SLOTS.length);
+            for (int i = 0; i < shown; i++) {
                 if (event.getSlot() == RetentionGUI.PLAYTIME_REWARD_SLOTS[i]) {
                     plugin.getRetentionManager().claimPlaytimeReward(p, i);
                     openSafe(p, () -> retentionGUI.openPlaytimeGUI(p));
@@ -772,6 +780,10 @@ public class GUIListener implements Listener {
             else if (slot == EnchantListCommand.SLOT_BUY_COMMON) plugin.getEnchantListCommand().buyBook(p, 1);
             else if (slot == EnchantListCommand.SLOT_BUY_RARE) plugin.getEnchantListCommand().buyBook(p, 2);
             else if (slot == EnchantListCommand.SLOT_BUY_LEGENDARY) plugin.getEnchantListCommand().buyBook(p, 3);
+            else if (slot == EnchantListCommand.getRecycleSlot()
+                    && plugin.getEnchantRecycleGUI() != null) {
+                openSafe(p, () -> plugin.getEnchantRecycleGUI().open(p));
+            }
             return;
         }
 

@@ -63,6 +63,8 @@ public enum QuestTemplate {
     SPECIAL_APEX_BOSS("Apex Execution", "Deal %d boss hearts as Apex", QuestType.DEAL_BOSS_DAMAGE, 250, 900, 95, createReward(Material.DIAMOND, 8), "apex.rank.apex"),
 
     // === WEEKLY (base ~1000–2100 × 3.0 × 0.7 → ~$2.1k–$4.4k) ===
+    // Kill / grind / crate / vote templates stay for in-progress persistence but are not re-rolled
+    // (2k Team Points was alt-farmable). New weeklies are contested events + completionist.
     WEEKLY_KILLS("Legendary Warrior", "Eliminate %d players this week", QuestType.KILL_PLAYERS, 150, 1400, 250, createReward(Material.DIAMOND_CHESTPLATE, 1, Enchantment.PROTECTION_ENVIRONMENTAL, 4), null),
     WEEKLY_CLAN("Team Champion", "Get %d team kills this week", QuestType.CLAN_KILLS, 100, 1600, 300, createReward(Material.NETHER_STAR, 5), null),
     WEEKLY_DAMAGE("Apex Predator", "Deal %d hearts this week", QuestType.DEAL_DAMAGE, 3500, 1700, 350, null, null),
@@ -172,9 +174,8 @@ public enum QuestTemplate {
                         HARD_KOTH, HARD_HARDPOINT, HARD_TOP_3, HARD_DAMAGE, HARD_BOSS_DMG, HARD_STARS, HARD_SILVER,
                         HARD_ENCHANTS, HARD_CRATES, SPECIAL_VANGUARD_KOTH, SPECIAL_SERPENT_POINT, SPECIAL_APEX_BOSS};
             case WEEKLY:
-                return new QuestTemplate[]{WEEKLY_KILLS, WEEKLY_CLAN, WEEKLY_DAMAGE, WEEKLY_BOSS, WEEKLY_STARS,
-                        WEEKLY_SILVER, WEEKLY_EVENTS, WEEKLY_KOTH, WEEKLY_HARDPOINT, WEEKLY_COINS, WEEKLY_COMPLETE,
-                        WEEKLY_VOTES, WEEKLY_CRATES, WEEKLY_SPECIAL_APEX};
+                return new QuestTemplate[]{WEEKLY_EVENTS, WEEKLY_KOTH, WEEKLY_HARDPOINT, WEEKLY_BOSS,
+                        WEEKLY_COMPLETE, WEEKLY_SPECIAL_APEX};
             default:
                 return new QuestTemplate[]{EASY_KILLS};
         }

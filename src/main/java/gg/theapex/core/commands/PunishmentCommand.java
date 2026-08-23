@@ -16,6 +16,7 @@ import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 
 import java.util.Arrays;
+import java.util.List;
 
 public class PunishmentCommand implements CommandExecutor {
 
@@ -45,7 +46,7 @@ public class PunishmentCommand implements CommandExecutor {
         if (name.equals("punish")) {
             return handlePunishHub(sender, args);
         }
-        if (name.equals("punishments")) {
+        if (name.equals("punishments") || name.equals("banlist") || name.equals("activelist")) {
             return handlePunishList(sender, args);
         }
         if (name.equals("blacklist")) {
@@ -127,12 +128,8 @@ public class PunishmentCommand implements CommandExecutor {
     }
 
     private boolean handlePunishList(CommandSender sender, String[] args) {
-        if (!sender.hasPermission("apex.punish.history")) {
+        if (!sender.hasPermission("apex.punish.history") && !sender.hasPermission("apex.staff")) {
             sender.sendMessage(ChatUtil.color("&cNo permission."));
-            return true;
-        }
-        if (!(sender instanceof Player)) {
-            sender.sendMessage("Console: active punishments require in-game GUI.");
             return true;
         }
         Punishment.Type filter = null;
@@ -140,10 +137,45 @@ public class PunishmentCommand implements CommandExecutor {
             try {
                 filter = Punishment.Type.valueOf(args[0].toUpperCase());
             } catch (IllegalArgumentException e) {
-                sender.sendMessage(ChatUtil.color("&cUnknown type. Use: BAN, MUTE, BLACKLIST, KICK, WARN"));
+                sender.sendMessage(ChatUtil.color("&cUnknown type. Use: BAN, MUTE, BLACKLIST"));
+                return true;
+            }
+            if (filter != Punishment.Type.BAN
+                    && filter != Punishment.Type.MUTE
+                    && filter != Punishment.Type.BLACKLIST) {
+                sender.sendMessage(ChatUtil.color("&cFilter must be BAN, MUTE, or BLACKLIST."));
                 return true;
             }
         }
+
+        if (!(sender instanceof Player)) {
+            final Punishment.Type filterFinal = filter;
+            plugin.getServer().getScheduler().runTaskAsynchronously(plugin, new Runnable() {
+                @Override
+                public void run() {
+                    List<Punishment> active = manager.listNetworkAwareActives(filterFinal);
+                    sender.sendMessage(ChatUtil.color("&8&m--------------------------------------------------"));
+                    sender.sendMessage(ChatUtil.color("&6Active punishments &7("
+                            + (filterFinal == null ? "ALL" : filterFinal.name()) + "&7): &f" + active.size()));
+                    int shown = 0;
+                    for (Punishment p : active) {
+                        if (shown++ >= 50) {
+                            sender.sendMessage(ChatUtil.color("&7... and &f" + (active.size() - 50) + " &7more"));
+                            break;
+                        }
+                        String left = p.isPermanent() ? "perm"
+                                : manager.formatDuration(manager.getRemainingMs(p));
+                        sender.sendMessage(ChatUtil.color("&e" + p.getTargetName()
+                                + " &8» &c" + p.getType().name()
+                                + " &7" + left
+                                + " &8— &f" + p.getReason()));
+                    }
+                    sender.sendMessage(ChatUtil.color("&8&m--------------------------------------------------"));
+                }
+            });
+            return true;
+        }
+
         activeGUI.open((Player) sender, filter, 1);
         return true;
     }

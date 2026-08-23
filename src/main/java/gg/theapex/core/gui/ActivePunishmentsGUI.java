@@ -44,7 +44,26 @@ public class ActivePunishmentsGUI implements Listener {
     }
 
     public void open(Player staff, Punishment.Type filter, int page) {
-        List<Punishment> active = manager.getAllActive(filter);
+        final UUID staffId = staff.getUniqueId();
+        staff.sendMessage(ChatUtil.color("&7Loading active punishments..."));
+        plugin.getServer().getScheduler().runTaskAsynchronously(plugin, new Runnable() {
+            @Override
+            public void run() {
+                final List<Punishment> active = manager.listNetworkAwareActives(filter);
+                plugin.getServer().getScheduler().runTask(plugin, new Runnable() {
+                    @Override
+                    public void run() {
+                        Player online = Bukkit.getPlayer(staffId);
+                        if (online == null || !online.isOnline()) return;
+                        openWithList(online, filter, page, active);
+                    }
+                });
+            }
+        });
+    }
+
+    private void openWithList(Player staff, Punishment.Type filter, int page, List<Punishment> active) {
+        if (active == null) active = Collections.emptyList();
         int itemsPerPage = 28;
         int totalPages = Math.max(1, (int) Math.ceil((double) active.size() / itemsPerPage));
         int validPage = Math.max(1, Math.min(page, totalPages));
@@ -55,7 +74,7 @@ public class ActivePunishmentsGUI implements Listener {
 
         String filterLabel = filter == null ? "ALL" : filter.name();
         Inventory inv = Bukkit.createInventory(null, 54,
-                ChatUtil.color("&8Active: &f" + filterLabel + " &7(p" + validPage + "/" + totalPages + ")"));
+                ChatUtil.color("&8Network: &f" + filterLabel + " &7(p" + validPage + "/" + totalPages + ")"));
 
         fillBorder(inv);
 
@@ -123,6 +142,13 @@ public class ActivePunishmentsGUI implements Listener {
         lore.add(ChatColor.GRAY + "Reason: " + ChatColor.WHITE + p.getReason());
         lore.add(ChatColor.GRAY + "Staff: " + ChatColor.WHITE + p.getIssuer());
         lore.add(ChatColor.GRAY + "Since: " + ChatColor.WHITE + sdf.format(new Date(p.getCreated())));
+        if (p.getType() == Punishment.Type.BAN) {
+            lore.add(ChatColor.DARK_GRAY + "Teams jail (Hub allowed)");
+        } else if (p.getType() == Punishment.Type.BLACKLIST) {
+            lore.add(ChatColor.DARK_RED + "Network deny (blocks Hub)");
+        } else if (p.getType() == Punishment.Type.MUTE) {
+            lore.add(ChatColor.DARK_GRAY + "Network mute");
+        }
         if (p.isPermanent()) {
             lore.add(ChatColor.GRAY + "Sentence: " + ChatColor.WHITE + "Permanent");
         } else {
@@ -157,7 +183,7 @@ public class ActivePunishmentsGUI implements Listener {
         String title = e.getInventory().getTitle();
         if (title == null) return;
 
-        if (title.contains("Active:")) {
+        if (title.contains("Network:") || title.contains("Active:")) {
             handleListClick(e);
         } else if (title.contains("Revoke:")) {
             handleConfirmClick(e);

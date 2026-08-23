@@ -5,6 +5,8 @@ import gg.theapex.core.enums.ApexEnchant;
 import gg.theapex.core.managers.ShopManager;
 import gg.theapex.core.utils.ApexTypography;
 import gg.theapex.core.utils.ChatUtil;
+import gg.theapex.core.utils.CustomEnchantUtil;
+import gg.theapex.core.utils.GuiTitles;
 import org.bukkit.Bukkit;
 import org.bukkit.ChatColor;
 import org.bukkit.Material;
@@ -13,6 +15,7 @@ import org.bukkit.command.Command;
 import org.bukkit.command.CommandExecutor;
 import org.bukkit.command.CommandSender;
 import org.bukkit.command.ConsoleCommandSender;
+import org.bukkit.command.TabCompleter;
 import org.bukkit.enchantments.Enchantment;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
@@ -25,16 +28,23 @@ import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
 
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
-public class EnchantListCommand implements CommandExecutor, Listener {
+public class EnchantListCommand implements CommandExecutor, Listener, TabCompleter {
 
     private final ApexCore plugin;
-    private final EnchantAdminCommand adminGuiBridge;
-    public static final String TITLE = ChatColor.DARK_GRAY + "Enchantments: ";
+
+    /** Prefix for all /ce browse pages — used by GUIListener.startsWith. */
+    public static final String TITLE = GuiTitles.action("ENCHANTS");
+
+    private static final int SLOT_RECYCLE = 45;
+    /** Bottom-right how-to book — 49 is the Rare shop slot. */
+    private static final int SLOT_INFO = 53;
 
     /** Bottom-row shop slots: Common / Rare / Legendary mystery books. */
     public static final int SLOT_BUY_COMMON = 47;
@@ -47,22 +57,41 @@ public class EnchantListCommand implements CommandExecutor, Listener {
 
     public EnchantListCommand(ApexCore plugin) {
         this.plugin = plugin;
-        this.adminGuiBridge = new EnchantAdminCommand(plugin);
-        // Register dedicated admin GUI click listener once through this command module.
-        Bukkit.getPluginManager().registerEvents(adminGuiBridge, plugin);
         buildCachedMenus();
     }
 
     @Override
     public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
-        // Admin GUI route: /ce admin  (or /ce gui for admins)
-        if (args.length >= 1 && (args[0].equalsIgnoreCase("admin") || args[0].equalsIgnoreCase("gui"))) {
+        // Admin console: /ce editor | /ce admin | /ce gui
+        if (args.length >= 1 && (args[0].equalsIgnoreCase("editor")
+                || args[0].equalsIgnoreCase("admin")
+                || args[0].equalsIgnoreCase("gui"))) {
             if (!sender.hasPermission("apex.admin")) {
                 sender.sendMessage(ChatColor.RED + "No permission.");
                 return true;
             }
-            // Delegate to the dedicated admin GUI command handler.
-            return adminGuiBridge.onCommand(sender, command, label, new String[]{"gui"});
+            if (!(sender instanceof Player)) {
+                sender.sendMessage(ChatColor.RED + "Players only.");
+                return true;
+            }
+            if (plugin.getEnchantEditorGUI() != null) {
+                plugin.getEnchantEditorGUI().openHub((Player) sender);
+            } else {
+                sender.sendMessage(ChatColor.RED + "CE editor is not loaded.");
+            }
+            return true;
+        }
+
+        // Player recycle GUI: /ce recycle
+        if (args.length >= 1 && (args[0].equalsIgnoreCase("recycle") || args[0].equalsIgnoreCase("salvage"))) {
+            if (!(sender instanceof Player)) {
+                sender.sendMessage(ChatColor.RED + "Players only.");
+                return true;
+            }
+            if (plugin.getEnchantRecycleGUI() != null) {
+                plugin.getEnchantRecycleGUI().open((Player) sender);
+            }
+            return true;
         }
 
         // Admin utility: /ce table add|remove|list  (look at an enchantment table)
@@ -79,36 +108,43 @@ public class EnchantListCommand implements CommandExecutor, Listener {
             String sub = args.length >= 2 ? args[1].toLowerCase() : "list";
             if ("list".equals(sub)) {
                 List<org.bukkit.Location> tables = plugin.getEnchantManager().getTables();
-                player.sendMessage(ChatColor.GOLD + "Enchanter tables (" + tables.size() + "):");
+                player.sendMessage(ChatUtil.channel("ENCHANT")
+                        + ChatUtil.color("&7Enchanter tables &8» &f" + tables.size()));
                 for (org.bukkit.Location loc : tables) {
-                    player.sendMessage(ChatColor.GRAY + " - " + loc.getWorld().getName()
-                            + " " + loc.getBlockX() + "," + loc.getBlockY() + "," + loc.getBlockZ());
+                    player.sendMessage(ChatUtil.color("  &8» &7" + loc.getWorld().getName()
+                            + " " + loc.getBlockX() + "," + loc.getBlockY() + "," + loc.getBlockZ()));
                 }
                 return true;
             }
             @SuppressWarnings("deprecation")
             org.bukkit.block.Block target = player.getTargetBlock((java.util.HashSet<Byte>) null, 6);
             if (target == null || target.getType() != org.bukkit.Material.ENCHANTMENT_TABLE) {
-                player.sendMessage(ChatColor.RED + "Look at an Enchantment Table within 6 blocks.");
+                player.sendMessage(ChatUtil.channel("ENCHANT")
+                        + ChatUtil.color("&cLook at an Enchantment Table within 6 blocks."));
                 return true;
             }
             if ("add".equals(sub)) {
                 if (plugin.getEnchantManager().addTable(target.getLocation())) {
-                    player.sendMessage(ChatColor.GREEN + "Registered Enchanter table.");
+                    player.sendMessage(ChatUtil.channel("ENCHANT")
+                            + ChatUtil.color("&aRegistered Enchanter table."));
                 } else {
-                    player.sendMessage(ChatColor.YELLOW + "That table is already registered.");
+                    player.sendMessage(ChatUtil.channel("ENCHANT")
+                            + ChatUtil.color("&eThat table is already registered."));
                 }
                 return true;
             }
             if ("remove".equals(sub)) {
                 if (plugin.getEnchantManager().removeTable(target.getLocation())) {
-                    player.sendMessage(ChatColor.GREEN + "Unregistered Enchanter table.");
+                    player.sendMessage(ChatUtil.channel("ENCHANT")
+                            + ChatUtil.color("&aUnregistered Enchanter table."));
                 } else {
-                    player.sendMessage(ChatColor.YELLOW + "That table was not registered.");
+                    player.sendMessage(ChatUtil.channel("ENCHANT")
+                            + ChatUtil.color("&eThat table was not registered."));
                 }
                 return true;
             }
-            player.sendMessage(ChatColor.RED + "Usage: /" + label + " table <add|remove|list>");
+            player.sendMessage(ChatUtil.channel("ENCHANT")
+                    + ChatUtil.color("&cUsage: /" + label + " table <add|remove|list>"));
             return true;
         }
 
@@ -144,20 +180,15 @@ public class EnchantListCommand implements CommandExecutor, Listener {
             }
             level = Math.max(1, Math.min(level, selected.getMaxLevel()));
 
-            ItemStack book = plugin.getEnchantManager().createSecureBook(selected, level);
-            if (target.getInventory().firstEmpty() == -1) {
-                target.getWorld().dropItemNaturally(target.getLocation(), book);
-            } else {
-                target.getInventory().addItem(book);
-            }
+            plugin.getEnchantManager().giveBook(target, selected, level);
 
             String name = selected.getDisplayName(level);
-            sender.sendMessage(ChatColor.GREEN + "✔ Gave " + selected.getRarity().getColor() + name
-                    + ChatColor.GREEN + " to " + target.getName());
-            if (!(sender instanceof ConsoleCommandSender) && sender.equals(target)) {
-                // already informed by sender message
-            } else {
-                target.sendMessage(ChatColor.GREEN + "✔ Received " + selected.getRarity().getColor() + name);
+            sender.sendMessage(ChatUtil.channel("ENCHANT") + ChatUtil.color("&aGave ")
+                    + selected.getRarity().getColor() + name
+                    + ChatUtil.color(" &ato " + target.getName()));
+            if (!(sender instanceof ConsoleCommandSender) && !sender.equals(target)) {
+                target.sendMessage(ChatUtil.channel("ENCHANT") + ChatUtil.color("&aReceived ")
+                        + selected.getRarity().getColor() + name);
             }
             return true;
         }
@@ -194,7 +225,7 @@ public class EnchantListCommand implements CommandExecutor, Listener {
 
         double price = getMysteryBookPrice(p, tier);
         String tierName = getTierName(tier);
-        ChatColor tierColor = getRarityValueColor(tier);
+        ChatColor tierColor = rarityColor(tier);
 
         if (plugin.getEconomyManager() == null || !plugin.getEconomyManager().has(p, price)) {
             p.sendMessage(ChatUtil.channel("ENCHANT") + ChatUtil.color("&cYou need "
@@ -222,8 +253,12 @@ public class EnchantListCommand implements CommandExecutor, Listener {
         p.updateInventory();
     }
 
+    public static int getRecycleSlot() {
+        return SLOT_RECYCLE;
+    }
+
     // =========================================================
-    // GUI CLICK — Tab switching between Common / Rare / Legendary
+    // GUI CLICK — Tab switching (kept for completeness; GUIListener is live handler)
     // =========================================================
     @EventHandler
     public void onTabClick(InventoryClickEvent e) {
@@ -232,13 +267,11 @@ public class EnchantListCommand implements CommandExecutor, Listener {
         if (title == null || !title.startsWith(TITLE)) return;
 
         e.setCancelled(true);
-        // Ignore clicks on the player's own bottom inventory
         if (e.getRawSlot() >= e.getInventory().getSize()) return;
 
         Player p = (Player) e.getWhoClicked();
         int slot = e.getRawSlot();
 
-        // Admin utility: shift-click an enchant icon to receive that secure book instantly.
         if ((e.getClick() == ClickType.SHIFT_LEFT || e.getClick() == ClickType.SHIFT_RIGHT)
                 && p.hasPermission("apex.admin")) {
             ItemStack clicked = e.getCurrentItem();
@@ -253,8 +286,8 @@ public class EnchantListCommand implements CommandExecutor, Listener {
                     } else {
                         p.getInventory().addItem(book);
                     }
-                    p.sendMessage(ChatColor.GREEN + "✔ Received " + selected.getRarity().getColor()
-                            + selected.getDisplayName(level));
+                    p.sendMessage(ChatUtil.channel("ENCHANT") + ChatUtil.color("&aReceived ")
+                            + selected.getRarity().getColor() + selected.getDisplayName(level));
                     p.updateInventory();
                     return;
                 }
@@ -264,7 +297,7 @@ public class EnchantListCommand implements CommandExecutor, Listener {
         handleMenuClick(p, slot);
     }
 
-    /** Tab switch or mystery-book purchase. Called from {@link gg.theapex.core.listeners.GUIListener}. */
+    /** Tab switch, mystery-book purchase, or recycle. Called from {@link gg.theapex.core.listeners.GUIListener}. */
     public void handleMenuClick(Player p, int slot) {
         if (slot == 11) openEnchantMenu(p, 1);
         else if (slot == 13) openEnchantMenu(p, 2);
@@ -272,6 +305,9 @@ public class EnchantListCommand implements CommandExecutor, Listener {
         else if (slot == SLOT_BUY_COMMON) buyBook(p, 1);
         else if (slot == SLOT_BUY_RARE) buyBook(p, 2);
         else if (slot == SLOT_BUY_LEGENDARY) buyBook(p, 3);
+        else if (slot == SLOT_RECYCLE && plugin.getEnchantRecycleGUI() != null) {
+            plugin.getEnchantRecycleGUI().open(p);
+        }
     }
 
     // =========================================================
@@ -280,17 +316,26 @@ public class EnchantListCommand implements CommandExecutor, Listener {
 
     private void buildCachedMenus() {
         for (int tier = 1; tier <= 3; tier++) {
-            Inventory inv = Bukkit.createInventory(null, 54, TITLE + getTierName(tier));
-            ItemStack filler = createGlass(15, " ");
-            for (int i = 0; i < 54; i++) inv.setItem(i, filler);
+            Inventory inv = Bukkit.createInventory(null, 54, GuiTitles.action("ENCHANTS", getTierName(tier)));
 
-            // Tier tabs — active tab has glow
-            inv.setItem(11, createTabItem("&a&lCOMMON",    Material.STAINED_GLASS_PANE, 5, tier == 1));
-            inv.setItem(13, createTabItem("&e&lRARE",      Material.STAINED_GLASS_PANE, 4, tier == 2));
+            ItemStack soft = createGlass(8, " ");
+            ItemStack hard = createGlass(15, " ");
+            for (int i = 0; i < 54; i++) inv.setItem(i, soft);
+            int[] edges = {
+                    0, 1, 2, 3, 4, 5, 6, 7, 8,
+                    9, 17,
+                    18, 26,
+                    27, 35,
+                    36, 37, 38, 39, 40, 41, 42, 43, 44,
+                    46, 47, 48, 50, 51, 52, 53
+            };
+            for (int s : edges) inv.setItem(s, hard);
+
+            inv.setItem(11, createTabItem("&a&lCOMMON", Material.STAINED_GLASS_PANE, 5, tier == 1));
+            inv.setItem(13, createTabItem("&e&lRARE", Material.STAINED_GLASS_PANE, 4, tier == 2));
             inv.setItem(15, createTabItem("&6&lLEGENDARY", Material.STAINED_GLASS_PANE, 1, tier == 3));
 
-            // Content slots (3 rows of 5, skipping borders)
-            int[] slots = { 20, 21, 22, 23, 24, 29, 30, 31, 32, 33, 38, 39, 40, 41, 42 };
+            int[] slots = {20, 21, 22, 23, 24, 29, 30, 31, 32, 33, 38, 39, 40, 41, 42};
             int slotIndex = 0;
 
             for (ApexEnchant e : ApexEnchant.values()) {
@@ -298,6 +343,9 @@ public class EnchantListCommand implements CommandExecutor, Listener {
                     inv.setItem(slots[slotIndex++], createEnchantIcon(e));
                 }
             }
+
+            inv.setItem(SLOT_RECYCLE, createRecycleButton());
+            inv.setItem(SLOT_INFO, createInfoItem());
 
             cachedTierMenus[tier - 1] = inv;
         }
@@ -307,6 +355,41 @@ public class EnchantListCommand implements CommandExecutor, Listener {
     // ITEM HELPERS
     // =========================================================
 
+    private static ItemStack createRecycleButton() {
+        ItemStack item = new ItemStack(Material.HOPPER);
+        ItemMeta meta = item.getItemMeta();
+        meta.setDisplayName(ChatUtil.color("&6&lRecycle"));
+        meta.setLore(Arrays.asList(
+                ChatUtil.color("&8Dump leftover CE books"),
+                "",
+                ChatUtil.color("&7Turn unused books into &eXP levels&7."),
+                ChatUtil.color("&7Also: &e/ce recycle"),
+                "",
+                ChatUtil.color("&eClick to open.")
+        ));
+        item.setItemMeta(meta);
+        return item;
+    }
+
+    private static ItemStack createInfoItem() {
+        ItemStack info = new ItemStack(Material.BOOK);
+        ItemMeta im = info.getItemMeta();
+        im.setDisplayName(ChatUtil.color("&e&lHow to Get Books"));
+        im.setLore(Arrays.asList(
+                ChatUtil.color("&8Enchanting"),
+                "",
+                ChatUtil.color("&7Enchant gear at a table."),
+                ChatUtil.color("&7CEs can roll onto the item."),
+                "",
+                ChatUtil.color("&7Need a book now? &e/shop"),
+                ChatUtil.color("&7Drag a book onto gear to apply."),
+                "",
+                ChatUtil.color("&7Leftovers? &e/ce recycle")
+        ));
+        info.setItemMeta(im);
+        return info;
+    }
+
     private static ItemStack createTabItem(String name, Material mat, int data, boolean active) {
         ItemStack item = new ItemStack(mat, 1, (short) data);
         ItemMeta meta = item.getItemMeta();
@@ -315,11 +398,11 @@ public class EnchantListCommand implements CommandExecutor, Listener {
         List<String> lore = new ArrayList<>(2);
         lore.add("");
         if (active) {
-            lore.add(ChatColor.GREEN + "▶ Currently Viewing");
+            lore.add(ChatUtil.color("&a» Currently viewing"));
             meta.addEnchant(Enchantment.DURABILITY, 1, true);
             meta.addItemFlags(ItemFlag.HIDE_ENCHANTS);
         } else {
-            lore.add(ChatColor.GRAY + "Click to browse this tier");
+            lore.add(ChatUtil.color("&7Click to browse this tier"));
         }
 
         meta.setLore(lore);
@@ -331,17 +414,16 @@ public class EnchantListCommand implements CommandExecutor, Listener {
         ItemStack item = new ItemStack(Material.ENCHANTED_BOOK);
         ItemMeta meta = item.getItemMeta();
 
-        meta.setDisplayName(getTierColor(e.getRarityTier()) + e.getDisplayName(e.getMaxLevel()));
+        meta.setDisplayName(getTierColor(e.getRarityTier()) + ChatColor.BOLD + e.getDisplayName(e.getMaxLevel()));
 
         List<String> lore = new ArrayList<>();
         lore.add("");
-        lore.add(ChatColor.DARK_GRAY + "Description");
-        for (String line : e.getDescriptionLines()) lore.add(ChatColor.GRAY + " " + line);
+        lore.addAll(CustomEnchantUtil.descriptionBulletLines(e));
         lore.add("");
-        lore.add(ChatColor.DARK_GRAY + "Stats");
+        lore.add(ChatUtil.color("&fStats"));
         lore.add(statLine("Max Level", String.valueOf(e.getMaxLevel())));
         lore.add(statLine("Applies to", getAppliesTo(e)));
-        lore.add(statLine("Rarity", getRarityValueColor(e.getRarityTier()), getRarityDisplay(e.getRarityTier())));
+        lore.add(statLine("Rarity", rarityColor(e.getRarityTier()) + getRarityDisplay(e.getRarityTier())));
         lore.add(statLine(getScalingLabel(e), getEffectSummary(e)));
         lore.add("");
 
@@ -351,11 +433,7 @@ public class EnchantListCommand implements CommandExecutor, Listener {
     }
 
     private static String statLine(String label, String value) {
-        return ChatColor.GRAY + " " + label + " " + ChatColor.DARK_GRAY + "\u00bb " + ChatColor.WHITE + value;
-    }
-
-    private static String statLine(String label, ChatColor valueColor, String value) {
-        return ChatColor.GRAY + " " + label + " " + ChatColor.DARK_GRAY + "\u00bb " + valueColor + value;
+        return ChatUtil.color("&7" + label + " &8» &f" + value);
     }
 
     private static String getAppliesTo(ApexEnchant e) {
@@ -374,7 +452,7 @@ public class EnchantListCommand implements CommandExecutor, Listener {
         return tier == 1 ? "Common" : (tier == 2 ? "Rare" : "Legendary");
     }
 
-    private static ChatColor getRarityValueColor(int tier) {
+    private static ChatColor rarityColor(int tier) {
         return tier == 1 ? ChatColor.GREEN : (tier == 2 ? ChatColor.YELLOW : ChatColor.GOLD);
     }
 
@@ -386,7 +464,7 @@ public class EnchantListCommand implements CommandExecutor, Listener {
 
     private ItemStack createBuyButton(Player p, int tier) {
         String tierName = getTierName(tier);
-        ChatColor color = getRarityValueColor(tier);
+        ChatColor color = rarityColor(tier);
         double listPrice = getMysteryListPrice(tier);
         double price = getMysteryBookPrice(p, tier);
         int discount = 0;
@@ -481,7 +559,8 @@ public class EnchantListCommand implements CommandExecutor, Listener {
             case JUMPBOOST:
                 return "Jump I / II / III";
             case WEB:
-                return valueByLevel(e, lvl -> String.format("%.0fs", e.getValue(lvl))) + " trap";
+                return "3x3 / 4x4 / 5x5 floor ("
+                        + valueByLevel(e, lvl -> String.format("%.0fs", e.getValue(lvl))) + ")";
             case REPULSE:
                 return valueByLevel(e, lvl -> String.format("%.1fx", e.getValue(lvl))) + " knockback";
             case INSULATION:
@@ -551,5 +630,62 @@ public class EnchantListCommand implements CommandExecutor, Listener {
             }
         }
         return null;
+    }
+
+    @Override
+    public List<String> onTabComplete(CommandSender sender, Command command, String alias, String[] args) {
+        if (args.length == 1) {
+            List<String> subs = new ArrayList<String>(Arrays.asList("give", "table", "recycle", "salvage"));
+            if (sender.hasPermission("apex.admin")) {
+                subs.add("editor");
+                subs.add("admin");
+                subs.add("gui");
+            }
+            return filter(args[0], subs);
+        }
+        if (args.length == 2 && args[0].equalsIgnoreCase("give")) {
+            return matchPlayers(args[1]);
+        }
+        if (args.length == 2 && args[0].equalsIgnoreCase("table")) {
+            return filter(args[1], Arrays.asList("add", "remove", "list"));
+        }
+        if (args.length == 3 && args[0].equalsIgnoreCase("give")) {
+            List<String> out = new ArrayList<String>();
+            String p = args[2].toLowerCase();
+            for (ApexEnchant ae : ApexEnchant.values()) {
+                if (ae.name().toLowerCase().startsWith(p) || ae.getName().toLowerCase().startsWith(p)) {
+                    out.add(ae.getName());
+                }
+            }
+            return out;
+        }
+        if (args.length == 4 && args[0].equalsIgnoreCase("give")) {
+            ApexEnchant ae = resolveEnchant(args[2]);
+            int maxLevel = ae != null ? ae.getMaxLevel() : 1;
+            List<String> out = new ArrayList<String>();
+            for (int i = 1; i <= maxLevel; i++) {
+                out.add(String.valueOf(i));
+            }
+            return filter(args[3], out);
+        }
+        return Collections.emptyList();
+    }
+
+    private List<String> filter(String prefix, List<String> options) {
+        List<String> out = new ArrayList<String>();
+        String p = prefix == null ? "" : prefix.toLowerCase();
+        for (String o : options) {
+            if (o.toLowerCase().startsWith(p)) out.add(o);
+        }
+        return out;
+    }
+
+    private List<String> matchPlayers(String prefix) {
+        List<String> out = new ArrayList<String>();
+        String p = prefix == null ? "" : prefix.toLowerCase();
+        for (Player pl : Bukkit.getOnlinePlayers()) {
+            if (pl.getName().toLowerCase().startsWith(p)) out.add(pl.getName());
+        }
+        return out;
     }
 }

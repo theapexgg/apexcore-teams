@@ -60,6 +60,13 @@ public class DuelManager implements Listener {
     /** Authoritative duel membership — prevents stale arena teardown from affecting a newer duel. */
     private final Map<UUID, DuelArena> activeDuelByPlayer = new ConcurrentHashMap<>();
 
+    /**
+     * Same-tick duel death sandbox. {@link #onDeath} runs at LOWEST and then
+     * {@link DuelArena#letsLoot()} moves the arena to LOOTING before KillListener
+     * (HIGHEST) / ClanListener (MONITOR) check {@link #isActiveFightDeath}.
+     */
+    private final Set<UUID> sandboxedDuelDeaths = ConcurrentHashMap.newKeySet();
+
     private static final List<String> ALLOWED_COMMANDS = Arrays.asList(
             "/msg", "/tell", "/r", "/reply", "/w", "/report"
     );
@@ -339,27 +346,36 @@ public class DuelManager implements Listener {
 
     // ── Arena queries ─────────────────────────────────────────────────────────
 
-    /** True during pre-fight and fight phases — not during end-of-duel teardown (LOOTING). */
+    /**
+     * True while this player is still a duel participant (waiting, countdown, fight, or loot teardown).
+     * LOOTING must count: {@link DuelArena#letsLoot()} flips to LOOTING during the death event,
+     * before KitPvP kill tracking runs.
+     */
     public boolean isInDuel(Player player) {
         DuelArena arena = getPlayerArena(player);
         if (arena == null || !arena.isParticipant(player)) return false;
-        DuelState state = arena.getState();
-        return state == DuelState.FIGHTING || state == DuelState.WAITING || state == DuelState.STARTING;
+        return arena.getState() != DuelState.AVAILABLE;
     }
 
-    /** True when this death should be handled entirely by the duel system (no KitPvP stats). */
+    /** True when this death should be handled entirely by the duel system (no KitPvP stats / killstreak). */
     public boolean isActiveFightDeath(Player victim, Player killer) {
-        DuelArena arena = getPlayerArena(victim);
-        if (arena != null && arena.getState() == DuelState.FIGHTING && arena.isParticipant(victim)) {
-            return true;
+        return isSandboxedDuelParticipant(victim) || isSandboxedDuelParticipant(killer);
+    }
+
+    private boolean isSandboxedDuelParticipant(Player player) {
+        if (player == null) return false;
+        if (sandboxedDuelDeaths.contains(player.getUniqueId())) return true;
+        return isDuelBusy(player);
+    }
+
+    private void markSandboxedDuelDeath(Player... players) {
+        for (Player player : players) {
+            if (player == null) continue;
+            final UUID uuid = player.getUniqueId();
+            sandboxedDuelDeaths.add(uuid);
+            // Cover same-tick listeners plus 1.8 double-death that can land a tick later.
+            Bukkit.getScheduler().runTaskLater(plugin, () -> sandboxedDuelDeaths.remove(uuid), 5L);
         }
-        if (killer != null) {
-            arena = getPlayerArena(killer);
-            if (arena != null && arena.getState() == DuelState.FIGHTING && arena.isParticipant(killer)) {
-                return true;
-            }
-        }
-        return false;
     }
 
     /** Participant or spectator still associated with any non-idle arena phase (incl. LOOTING cleanup). */
@@ -828,7 +844,11 @@ public class DuelManager implements Listener {
         DuelArena arena = getPlayerArena(player);
         if (arena == null) return;
         DuelState state = arena.getState();
-        if (state == DuelState.LOOTING || state == DuelState.AVAILABLE) return;
+        if (state == DuelState.AVAILABLE) return;
+        if (state == DuelState.LOOTING) {
+            e.setCancelled(true);
+            return;
+        }
 
         DuelBase base = arena.getParticipant(player);
         if (base != null && !base.getAlivePlayers().contains(player)) {
@@ -839,7 +859,7 @@ public class DuelManager implements Listener {
         if (state != DuelState.FIGHTING) e.setCancelled(true);
     }
 
-    @EventHandler
+    @EventHandler(priority = EventPriority.LOWEST)
     public void onDeath(PlayerDeathEvent e) {
         Player player = e.getEntity();
         if (isSpectating(player)) {
@@ -852,7 +872,18 @@ public class DuelManager implements Listener {
         DuelArena arena = getPlayerArena(player);
         if (arena == null) return;
 
-        if (arena.getState() != DuelState.FIGHTING) return;
+        DuelState state = arena.getState();
+        if (state == DuelState.LOOTING) {
+            // 1.8 can re-fire death after letsLoot() already ended the fight.
+            markSandboxedDuelDeath(player, player.getKiller());
+            e.getDrops().clear();
+            e.setDroppedExp(0);
+            return;
+        }
+        if (state != DuelState.FIGHTING) return;
+
+        // Mark before letsLoot() so later death listeners still sandbox KitPvP stats.
+        markSandboxedDuelDeath(player, player.getKiller());
 
         // KitPvP kill broadcast is suppressed for duels; DuelArena announces the result.
 

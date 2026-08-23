@@ -1,5 +1,5 @@
 /**
- * Shared battle pass reward logic (scarce loot / low eco).
+ * Shared battle pass reward logic (S3 scarce free / Spring-tier premium).
  * Keep in sync with BattlePassRewardTable.java
  */
 
@@ -36,66 +36,62 @@ function bundle(name, icon, commands) {
 }
 
 function smallFreeEco(level) {
-  return Math.min(400, 120 + level * 3);
+  return Math.min(80, 40 + Math.floor(level / 4));
 }
 
 function tinyFreeEco(level) {
-  return Math.min(280, 80 + level * 2);
+  return Math.min(50, 25 + Math.floor(level / 5));
 }
 
 function smallPremEco(level) {
-  return Math.min(450, 150 + level * 2);
+  return Math.min(100, 50 + Math.floor(level / 4));
 }
 
 export function freeReward(level) {
   if (level === MAX_LEVEL) {
-    return bundle(
-      "&6&lUltimate Season Capstone",
-      "EMERALD_BLOCK",
-      [
-        "crate key %player% event 1",
-        "crate key %player% spring 1",
-        "crate key %player% parkour 1",
-        "eco give %player% 3500",
-      ]
-    );
+    return bundle("&6&lUltimate Season Capstone", "EMERALD_BLOCK", [
+      "crate key %player% event 1",
+      "crate key %player% spring 1",
+      "crate key %player% parkour 1",
+      "eco give %player% 1500",
+    ]);
   }
   if (level === 100) {
     return bundle("&6&lSeason Capstone", "EMERALD", [
       "crate key %player% event 1",
       "crate key %player% spring 1",
-      "eco give %player% 2000",
+      "eco give %player% 1000",
     ]);
   }
   if (level % 50 === 0) {
     return bundle("&e&lTier " + level + " Bounty", "TRIPWIRE_HOOK", [
       "crate key %player% spring 1",
       "giveitem xpbottle_5k %player%",
-      "eco give %player% " + (level === 50 ? 1200 : 1500),
+      "eco give %player% " + (level === 50 ? 700 : 900),
     ]);
   }
   if (level % 25 === 0) {
     return bundle("&e&lTier " + level + " Cache", "TRIPWIRE_HOOK", [
       "crate key %player% vote 1",
       "crate key %player% kill 1",
-      "eco give %player% " + (1000 + level * 2),
+      "eco give %player% " + Math.min(700, 400 + level),
     ]);
   }
   if (level % 10 === 0) {
     return bundle("&e&lTier " + level + " Milestone", "TRIPWIRE_HOOK", [
       "crate key %player% " + freeDecadeKey(level) + " 1",
-      "eco give %player% " + Math.min(500, 300 + level),
+      "eco give %player% " + Math.min(200, 120 + Math.floor(level / 2)),
     ]);
   }
   if (level % 5 === 0) {
-    const item =
-      (level / 5) % 2 === 0
-        ? "giveitem xpbottle_5k %player%"
-        : "giveitem combatweb %player%";
+    const xp = (level / 5) % 2 === 0;
     return bundle(
-      (level / 5) % 2 === 0 ? "&7&lXP Booster" : "&7&lCombat Utility Bundle",
-      (level / 5) % 2 === 0 ? "EXP_BOTTLE" : "WEB",
-      [item, "eco give %player% " + Math.min(250, 150 + level)]
+      xp ? "&7&lXP Booster" : "&7&lCombat Utility Bundle",
+      xp ? "EXP_BOTTLE" : "WEB",
+      [
+        xp ? "giveitem xpbottle_5k %player%" : "giveitem combatweb %player%",
+        "eco give %player% " + Math.min(100, 50 + Math.floor(level / 4)),
+      ]
     );
   }
 
@@ -183,27 +179,28 @@ function premiumDecadeExtras(level) {
         };
       case 70:
         return {
-          name: "&6&lImmortal Set Piece",
+          name: "&d&lDrip Piece",
           icon: "DIAMOND_CHESTPLATE",
-          cmds: ["giveitem set_immortal_random %player%"],
+          cmds: ["giveitem setp4u3_immortal_random %player%"],
         };
       case 80:
         return {
-          name: "&6&lSpecial Kit Voucher",
+          name: "&e&lSpecial Kit Voucher",
           icon: "PAPER",
           cmds: ["giveitem voucher_special_kit %player%"],
         };
       case 90:
         return {
-          name: "&6&lEvent Booster",
+          name: "&6&lEvent Key Cache",
           icon: "TRIPWIRE_HOOK",
           cmds: [
             "crate key %player% event 1",
+            "giveitem kill_money_booster %player%",
             "mobcoins give %player% 75",
           ],
         };
       default:
-        return null;
+        return { name: "&6&lPremium Milestone", icon: "TRIPWIRE_HOOK", cmds: [] };
     }
   }
 
@@ -212,16 +209,17 @@ function premiumDecadeExtras(level) {
       return {
         name: "&6&lEnchant Resupply",
         icon: "BOOK",
-        cmds: ["giveitem book_rare %player%", "mobcoins give %player% 45"],
+        cmds: [
+          "giveitem book_rare %player%",
+          "giveitem book_common %player%",
+          "mobcoins give %player% 45",
+        ],
       };
     case 20:
       return {
-        name: "&6&lVote & Kill Bundle",
-        icon: "TRIPWIRE_HOOK",
-        cmds: [
-          "crate key %player% vote 1",
-          "crate key %player% kill 1",
-        ],
+        name: "&c&lArsenal Piece",
+        icon: "DIAMOND_CHESTPLATE",
+        cmds: ["giveitem setp4u3_blackbeard_random %player%"],
       };
     case 30:
       return {
@@ -231,21 +229,21 @@ function premiumDecadeExtras(level) {
       };
     case 40:
       return {
-        name: "&6&lRage Serum",
+        name: "&6&lRage Serum Pack",
         icon: "POTION",
         cmds: ["giveitem pot_strength3 %player%", "mobcoins give %player% 55"],
       };
     case 50:
       return {
-        name: "&6&lSpring Set Box",
-        icon: "CHEST",
-        cmds: ["giveitem setbox_spring %player%"],
+        name: "&9&lShrine Piece",
+        icon: "DIAMOND_CHESTPLATE",
+        cmds: ["giveitem setp4u3_aether_random %player%"],
       };
     case 60:
       return {
-        name: "&6&lParkour Key",
-        icon: "TRIPWIRE_HOOK",
-        cmds: ["crate key %player% parkour 1"],
+        name: "&6&lCheetah Pet (Lv.1)",
+        icon: "SKULL_ITEM",
+        cmds: ["pet give %player% cheetah 1"],
       };
     case 70:
       return {
@@ -258,18 +256,18 @@ function premiumDecadeExtras(level) {
       };
     case 80:
       return {
-        name: "&6&lSpring Key",
-        icon: "TRIPWIRE_HOOK",
-        cmds: ["crate key %player% spring 1", "mobcoins give %player% 65"],
+        name: "&a&lSerpent Weekly Voucher",
+        icon: "PAPER",
+        cmds: ["giveitem voucher_serpent_weekly %player%"],
       };
     case 90:
       return {
-        name: "&6&lMobCoin Reserve",
-        icon: "GOLD_INGOT",
-        cmds: ["mobcoins give %player% 80"],
+        name: "&6&lRhino Pet (Lv.1)",
+        icon: "SKULL_ITEM",
+        cmds: ["pet give %player% rhino 1"],
       };
     default:
-      return null;
+      return { name: "&6&lPremium Milestone", icon: "TRIPWIRE_HOOK", cmds: [] };
   }
 }
 
@@ -299,45 +297,68 @@ const PREM_FIVE_ITEMS = [
     name: "&6&lCommon Enchant",
     icon: "BOOK",
   },
+  {
+    cmd: "giveitem rename %player%",
+    name: "&b&lRename Token",
+    icon: "PAPER",
+  },
+  {
+    cmd: "giveitem money_pouch_small %player%",
+    name: "&a&lSmall Money Pouch",
+    icon: "ENDER_CHEST",
+  },
 ];
 
 export function premiumReward(level) {
   if (level === MAX_LEVEL) {
     return bundle("&6&lAPEX+ Ultimate Grand Prize", "NETHER_STAR", [
       "crate key %player% apex 1",
-      "giveitem set_immortal_random %player%",
-      "giveitem voucher_apex_monthly %player%",
-      "eco give %player% 5000",
+      "giveitem setp4u3_immortal_random %player%",
+      "giveitem setp4u3_oblivion_random %player%",
+      "giveitem voucher_apex_weekly %player%",
+      "eco give %player% 2000",
       "mobcoins give %player% 250",
     ]);
   }
   if (level === 100) {
     return bundle("&6&lAPEX+ Grand Prize", "NETHER_STAR", [
       "crate key %player% apex 1",
-      "giveitem voucher_apex_monthly %player%",
-      "eco give %player% 3000",
+      "giveitem setp4u3_blackbeard_random %player%",
+      "giveitem voucher_apex_weekly %player%",
+      "eco give %player% 1500",
       "mobcoins give %player% 120",
     ]);
   }
   if (level % 50 === 0) {
-    return bundle("&6&lTier " + level + " Premium Cache", "TRIPWIRE_HOOK", [
+    if (level === 50) {
+      return bundle("&6&lTier 50 Premium Cache", "TRIPWIRE_HOOK", [
+        "crate key %player% event 1",
+        "crate key %player% spring 1",
+        "giveitem vault_unlocker %player%",
+        "mobcoins give %player% 70",
+        "eco give %player% 800",
+      ]);
+    }
+    return bundle("&6&lTier 150 Premium Cache", "TRIPWIRE_HOOK", [
       "crate key %player% event 1",
       "crate key %player% spring 1",
-      "mobcoins give %player% " + (level === 50 ? 70 : 90),
-      "eco give %player% " + (level === 50 ? 800 : 1000),
+      "giveitem setp4u3_aether_random %player%",
+      "mobcoins give %player% 90",
+      "eco give %player% 900",
     ]);
   }
   if (level % 25 === 0) {
     return bundle("&6&lTier " + level + " Premium Bundle", "TRIPWIRE_HOOK", [
       "crate key %player% kill 1",
+      "crate key %player% vote 1",
       "mobcoins give %player% " + (50 + Math.floor(level / 5)),
-      "eco give %player% " + Math.min(900, 600 + level),
+      "eco give %player% " + Math.min(500, 300 + Math.floor(level / 2)),
     ]);
   }
   if (level % 10 === 0) {
     const extra = premiumDecadeExtras(level);
     const cmds = [...extra.cmds];
-    cmds.push("eco give %player% " + Math.min(600, 350 + level));
+    cmds.push("eco give %player% " + Math.min(300, 180 + Math.floor(level / 2)));
     if (level <= 100) {
       cmds.push("mobcoins give %player% " + (40 + Math.floor(level / 4)));
     }
@@ -348,7 +369,7 @@ export function premiumReward(level) {
     return bundle(slot.name, slot.icon, [
       slot.cmd,
       "mobcoins give %player% " + (22 + Math.floor(level / 8)),
-      "eco give %player% " + Math.min(200, 100 + Math.floor(level / 5)),
+      "eco give %player% " + Math.min(150, 80 + Math.floor(level / 5)),
     ]);
   }
 
@@ -364,7 +385,7 @@ export function premiumReward(level) {
     ]);
   }
   const pot =
-    (Math.floor(level / 3) % 2 === 0)
+    Math.floor(level / 3) % 2 === 0
       ? "giveitem pot_strength2_burst %player%"
       : "giveitem pot_hyper %player%";
   return bundle("&6&lCombat Consumable", "POTION", [pot]);

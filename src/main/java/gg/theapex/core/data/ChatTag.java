@@ -54,7 +54,7 @@ public class ChatTag {
     }
 
     /**
-     * Config loader ΓÇö preserves raw strings for YAML round-trip.
+     * Config loader — preserves raw strings for YAML round-trip.
      */
     public static ChatTag fromConfig(ConfigurationSection section) {
         String id = section.getName();

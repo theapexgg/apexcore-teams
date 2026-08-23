@@ -5,6 +5,7 @@ import gg.theapex.core.data.Clan;
 import gg.theapex.core.data.PlayerData;
 import gg.theapex.core.hooks.NametagHook;
 import gg.theapex.core.utils.ChatUtil;
+import gg.theapex.core.utils.HiddenItemLore;
 import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
@@ -40,6 +41,9 @@ public class JoinListener implements Listener {
                 String ip = e.getAddress().getHostAddress();
                 if (plugin.getAltManager() != null) {
                     plugin.getAltManager().recordLogin(e.getUniqueId(), e.getName(), ip);
+                }
+                if (plugin.getParkourManager() != null) {
+                    plugin.getParkourManager().loadIpClaims(ip);
                 }
             }
         }
@@ -77,6 +81,8 @@ public class JoinListener implements Listener {
         if (plugin.getStaffManager() != null) {
             try { plugin.getStaffManager().restoreCrashBackup(p); } catch (Exception ignored) {}
         }
+
+        HiddenItemLore.sanitizePlayer(p);
 
         // First-login — starter kit + welcome (see hasPlayed + Mongo returning cache).
         PlayerData data = plugin.getPlayerDataManager().getData(uuid);
@@ -162,6 +168,7 @@ public class JoinListener implements Listener {
                 if (!p.isOnline()) return;
                 gg.theapex.core.hooks.LunarNametagHook.refreshAll();
                 gg.theapex.core.hooks.LunarTargetHook.refreshCurrent();
+                gg.theapex.core.hooks.LunarStaffHook.refreshAll();
             }
         };
         lunarTask.runTaskLater(plugin, 40L);
@@ -248,7 +255,6 @@ public class JoinListener implements Listener {
             plugin.getKitManager().clearKitReminderState(uuid);
         }
         plugin.getPlayerDataManager().unloadData(uuid);
-        plugin.getMessageManager().unload(uuid);
         plugin.getBackManager().unload(uuid);
     }
 }

@@ -9,6 +9,7 @@ import org.bukkit.command.Command;
 import org.bukkit.command.CommandExecutor;
 import org.bukkit.command.CommandSender;
 import org.bukkit.command.TabCompleter;
+import org.bukkit.entity.Player;
 
 import java.util.*;
 
@@ -79,6 +80,34 @@ public class HardpointCommand implements CommandExecutor, TabCompleter {
                 break;
             }
 
+            case "setup":
+            case "editor": {
+                if (!(sender instanceof Player)) {
+                    sender.sendMessage(ApexTypography.channelLine("HARDPOINT", "&cPlayers only."));
+                    return true;
+                }
+                plugin.getHardpointEditorGUI().open((Player) sender);
+                break;
+            }
+
+            case "rewards": {
+                if (!(sender instanceof Player)) {
+                    sender.sendMessage(ApexTypography.channelLine("HARDPOINT", "&cPlayers only."));
+                    return true;
+                }
+                plugin.getHardpointRewardsGUI().open((Player) sender, false);
+                break;
+            }
+
+            case "schedule": {
+                if (!(sender instanceof Player)) {
+                    sender.sendMessage(ApexTypography.channelLine("HARDPOINT", "&cPlayers only."));
+                    return true;
+                }
+                plugin.getHardpointEditorGUI().openSchedule((Player) sender);
+                break;
+            }
+
             default:
                 sendHelp(sender);
                 break;
@@ -90,7 +119,8 @@ public class HardpointCommand implements CommandExecutor, TabCompleter {
     public List<String> onTabComplete(CommandSender sender, Command cmd, String alias, String[] args) {
         if (!sender.hasPermission(PERM)) return Collections.emptyList();
         if (args.length == 1) {
-            return Arrays.asList("start", "stop", "status", "reload", "info");
+            return Arrays.asList("start", "stop", "status", "reload", "info",
+                    "setup", "editor", "rewards", "schedule");
         }
         return Collections.emptyList();
     }
@@ -141,6 +171,9 @@ public class HardpointCommand implements CommandExecutor, TabCompleter {
         s.sendMessage(cc("  &e/hardpoint status" + ApexTypography.SEP_META + "&7Live board"));
         s.sendMessage(cc("  &e/hardpoint reload" + ApexTypography.SEP_META + "&7Reload &fconfig.yml"));
         s.sendMessage(cc("  &e/hardpoint info" + ApexTypography.SEP_META + "&7Zones and timings"));
+        s.sendMessage(cc("  &e/hardpoint editor" + ApexTypography.SEP_META + "&7Interactive editor"));
+        s.sendMessage(cc("  &e/hardpoint rewards" + ApexTypography.SEP_META + "&7Edit #1/#2/#3/MVP payouts"));
+        s.sendMessage(cc("  &e/hardpoint schedule" + ApexTypography.SEP_META + "&7Edit daily start times"));
         s.sendMessage("  " + ApexTypography.meta("Path", "hardpoint.*"));
     }
 

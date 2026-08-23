@@ -209,10 +209,8 @@ public class TDMEvent extends GameEvent implements Listener {
 
         Location spec = specSpawn.clone();
         Bukkit.getScheduler().runTaskLater(plugin, () -> {
-            if (!p.isOnline() || ended || !manager.isEventRunning()) return;
-            p.teleport(spec);
-            p.setGameMode(GameMode.SPECTATOR);
-            p.sendMessage(ChatUtil.color("&c&lELIMINATED! &7Your team must survive!"));
+            if (ended) return;
+            manager.applyEliminatedSpectator(p, spec);
         }, 1L);
     }
 
@@ -233,6 +231,7 @@ public class TDMEvent extends GameEvent implements Listener {
         p.setGameMode(GameMode.SPECTATOR);
         if (specSpawn != null) p.teleport(specSpawn);
         p.sendMessage(ChatUtil.color("&6&lTDM &8» &7Match in progress. You are spectating."));
+        manager.offerSpectatorExit(p, false);
     }
 
     @Override

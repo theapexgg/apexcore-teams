@@ -3,12 +3,14 @@ package gg.theapex.core.listeners;
 import gg.theapex.core.ApexCore;
 import gg.theapex.core.enums.ApexEnchant;
 import gg.theapex.core.managers.EnchantManager;
+import gg.theapex.core.managers.EnchantSettings;
 import gg.theapex.core.quests.QuestType;
 import org.bukkit.Bukkit;
 import org.bukkit.ChatColor;
 import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.Sound;
+import org.bukkit.enchantments.Enchantment;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
@@ -18,14 +20,20 @@ import org.bukkit.event.inventory.InventoryClickEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.inventory.ItemStack;
+import org.bukkit.inventory.meta.EnchantmentStorageMeta;
 import org.bukkit.inventory.meta.ItemMeta;
 
+import de.tr7zw.changeme.nbtapi.NBTItem;
+
+import java.util.EnumSet;
 import java.util.HashMap;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ThreadLocalRandom;
 
 public class EnchantListener implements Listener {
 
@@ -129,9 +137,17 @@ public class EnchantListener implements Listener {
         enchanterClickCooldown.put(p.getUniqueId(), now);
 
         int slot = e.getSlot();
-        if      (slot == 11) plugin.getEnchantManager().buyBookDirectly(p, 1, 1200);
-        else if (slot == 13) plugin.getEnchantManager().buyBookDirectly(p, 2, 3500);
-        else if (slot == 15) plugin.getEnchantManager().buyBookDirectly(p, 3, 10000);
+        EnchantSettings settings = plugin.getEnchantSettings();
+        if (slot == 11) {
+            double price = settings != null ? settings.getEnchanterPrice(1) : 1200.0D;
+            plugin.getEnchantManager().buyBookDirectly(p, 1, price);
+        } else if (slot == 13) {
+            double price = settings != null ? settings.getEnchanterPrice(2) : 3500.0D;
+            plugin.getEnchantManager().buyBookDirectly(p, 2, price);
+        } else if (slot == 15) {
+            double price = settings != null ? settings.getEnchanterPrice(3) : 10000.0D;
+            plugin.getEnchantManager().buyBookDirectly(p, 3, price);
+        }
     }
 
     // ─────────────────────────────────────────────────────────────────────────
@@ -140,78 +156,339 @@ public class EnchantListener implements Listener {
 
     /**
      * When a player enchants at a vanilla table, roll a chance for a Custom Enchant
-     * to be applied directly to the item. Combat CEs (weapon/bow) and Legendary
-     * tier are the rarest rolls.
+     * on gear or books. Chance scales with table cost (level-30 is the configured rate).
+     * <p>
+     * CarbonSpigot/1.8 applies vanilla AFTER this event and, for books, replaces the
+     * slot with a brand-new ENCHANTED_BOOK. So we stamp the CE on the next tick onto
+     * whatever ended up in the table (or the player's inv/cursor if they already took it).
      */
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void onVanillaEnchant(org.bukkit.event.enchantment.EnchantItemEvent e) {
         final Player p = e.getEnchanter();
         ItemStack item = e.getItem();
-        if (item == null || !isValidGear(item)) return;
+        if (item == null || !isValidEnchantTarget(item)) return;
 
-        double chance = plugin.getConfig().getDouble("enchanting.ce-on-vanilla-chance", 0.20);
-        if (java.util.concurrent.ThreadLocalRandom.current().nextDouble() >= chance) return;
+        double chance = plugin.getEnchantSettings() != null
+                ? plugin.getEnchantSettings().getCeOnVanillaChanceForCost(e.getExpLevelCost())
+                : (e.getExpLevelCost() >= 30 ? 0.35D : e.getExpLevelCost() >= 16 ? 0.24D : 0.14D);
+        if (ThreadLocalRandom.current().nextDouble() >= chance) return;
 
-        final ApexEnchant picked = pickWeightedEnchant(item);
+        Map<Enchantment, Integer> vanillaToAdd = copyEnchantMap(e.getEnchantsToAdd());
+        final ApexEnchant picked = pickWeightedEnchant(item, vanillaToAdd);
         if (picked == null) return;
 
-        int level = 1;
-        if (picked.getMaxLevel() >= 2
-                && java.util.concurrent.ThreadLocalRandom.current().nextInt(100) < 10) {
-            level = 2;
-        }
+        int level = rollCeLevel(e.getExpLevelCost(), picked.getMaxLevel());
 
-        if (!checkCap(picked, item) || hasEnchantLore(item, picked)) return;
+        // Books hold a single CE from the table; gear still respects the 5-CE cap.
+        if (!isBook(item) && (!checkCap(picked, item) || hasEnchantLore(item, picked))) return;
+        if (isBook(item) && hasEnchantLore(item, picked)) return;
 
-        // Apply to a clone of the enchanted stack and write it back to slot 0 immediately
-        // so a fast take cannot race a next-tick apply onto the wrong item.
-        ItemStack blessed = gg.theapex.core.utils.CustomEnchantUtil.setLevel(item.clone(), picked, level);
-        e.getInventory().setItem(0, blessed);
+        final boolean bookTarget = isBook(item);
+        final Material sourceType = item.getType();
 
-        p.sendMessage(ChatColor.GOLD + "" + ChatColor.BOLD + "ENCHANT " + ChatColor.DARK_GRAY + "» "
-                + ChatColor.GRAY + "Your item was blessed with "
-                + picked.getRarity().getColor() + picked.getDisplayName() + " " + toRoman(level)
-                + ChatColor.GRAY + "!");
-        p.playSound(p.getLocation(), Sound.ANVIL_USE, 1f, 1.4f);
+        // Next tick: server has finished writing vanilla. Stamp CE onto that result.
+        Bukkit.getScheduler().runTask(plugin, () -> {
+            if (!p.isOnline()) return;
+
+            ItemStack stamped = null;
+
+            // 1) Still sitting in the enchanting table
+            ItemStack slot = e.getInventory() != null ? e.getInventory().getItem(0) : null;
+            if (slot != null && slot.getType() != Material.AIR
+                    && matchesVanillaResult(slot, bookTarget, sourceType, vanillaToAdd)
+                    && gg.theapex.core.utils.CustomEnchantUtil.getLevel(slot, picked) <= 0) {
+                stamped = stampCeOntoResult(slot, picked, level, vanillaToAdd);
+                if (stamped != null) {
+                    e.getInventory().setItem(0, stamped);
+                }
+            }
+
+            // 2) Already taken — cursor first, then inventory
+            if (stamped == null) {
+                ItemStack cursor = p.getItemOnCursor();
+                if (cursor != null && cursor.getType() != Material.AIR
+                        && matchesVanillaResult(cursor, bookTarget, sourceType, vanillaToAdd)
+                        && gg.theapex.core.utils.CustomEnchantUtil.getLevel(cursor, picked) <= 0) {
+                    stamped = stampCeOntoResult(cursor, picked, level, vanillaToAdd);
+                    if (stamped != null) {
+                        p.setItemOnCursor(stamped);
+                    }
+                }
+            }
+            if (stamped == null) {
+                ItemStack[] contents = p.getInventory().getContents();
+                for (int i = 0; i < contents.length; i++) {
+                    ItemStack invItem = contents[i];
+                    if (invItem == null || invItem.getType() == Material.AIR) continue;
+                    if (!matchesVanillaResult(invItem, bookTarget, sourceType, vanillaToAdd)) continue;
+                    if (gg.theapex.core.utils.CustomEnchantUtil.getLevel(invItem, picked) > 0) continue;
+                    stamped = stampCeOntoResult(invItem, picked, level, vanillaToAdd);
+                    if (stamped != null) {
+                        p.getInventory().setItem(i, stamped);
+                        break;
+                    }
+                }
+            }
+
+            if (stamped == null) return;
+
+            p.sendMessage(ChatColor.GOLD + "" + ChatColor.BOLD + "ENCHANT " + ChatColor.DARK_GRAY + "» "
+                    + ChatColor.GRAY + "Your item was blessed with "
+                    + picked.getRarity().getColor() + picked.getDisplayName() + " " + toRoman(level)
+                    + ChatColor.GRAY + "!");
+            p.playSound(p.getLocation(), Sound.ANVIL_USE, 1f, 1.4f);
+            p.updateInventory();
+        });
     }
 
-    /** Rarity-weighted pick among CEs valid for this item; combat CEs are halved. */
-    private ApexEnchant pickWeightedEnchant(ItemStack gear) {
+    /**
+     * CE level follows table cost. Level-30 never rolls I when the CE can go to II+.
+     * Max-1 CEs (Blaze) stay I.
+     */
+    private int rollCeLevel(int expCost, int maxLevel) {
+        if (maxLevel <= 1) return 1;
+        ThreadLocalRandom r = ThreadLocalRandom.current();
+        if (expCost >= 30) {
+            if (maxLevel == 2) return 2;
+            return r.nextInt(100) < 60 ? 2 : Math.min(3, maxLevel);
+        }
+        if (expCost >= 16) {
+            if (maxLevel >= 3 && r.nextInt(100) < 15) return 3;
+            return Math.min(2, maxLevel);
+        }
+        if (maxLevel >= 2 && r.nextInt(100) < 10) return 2;
+        return 1;
+    }
+
+    private Map<Enchantment, Integer> copyEnchantMap(Map<Enchantment, Integer> src) {
+        Map<Enchantment, Integer> copy = new HashMap<>();
+        if (src == null) return copy;
+        for (Map.Entry<Enchantment, Integer> entry : src.entrySet()) {
+            if (entry.getKey() == null || entry.getValue() == null || entry.getValue() <= 0) continue;
+            copy.put(entry.getKey(), entry.getValue());
+        }
+        return copy;
+    }
+
+    /**
+     * True if this stack looks like the vanilla table result we just enchanted
+     * (book with matching stored enchants, or same gear type with those enchants).
+     */
+    private boolean matchesVanillaResult(ItemStack stack, boolean bookTarget, Material sourceType,
+                                         Map<Enchantment, Integer> vanilla) {
+        if (stack == null) return false;
+        if (bookTarget) {
+            if (stack.getType() != Material.ENCHANTED_BOOK) return false;
+            // Already a CE apply-book — leave it alone
+            if (hasDragDropLore(stack)) return false;
+            return hasAllStoredEnchants(stack, vanilla);
+        }
+        if (stack.getType() != sourceType) return false;
+        return hasAllGearEnchants(stack, vanilla);
+    }
+
+    private boolean hasDragDropLore(ItemStack stack) {
+        if (stack == null || !stack.hasItemMeta() || !stack.getItemMeta().hasLore()) return false;
+        for (String line : stack.getItemMeta().getLore()) {
+            if (ChatColor.stripColor(line).equals("Drag & Drop to Apply!")) return true;
+        }
+        return false;
+    }
+
+    private boolean hasAllStoredEnchants(ItemStack book, Map<Enchantment, Integer> vanilla) {
+        if (vanilla == null || vanilla.isEmpty()) return true;
+        ItemMeta raw = book.getItemMeta();
+        if (!(raw instanceof EnchantmentStorageMeta)) return false;
+        EnchantmentStorageMeta meta = (EnchantmentStorageMeta) raw;
+        for (Map.Entry<Enchantment, Integer> entry : vanilla.entrySet()) {
+            if (!meta.hasStoredEnchant(entry.getKey())) return false;
+            if (meta.getStoredEnchantLevel(entry.getKey()) < entry.getValue()) return false;
+        }
+        return true;
+    }
+
+    private boolean hasAllGearEnchants(ItemStack gear, Map<Enchantment, Integer> vanilla) {
+        if (vanilla == null || vanilla.isEmpty()) return true;
+        for (Map.Entry<Enchantment, Integer> entry : vanilla.entrySet()) {
+            if (gear.getEnchantmentLevel(entry.getKey()) < entry.getValue()) return false;
+        }
+        return true;
+    }
+
+    private ItemStack stampCeOntoResult(ItemStack current, ApexEnchant picked, int level,
+                                        Map<Enchantment, Integer> vanillaFallback) {
+        if (current == null) return null;
+        if (current.getType() == Material.ENCHANTED_BOOK || current.getType() == Material.BOOK) {
+            Map<Enchantment, Integer> vanilla = readStoredEnchants(current);
+            if (vanilla.isEmpty() && vanillaFallback != null) {
+                vanilla = vanillaFallback;
+            }
+            return buildHybridCeBook(vanilla, picked, level);
+        }
+        return gg.theapex.core.utils.CustomEnchantUtil.setLevel(current.clone(), picked, level);
+    }
+
+    private Map<Enchantment, Integer> readStoredEnchants(ItemStack book) {
+        Map<Enchantment, Integer> map = new HashMap<>();
+        if (book == null || !book.hasItemMeta()) return map;
+        ItemMeta raw = book.getItemMeta();
+        if (!(raw instanceof EnchantmentStorageMeta)) return map;
+        EnchantmentStorageMeta meta = (EnchantmentStorageMeta) raw;
+        for (Map.Entry<Enchantment, Integer> entry : meta.getStoredEnchants().entrySet()) {
+            if (entry.getKey() == null || entry.getValue() == null || entry.getValue() <= 0) continue;
+            map.put(entry.getKey(), entry.getValue());
+        }
+        return map;
+    }
+
+    /**
+     * Enchanted book with stored vanilla enchants + CE book presentation + NBT,
+     * so anvil merge and drag-drop both work.
+     */
+    private ItemStack buildHybridCeBook(Map<Enchantment, Integer> vanilla,
+                                        ApexEnchant picked, int level) {
+        ItemStack book = new ItemStack(Material.ENCHANTED_BOOK);
+        EnchantmentStorageMeta meta = (EnchantmentStorageMeta) book.getItemMeta();
+        if (meta == null) return null;
+
+        if (vanilla != null) {
+            for (Map.Entry<Enchantment, Integer> entry : vanilla.entrySet()) {
+                Enchantment enc = entry.getKey();
+                Integer lvl = entry.getValue();
+                if (enc == null || lvl == null || lvl <= 0) continue;
+                meta.addStoredEnchant(enc, lvl, true);
+            }
+        }
+
+        meta.setDisplayName(picked.getRarity().getColor() + picked.getDisplayName(level) + " Book");
+        List<String> lore = new ArrayList<>();
+        lore.addAll(gg.theapex.core.utils.CustomEnchantUtil.descriptionBulletLines(picked));
+        lore.add("");
+        lore.add(ChatColor.YELLOW + "Drag & Drop to Apply!");
+        meta.setLore(lore);
+        book.setItemMeta(meta);
+
+        // NBT last so setItemMeta does not strip the CE key.
+        try {
+            NBTItem nbt = new NBTItem(book);
+            nbt.setInteger(gg.theapex.core.utils.CustomEnchantUtil.nbtKey(picked), level);
+            return nbt.getItem();
+        } catch (Throwable ignored) {
+            return book;
+        }
+    }
+
+    /**
+     * Weighted pick among CEs valid for this item.
+     * Rarity bias is a mild mix, not a 70% Common first-stage — swords only have
+     * one Common (Poison), so the old 70/24/6 dump made almost every stamp Poison.
+     * Combat divisor only applies when the pool mixes combat + utility (books).
+     */
+    private ApexEnchant pickWeightedEnchant(ItemStack item, Map<Enchantment, Integer> vanillaToAdd) {
         List<ApexEnchant> candidates = new ArrayList<>();
-        List<Integer> weights = new ArrayList<>();
-        int totalWeight = 0;
+
+        boolean book = isBook(item);
+        Set<ApexEnchant.EnchantType> typeFilter = book ? inferCeTypes(vanillaToAdd) : null;
+        EnchantSettings settings = plugin.getEnchantSettings();
 
         for (ApexEnchant ae : ApexEnchant.values()) {
-            if (ae.getWeight() <= 0) continue; // retired / disabled
-            if (!canApply(ae, gear.getType())) continue;
-            if (hasEnchantLore(gear, ae)) continue;
-            if (getConflict(ae, gear) != null) continue;
-
-            int w;
-            switch (ae.getRarityTier()) {
-                case 3:  w = 6;  break; // legendary — rarest
-                case 2:  w = 24; break;
-                default: w = 70; break;
+            int rollWeight = settings != null ? settings.getRollWeight(ae) : ae.getWeight();
+            if (rollWeight <= 0) continue; // retired / disabled from rolls
+            if (book) {
+                if (typeFilter != null && !typeFilter.isEmpty() && !typeFilter.contains(ae.getType())) {
+                    continue;
+                }
+            } else if (!canApply(ae, item.getType())) {
+                continue;
             }
-            // Combat CEs (weapon/bow) roll half as often as utility.
-            if (ae.getType() == ApexEnchant.EnchantType.WEAPON
-                    || ae.getType() == ApexEnchant.EnchantType.BOW) {
-                w = Math.max(1, w / 2);
-            }
-            // Further bias using per-enchant weight (legendary combat CEs are very low).
-            w = Math.max(1, (w * Math.max(1, ae.getWeight())) / 50);
+            if (hasEnchantLore(item, ae)) continue;
+            if (getConflict(ae, item) != null) continue;
             candidates.add(ae);
+        }
+        if (candidates.isEmpty()) return null;
+
+        boolean anyCombat = false;
+        boolean anyUtility = false;
+        for (int i = 0; i < candidates.size(); i++) {
+            if (isCombatCeType(candidates.get(i))) {
+                anyCombat = true;
+            } else {
+                anyUtility = true;
+            }
+        }
+        boolean mixedPool = anyCombat && anyUtility;
+        int combatDivisor = mixedPool && settings != null ? settings.getCombatTypeDivisor() : 1;
+
+        List<Integer> weights = new ArrayList<>();
+        int totalWeight = 0;
+        for (int i = 0; i < candidates.size(); i++) {
+            ApexEnchant ae = candidates.get(i);
+            int rollWeight = settings != null ? settings.getRollWeight(ae) : ae.getWeight();
+            int bias = settings != null ? settings.getRarityBias(ae.getRarityTier()) : (
+                    ae.getRarityTier() == 3 ? 22 : ae.getRarityTier() == 2 ? 36 : 48);
+            int w = Math.max(1, bias);
+            if (mixedPool && isCombatCeType(ae)) {
+                w = Math.max(1, w / Math.max(1, combatDivisor));
+            }
+            w = Math.max(1, (w * Math.max(1, rollWeight)) / 50);
             weights.add(w);
             totalWeight += w;
         }
-        if (candidates.isEmpty() || totalWeight <= 0) return null;
+        if (totalWeight <= 0) return null;
 
-        int roll = java.util.concurrent.ThreadLocalRandom.current().nextInt(totalWeight);
+        int roll = ThreadLocalRandom.current().nextInt(totalWeight);
         for (int i = 0; i < candidates.size(); i++) {
             roll -= weights.get(i);
             if (roll < 0) return candidates.get(i);
         }
         return candidates.get(candidates.size() - 1);
+    }
+
+    private boolean isCombatCeType(ApexEnchant ae) {
+        return ae.getType() == ApexEnchant.EnchantType.WEAPON
+                || ae.getType() == ApexEnchant.EnchantType.BOW;
+    }
+
+    /**
+     * Map vanilla stored enchants to CE types so a Protection book does not roll
+     * a weapon CE that anvil would refuse to merge onto armor.
+     * Unbreaking-only (or unknown) → empty set → full pool.
+     */
+    private Set<ApexEnchant.EnchantType> inferCeTypes(Map<Enchantment, Integer> vanilla) {
+        Set<ApexEnchant.EnchantType> types = EnumSet.noneOf(ApexEnchant.EnchantType.class);
+        if (vanilla == null || vanilla.isEmpty()) return types;
+
+        for (Enchantment enc : vanilla.keySet()) {
+            if (enc == null) continue;
+            if (enc.equals(Enchantment.DAMAGE_ALL)
+                    || enc.equals(Enchantment.DAMAGE_UNDEAD)
+                    || enc.equals(Enchantment.DAMAGE_ARTHROPODS)
+                    || enc.equals(Enchantment.KNOCKBACK)
+                    || enc.equals(Enchantment.FIRE_ASPECT)
+                    || enc.equals(Enchantment.LOOT_BONUS_MOBS)) {
+                types.add(ApexEnchant.EnchantType.WEAPON);
+            } else if (enc.equals(Enchantment.PROTECTION_ENVIRONMENTAL)
+                    || enc.equals(Enchantment.PROTECTION_FIRE)
+                    || enc.equals(Enchantment.PROTECTION_EXPLOSIONS)
+                    || enc.equals(Enchantment.PROTECTION_PROJECTILE)
+                    || enc.equals(Enchantment.THORNS)
+                    || enc.equals(Enchantment.OXYGEN)
+                    || enc.equals(Enchantment.WATER_WORKER)) {
+                types.add(ApexEnchant.EnchantType.ARMOR);
+            } else if (enc.equals(Enchantment.PROTECTION_FALL)
+                    || enc.equals(Enchantment.DEPTH_STRIDER)) {
+                types.add(ApexEnchant.EnchantType.BOOTS);
+            } else if (enc.equals(Enchantment.ARROW_DAMAGE)
+                    || enc.equals(Enchantment.ARROW_KNOCKBACK)
+                    || enc.equals(Enchantment.ARROW_FIRE)
+                    || enc.equals(Enchantment.ARROW_INFINITE)) {
+                types.add(ApexEnchant.EnchantType.BOW);
+            } else if (enc.equals(Enchantment.LUCK) || enc.equals(Enchantment.LURE)) {
+                types.add(ApexEnchant.EnchantType.FISHING_ROD);
+            }
+            // DURABILITY / dig enchants → no typed family (full pool)
+        }
+        return types;
     }
 
     private boolean hasEnchantLore(ItemStack gear, ApexEnchant enchant) {
@@ -353,6 +630,7 @@ public class EnchantListener implements Listener {
     // ─────────────────────────────────────────────────────────────────────────
 
     private boolean canApply(ApexEnchant enchant, Material mat) {
+        if (mat == Material.BOOK || mat == Material.ENCHANTED_BOOK) return true;
         String t = mat.toString();
         switch (enchant.getType()) {
             case WEAPON:    return t.endsWith("SWORD") || t.endsWith("AXE");
@@ -365,6 +643,7 @@ public class EnchantListener implements Listener {
         }
     }
 
+    /** Gear that can receive a direct table CE bless (drag-drop still uses this). */
     private boolean isValidGear(ItemStack item) {
         if (item == null) return false;
         String t = item.getType().toString();
@@ -372,6 +651,17 @@ public class EnchantListener implements Listener {
                 || t.endsWith("HELMET") || t.endsWith("CHESTPLATE")
                 || t.endsWith("LEGGINGS") || t.endsWith("BOOTS")
                 || t.equals("BOW")      || t.equals("FISHING_ROD");
+    }
+
+    /** Gear or blank/enchanted books at a vanilla table. */
+    private boolean isValidEnchantTarget(ItemStack item) {
+        return isValidGear(item) || isBook(item);
+    }
+
+    private boolean isBook(ItemStack item) {
+        if (item == null) return false;
+        Material t = item.getType();
+        return t == Material.BOOK || t == Material.ENCHANTED_BOOK;
     }
 
     /** Poison and Wither are mutually exclusive. */

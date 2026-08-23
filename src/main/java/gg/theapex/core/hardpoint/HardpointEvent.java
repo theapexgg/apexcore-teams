@@ -6,6 +6,7 @@ import com.sk89q.worldguard.protection.managers.RegionManager;
 import com.sk89q.worldguard.protection.regions.ProtectedRegion;
 import com.sk89q.worldguard.protection.ApplicableRegionSet;
 import gg.theapex.core.ApexCore;
+import gg.theapex.core.clans.TeamChallengeType;
 import gg.theapex.core.data.Clan;
 import gg.theapex.core.managers.HardpointManager;
 import gg.theapex.core.util.WeekendRewardBoost;
@@ -33,8 +34,6 @@ import java.util.concurrent.ConcurrentHashMap;
  * handles contested state, displays bossbar + scoreboard, and rewards winners.
  */
 public class HardpointEvent implements Listener {
-
-    private static final String PREFIX = HardpointManager.PREFIX;
 
     // ── State ─────────────────────────────────────────────────────────────────
     private final ApexCore  plugin;
@@ -166,7 +165,7 @@ public class HardpointEvent implements Listener {
                 Clan clan = plugin.getClanManager().getClanById(clanId);
                 if (clan != null) {
                     String zone = buildDisplayName(activeZoneName);
-                    broadcast(cc(PREFIX + "&f" + clan.getName() + " &7secured &6" + zone));
+                    ApexTheme.announceHardpointSecured(clan.getName(), zone);
                 }
             }
         } else if (clansInZone.isEmpty() && !soloPlayersInZone.isEmpty()) {
@@ -262,8 +261,7 @@ public class HardpointEvent implements Listener {
         contested = false;
 
         String displayName = buildDisplayName(activeZoneName);
-        broadcast(cc(PREFIX + "&6" + displayName + " &7is now active"
-                + ApexTypography.SEP_META + "&7rotates in &e" + formatTime(zoneTimeRemaining)));
+        ApexTheme.announceHardpointZoneActive(displayName, "Rotates in " + formatTime(zoneTimeRemaining));
         for (Player p : Bukkit.getOnlinePlayers()) {
             TitleUtils.sendTitle(p, cc("&6&lHARDPOINT"), cc("&7Zone " + ApexTypography.SEP_META + "&f" + displayName), 10, 45, 15);
             p.playSound(p.getLocation(), Sound.NOTE_PLING, 1f, 1.4f);
@@ -286,7 +284,7 @@ public class HardpointEvent implements Listener {
         ended = true;
         active = false;
         cleanup();
-        broadcast(cc(PREFIX + "&cEvent force-ended" + ApexTypography.SEP_META + "&7" + reason));
+        ApexTheme.announceHardpointForceEnd(reason);
         manager.onEventEnd();
     }
 
@@ -335,12 +333,12 @@ public class HardpointEvent implements Listener {
                     resultLines.add(medal + " &f" + clanName + ApexTypography.SEP_META
                             + "&e" + entry.getValue() + " points");
                 }
-                if (tier != null) {
-                    resultLines.add("&7" + manager.formatTierRewardSummary(tier));
-                }
 
                 if (clan != null && tier != null) {
                     rewardClan(clan, tier);
+                    if (rank == 1 && plugin.getTeamChallengeManager() != null) {
+                        plugin.getTeamChallengeManager().onEventProgress(clan, TeamChallengeType.HARDPOINT_WINS);
+                    }
                     if (plugin.getCompetitiveQuestManager() != null) {
                         for (UUID uid : clan.getMembers().keySet()) {
                             Player member = Bukkit.getPlayer(uid);
@@ -476,6 +474,7 @@ public class HardpointEvent implements Listener {
         }
         String bottleKey = hardpointBottleKey(tier);
         if (bottleKey != null) {
+            VanillaXpUtil.awardFromConfig(plugin, player, "vanilla-xp." + bottleKey);
             VanillaXpUtil.giveBottles(plugin, player, bottleKey);
         }
         WeekendRewardBoost.notifyEventBoostIfActive(player, plugin);
@@ -492,7 +491,8 @@ public class HardpointEvent implements Listener {
 
     // ── Player detection ──────────────────────────────────────────────────────
 
-    private boolean isPlayerInActiveZone(Player p) {
+    /** Public for CapKnockbackListener — Punch/KB velocity is dampened on the live point. */
+    public boolean isPlayerInActiveZone(Player p) {
         if (activeRegion == null) return false;
         if (p.getGameMode() == GameMode.SPECTATOR || p.getGameMode() == GameMode.CREATIVE) return false;
         
@@ -633,7 +633,6 @@ public class HardpointEvent implements Listener {
         return sb.toString().trim();
     }
 
-    private void broadcast(String msg) { Bukkit.broadcastMessage(cc(msg)); }
     private static String cc(String s) { return ChatUtil.color(s); }
 
     private void broadcastStart() {

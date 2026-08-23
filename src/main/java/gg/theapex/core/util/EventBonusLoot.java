@@ -11,7 +11,7 @@ import org.bukkit.inventory.ItemStack;
 import java.util.concurrent.ThreadLocalRandom;
 
 /**
- * Rare bonus drops on minigame wins (P5U5 pieces and seasonal special-set pieces).
+ * Rare bonus drops on minigame wins (P4U3 pieces and seasonal special-set pieces).
  */
 public final class EventBonusLoot {
 
@@ -34,7 +34,7 @@ public final class EventBonusLoot {
         double setChance = plugin.getConfig().getDouble(configPath + ".special-set-piece-chance-percent", 1.5);
 
         if (rng.nextDouble(100.0) < p5Chance) {
-            ItemStack piece = items.createRandomP5U5Piece();
+            ItemStack piece = items.createRandomP4U3Piece();
             giveOrDrop(player, piece);
             notify(player, piece);
         }

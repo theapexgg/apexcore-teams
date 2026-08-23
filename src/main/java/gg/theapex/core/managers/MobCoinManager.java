@@ -88,13 +88,21 @@ public class MobCoinManager implements Listener {
         return plugin.getPlayerDataManager().getMobCoins(uuid);
     }
 
-    public void addMobCoins(Player player, int baseAmount) {
-        if (baseAmount <= 0 || player == null) return;
+    /** @return coins actually granted after scaling, probabilistic rounding, and the daily cap */
+    public int addMobCoins(Player player, int baseAmount) {
+        if (baseAmount <= 0 || player == null) return 0;
         // Global economy nerf knob — scales every MobCoin source (default 0.75x).
         double globalScale = plugin.getConfig().getDouble("mobcoins.global-earn-multiplier", 0.75);
         if (globalScale <= 0) globalScale = 1.0;
         double payout = baseAmount * globalScale * getCurrentMultiplier(player);
-        int finalAmount = Math.max(1, (int) Math.round(payout));
+        // S3 earn nerf: fractional payouts are a chance, not a guaranteed round-up.
+        // A 0.5x-scaled 1-coin kill pays 1 coin half the time instead of always.
+        int finalAmount = (int) Math.floor(payout);
+        double fraction = payout - finalAmount;
+        if (fraction > 0 && ThreadLocalRandom.current().nextDouble() < fraction) {
+            finalAmount++;
+        }
+        if (finalAmount <= 0) return 0;
         String today = new java.text.SimpleDateFormat("yyyy-MM-dd").format(new java.util.Date());
         if (!today.equals(dailyEarnKey)) {
             dailyEarnKey = today;
@@ -103,12 +111,13 @@ public class MobCoinManager implements Listener {
         int cap = plugin.getConfig().getInt("mobcoins.daily-earn-cap", 0);
         if (cap > 0) {
             int earned = dailyEarned.getOrDefault(player.getUniqueId(), 0);
-            if (earned >= cap) return;
+            if (earned >= cap) return 0;
             finalAmount = Math.min(finalAmount, cap - earned);
-            if (finalAmount <= 0) return;
+            if (finalAmount <= 0) return 0;
             dailyEarned.put(player.getUniqueId(), earned + finalAmount);
         }
         plugin.getPlayerDataManager().addMobCoins(player.getUniqueId(), finalAmount);
+        return finalAmount;
     }
 
     /** Awards MobCoins for a counted KitPvP kill (config: mobcoins.pvp-kill-reward). */
@@ -116,9 +125,10 @@ public class MobCoinManager implements Listener {
         if (killer == null) return;
         int base = plugin.getConfig().getInt("mobcoins.pvp-kill-reward", 1);
         if (base <= 0) return;
-        addMobCoins(killer, base);
+        int granted = addMobCoins(killer, base);
+        if (granted <= 0) return;
         killer.sendMessage(ChatUtil.color(
-                "&6&lAPEX &8» &7+&6" + base + " &eMobCoin" + (base == 1 ? "" : "s") + " &7(PvP kill)"));
+                "&6&lAPEX &8» &7+&6" + granted + " &eMobCoin" + (granted == 1 ? "" : "s") + " &7(PvP kill)"));
     }
 
     /** Deducts MobCoins on KitPvP death (config: mobcoins.death-penalty). Balance floors at 0. */
@@ -614,7 +624,7 @@ public class MobCoinManager implements Listener {
     }
 
     private void refreshSpecialSetRotatingPool() {
-        // P5U5 seasonal sets are spring/event/apex crate-only — no MobShop listings.
+        // Seasonal special sets stay crate-only — no MobShop listings.
         specialSetRotatingPool.clear();
     }
 
@@ -658,34 +668,50 @@ public class MobCoinManager implements Listener {
         ItemManager items = plugin.getItemManager();
 
         // ═══════════════════════════════════════════════════════════════════
-        //  TAB 1: ARMOR  (unenchanted diamond + grind books)
+        //  TAB 1: ARMOR — S3: raw materials, not finished gear. You buy clean
+        //  diamond + Prot/Unb books and anvil your own set; no shortcut to P3U3
+        //  or Arsenal P4U3 (those come from grind, crates, and the anvil).
         // ═══════════════════════════════════════════════════════════════════
         essentialEntries.add(new ShopEntry("Diamond Helmet",
-                45, "Unenchanted diamond helmet", new ItemStack(Material.DIAMOND_HELMET)));
+                25, "Clean diamond — enchant it yourself", new ItemStack(Material.DIAMOND_HELMET)));
         essentialEntries.add(new ShopEntry("Diamond Chestplate",
-                65, "Unenchanted diamond chestplate", new ItemStack(Material.DIAMOND_CHESTPLATE)));
+                40, "Clean diamond — enchant it yourself", new ItemStack(Material.DIAMOND_CHESTPLATE)));
         essentialEntries.add(new ShopEntry("Diamond Leggings",
-                55, "Unenchanted diamond leggings", new ItemStack(Material.DIAMOND_LEGGINGS)));
+                35, "Clean diamond — enchant it yourself", new ItemStack(Material.DIAMOND_LEGGINGS)));
         essentialEntries.add(new ShopEntry("Diamond Boots",
-                40, "Unenchanted diamond boots", new ItemStack(Material.DIAMOND_BOOTS)));
+                25, "Clean diamond — enchant it yourself", new ItemStack(Material.DIAMOND_BOOTS)));
+
+        essentialEntries.add(new ShopEntry("Protection I Book",
+                20, "Anvil onto any armor piece", vanillaBook(org.bukkit.enchantments.Enchantment.PROTECTION_ENVIRONMENTAL, 1, "&fProtection I Book")));
+        essentialEntries.add(new ShopEntry("Protection II Book",
+                45, "Anvil onto any armor piece", vanillaBook(org.bukkit.enchantments.Enchantment.PROTECTION_ENVIRONMENTAL, 2, "&fProtection II Book")));
+        essentialEntries.add(new ShopEntry("Protection III Book",
+                90, "Anvil onto any armor piece", vanillaBook(org.bukkit.enchantments.Enchantment.PROTECTION_ENVIRONMENTAL, 3, "&bProtection III Book")));
         essentialEntries.add(new ShopEntry("Protection IV Book",
-                180, "Apply at anvil", enchantBook(org.bukkit.enchantments.Enchantment.PROTECTION_ENVIRONMENTAL, 4)));
+                240, "The expensive one — anvil onto armor", vanillaBook(org.bukkit.enchantments.Enchantment.PROTECTION_ENVIRONMENTAL, 4, "&dProtection IV Book")));
         essentialEntries.add(new ShopEntry("Unbreaking III Book",
-                120, "Apply at anvil", enchantBook(org.bukkit.enchantments.Enchantment.DURABILITY, 3)));
+                60, "Anvil onto armor or weapons", vanillaBook(org.bukkit.enchantments.Enchantment.DURABILITY, 3, "&fUnbreaking III Book")));
+        essentialEntries.add(new ShopEntry("XP Bottle x16",
+                12, "Anvil and enchanting fuel", new ItemStack(Material.EXP_BOTTLE, 16)));
+        essentialEntries.add(new ShopEntry("XP Bottle x48",
+                30, "Bulk enchant grind", new ItemStack(Material.EXP_BOTTLE, 48)));
+        essentialEntries.add(new ShopEntry("XP Bottle x128",
+                72, "Heavy enchant grind", new ItemStack(Material.EXP_BOTTLE, 128)));
 
         // ═══════════════════════════════════════════════════════════════════
-        //  TAB 2: ENCHANT GRIND
+        //  TAB 2: WEAPONS — S3: no finished synergy weapons or maxed bows in
+        //  the shop. Books stay; blades come from your own anvil work.
         // ═══════════════════════════════════════════════════════════════════
+        enchantEntries.add(new ShopEntry("Diamond Sword",
+                20, "Clean diamond — enchant it yourself", new ItemStack(Material.DIAMOND_SWORD)));
+        enchantEntries.add(new ShopEntry("Diamond Axe",
+                15, "Clean diamond — enchant it yourself", new ItemStack(Material.DIAMOND_AXE)));
+        enchantEntries.add(new ShopEntry("Bow",
+                15, "Clean bow — enchant it yourself", new ItemStack(Material.BOW)));
         enchantEntries.add(new ShopEntry("Sharpness V Book",
-                95, "Apply at anvil", enchantBook(org.bukkit.enchantments.Enchantment.DAMAGE_ALL, 5)));
+                95, "Apply at anvil", vanillaBook(org.bukkit.enchantments.Enchantment.DAMAGE_ALL, 5, "&cSharpness V Book")));
         enchantEntries.add(new ShopEntry("Power IV Book",
-                85, "Apply at anvil", enchantBook(org.bukkit.enchantments.Enchantment.ARROW_DAMAGE, 4)));
-        enchantEntries.add(new ShopEntry("XP Bottle x16",
-                12, "Enchant grind fuel", new ItemStack(Material.EXP_BOTTLE, 16)));
-        enchantEntries.add(new ShopEntry("XP Bottle x48",
-                30, "Bulk enchant grind", new ItemStack(Material.EXP_BOTTLE, 48)));
-        enchantEntries.add(new ShopEntry("XP Bottle x128",
-                72, "Heavy enchant grind", new ItemStack(Material.EXP_BOTTLE, 128)));
+                85, "Apply at anvil", vanillaBook(org.bukkit.enchantments.Enchantment.ARROW_DAMAGE, 4, "&bPower IV Book")));
         enchantEntries.add(new ShopEntry("Common Enchant Book",
                 120, "Random Common enchantment", plugin.getEnchantManager().getCustomBook(1)));
         enchantEntries.add(new ShopEntry("Rare Enchant Book",
@@ -719,6 +745,12 @@ public class MobCoinManager implements Listener {
                 125, "Dual supply drop", stack(items.getSupplySignal(), 2)));
         rotatingPool.add(new ShopEntry("Rename Token",
                 90, "Rename with color codes", items.getRenameToken()));
+        rotatingPool.add(new ShopEntry("2x Kill Money (10m)",
+                120, "Doubles kill payouts while active", items.createKillMoneyBooster()));
+        rotatingPool.add(new ShopEntry("Team Point Booster",
+                300, "+25% team points for 15m (whole team)", items.createTeamPointBooster()));
+        rotatingPool.add(new ShopEntry("Team Token Booster",
+                350, "2x team tokens for 15m (whole team)", items.createTeamTokenBooster()));
 
         refreshSpecialSetRotatingPool();
 
@@ -735,35 +767,15 @@ public class MobCoinManager implements Listener {
                 7000, "1x KoTH crate key", crateKeyItem("koth", "KoTH Key")));
     }
 
-    private ItemStack protectedArmor(Material material, int prot, int unb) {
-        ItemStack item = new ItemStack(material);
-        item.addUnsafeEnchantment(org.bukkit.enchantments.Enchantment.PROTECTION_ENVIRONMENTAL, prot);
-        item.addUnsafeEnchantment(org.bukkit.enchantments.Enchantment.DURABILITY, unb);
-        return item;
-    }
-
-    private ItemStack enchantBook(org.bukkit.enchantments.Enchantment enchant, int level) {
+    /** Vanilla stored-enchant book (anvil-appliable on 1.8). */
+    private ItemStack vanillaBook(org.bukkit.enchantments.Enchantment ench, int level, String name) {
         ItemStack book = new ItemStack(Material.ENCHANTED_BOOK);
         org.bukkit.inventory.meta.EnchantmentStorageMeta meta =
                 (org.bukkit.inventory.meta.EnchantmentStorageMeta) book.getItemMeta();
-        meta.addStoredEnchant(enchant, level, true);
+        meta.addStoredEnchant(ench, level, true);
+        meta.setDisplayName(ChatUtil.color(name));
         book.setItemMeta(meta);
         return book;
-    }
-
-    private ItemStack powerBow() {
-        ItemStack item = new ItemStack(Material.BOW);
-        item.addUnsafeEnchantment(org.bukkit.enchantments.Enchantment.ARROW_DAMAGE, 5);
-        item.addUnsafeEnchantment(org.bukkit.enchantments.Enchantment.ARROW_KNOCKBACK, 2);
-        item.addUnsafeEnchantment(org.bukkit.enchantments.Enchantment.DURABILITY, 3);
-        return item;
-    }
-
-    private ItemStack sharpSword() {
-        ItemStack item = new ItemStack(Material.DIAMOND_SWORD);
-        item.addUnsafeEnchantment(org.bukkit.enchantments.Enchantment.DAMAGE_ALL, 5);
-        item.addUnsafeEnchantment(org.bukkit.enchantments.Enchantment.DURABILITY, 3);
-        return item;
     }
 
     // ─── Private helpers ──────────────────────────────────────────────────────

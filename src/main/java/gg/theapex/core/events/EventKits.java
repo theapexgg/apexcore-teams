@@ -1,6 +1,7 @@
 package gg.theapex.core.events;
 
 import org.bukkit.Material;
+import org.bukkit.enchantments.Enchantment;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.potion.Potion;
@@ -14,26 +15,49 @@ public final class EventKits {
 
     private EventKits() {}
 
-    /** Full diamond PvP kit: sword, bow, rod, gapples, food, speed II potion, arrows. */
+    /**
+     * Diamond PvP kit tuned for longer fights: Prot II armor, extra gapples,
+     * splash heals. No Sharpness — extra sword damage would shorten TTK again.
+     */
     public static void applyStandardPvpKit(Player p) {
         p.getInventory().clear();
         p.getInventory().setArmorContents(new ItemStack[]{
-                new ItemStack(Material.DIAMOND_BOOTS),
-                new ItemStack(Material.DIAMOND_LEGGINGS),
-                new ItemStack(Material.DIAMOND_CHESTPLATE),
-                new ItemStack(Material.DIAMOND_HELMET)
+                armor(Material.DIAMOND_BOOTS, true),
+                armor(Material.DIAMOND_LEGGINGS, false),
+                armor(Material.DIAMOND_CHESTPLATE, false),
+                armor(Material.DIAMOND_HELMET, false)
         });
+
         Potion speed = new Potion(PotionType.SPEED, 2);
         speed.setSplash(false);
-        p.getInventory().addItem(
-                new ItemStack(Material.DIAMOND_SWORD),
-                new ItemStack(Material.BOW),
-                new ItemStack(Material.FISHING_ROD),
-                new ItemStack(Material.GOLDEN_APPLE, 8),
-                new ItemStack(Material.COOKED_BEEF, 64),
-                speed.toItemStack(2),
-                new ItemStack(Material.ARROW, 32)
-        );
+
+        Potion heal = new Potion(PotionType.INSTANT_HEAL, 2);
+        heal.setSplash(true);
+
+        ItemStack sword = new ItemStack(Material.DIAMOND_SWORD);
+        sword.addEnchantment(Enchantment.DURABILITY, 2);
+
+        ItemStack bow = new ItemStack(Material.BOW);
+        bow.addEnchantment(Enchantment.DURABILITY, 2);
+
+        p.getInventory().setItem(0, sword);
+        p.getInventory().setItem(1, bow);
+        p.getInventory().setItem(2, new ItemStack(Material.FISHING_ROD));
+        p.getInventory().setItem(3, new ItemStack(Material.GOLDEN_APPLE, 16));
+        p.getInventory().setItem(4, heal.toItemStack(6));
+        p.getInventory().setItem(5, speed.toItemStack(3));
+        p.getInventory().setItem(6, new ItemStack(Material.COOKED_BEEF, 64));
+        p.getInventory().setItem(8, new ItemStack(Material.ARROW, 48));
         p.updateInventory();
+    }
+
+    private static ItemStack armor(Material material, boolean featherFalling) {
+        ItemStack item = new ItemStack(material);
+        item.addEnchantment(Enchantment.PROTECTION_ENVIRONMENTAL, 2);
+        item.addEnchantment(Enchantment.DURABILITY, 2);
+        if (featherFalling) {
+            item.addEnchantment(Enchantment.PROTECTION_FALL, 2);
+        }
+        return item;
     }
 }

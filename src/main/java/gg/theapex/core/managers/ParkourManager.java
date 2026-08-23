@@ -1,9 +1,15 @@
 package gg.theapex.core.managers;
 
+import com.mongodb.client.MongoCollection;
+import com.mongodb.client.model.Filters;
+import com.mongodb.client.model.UpdateOptions;
+import com.mongodb.client.model.Updates;
 import gg.theapex.core.ApexCore;
 import gg.theapex.core.data.PlayerData;
 import gg.theapex.core.utils.BroadcastUtil;
+import gg.theapex.core.utils.ChatUtil;
 import gg.theapex.core.utils.TitleUtils;
+import org.bson.Document;
 import org.bukkit.Bukkit;
 import org.bukkit.ChatColor;
 import org.bukkit.Location;
@@ -18,14 +24,23 @@ import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
 import org.bukkit.event.block.Action;
 import org.bukkit.event.player.PlayerInteractEvent;
-import org.bukkit.inventory.ItemStack;
 
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Iterator;
+import java.util.List;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.TimeUnit;
 
 public class ParkourManager implements Listener, CommandExecutor {
 
+    private static final int DEFAULT_DAILY_CLAIMS = 3;
+    private static final int DEFAULT_WINDOW_HOURS = 24;
+
     private final ApexCore plugin;
-    private final long COOLDOWN = TimeUnit.HOURS.toMillis(24); // 24 Hours
+    private final ConcurrentHashMap<String, List<Long>> ipClaimTimes = new ConcurrentHashMap<String, List<Long>>();
+    private final Set<String> ipHydrated = ConcurrentHashMap.newKeySet();
 
     public ParkourManager(ApexCore plugin) {
         this.plugin = plugin;
@@ -58,14 +73,10 @@ public class ParkourManager implements Listener, CommandExecutor {
             }
         }
 
-        // Teleport to Start
-        // ... existing admin checks ...
-
         if (plugin.getCombatManager() != null && plugin.getCombatManager().blockCombatTeleport(p)) {
             return true;
         }
 
-        // Teleport with 3s Delay
         Location start = getConfigLoc("parkour.start");
         if (start == null) {
             p.sendMessage(ChatColor.RED + "Parkour location not set yet.");
@@ -77,10 +88,8 @@ public class ParkourManager implements Listener, CommandExecutor {
         final Location origin = p.getLocation();
 
         plugin.getServer().getScheduler().runTaskLater(plugin, () -> {
-            // 1. Check if online
             if (!p.isOnline()) return;
 
-            // 2. Check movement (X/Y/Z) - Allow looking around
             Location current = p.getLocation();
             if (current.getBlockX() != origin.getBlockX() ||
                     current.getBlockY() != origin.getBlockY() ||
@@ -95,14 +104,13 @@ public class ParkourManager implements Listener, CommandExecutor {
                 return;
             }
 
-            // 3. Teleport
             p.teleport(start);
             p.sendMessage(ChatColor.GREEN + "You have warped to the Parkour!");
+            p.sendMessage(ChatUtil.color("&e&lPARKOUR &8» " + remainingLine(p)));
             p.playSound(p.getLocation(), Sound.ENDERMAN_TELEPORT, 1f, 1f);
-        }, 60L); // 60 Ticks = 3 Seconds
+        }, 60L);
 
         return true;
-
     }
 
     // --- 2. THE REWARD (Chest Click) ---
@@ -110,47 +118,217 @@ public class ParkourManager implements Listener, CommandExecutor {
     public void onChestClick(PlayerInteractEvent event) {
         if (event.getAction() != Action.RIGHT_CLICK_BLOCK) return;
         Block block = event.getClickedBlock();
-        if (block.getType() != Material.CHEST) return;
+        if (block == null || block.getType() != Material.CHEST) return;
 
-        // Check if this is the configured End Chest
         String savedLoc = plugin.getConfig().getString("parkour.end-block");
         if (savedLoc == null) return;
 
         String clickedLoc = locToString(block.getLocation());
         if (!clickedLoc.equals(savedLoc)) return;
 
-        event.setCancelled(true); // Don't open inventory
+        event.setCancelled(true);
         Player p = event.getPlayer();
 
-        // Check Cooldown
         PlayerData data = plugin.getPlayerDataManager().getData(p.getUniqueId());
-        long lastClaim = data.getLastParkourClaim();
+        if (data == null) return;
+
         long now = System.currentTimeMillis();
+        long windowMs = claimWindowMs();
+        int maxClaims = maxDailyClaims();
+        String ip = ipLockEnabled() ? playerIp(p) : null;
+        if (ip != null) loadIpClaims(ip);
 
-        if (now - lastClaim < COOLDOWN) {
-            long remaining = COOLDOWN - (now - lastClaim);
-            long hours = TimeUnit.MILLISECONDS.toHours(remaining);
-            p.sendMessage(ChatColor.RED + "You already finished today! Come back in " + hours + "h.");
-        } else {
-            // SUCCESS!
-            data.setLastParkourClaim(now);
-
-            // Reward: 1 Daily Key
-            Bukkit.dispatchCommand(Bukkit.getConsoleSender(), "crate key " + p.getName() + " parkour 1");
-            BroadcastUtil.inlineChannel("&e&lPARKOUR",
-                    "&f" + p.getName() + " &7has finished parkour (&a/parkour&7).");
-            p.sendMessage(ChatColor.GREEN + "&a&lParkour Completed!");
-            TitleUtils.sendTitle(p, "&a&lCOMPLETED!", "&7Reward: &eParkour Key", 10, 40, 10);
-            p.playSound(p.getLocation(), Sound.LEVEL_UP, 1f, 1f);
+        ClaimSnapshot snap = snapshot(data, ip, now, windowMs);
+        if (snap.playerUsed >= maxClaims || snap.ipUsed >= maxClaims) {
+            long remaining = waitMs(snap, now, windowMs, maxClaims);
+            boolean ipBlocked = snap.ipUsed >= maxClaims && snap.playerUsed < maxClaims;
+            if (ipBlocked) {
+                p.sendMessage(ChatUtil.color("&e&lPARKOUR &8» &7This IP already used &f" + maxClaims
+                        + " &7keys. Next one in &e" + formatWait(remaining) + "&7. You can still run it."));
+            } else {
+                p.sendMessage(ChatUtil.color("&e&lPARKOUR &8» &7That's your &f" + maxClaims
+                        + " &7keys. Next one in &e" + formatWait(remaining) + "&7. You can still run it."));
+            }
+            p.playSound(p.getLocation(), Sound.VILLAGER_NO, 1f, 1f);
+            return;
         }
 
-        // Instant return to spawn (no /spawn warmup)
+        data.addParkourClaim(now);
+        if (ip != null) {
+            addIpClaim(ip, now);
+            persistIpClaims(ip);
+        }
+        plugin.getPlayerDataManager().saveData(p.getUniqueId());
+
+        int used = Math.max(snap.playerUsed, snap.ipUsed) + 1;
+        Bukkit.dispatchCommand(Bukkit.getConsoleSender(), "crate key " + p.getName() + " parkour 1");
+        BroadcastUtil.inlineChannel("&e&lPARKOUR",
+                "&f" + p.getName() + " &7has finished parkour (&a/parkour&7).");
+        p.sendMessage(ChatUtil.color("&e&lPARKOUR &8» &aCompleted! &7Reward: &eParkour Key &8(&f"
+                + used + "/" + maxClaims + "&7)"));
+        TitleUtils.sendTitle(p, "&a&lCOMPLETED!", "&7Parkour Key &8(&f" + used + "/" + maxClaims + "&7)", 10, 40, 10);
+        p.playSound(p.getLocation(), Sound.LEVEL_UP, 1f, 1f);
+
         if (plugin.getCombatManager() != null) {
             plugin.getCombatManager().allowNextTeleport(p);
         }
         plugin.getSpawnManager().teleportToSpawn(p);
         p.playSound(p.getLocation(), Sound.ENDERMAN_TELEPORT, 1f, 1.2f);
         p.sendMessage(ChatColor.GRAY + "Returned to " + ChatColor.GREEN + "Spawn" + ChatColor.GRAY + ".");
+    }
+
+    /** Async-safe. Loads persisted IP claim times during pre-login. */
+    public void loadIpClaims(String ip) {
+        if (ip == null || ip.isEmpty()) return;
+        if (ipHydrated.contains(ip)) return;
+        if (plugin.getMongoManager() == null || !plugin.getMongoManager().isConnected()) return;
+        MongoCollection<Document> ipCol = plugin.getMongoManager().getIpIndexCollection();
+        if (ipCol == null) return;
+
+        try {
+            Document ipDoc = ipCol.find(Filters.eq("_id", ip)).first();
+            List<Long> loaded = new ArrayList<Long>();
+            if (ipDoc != null && ipDoc.get("parkourClaims") instanceof List) {
+                for (Object o : (List<?>) ipDoc.get("parkourClaims")) {
+                    if (o instanceof Number) loaded.add(((Number) o).longValue());
+                }
+            }
+            List<Long> live = ipBucket(ip);
+            synchronized (live) {
+                if (live.isEmpty() && !loaded.isEmpty()) {
+                    live.addAll(loaded);
+                }
+            }
+            ipHydrated.add(ip);
+        } catch (Exception e) {
+            plugin.getLogger().warning("[Parkour] Failed to load IP claims: " + e.getMessage());
+        }
+    }
+
+    private int maxDailyClaims() {
+        return Math.max(1, plugin.getConfig().getInt("parkour.daily-claims", DEFAULT_DAILY_CLAIMS));
+    }
+
+    private long claimWindowMs() {
+        int hours = Math.max(1, plugin.getConfig().getInt("parkour.claim-window-hours", DEFAULT_WINDOW_HOURS));
+        return TimeUnit.HOURS.toMillis(hours);
+    }
+
+    private boolean ipLockEnabled() {
+        return plugin.getConfig().getBoolean("parkour.ip-lock", true);
+    }
+
+    private String remainingLine(Player p) {
+        PlayerData data = plugin.getPlayerDataManager().getData(p.getUniqueId());
+        int maxClaims = maxDailyClaims();
+        if (data == null) {
+            return "&7Up to &f" + maxClaims + " &7keys / day.";
+        }
+        long now = System.currentTimeMillis();
+        long windowMs = claimWindowMs();
+        String ip = ipLockEnabled() ? playerIp(p) : null;
+        if (ip != null) loadIpClaims(ip);
+        ClaimSnapshot snap = snapshot(data, ip, now, windowMs);
+        int used = Math.max(snap.playerUsed, snap.ipUsed);
+        int left = Math.max(0, maxClaims - used);
+        if (left <= 0) {
+            long remaining = waitMs(snap, now, windowMs, maxClaims);
+            return "&7No keys left. Next in &e" + formatWait(remaining) + "&7 — still free to run.";
+        }
+        return "&f" + left + "/" + maxClaims + " &7keys left today.";
+    }
+
+    private ClaimSnapshot snapshot(PlayerData data, String ip, long now, long windowMs) {
+        data.pruneParkourClaims(now, windowMs);
+        int playerUsed = data.getParkourClaimTimes().size();
+        int ipUsed = ip != null ? pruneAndCountIp(ip, now, windowMs) : 0;
+        return new ClaimSnapshot(playerUsed, ipUsed, data.getOldestParkourClaim(),
+                ip != null ? oldestIpClaim(ip) : 0L);
+    }
+
+    private static long waitMs(ClaimSnapshot snap, long now, long windowMs, int maxClaims) {
+        long nextAt = 0L;
+        if (snap.playerUsed >= maxClaims && snap.oldestPlayer > 0L) {
+            nextAt = Math.max(nextAt, snap.oldestPlayer + windowMs);
+        }
+        if (snap.ipUsed >= maxClaims && snap.oldestIp > 0L) {
+            nextAt = Math.max(nextAt, snap.oldestIp + windowMs);
+        }
+        return Math.max(0L, nextAt - now);
+    }
+
+    private List<Long> ipBucket(String ip) {
+        return ipClaimTimes.computeIfAbsent(ip, k -> Collections.synchronizedList(new ArrayList<Long>()));
+    }
+
+    private int pruneAndCountIp(String ip, long now, long windowMs) {
+        List<Long> times = ipBucket(ip);
+        synchronized (times) {
+            Iterator<Long> it = times.iterator();
+            while (it.hasNext()) {
+                Long t = it.next();
+                if (t == null || now - t >= windowMs) it.remove();
+            }
+            return times.size();
+        }
+    }
+
+    private long oldestIpClaim(String ip) {
+        List<Long> times = ipClaimTimes.get(ip);
+        if (times == null) return 0L;
+        synchronized (times) {
+            long oldest = Long.MAX_VALUE;
+            for (Long t : times) {
+                if (t != null && t > 0L && t < oldest) oldest = t;
+            }
+            return oldest == Long.MAX_VALUE ? 0L : oldest;
+        }
+    }
+
+    private void addIpClaim(String ip, long now) {
+        List<Long> times = ipBucket(ip);
+        synchronized (times) {
+            times.add(now);
+        }
+    }
+
+    private void persistIpClaims(final String ip) {
+        if (plugin.getMongoManager() == null || !plugin.getMongoManager().isConnected()) return;
+        List<Long> live = ipClaimTimes.get(ip);
+        if (live == null) return;
+        final List<Long> snap;
+        synchronized (live) {
+            snap = new ArrayList<Long>(live);
+        }
+        Bukkit.getScheduler().runTaskAsynchronously(plugin, () -> {
+            try {
+                MongoCollection<Document> ipCol = plugin.getMongoManager().getIpIndexCollection();
+                if (ipCol == null) return;
+                ipCol.updateOne(
+                        Filters.eq("_id", ip),
+                        Updates.set("parkourClaims", snap),
+                        new UpdateOptions().upsert(true)
+                );
+            } catch (Exception e) {
+                plugin.getLogger().warning("[Parkour] Failed to save IP claims: " + e.getMessage());
+            }
+        });
+    }
+
+    private static String playerIp(Player p) {
+        if (p.getAddress() == null || p.getAddress().getAddress() == null) return null;
+        String ip = p.getAddress().getAddress().getHostAddress();
+        if (ip == null || ip.trim().isEmpty()) return null;
+        return ip.trim();
+    }
+
+    private static String formatWait(long ms) {
+        long totalSec = Math.max(0L, ms / 1000L);
+        long hours = totalSec / 3600L;
+        long minutes = (totalSec % 3600L) / 60L;
+        if (hours > 0) return hours + "h " + minutes + "m";
+        if (minutes > 0) return minutes + "m";
+        return Math.max(1L, totalSec) + "s";
     }
 
     // --- Utils ---
@@ -178,5 +356,19 @@ public class ParkourManager implements Listener, CommandExecutor {
 
     private String locToString(Location loc) {
         return loc.getWorld().getName() + "," + loc.getBlockX() + "," + loc.getBlockY() + "," + loc.getBlockZ();
+    }
+
+    private static final class ClaimSnapshot {
+        final int playerUsed;
+        final int ipUsed;
+        final long oldestPlayer;
+        final long oldestIp;
+
+        ClaimSnapshot(int playerUsed, int ipUsed, long oldestPlayer, long oldestIp) {
+            this.playerUsed = playerUsed;
+            this.ipUsed = ipUsed;
+            this.oldestPlayer = oldestPlayer;
+            this.oldestIp = oldestIp;
+        }
     }
 }

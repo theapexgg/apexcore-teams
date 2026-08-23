@@ -205,10 +205,10 @@ public class SupplySignalManager {
             loot = plugin.getCrateManager().separatePhysicalKeysFromLoot(player, loot);
         }
 
+        SupplyCacheManager.notifyLuckyFromLoot(player, loot);
         for (ItemStack item : loot) {
             loc.getWorld().dropItemNaturally(loc.clone().add(0.5, 0.5, 0.5), item);
         }
-        SupplyCacheManager.notifyLuckyFromLoot(player, loot);
 
         loc.getWorld().spigot().playEffect(loc.clone().add(0.5, 0.5, 0.5), Effect.EXPLOSION_HUGE, 0, 0, 0, 0, 0, 0.1f, 1, 30);
         loc.getWorld().spigot().playEffect(loc.clone().add(0.5, 0.5, 0.5), Effect.FIREWORKS_SPARK, 0, 0, 0.5f, 0.5f, 0.5f, 0.1f, 30, 30);

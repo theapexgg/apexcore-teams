@@ -35,6 +35,19 @@ public final class PlayerVisibilityUtil {
                 .add(viewer.getUniqueId());
     }
 
+    /**
+     * Hides {@code target} from {@code viewer} and immediately sends a
+     * destroy-entity packet to the viewer's client. Use this when the
+     * viewer may have already received a spawn packet for the target
+     * (e.g. on join) — {@code hidePlayer} alone may be too late if the
+     * spawn packet was sent before the hide was registered.
+     */
+    public static void hideAndDestroy(Player viewer, Player target) {
+        if (viewer == null || target == null || viewer.equals(target)) return;
+        hide(viewer, target);
+        forceDestroyEntity(target, java.util.Collections.singletonList(viewer));
+    }
+
     public static void show(Player viewer, Player target) {
         if (viewer == null || target == null) return;
         viewer.showPlayer(target);

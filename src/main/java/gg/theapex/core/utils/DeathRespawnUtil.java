@@ -34,11 +34,11 @@ public final class DeathRespawnUtil {
 
 
 
-    private static final String CONFIG_PATH = "death.forced-respawn-delay-ticks";
+    private static final String CONFIG_PATH = "events.oitc.respawn-delay-ticks";
 
-    /** OITC auto-respawn only — normal/duel deaths use vanilla respawn + death screen. */
+    /** OITC auto-respawn only — brief death pose, then back into the arena. */
 
-    private static final int DEFAULT_OITC_AUTO_RESPAWN_TICKS = 40;
+    private static final int DEFAULT_OITC_AUTO_RESPAWN_TICKS = 8;
 
     /** Re-broadcast death pose while victim is still on the death screen (Carbon needs multiple sends). */
 

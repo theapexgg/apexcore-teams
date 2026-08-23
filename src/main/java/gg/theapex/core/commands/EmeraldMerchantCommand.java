@@ -10,7 +10,8 @@ import org.bukkit.command.ConsoleCommandSender;
 import org.bukkit.entity.Player;
 
 /**
- * Selling is NPC/console only ({@code [CONSOLE] emeraldmerchant sell %player%}).
+ * Player interact / {@code /emeraldmerchant} opens the Emerald Merchant sell GUI.
+ * Console {@code emeraldmerchant sell <player>} sells immediately (admin).
  */
 public class EmeraldMerchantCommand implements CommandExecutor {
 
@@ -42,7 +43,7 @@ public class EmeraldMerchantCommand implements CommandExecutor {
                 return true;
             }
             p.sendMessage(ChatUtil.color(
-                    "&a&lEMERALD MERCHANT &8» &7Packet NPC: &f/npc create \"Emerald Merchant\" &8— &f/npc add Emerald_Merchant command [CONSOLE] emeraldmerchant sell %player%"));
+                    "&a&lEMERALD MERCHANT &8» &7Packet NPC: &f/npc create \"Emerald Merchant\" &8— &f/npc add Emerald_Merchant command emeraldmerchant"));
             return true;
         }
 

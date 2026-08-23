@@ -26,8 +26,12 @@ public class RetentionGUI {
     public static final int[] DAILY_SLOTS = {10, 11, 12, 13, 14, 15, 16};
     public static final int DAILY_PLAYTIME_BUTTON_SLOT = 31;
 
-    // Centered layout for 11 milestones: Top row 5 items, Bottom row 6 items.
-    public static final int[] PLAYTIME_REWARD_SLOTS = {20, 21, 22, 23, 24, 28, 29, 30, 31, 32, 33};
+    // Up to 21 milestones across three inner rows (matches /retention editor cap).
+    public static final int[] PLAYTIME_REWARD_SLOTS = {
+            19, 20, 21, 22, 23, 24, 25,
+            28, 29, 30, 31, 32, 33, 34,
+            37, 38, 39, 40, 41, 42, 43
+    };
     public static final int PLAYTIME_BACK_SLOT = 49;
 
     public RetentionGUI(ApexCore plugin) {
@@ -46,7 +50,8 @@ public class RetentionGUI {
         long now = System.currentTimeMillis();
         boolean canClaim = (lastClaim <= 0) || (now - lastClaim) >= RetentionManager.DAILY_CLAIM_COOLDOWN_MS;
 
-        for (int i = 0; i < 7; i++) {
+        int dayCount = Math.min(plugin.getRetentionManager().getDailyTierCount(), DAILY_SLOTS.length);
+        for (int i = 0; i < dayCount; i++) {
             int day = i + 1;
             int slot = DAILY_SLOTS[i];
             ItemStack item;
@@ -121,7 +126,7 @@ public class RetentionGUI {
         // Populate milestones
         for (int i = 0; i < milestones.length && i < PLAYTIME_REWARD_SLOTS.length; i++) {
             boolean achieved = data.getPlaytimeSeconds() >= milestones[i];
-            boolean claimed = data.hasClaimedPlaytime("pt_" + i);
+            boolean claimed = plugin.getRetentionManager().hasClaimedPlaytimeTier(data, i);
 
             ItemStack item;
             String status;

@@ -1,0 +1,147 @@
+package gg.theapex.core.tasks;
+
+import gg.theapex.core.ApexCore;
+import org.bukkit.configuration.file.FileConfiguration;
+import org.bukkit.configuration.file.YamlConfiguration;
+
+import java.io.File;
+import java.util.HashMap;
+import java.util.Map;
+
+/**
+ * Loads sidebar copy from {@code scoreboard.yml} for {@link BoardTask}.
+ */
+public final class ScoreboardConfig {
+
+    private final ApexCore plugin;
+    private FileConfiguration config;
+    private final Map<String, String> defaults = new HashMap<String, String>();
+
+    public ScoreboardConfig(ApexCore plugin) {
+        this.plugin = plugin;
+        seedDefaults();
+        reload();
+    }
+
+    public void reload() {
+        File file = new File(plugin.getDataFolder(), "scoreboard.yml");
+        if (!file.exists() && plugin.getResource("scoreboard.yml") != null) {
+            plugin.saveResource("scoreboard.yml", false);
+        }
+        config = YamlConfiguration.loadConfiguration(file);
+    }
+
+    public String title() {
+        return raw("title");
+    }
+
+    public String detail() {
+        return raw("detail-prefix");
+    }
+
+    public String seasonLine(String date) {
+        return format("season-line", "date", date);
+    }
+
+    public String footer() {
+        return raw("footer");
+    }
+
+    public String format(String path, String... keyValues) {
+        String text = raw(path);
+        text = text.replace("{detail}", detail());
+        if (keyValues != null) {
+            for (int i = 0; i + 1 < keyValues.length; i += 2) {
+                String key = keyValues[i];
+                String value = keyValues[i + 1] == null ? "" : keyValues[i + 1];
+                text = text.replace("{" + key + "}", value);
+            }
+        }
+        return text;
+    }
+
+    private String raw(String path) {
+        String fallback = defaults.get(path);
+        if (fallback == null) fallback = path;
+        if (config == null) return fallback;
+        String value = config.getString(path);
+        return value == null || value.isEmpty() ? fallback : value;
+    }
+
+    private void seedDefaults() {
+        put("title", "&6&lAPEX &8┃ &c&lTeams");
+        put("detail-prefix", "&f &7┃ ");
+        put("season-line", "&7Season 3 &8┃&7 {date}");
+        put("footer", "&7play.theapex.gg");
+
+        put("player.name", "&6&l{player}");
+        put("player.kills", "{detail}&7Kills: &e{kills}");
+        put("player.deaths", "{detail}&7Deaths: &e{deaths}");
+        put("player.assists", "{detail}&7Assists: &e{assists}");
+        put("player.kdr", "{detail}&7KDR: &e{kdr}");
+        put("player.killstreak", "{detail}&7Killstreak: &e{streak}");
+        put("player.balance", "{detail}&7Balance: &e${balance}");
+        put("player.god-apple", "{detail}&7God Apple: {value}");
+
+        put("combat.header", "&c&lCombat");
+        put("combat.enderpearl", "{detail}&7Enderpearl: {value}");
+        put("combat.combat-tag", "{detail}&7Combat tag: {value}");
+
+        put("clan.header", "&6&l{clan}");
+        put("clan.ranking", "{detail}&7Ranking: &e#{rank}");
+        put("clan.points", "{detail}&7Points: &e{points}");
+        put("clan.no-team", "&6No Team");
+        put("clan.no-team-hint-1", "{detail}&7Type &f/team");
+        put("clan.no-team-hint-2", "{detail}&7to create one!");
+
+        put("outpost.header", "&6&l{name}");
+        put("outpost.capturing", "{detail}&7Capturing");
+        put("outpost.bar", "{detail}&8[{bar}&8]");
+
+        put("duel.header", "&6&lDUEL");
+        put("duel.vs", "{detail}&7vs: &e{opponent}");
+        put("duel.kit", "{detail}&7Kit: &e{kit}");
+        put("duel.time", "{detail}&7Time: &e{time}");
+        put("duel.wager", "{detail}&7Wager: &a${wager}");
+        put("duel.spectating", "&7Spectating");
+        put("duel.spectating-vs", "{detail}&e{p1} &8vs &e{p2}");
+
+        put("koth.time", "{detail}&7Time: &f{time}");
+        put("koth.entry", "{detail}&e#{rank}: &6{name} &7({value})");
+        put("koth.empty", "{detail}&7#{rank}: &8--- &7({value})");
+
+        put("hardpoint.header", "&6&lHARDPOINT");
+        put("hardpoint.zone", "{detail}&7Zone: &f{zone}");
+        put("hardpoint.rotate", "{detail}&7Rotate: &e{time}");
+        put("hardpoint.ends", "{detail}&7Ends: &e{time}");
+
+        put("kotl.header", "&e&lKing of the Ladder");
+        put("kotl.time", "{detail}&7Time: &e{time}");
+        put("kotl.at", "{detail}&7At: &f{x}&7, &f{y}&7, &f{z}");
+        put("kotl.on-peak", "{detail}&7On peak: &a{seconds}s");
+        put("kotl.climb", "{detail}&7Climb the iron peak!");
+
+        put("boss.default-header", "&6&lBoss");
+        put("boss.health", "{detail}&7Health: {health}");
+        put("boss.detail", "{detail}{text}");
+
+        put("oitc.header", "&e&lOITC");
+        put("oitc.target", "{detail}&7Target: &c{target}");
+        put("oitc.top", "{detail}&7#1: &e{name} &8- &c{kills}");
+        put("oitc.top-empty", "{detail}&7#1: &8---");
+        put("oitc.you", "{detail}&7You: &e{kills}&8/{target}");
+
+        put("lms.header", "&6&lLMS");
+        put("lms.alive", "{detail}&7Alive: &f{alive}");
+        put("lms.border", "{detail}&7Border: &f{border}");
+        put("lms.time", "{detail}&7Time: &e{time}");
+        put("lms.top", "{detail}&7#1: &e{name} &8- &c{kills}");
+        put("lms.top-empty", "{detail}&7#1: &8---");
+        put("lms.you-alive", "{detail}&7You: &e{kills} &7kills");
+        put("lms.you-spectating", "{detail}&7You: &7Spec &8(/leave)");
+    }
+
+    private void put(String path, String value) {
+        defaults.put(path, value);
+    }
+}

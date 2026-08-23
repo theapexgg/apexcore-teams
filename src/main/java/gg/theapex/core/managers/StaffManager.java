@@ -3,6 +3,7 @@ package gg.theapex.core.managers;
 import gg.theapex.core.ApexCore;
 import gg.theapex.core.data.Clan;
 import gg.theapex.core.data.PlayerData;
+import gg.theapex.core.hooks.LunarStaffHook;
 import gg.theapex.core.hooks.NametagHook;
 import gg.theapex.core.utils.BukkitSerialization;
 import gg.theapex.core.utils.ChatUtil;
@@ -14,6 +15,7 @@ import org.bukkit.GameMode;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.metadata.FixedMetadataValue;
+import org.bukkit.plugin.Plugin;
 
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
@@ -31,6 +33,119 @@ public class StaffManager {
 
     public StaffManager(ApexCore plugin) {
         this.plugin = plugin;
+
+        // Pool may still own the staff-mode state, but Apex owns the styled
+        // hotbar. Re-apply only changed slots after Pool refreshes its items
+        // (for example, after toggling vanish) to avoid visual flicker.
+        Bukkit.getScheduler().runTaskTimer(plugin, new Runnable() {
+            @Override
+            public void run() {
+                if (!isPoolStaffModeOwner()) return;
+                for (Player online : Bukkit.getOnlinePlayers()) {
+                    if (isInStaffMode(online)) {
+                        syncPoolStaffHotbar(online);
+                    }
+                }
+            }
+        }, 1L, 10L);
+    }
+
+    public boolean isPoolStaffModeOwner() {
+        Plugin pool = Bukkit.getPluginManager().getPlugin("Pool");
+        return pool != null && pool.isEnabled();
+    }
+
+    private Plugin getPoolPlugin() {
+        Plugin pool = Bukkit.getPluginManager().getPlugin("Pool");
+        return pool != null && pool.isEnabled() ? pool : null;
+    }
+
+    private Object getPoolData(UUID uuid) throws Exception {
+        Plugin pool = getPoolPlugin();
+        if (pool == null) return null;
+        Object manager = pool.getClass().getMethod("getEssentialsManager").invoke(pool);
+        return manager.getClass().getMethod("get", UUID.class).invoke(manager, uuid);
+    }
+
+    private boolean getPoolFlag(UUID uuid, String methodName) {
+        try {
+            Object data = getPoolData(uuid);
+            return data != null && Boolean.TRUE.equals(
+                    data.getClass().getMethod(methodName).invoke(data));
+        } catch (Throwable ignored) {
+            return false;
+        }
+    }
+
+    private boolean setPoolFrozen(Player target, boolean frozenState) {
+        try {
+            Object data = getPoolData(target.getUniqueId());
+            if (data == null) return false;
+            data.getClass().getMethod(
+                    "setFrozenLocation", org.bukkit.Location.class)
+                    .invoke(data, frozenState
+                            ? target.getLocation().clone() : null);
+            return true;
+        } catch (Throwable throwable) {
+            plugin.getLogger().warning("[StaffMode] Could not update Pool freeze state for "
+                    + target.getName() + ": " + throwable.getMessage());
+            return false;
+        }
+    }
+
+    private boolean invokePoolStaffHandler(
+            String methodName, Player player, boolean silent) {
+        try {
+            Plugin pool = getPoolPlugin();
+            if (pool == null) return false;
+            Object handler = pool.getClass().getMethod("getStaffHandler").invoke(pool);
+            handler.getClass().getMethod(
+                    methodName, Player.class, boolean.class)
+                    .invoke(handler, player, silent);
+            return true;
+        } catch (Throwable throwable) {
+            plugin.getLogger().warning("[StaffMode] Could not call Pool "
+                    + methodName + " for " + player.getName() + ": "
+                    + throwable.getMessage());
+            return false;
+        }
+    }
+
+    private void syncPoolStaffHotbar(Player player) {
+        boolean changed = false;
+        changed |= setStaffSlot(player, 0, StaffItems.ZOOM.build());
+        changed |= setStaffSlot(player, 1, StaffItems.INVENTORY_VIEWER.build());
+        changed |= setStaffSlot(player, 2, StaffItems.FREEZE.build());
+        changed |= setStaffSlot(player, 3, null);
+        changed |= setStaffSlot(player, 4, StaffItems.STAFF_MENU.build());
+        changed |= setStaffSlot(player, 5, null);
+        changed |= setStaffSlot(player, 6, StaffItems.BETTER_VIEW.build());
+        changed |= setStaffSlot(player, 7, StaffItems.RANDOM_TP.build());
+        changed |= setStaffSlot(player, 8,
+                isVanished(player)
+                        ? StaffItems.VANISH_ON.build()
+                        : StaffItems.VANISH_OFF.build());
+        if (changed) player.updateInventory();
+    }
+
+    private boolean setStaffSlot(Player player, int slot, ItemStack desired) {
+        ItemStack current = player.getInventory().getItem(slot);
+        boolean alreadyCorrect = desired == null
+                ? current == null
+                : current != null && current.isSimilar(desired);
+        if (alreadyCorrect) return false;
+        player.getInventory().setItem(slot, desired);
+        return true;
+    }
+    private void schedulePoolStaffHotbar(final Player player) {
+        Bukkit.getScheduler().runTaskLater(plugin, new Runnable() {
+            @Override
+            public void run() {
+                if (player.isOnline() && isInStaffMode(player)) {
+                    syncPoolStaffHotbar(player);
+                }
+            }
+        }, 2L);
     }
 
     // ─────────────────────────────────────────────
@@ -38,11 +153,34 @@ public class StaffManager {
     // ─────────────────────────────────────────────
 
     public void toggleStaffMode(Player player) {
-        if (staffMode.contains(player.getUniqueId())) disableStaffMode(player);
+        if (isInStaffMode(player)) disableStaffMode(player);
         else enableStaffMode(player);
     }
 
     public void enableStaffMode(Player player) {
+        if (isPoolStaffModeOwner()) {
+            if (!isInStaffMode(player)) {
+                UUID uuid = player.getUniqueId();
+                savedGamemodes.put(uuid, player.getGameMode());
+                savedFlyState.put(uuid, player.getAllowFlight());
+
+                boolean invoked = invokePoolStaffHandler(
+                        "staffMode", player, true);
+                if (invoked && isInStaffMode(player)) {
+                    schedulePoolStaffHotbar(player);
+                    player.sendMessage(ChatUtil.color(
+                            "&8[&6Staff Mode&8] &aEnabled&7. &fVanish and flight are active."));
+                    broadcastToStaff(ChatUtil.color(
+                            "&8[&6Staff&8] &f" + player.getName()
+                                    + " &7entered staff mode."), player);
+                } else {
+                    savedGamemodes.remove(uuid);
+                    savedFlyState.remove(uuid);
+                }
+            }
+            return;
+        }
+
         if (staffMode.contains(player.getUniqueId())) return;
         staffMode.add(player.getUniqueId());
 
@@ -66,19 +204,46 @@ public class StaffManager {
 
         player.setAllowFlight(true);
         player.setFlying(true);
-        player.setWalkSpeed(0.3f);
 
-        player.sendMessage(ChatUtil.color("&8&m                                        "));
-        player.sendMessage(ChatUtil.color("  &a&lSTAFF MODE &aENABLED"));
-        player.sendMessage(ChatUtil.color("  &7You are now invisible to players."));
-        player.sendMessage(ChatUtil.color("  &7Flight &8| &aEnabled   &7Speed &8| &a+50%"));
-        player.sendMessage(ChatUtil.color("  &7Use &f/staffmode &7to exit."));
-        player.sendMessage(ChatUtil.color("&8&m                                        "));
+        LunarStaffHook.applyStaffTag(player);
 
-        broadcastToStaff(ChatUtil.color("&8[&c&lSTAFF&8] &7" + player.getName() + " &fentered staff mode."), player);
+        // Immediately reveal invisible players to this staff member (NMS)
+        // and force their Apollo nametags visible — don't wait for the tick.
+        // Also enable scoreboard team visibility (canSeeFriendlyInvisibles +
+        // NameTagVisibility.ALWAYS) mirroring Pool/FFA's approach.
+        gg.theapex.core.utils.StaffVisibilityUtil.revealAllTo(player);
+        gg.theapex.core.utils.StaffVisibilityUtil.enableStaffScoreboard(player);
+        LunarStaffHook.refreshAll();
+
+        player.sendMessage(ChatUtil.color(
+                "&8[&6Staff Mode&8] &aEnabled&7. &fVanish and flight are active."));
+        broadcastToStaff(ChatUtil.color(
+                "&8[&6Staff&8] &f" + player.getName()
+                        + " &7entered staff mode."), player);
     }
 
     public void disableStaffMode(Player player) {
+        if (isPoolStaffModeOwner()) {
+            if (isInStaffMode(player)) {
+                UUID uuid = player.getUniqueId();
+                boolean invoked = invokePoolStaffHandler(
+                        "unstaffMode", player, true);
+                if (invoked && !isInStaffMode(player)) {
+                    GameMode savedGM = savedGamemodes.remove(uuid);
+                    Boolean savedFly = savedFlyState.remove(uuid);
+                    if (savedGM != null) player.setGameMode(savedGM);
+                    if (savedFly != null) player.setAllowFlight(savedFly);
+
+                    player.sendMessage(ChatUtil.color(
+                            "&8[&6Staff Mode&8] &cDisabled&7. &fInventory and game mode restored."));
+                    broadcastToStaff(ChatUtil.color(
+                            "&8[&6Staff&8] &f" + player.getName()
+                                    + " &7left staff mode."), player);
+                }
+            }
+            return;
+        }
+
         staffMode.remove(player.getUniqueId());
 
         ItemStack[][] saved = savedInventories.remove(player.getUniqueId());
@@ -99,16 +264,20 @@ public class StaffManager {
         if (savedFly != null) player.setAllowFlight(savedFly);
         else player.setAllowFlight(false);
 
-        player.setWalkSpeed(0.2f);
+        player.removePotionEffect(org.bukkit.potion.PotionEffectType.NIGHT_VISION);
 
         if (vanished.contains(player.getUniqueId())) disableVanish(player, false);
 
-        player.sendMessage(ChatUtil.color("&8&m                                        "));
-        player.sendMessage(ChatUtil.color("  &c&lSTAFF MODE &cDISABLED"));
-        player.sendMessage(ChatUtil.color("  &7Your inventory has been restored."));
-        player.sendMessage(ChatUtil.color("&8&m                                        "));
+        LunarStaffHook.clearStaffTag(player);
 
-        broadcastToStaff(ChatUtil.color("&8[&c&lSTAFF&8] &7" + player.getName() + " &fleft staff mode."), player);
+        // Restore scoreboard team settings so invisible players are hidden again
+        gg.theapex.core.utils.StaffVisibilityUtil.disableStaffScoreboard(player);
+
+        player.sendMessage(ChatUtil.color(
+                "&8[&6Staff Mode&8] &cDisabled&7. &fInventory and game mode restored."));
+        broadcastToStaff(ChatUtil.color(
+                "&8[&6Staff&8] &f" + player.getName()
+                        + " &7left staff mode."), player);
     }
 
     // ─────────────────────────────────────────────
@@ -116,17 +285,38 @@ public class StaffManager {
     // ─────────────────────────────────────────────
 
     public void toggleVanish(Player player) {
+        if (isPoolStaffModeOwner()) {
+            if (isVanished(player)) {
+                invokePoolStaffHandler("unvanish", player, false);
+            } else {
+                invokePoolStaffHandler("vanish", player, false);
+            }
+            schedulePoolStaffHotbar(player);
+            return;
+        }
+
         if (vanished.contains(player.getUniqueId())) disableVanish(player, true);
         else enableVanish(player, true);
     }
 
     public void enableVanish(Player player, boolean message) {
+        if (isPoolStaffModeOwner()) {
+            invokePoolStaffHandler("vanish", player, !message);
+            schedulePoolStaffHotbar(player);
+            return;
+        }
+
         vanished.add(player.getUniqueId());
         player.setMetadata("vanished", new FixedMetadataValue(plugin, true));
         for (Player online : Bukkit.getOnlinePlayers()) {
-            if (!online.hasPermission("apex.staff.see")) PlayerVisibilityUtil.hide(online, player);
+            if (!online.hasPermission("apex.staff.see")) PlayerVisibilityUtil.hideAndDestroy(online, player);
         }
         applyTabVanish(player, true);
+        // Refresh Lunar staff tag to show [VANISH] indicator to other staff
+        if (staffMode.contains(player.getUniqueId())) {
+            LunarStaffHook.applyStaffTag(player);
+        }
+        updateLocalVanishItem(player);
         if (message) {
             player.sendMessage(ChatUtil.color("&8[&bVANISH&8] &aYou are now invisible."));
             broadcastToStaff(ChatUtil.color("&8[&bVANISH&8] &7" + player.getName() + " &fvanished."), player);
@@ -134,10 +324,21 @@ public class StaffManager {
     }
 
     public void disableVanish(Player player, boolean message) {
+        if (isPoolStaffModeOwner()) {
+            invokePoolStaffHandler("unvanish", player, !message);
+            schedulePoolStaffHotbar(player);
+            return;
+        }
+
         vanished.remove(player.getUniqueId());
         player.removeMetadata("vanished", plugin);
         PlayerVisibilityUtil.showToAll(player);
         applyTabVanish(player, false);
+        // Refresh Lunar staff tag to remove [VANISH] indicator
+        if (staffMode.contains(player.getUniqueId())) {
+            LunarStaffHook.applyStaffTag(player);
+        }
+        updateLocalVanishItem(player);
         if (message) {
             player.sendMessage(ChatUtil.color("&8[&bVANISH&8] &cYou are now visible."));
             broadcastToStaff(ChatUtil.color("&8[&bVANISH&8] &7" + player.getName() + " &fis now visible."), player);
@@ -145,10 +346,24 @@ public class StaffManager {
     }
 
     public void applyVanishToNewPlayer(Player newPlayer) {
+        // Immediate hide+destroy — catches players already spawned on the client
         for (UUID uuid : vanished) {
             Player v = Bukkit.getPlayer(uuid);
-            if (v != null && !newPlayer.hasPermission("apex.staff.see")) PlayerVisibilityUtil.hide(newPlayer, v);
+            if (v != null && !newPlayer.hasPermission("apex.staff.see")) PlayerVisibilityUtil.hideAndDestroy(newPlayer, v);
         }
+        // Deferred re-hide — on 1.8.8 the server may send entity spawn packets
+        // for existing players *after* PlayerJoinEvent fires, so the immediate
+        // hide can miss them. Re-apply 10 ticks later to ensure the vanished
+        // player stays hidden.
+        Bukkit.getScheduler().runTaskLater(plugin, () -> {
+            if (!newPlayer.isOnline()) return;
+            for (UUID uuid : vanished) {
+                Player v = Bukkit.getPlayer(uuid);
+                if (v != null && !newPlayer.hasPermission("apex.staff.see")) {
+                    PlayerVisibilityUtil.hideAndDestroy(newPlayer, v);
+                }
+            }
+        }, 10L);
         // Also update this new player's TAB entry after a short delay (TAB needs to have registered them)
         Bukkit.getScheduler().runTaskLater(plugin, () -> {
             for (UUID uuid : vanished) {
@@ -189,11 +404,29 @@ public class StaffManager {
     // ─────────────────────────────────────────────
 
     public void freezePlayer(Player target, Player staff) {
+        if (isPoolStaffModeOwner()) {
+            if (isFrozen(target)) {
+                staff.sendMessage(ChatUtil.color("&c" + target.getName()
+                        + " is already frozen."));
+                return;
+            }
+            if (setPoolFrozen(target, true)) {
+                target.sendMessage(ChatUtil.color(
+                        "&eYou are now &cfrozen&e. You may not continue playing!"));
+                staff.sendMessage(ChatUtil.color("&eYou have &cfrozen &e"
+                        + target.getName() + "!"));
+                LunarStaffHook.applyFreeze(target);
+            }
+            return;
+        }
+
         if (frozen.contains(target.getUniqueId())) {
             staff.sendMessage(ChatUtil.color("&8[&b&lFREEZE&8] &c" + target.getName() + " is already frozen!"));
             return;
         }
         frozen.add(target.getUniqueId());
+
+        LunarStaffHook.applyFreeze(target);
 
         target.sendMessage(ChatUtil.color("&8&m                                        "));
         target.sendMessage(ChatUtil.color("  &c&l⚠ YOU HAVE BEEN FROZEN ⚠"));
@@ -209,49 +442,87 @@ public class StaffManager {
     }
 
     public void unfreezePlayer(Player target, Player staff) {
+        if (isPoolStaffModeOwner()) {
+            if (!isFrozen(target)) {
+                staff.sendMessage(ChatUtil.color("&c" + target.getName()
+                        + " is not frozen."));
+                return;
+            }
+            if (setPoolFrozen(target, false)) {
+                target.sendMessage(ChatUtil.color(
+                        "&eYou are now &aunfrozen&e. You may continue playing!"));
+                staff.sendMessage(ChatUtil.color("&eYou have &aunfrozen &e"
+                        + target.getName() + "!"));
+                LunarStaffHook.clearFreeze(target);
+            }
+            return;
+        }
+
         if (!frozen.contains(target.getUniqueId())) {
             staff.sendMessage(ChatUtil.color("&8[&b&lFREEZE&8] &c" + target.getName() + " is not frozen!"));
             return;
         }
         frozen.remove(target.getUniqueId());
+        LunarStaffHook.clearFreeze(target);
         target.sendMessage(ChatUtil.color("&8[&b&lFREEZE&8] &aYou have been unfrozen."));
         staff.sendMessage(ChatUtil.color("&8[&b&lFREEZE&8] &aUnfroze &f" + target.getName() + "&a."));
         broadcastToStaff(ChatUtil.color("&8[&b&lFREEZE&8] &7" + staff.getName() + " &funfroze &7" + target.getName()), staff);
     }
 
-    public boolean isFrozen(Player p) { return frozen.contains(p.getUniqueId()); }
-    public boolean isFrozen(UUID u)   { return frozen.contains(u); }
-
-    // ─────────────────────────────────────────────
-    // STAFF ITEMS LAYOUT
-    // ─────────────────────────────────────────────
-    // Slot:  0            1               2                3                 4
-    //        Freeze Stick | Random TP     | Player Teleport | Inspect Inv    | STAFF MENU (center)
-    // Slot:  5            6               7                8
-    //        Jail Stick   | Player Editor | Reports         | Vanish Toggle
-    // Slot:  8
-    //        Exit Staff Mode
-    //
-    // Staff Menu (NETHER_STAR, slot 4) opens a 54-slot GUI containing:
-    //   Chat Controls, AntiCheat Panel, Host Events, + decorative info items
-
-    private void giveStaffItems(Player player) {
-        player.getInventory().setItem(0, StaffItems.FREEZE_STICK.build());
-        player.getInventory().setItem(1, StaffItems.RANDOM_TELEPORT.build());
-        player.getInventory().setItem(2, StaffItems.PLAYER_TELEPORTER.build());
-        player.getInventory().setItem(3, StaffItems.INSPECT_INVENTORY.build());
-        player.getInventory().setItem(4, StaffItems.STAFF_MENU.build());    // CENTER
-        player.getInventory().setItem(5, StaffItems.JAIL_STICK.build());
-        player.getInventory().setItem(6, StaffItems.PLAYER_EDITOR.build());
-        player.getInventory().setItem(7, StaffItems.REPORTS.build());
-        player.getInventory().setItem(8, StaffItems.VANISH_TOGGLE.build());
-        player.getInventory().setItem(35, StaffItems.EXIT_STAFF_MODE.build()); // bottom right corner
-        player.updateInventory();
+    public boolean isFrozen(Player p) {
+        return isPoolStaffModeOwner()
+                ? getPoolFlag(p.getUniqueId(), "isFrozen")
+                : frozen.contains(p.getUniqueId());
     }
 
+    public boolean isFrozen(UUID u) {
+        return isPoolStaffModeOwner()
+                ? getPoolFlag(u, "isFrozen")
+                : frozen.contains(u);
+    }
+
+    // ─────────────────────────────────────────────
+    // APEX STAFF ITEMS LAYOUT
+    // ─────────────────────────────────────────────
+    // Slot 0: Zoom (Compass)
+    // Slot 1: Inventory Viewer (Book)
+    // Slot 2: Freeze Player (Packed Ice)
+    // Slot 3: Empty
+    // Slot 4: Staff Menu (Nether Star)
+    // Slot 5: Empty
+    // Slot 6: Better View (White Carpet)
+    // Slot 7: Random Teleport (Clock)
+    // Slot 8: Vanish Enabled/Disabled (Dye)
+
+    private void giveStaffItems(Player player) {
+        player.getInventory().clear();
+        player.getInventory().setItem(0, StaffItems.ZOOM.build());
+        player.getInventory().setItem(1, StaffItems.INVENTORY_VIEWER.build());
+        player.getInventory().setItem(2, StaffItems.FREEZE.build());
+        player.getInventory().setItem(4, StaffItems.STAFF_MENU.build());
+        player.getInventory().setItem(6, StaffItems.BETTER_VIEW.build());
+        player.getInventory().setItem(7, StaffItems.RANDOM_TP.build());
+        player.getInventory().setItem(8,
+                isVanished(player)
+                        ? StaffItems.VANISH_ON.build()
+                        : StaffItems.VANISH_OFF.build());
+        player.updateInventory();
+    }
+    private void updateLocalVanishItem(Player player) {
+        if (isPoolStaffModeOwner() || !staffMode.contains(player.getUniqueId())) return;
+        player.getInventory().setItem(8,
+                vanished.contains(player.getUniqueId())
+                        ? StaffItems.VANISH_ON.build()
+                        : StaffItems.VANISH_OFF.build());
+        player.updateInventory();
+    }
     public void refreshStaffTools(Player player) {
         if (!isInStaffMode(player)) return;
-        giveStaffItems(player);
+        if (isPoolStaffModeOwner()) {
+            syncPoolStaffHotbar(player);
+        } else {
+            giveStaffItems(player);
+        }
         player.sendMessage(ChatUtil.color("&8[&eSTAFF&8] &aStaff tools refreshed."));
     }
 
@@ -281,13 +552,36 @@ public class StaffManager {
         }
     }
 
-    public boolean isInStaffMode(Player p) { return staffMode.contains(p.getUniqueId()); }
-    public boolean isVanished(Player p)    { return vanished.contains(p.getUniqueId()); }
-    public boolean isVanished(UUID u)      { return vanished.contains(u); }
+    public boolean isInStaffMode(Player p) {
+        return isPoolStaffModeOwner()
+                ? getPoolFlag(p.getUniqueId(), "isStaffMode")
+                : staffMode.contains(p.getUniqueId());
+    }
+
+    public boolean isVanished(Player p) {
+        return isPoolStaffModeOwner()
+                ? getPoolFlag(p.getUniqueId(), "isVanish")
+                : vanished.contains(p.getUniqueId());
+    }
+
+    public boolean isVanished(UUID u) {
+        return isPoolStaffModeOwner()
+                ? getPoolFlag(u, "isVanish")
+                : vanished.contains(u);
+    }
 
     // Called from PlayerQuitEvent
     public void handleQuit(Player player) {
         UUID uuid = player.getUniqueId();
+
+        // Pool restores its inventory on quit but hard-codes Survival.
+        // Reapply the state captured before staff mode after Pool finishes.
+        if (isPoolStaffModeOwner()) {
+            GameMode savedGM = savedGamemodes.remove(uuid);
+            Boolean savedFly = savedFlyState.remove(uuid);
+            if (savedGM != null) player.setGameMode(savedGM);
+            if (savedFly != null) player.setAllowFlight(savedFly);
+        }
 
         // Restore inventory silently so it persists on disk
         if (staffMode.contains(uuid)) {
@@ -314,9 +608,13 @@ public class StaffManager {
             PlayerVisibilityUtil.showToAll(player);
         }
 
+        // Clear Lunar staff tag on quit
+        LunarStaffHook.clearStaffTag(player);
+
         // Frozen → Jail (not ban) on quit
         if (frozen.contains(uuid)) {
             frozen.remove(uuid);
+            LunarStaffHook.clearFreeze(uuid);
             plugin.getJailManager().jailPlayer(uuid); // Uses YOUR existing jailPlayer()
             broadcastToStaff(
                     ChatUtil.color("&8[&b&lFREEZE&8] &c" + player.getName()

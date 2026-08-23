@@ -2,6 +2,8 @@ package gg.theapex.core.managers;
 
 import gg.theapex.core.ApexCore;
 import gg.theapex.core.enums.ApexEnchant;
+import gg.theapex.core.utils.ChatUtil;
+import gg.theapex.core.utils.GuiTitles;
 import org.bukkit.Bukkit;
 import org.bukkit.ChatColor;
 import org.bukkit.Location;
@@ -31,8 +33,8 @@ public class EnchantManager {
     private File tableFile;
 
     // --- CACHED GUIS ---
-    public static final String TITLE_HELP = ChatColor.translateAlternateColorCodes('&', "&8&lApex Enchantments");
-    public static final String TITLE_ENCHANTER = ChatColor.translateAlternateColorCodes('&', "&8&lEnchanter");
+    public static final String TITLE_HELP = GuiTitles.action("ENCHANTS");
+    public static final String TITLE_ENCHANTER = GuiTitles.action("ENCHANTER");
 
     private Inventory cachedHelpMenu;
     private Inventory cachedEnchanterMenu;
@@ -140,12 +142,13 @@ public class EnchantManager {
 
     public void buyBookDirectly(Player p, int tier, double cashCost) {
         if (plugin.getEconomyManager() == null || !plugin.getEconomyManager().has(p, cashCost)) {
-            p.sendMessage(ChatColor.RED + "You need $" + (int) cashCost + " to purchase this book!");
+            p.sendMessage(ChatUtil.channel("ENCHANT")
+                    + ChatUtil.color("&cYou need &a$" + (int) cashCost + " &cfor this book."));
             p.playSound(p.getLocation(), Sound.VILLAGER_NO, 1f, 1f);
             return;
         }
         if (p.getInventory().firstEmpty() == -1) {
-            p.sendMessage(ChatColor.RED + "Your inventory is full!");
+            p.sendMessage(ChatUtil.channel("ENCHANT") + ChatUtil.color("&cYour inventory is full."));
             p.playSound(p.getLocation(), Sound.VILLAGER_NO, 1f, 1f);
             return;
         }
@@ -153,6 +156,7 @@ public class EnchantManager {
         plugin.getEconomyManager().withdraw(p, cashCost);
         p.getInventory().addItem(getCustomBook(tier));
         p.playSound(p.getLocation(), Sound.LEVEL_UP, 1f, 2f);
+        p.sendMessage(ChatUtil.channel("ENCHANT") + ChatUtil.color("&aPurchased a custom enchant book."));
     }
 
     public ItemStack getCustomBook(int tier) {
@@ -166,42 +170,66 @@ public class EnchantManager {
     private ApexEnchant getRandomEnchant(int tier) {
         List<ApexEnchant> candidates = new ArrayList<>();
         int totalWeight = 0;
+        EnchantSettings settings = plugin.getEnchantSettings();
         for (ApexEnchant e : ApexEnchant.values()) {
             if (e.getRarityTier() != tier) continue;
-            if (e.getWeight() <= 0) continue; // retired / disabled
+            int w = settings != null ? settings.getRollWeight(e) : e.getWeight();
+            if (w <= 0) continue; // retired / disabled from rolls
             candidates.add(e);
-            totalWeight += e.getWeight();
+            totalWeight += w;
         }
         if (candidates.isEmpty() || totalWeight <= 0) return null;
 
         int rnd = ThreadLocalRandom.current().nextInt(totalWeight);
         int current = 0;
         for (ApexEnchant e : candidates) {
-            current += e.getWeight();
+            int w = settings != null ? settings.getRollWeight(e) : e.getWeight();
+            current += w;
             if (rnd < current) return e;
         }
         return candidates.get(candidates.size() - 1);
     }
 
     public ItemStack createSecureBook(ApexEnchant enchant, int level) {
+        level = Math.max(1, Math.min(level, enchant.getMaxLevel()));
         ItemStack book = new ItemStack(Material.ENCHANTED_BOOK);
         ItemMeta meta = book.getItemMeta();
         String color = enchant.getRarity().getColor();
         meta.setDisplayName(ChatColor.translateAlternateColorCodes('&', color + enchant.getDisplayName(level)));
 
         List<String> lore = new ArrayList<>();
-        lore.add(ChatColor.DARK_GRAY + "" + ChatColor.STRIKETHROUGH + "------------------------");
-        for (String line : enchant.getDescriptionLines()) lore.add(ChatColor.GOLD + line);
+        lore.addAll(gg.theapex.core.utils.CustomEnchantUtil.descriptionBulletLines(enchant));
         lore.add("");
         lore.add(ChatColor.YELLOW + "Drag & Drop to Apply!");
-        lore.add(ChatColor.DARK_GRAY + "" + ChatColor.STRIKETHROUGH + "------------------------");
 
         meta.setLore(lore);
         book.setItemMeta(meta);
-        return book;
+
+        try {
+            de.tr7zw.changeme.nbtapi.NBTItem nbt = new de.tr7zw.changeme.nbtapi.NBTItem(book);
+            nbt.setInteger(gg.theapex.core.utils.CustomEnchantUtil.nbtKey(enchant), level);
+            return nbt.getItem();
+        } catch (Throwable ignored) {
+            return book;
+        }
+    }
+
+    /** Give a secure CE book to a player (drops at feet if inventory full). */
+    public void giveBook(Player p, ApexEnchant enchant, int level) {
+        if (p == null || enchant == null) return;
+        ItemStack book = createSecureBook(enchant, level);
+        if (p.getInventory().firstEmpty() == -1) {
+            p.getWorld().dropItemNaturally(p.getLocation(), book);
+        } else {
+            p.getInventory().addItem(book);
+        }
     }
 
     private int getWeightedLevel(int max) {
+        EnchantSettings settings = plugin.getEnchantSettings();
+        if (settings != null) {
+            return settings.rollBookLevel(max);
+        }
         if (max <= 1) return 1;
         int roll = ThreadLocalRandom.current().nextInt(100);
         if (max == 2) return (roll < 70) ? 1 : 2;
@@ -231,18 +259,33 @@ public class EnchantManager {
 
     private void buildCachedEnchanterMenu() {
         cachedEnchanterMenu = Bukkit.createInventory(null, 27, TITLE_ENCHANTER);
-        ItemStack border = createItem(Material.STAINED_GLASS_PANE, 15, " ");
-
+        ItemStack soft = createItem(Material.STAINED_GLASS_PANE, 7, " ");
+        ItemStack hard = createItem(Material.STAINED_GLASS_PANE, 15, " ");
         for (int i = 0; i < 27; i++) {
-            if (i < 9 || i > 17 || i % 9 == 0 || i % 9 == 8) {
-                cachedEnchanterMenu.setItem(i, border);
-            }
+            cachedEnchanterMenu.setItem(i, soft);
+        }
+        for (int i : new int[]{0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26}) {
+            cachedEnchanterMenu.setItem(i, hard);
         }
 
-        // Tier Items
-        ItemStack common = createItem(Material.BOOK, 0, "&a&lCommon Book", "&7Cost: &a$1,200", "", "&eClick to purchase!");
-        ItemStack rare = createItem(Material.BOOK, 0, "&e&lRare Book", "&7Cost: &e$3,500", "", "&eClick to purchase!");
-        ItemStack leg = createItem(Material.BOOK, 0, "&6&lLegendary Book", "&7Cost: &6$10,000", "", "&eClick to purchase!");
+        ItemStack common = createItem(Material.BOOK, 0, "&a&lCommon Book",
+                "&7Cost &8» &a$1,200",
+                "",
+                "&7Random common custom enchant.",
+                "",
+                "&eClick to buy.");
+        ItemStack rare = createItem(Material.BOOK, 0, "&e&lRare Book",
+                "&7Cost &8» &e$3,500",
+                "",
+                "&7Random rare custom enchant.",
+                "",
+                "&eClick to buy.");
+        ItemStack leg = createItem(Material.BOOK, 0, "&6&lLegendary Book",
+                "&7Cost &8» &6$10,000",
+                "",
+                "&7Random legendary custom enchant.",
+                "",
+                "&eClick to buy.");
 
         cachedEnchanterMenu.setItem(11, common);
         cachedEnchanterMenu.setItem(13, rare);
@@ -251,15 +294,21 @@ public class EnchantManager {
 
     private void buildCachedHelpMenu() {
         cachedHelpMenu = Bukkit.createInventory(null, 54, TITLE_HELP);
-        ItemStack border = createItem(Material.STAINED_GLASS_PANE, 15, " ");
-
+        ItemStack soft = createItem(Material.STAINED_GLASS_PANE, 8, " ");
+        ItemStack hard = createItem(Material.STAINED_GLASS_PANE, 15, " ");
         for (int i = 0; i < 54; i++) {
-            if (i < 9 || i > 44 || i % 9 == 0 || i % 9 == 8) {
-                cachedHelpMenu.setItem(i, border);
-            }
+            cachedHelpMenu.setItem(i, soft);
+        }
+        int[] edges = {
+                0, 1, 2, 3, 4, 5, 6, 7, 8,
+                9, 17, 18, 26, 27, 35, 36, 44,
+                45, 46, 47, 48, 49, 50, 51, 52, 53
+        };
+        for (int s : edges) {
+            cachedHelpMenu.setItem(s, hard);
         }
 
-        int[] centerSlots = {10,11,12,13,14,15,16, 19,20,21,22,23,24,25, 28,29,30,31,32,33,34};
+        int[] centerSlots = {10, 11, 12, 13, 14, 15, 16, 19, 20, 21, 22, 23, 24, 25, 28, 29, 30, 31, 32, 33, 34};
         int slotIndex = 0;
 
         for (ApexEnchant ae : ApexEnchant.values()) {
@@ -267,18 +316,19 @@ public class EnchantManager {
 
             String color = ae.getRarity().getColor();
             List<String> lore = new ArrayList<>();
-            lore.add("&7" + ae.getRarity().getDisplayName());
+            lore.add("&7Rarity &8» " + color + ae.getRarity().getDisplayName());
             lore.add("");
-            for (String line : ae.getDescriptionLines()) lore.add("&f" + line);
+            lore.addAll(gg.theapex.core.utils.CustomEnchantUtil.descriptionBulletLines(ae));
             lore.add("");
-            lore.add("&7Max Level: &f" + ae.getMaxLevel());
-            lore.add("&7Applicable: &f" + ae.getTypeDisplayName());
+            lore.add("&7Max Level &8» &f" + ae.getMaxLevel());
+            lore.add("&7Applies to &8» &f" + ae.getTypeDisplayName());
 
-            ItemStack icon = createItem(Material.ENCHANTED_BOOK, 0, color + "&l" + ae.getDisplayName(), lore.toArray(new String[0]));
+            ItemStack icon = createItem(Material.ENCHANTED_BOOK, 0, color + "&l" + ae.getDisplayName(),
+                    lore.toArray(new String[0]));
             cachedHelpMenu.setItem(centerSlots[slotIndex++], icon);
         }
 
-        ItemStack back = createItem(Material.ARROW, 0, "&cGo Back");
+        ItemStack back = createItem(Material.ARROW, 0, "&c&lBACK", "&7Close this menu.");
         cachedHelpMenu.setItem(49, back);
     }
 
@@ -286,6 +336,15 @@ public class EnchantManager {
         // Clone so concurrent viewers don't share click state / item ghosts
         Inventory clone = Bukkit.createInventory(null, cachedEnchanterMenu.getSize(), TITLE_ENCHANTER);
         clone.setContents(cachedEnchanterMenu.getContents());
+        EnchantSettings settings = plugin.getEnchantSettings();
+        if (settings != null) {
+            clone.setItem(11, createItem(Material.BOOK, 0, "&a&lCommon Book",
+                    "&7Cost: &a$" + (int) settings.getEnchanterPrice(1), "", "&eClick to purchase!"));
+            clone.setItem(13, createItem(Material.BOOK, 0, "&e&lRare Book",
+                    "&7Cost: &e$" + (int) settings.getEnchanterPrice(2), "", "&eClick to purchase!"));
+            clone.setItem(15, createItem(Material.BOOK, 0, "&6&lLegendary Book",
+                    "&7Cost: &6$" + (int) settings.getEnchanterPrice(3), "", "&eClick to purchase!"));
+        }
         p.openInventory(clone);
     }
 

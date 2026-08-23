@@ -39,7 +39,8 @@ function renderLevel(level) {
 const header = `# ==========================================
 # THE APEX - BATTLE PASS REWARDS (${MAX_LEVEL} Tiers)
 # ==========================================
-# Scarce-loot tuned: low eco, consumables/keys on filler tiers, rare gear at sparse milestones.
+# S3: scarce free track; premium = Spring-tier paid pass feel.
+# P4U3 set pieces (setp4u3_*), weekly vouchers only, L1 pets sparse, APEX key at 100/200.
 # Loaded from plugins/ApexCore/battlepass_rewards.yml on the server.
 # Regenerate: node scripts/generate_battlepass_yaml.mjs
 # Reload in-game: /pass reload
@@ -58,7 +59,10 @@ writeFileSync(OUT, header + body.join("\n") + "\n", "utf8");
 let freeEco = 0;
 let premEco = 0;
 let setPieces = 0;
-let p4u3 = 0;
+let monthly = 0;
+let p5sets = 0;
+let pets = 0;
+let weekly = 0;
 for (let level = 1; level <= MAX_LEVEL; level++) {
   for (const cmd of freeReward(level).commands) {
     const m = cmd.match(/^eco give %player% (\d+)$/);
@@ -67,8 +71,11 @@ for (let level = 1; level <= MAX_LEVEL; level++) {
   for (const cmd of premiumReward(level).commands) {
     const m = cmd.match(/^eco give %player% (\d+)$/);
     if (m) premEco += parseInt(m[1], 10);
-    if (cmd.includes("set_") && cmd.includes("_random")) setPieces++;
-    if (cmd.includes("p4u3") || cmd.includes("p5u5") || cmd.includes("damagesword")) p4u3++;
+    if (cmd.includes("setp4u3_") && cmd.includes("_random")) setPieces++;
+    if (cmd.includes("set_") && !cmd.includes("setp4u3_") && cmd.includes("_random")) p5sets++;
+    if (cmd.includes("_monthly")) monthly++;
+    if (cmd.includes("_weekly") || cmd.includes("voucher_special")) weekly++;
+    if (cmd.startsWith("pet give")) pets++;
   }
 }
 
@@ -76,5 +83,8 @@ console.log(`Wrote ${OUT}`);
 console.log(`Tiers: 1-${MAX_LEVEL}`);
 console.log(`Total eco (free): $${freeEco.toLocaleString()}`);
 console.log(`Total eco (premium): $${premEco.toLocaleString()}`);
-console.log(`Premium set_random pieces: ${setPieces}`);
-console.log(`Premium p4u3/p5u5/damagesword: ${p4u3}`);
+console.log(`Premium setp4u3 pieces: ${setPieces}`);
+console.log(`Legacy set_* (bad): ${p5sets}`);
+console.log(`Monthly vouchers (bad): ${monthly}`);
+console.log(`Weekly/special vouchers: ${weekly}`);
+console.log(`Pets: ${pets}`);

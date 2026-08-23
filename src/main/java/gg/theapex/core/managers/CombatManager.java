@@ -235,28 +235,59 @@ public class CombatManager implements Listener {
         if (!isTagged(e.getPlayer())) return;
 
         String message = e.getMessage().toLowerCase(Locale.ROOT);
-        String command = message.trim().split("\\s+")[0];
+        String command = normalizeCommandRoot(message);
 
         if (blockedCommands.contains(command)) {
-            if (isClanCombatCommandExempt(message)) return;
+            if (isClanCombatCommandExempt(command, message)) return;
+            if (isSpectatorExitCommand(e.getPlayer(), command)) return;
             e.setCancelled(true);
             e.getPlayer().sendMessage(ChatColor.RED + "You cannot use this command while in combat!");
         }
     }
 
     /**
+     * "/spawn", "/apexcore:spawn", "/ApexCore:EC foo" -> "/spawn" / "/ec"
+     */
+    private static String normalizeCommandRoot(String messageLower) {
+        String token = messageLower.trim().split("\\s+")[0];
+        if (token.isEmpty()) return token;
+        if (token.charAt(0) != '/') {
+            token = "/" + token;
+        }
+        int colon = token.indexOf(':');
+        if (colon >= 0) {
+            token = "/" + token.substring(colon + 1);
+        }
+        return token;
+    }
+
+    /**
      * Allow essential team communication/coordination mid-fight without opening
      * vault/bank/teleport-style exploits from the rest of /team.
      */
-    private static boolean isClanCombatCommandExempt(String messageLower) {
+    private static boolean isClanCombatCommandExempt(String normalizedRoot, String messageLower) {
+        if (!normalizedRoot.equals("/clan") && !normalizedRoot.equals("/team")
+                && !normalizedRoot.equals("/c") && !normalizedRoot.equals("/f")) return false;
         String[] parts = messageLower.trim().split("\\s+");
         if (parts.length < 2) return false;
-        String root = parts[0];
-        if (!root.equals("/clan") && !root.equals("/team")
-                && !root.equals("/c") && !root.equals("/f")) return false;
         String sub = parts[1];
         return sub.equals("ff") || sub.equals("friendlyfire")
                 || sub.equals("chat") || sub.equals("c");
+    }
+
+    /** Dead/spectating players can still return to spawn while the tag lingers. */
+    private boolean isSpectatorExitCommand(Player p, String command) {
+        if (p == null || command == null) return false;
+        EventManager em = plugin.getEventManager();
+        boolean eventSpec = em != null && em.isPassiveSpectator(p);
+        TournamentManager tm = plugin.getTournamentManager();
+        boolean tourneySpec = tm != null && (tm.isSpectator(p) || tm.isMatchSpectator(p));
+        DuelManager dm = plugin.getDuelManager();
+        boolean duelSpec = dm != null && dm.isSpectating(p);
+        if (!eventSpec && !tourneySpec && !duelSpec) return false;
+        return command.equals("/spawn") || command.equals("/home") || command.equals("/hub")
+                || command.equals("/event") || command.equals("/minigame") || command.equals("/mg")
+                || command.equals("/leave") || command.equals("/unspec") || command.equals("/unspectate");
     }
 
     @EventHandler(priority = EventPriority.LOWEST)
@@ -370,6 +401,7 @@ public class CombatManager implements Listener {
         if (bypassNextTeleport.remove(p.getUniqueId())) return true;
         if (p.hasPermission("apex.staff")) return true;
         if (plugin.getEventManager() != null && plugin.getEventManager().isPlayerInEvent(p)) return true;
+        if (plugin.getEventManager() != null && plugin.getEventManager().isSpectating(p)) return true;
         // Death/respawn: tag is cleared on death; allow any respawn-related cause just in case
         PlayerTeleportEvent.TeleportCause cause = e.getCause();
         if (cause == PlayerTeleportEvent.TeleportCause.SPECTATE) return true;
@@ -432,6 +464,7 @@ public class CombatManager implements Listener {
         blockedCommands.add("/fix");
         blockedCommands.add("/repair");
         blockedCommands.add("/outpost");
+        blockedCommands.add("/outposts");
         blockedCommands.add("/ah");
         blockedCommands.add("/auction");
         blockedCommands.add("/auctions");
@@ -451,9 +484,18 @@ public class CombatManager implements Listener {
         blockedCommands.add("/hub");
         blockedCommands.add("/lobby");
         blockedCommands.add("/event");
+        blockedCommands.add("/minigame");
+        blockedCommands.add("/mg");
         blockedCommands.add("/kotl");
         blockedCommands.add("/hardpoint");
+        blockedCommands.add("/hp");
+        blockedCommands.add("/hardpointevent");
         blockedCommands.add("/boss");
+        blockedCommands.add("/warboss");
+        blockedCommands.add("/bossevent");
         blockedCommands.add("/duel");
+        blockedCommands.add("/duels");
+        blockedCommands.add("/1v1");
+        blockedCommands.add("/trash");
     }
 }

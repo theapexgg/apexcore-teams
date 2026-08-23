@@ -31,7 +31,9 @@ public class LobbyListener implements Listener {
             "crate", "crates", "envoy"
     ));
     private static final Set<String> ALLOWED_LOBBY_COMMANDS = new HashSet<>(Arrays.asList(
-            "event", "msg", "tell", "w", "r", "reply", "report", "help"
+            "event", "minigame", "mg", "leave", "unspec", "unspectate",
+            "spawn", "home", "hub",
+            "msg", "tell", "w", "r", "reply", "report", "help"
     ));
 
     public LobbyListener(EventManager manager) {

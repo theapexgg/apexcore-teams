@@ -5,6 +5,7 @@ import gg.theapex.core.data.PlayerData;
 import gg.theapex.core.utils.BukkitSerialization;
 import gg.theapex.core.utils.ChatUtil;
 import gg.theapex.core.utils.ItemBuilder;
+import gg.theapex.core.utils.ItemSinkUtil;
 import gg.theapex.core.utils.StackableItemUtil;
 import gg.theapex.core.utils.TitleUtils;
 import org.bukkit.Bukkit;
@@ -41,7 +42,7 @@ public class KitManager {
      * Players who have already received their always-on (247/default) kit this life.
      * Cleared when autoEquipRespawnKit runs (i.e. on respawn), marking the start of a new life.
      */
-    private final Set<UUID> claimedDefaultThisLife = Collections.newSetFromMap(new ConcurrentHashMap<>());
+    private final Set<UUID> claimedDefaultThisLife = Collections.newSetFromMap(new ConcurrentHashMap<UUID, Boolean>());
 
     // ── GUI titles & layout (player-facing) ───────────────────────────────────
     public static final String HUB_TITLE      = ChatUtil.color("&8&l✦ &6&lKits &8&l✦");
@@ -90,7 +91,7 @@ public class KitManager {
     };
 
     /** Bump when default/rank/special seed loadouts change so live kits.yml migrates. */
-    private static final int KIT_SEED_VERSION = 3;
+    private static final int KIT_SEED_VERSION = 5;
 
     private static final String[] REMOVED_MONTHLY_KIT_IDS = {
             "defaultmonthly", "warriormonthly", "vanguardmonthly", "serpentmonthly", "apexmonthly"
@@ -201,8 +202,6 @@ public class KitManager {
     /**
      * Silently clears the inventory and equips the player's best respawn kit.
      * Does NOT consume cooldown and fires no GUI messages — purely a respawn restore.
-     * Also resets the once-per-life tracker (new life begins) and marks the kit as
-     * claimed so the player cannot immediately re-claim the same kit via /kit.
      */
     public void autoEquipRespawnKit(Player p) {
         if (!p.isOnline()) return;
@@ -210,7 +209,6 @@ public class KitManager {
         p.getInventory().setArmorContents(new ItemStack[4]);
         Kit kit = getKit(getBestRespawnKitId(p));
         if (kit != null) kit.applyFresh(p);
-        // New life: clear previous life's claim, then mark the auto-given kit claimed.
         claimedDefaultThisLife.remove(p.getUniqueId());
         claimedDefaultThisLife.add(p.getUniqueId());
     }
@@ -742,7 +740,7 @@ public class KitManager {
     private ItemStack buildHubHeader(Player p) {
         List<String> lore = new ArrayList<>();
         lore.add(GUI_DIVIDER);
-        lore.add("&7Pick a category, then click a kit to equip.");
+        lore.add("&7Pick a category, then click a kit to claim.");
         lore.add("&7Right-click any kit to &fpreview &7gear first.");
         lore.add("");
         lore.add("&6&lTips");
@@ -1274,7 +1272,7 @@ public class KitManager {
     // ==========================================================================
 
     /**
-     * @return true if the kit was actually equipped, false if blocked by
+     * @return true if the kit was added to inventory, false if blocked by
      *         permission/level/cooldown/reentry — callers should use this to
      *         decide whether to consume/refund vouchers.
      */
@@ -1307,12 +1305,12 @@ public class KitManager {
             }
 
             p.setItemOnCursor(null);
-            kit.applyFresh(p);
+            kit.applyVoucher(p);
             setKitCooldown(p, kit.getId(), kit.getCooldownSeconds());
             if (isAlwaysOnKit(kit.getId())) claimedDefaultThisLife.add(uuid);
 
-            p.sendMessage(PREFIX + ChatUtil.color("&aEquipped &f" + kit.getDisplayName() + "&a."));
-            TitleUtils.sendTitle(p, "&a&lEQUIPPED", "&f" + ChatColor.stripColor(kit.getDisplayName()), 10, 40, 10);
+            p.sendMessage(PREFIX + ChatUtil.color("&aAdded &f" + kit.getDisplayName() + " &ato your inventory."));
+            TitleUtils.sendTitle(p, "&a&lCLAIMED", "&f" + ChatColor.stripColor(kit.getDisplayName()), 10, 40, 10);
             sound(p, Sound.LEVEL_UP);
             p.closeInventory();
             kitReminderSignature.remove(uuid);
@@ -1436,10 +1434,10 @@ public class KitManager {
             long left = getCooldownSecondsLeft(p, kit.getId());
             lore.add(ChatUtil.color("&eReady in &f" + formatTime(left)));
         } else {
-            lore.add(ChatUtil.color("&aReady to equip"));
+            lore.add(ChatUtil.color("&aReady to claim"));
         }
 
-        if (!locked && !onCd && !usedThisLife) lore.add(ChatUtil.color("&eLeft-click &7to equip"));
+        if (!locked && !onCd && !usedThisLife) lore.add(ChatUtil.color("&eLeft-click &7to claim"));
         if (kit.hasPreview()) lore.add(ChatUtil.color("&7Right-click &7to preview"));
 
         meta.setLore(lore);
@@ -1478,30 +1476,34 @@ public class KitManager {
                 .setLore(buildHeaderLore(p, kit))
                 .build());
 
-        // ── Mannequin (armor stack, col 1) ────────────────────────────────────
+        // ── Loadout pieces (array-mode kits.yml + legacy seed builders) ───────
         KitLoadout lo = kit.getLoadout();
-        inv.setItem(10, armorOrPlaceholder(lo != null ? lo.helm  : null, Material.IRON_HELMET,     "Helmet"));
-        inv.setItem(19, armorOrPlaceholder(lo != null ? lo.chest : null, Material.IRON_CHESTPLATE, "Chestplate"));
-        inv.setItem(28, armorOrPlaceholder(lo != null ? lo.legs  : null, Material.IRON_LEGGINGS,   "Leggings"));
-        inv.setItem(37, armorOrPlaceholder(lo != null ? lo.boots : null, Material.IRON_BOOTS,      "Boots"));
+        PreviewPieces pieces = lo != null ? lo.toPreviewPieces() : PreviewPieces.EMPTY;
+
+        // ── Mannequin (armor stack, col 1) ────────────────────────────────────
+        inv.setItem(10, armorOrPlaceholder(pieces.helm,  Material.IRON_HELMET,     "Helmet"));
+        inv.setItem(19, armorOrPlaceholder(pieces.chest, Material.IRON_CHESTPLATE, "Chestplate"));
+        inv.setItem(28, armorOrPlaceholder(pieces.legs,  Material.IRON_LEGGINGS,   "Leggings"));
+        inv.setItem(37, armorOrPlaceholder(pieces.boots, Material.IRON_BOOTS,      "Boots"));
 
         // ── Weapons column (col 3) ────────────────────────────────────────────
-        if (lo != null) {
-            if (lo.weapon != null) inv.setItem(21, lo.weapon.clone());
-            if (lo.bow    != null) inv.setItem(30, lo.bow.clone());
-        }
+        if (pieces.weapon != null) inv.setItem(21, pieces.weapon.clone());
+        if (pieces.bow != null)    inv.setItem(30, pieces.bow.clone());
         inv.setItem(12, new ItemBuilder(Material.WOOD_SWORD)
                 .setName("&e&lGear")
                 .setLore(ChatUtil.color("&7Weapon and bow"))
                 .build());
 
-        // ── Extras grid (right side, cols 4-7) ────────────────────────────────
-        int[] extraSlots = { 23, 24, 25, 32, 33, 34, 41, 42 };
-        if (lo != null) {
-            int count = Math.min(lo.extras.size(), extraSlots.length);
-            for (int i = 0; i < count; i++) {
-                inv.setItem(extraSlots[i], lo.extras.get(i).clone());
-            }
+        // ── Extras grid (right side — enough slots for a laid-out kit inv) ───
+        int[] extraSlots = {
+                15, 16,
+                22, 23, 24, 25,
+                29, 31, 32, 33, 34,
+                38, 39, 40, 41, 42, 43
+        };
+        int count = Math.min(pieces.extras.size(), extraSlots.length);
+        for (int i = 0; i < count; i++) {
+            inv.setItem(extraSlots[i], pieces.extras.get(i).clone());
         }
         inv.setItem(14, new ItemBuilder(Material.CHEST)
                 .setName("&e&lExtras")
@@ -1541,7 +1543,7 @@ public class KitManager {
         } else if (left > 0) {
             lore.add(ChatUtil.color("&7Status: &eReady in " + formatCooldown(left)));
         } else if (hasKitPermission(p, kit)) {
-            lore.add(ChatUtil.color("&7Status: &aReady to equip"));
+            lore.add(ChatUtil.color("&7Status: &aReady to claim"));
         } else {
             lore.add(ChatUtil.color("&7Status: &cLocked"));
         }
@@ -1550,18 +1552,19 @@ public class KitManager {
     }
 
     private ItemStack buildClaimButton(Player p, Kit kit) {
-        boolean permOk       = hasKitPermission(p, kit);
-        boolean cdOk         = !isKitOnCooldown(p, kit.getId());
+        boolean permOk = hasKitPermission(p, kit);
+        boolean cdOk   = !isKitOnCooldown(p, kit.getId());
         boolean usedThisLife = permOk && cdOk
                 && isAlwaysOnKit(kit.getId())
                 && claimedDefaultThisLife.contains(p.getUniqueId());
 
         if (permOk && cdOk && !usedThisLife) {
             return new ItemBuilder(Material.EMERALD_BLOCK).addGlow()
-                    .setName("&a&lEquip Kit")
-                    .setLore(ChatUtil.color("&7Replaces your inventory loadout."),
+                    .setName("&a&lClaim Kit")
+                    .setLore(ChatUtil.color("&7Adds items to your inventory."),
+                             ChatUtil.color("&7Does not clear what you have."),
                              "",
-                             ChatUtil.color("&eClick to equip!"))
+                             ChatUtil.color("&eClick to claim!"))
                     .build();
         }
         if (!permOk) {
@@ -1573,9 +1576,8 @@ public class KitManager {
         }
         if (usedThisLife) {
             return new ItemBuilder(Material.GOLD_BLOCK)
-                    .setName("&e&lAlready Claimed")
-                    .setLore(ChatUtil.color("&7You've used this kit this life."),
-                             ChatUtil.color("&7It refreshes when you respawn."))
+                    .setName("&e&lClaimed This Life")
+                    .setLore(ChatUtil.color("&7Your 24/7 kit refreshes on respawn."))
                     .build();
         }
         long left = getCooldownSecondsLeft(p, kit.getId());
@@ -1686,13 +1688,16 @@ public class KitManager {
         }
 
         public void apply(Player p)           { applyFresh(p); }
-        public void applyVoucher(Player p)    { if (loadout != null) loadout.equipVoucher(p); }
+        public void applyVoucher(Player p) {
+            if (loadout == null) return;
+            loadout.equipVoucher(p, KitManager.isStarterKitId(id));
+        }
         public void applyFresh(Player p) {
             if (loadout == null) return;
             loadout.equip(p);
             // 24/7 kit gear is tagged as Starter so it can't be merged in anvils.
             if (KitManager.isStarterKitId(id)) {
-                gg.theapex.core.utils.ItemSinkUtil.tagStarterGear(p);
+                ItemSinkUtil.tagStarterGear(p);
             }
         }
         public void fillPreview(Inventory inv) { if (loadout != null) loadout.fillPreview(inv); }
@@ -1713,6 +1718,13 @@ public class KitManager {
     // KIT LOADOUT — single definition drives both equip and preview
     // ==========================================================================
 
+    /** Resolved pieces for the themed /kit preview GUI (works for array + legacy). */
+    static final class PreviewPieces {
+        static final PreviewPieces EMPTY = new PreviewPieces();
+        ItemStack helm, chest, legs, boots, weapon, bow;
+        final List<ItemStack> extras = new ArrayList<ItemStack>();
+    }
+
     public static class KitLoadout {
         private boolean arrayMode;
         private ItemStack[] contents;
@@ -1729,6 +1741,51 @@ public class KitManager {
             loadout.contents = DuelKitManager.normalizeContents(contents);
             loadout.armor = DuelKitManager.normalizeArmor(armor);
             return loadout;
+        }
+
+        /**
+         * Builds the items shown in {@link KitManager#openPreviewGUI}.
+         * Kits loaded from kits.yml are array-mode (legacy helm/weapon/extras are null),
+         * so this always resolves armor + inventory from storage arrays when needed.
+         */
+        PreviewPieces toPreviewPieces() {
+            PreviewPieces out = new PreviewPieces();
+            ItemStack[] armorArr = toStorageArmor();
+            if (armorArr != null && armorArr.length >= 4) {
+                out.boots = armorArr[0];
+                out.legs = armorArr[1];
+                out.chest = armorArr[2];
+                out.helm = armorArr[3];
+            }
+            if (!arrayMode) {
+                out.weapon = weapon;
+                out.bow = bow;
+                for (ItemStack extra : extras) {
+                    if (extra != null && extra.getType() != Material.AIR) {
+                        out.extras.add(extra);
+                    }
+                }
+                return out;
+            }
+            ItemStack[] inv = toStorageContents();
+            if (inv == null) return out;
+            for (int i = 0; i < inv.length; i++) {
+                ItemStack item = inv[i];
+                if (item == null || item.getType() == Material.AIR) continue;
+                if (out.weapon == null && isPreviewWeapon(item)) {
+                    out.weapon = item;
+                } else if (out.bow == null && item.getType() == Material.BOW) {
+                    out.bow = item;
+                } else {
+                    out.extras.add(item);
+                }
+            }
+            return out;
+        }
+
+        private static boolean isPreviewWeapon(ItemStack item) {
+            String name = item.getType().name();
+            return name.endsWith("_SWORD") || name.endsWith("_AXE");
         }
 
         ItemStack[] toStorageContents() {
@@ -1786,11 +1843,51 @@ public class KitManager {
             }
         }
 
-        void equipVoucher(Player p) {
-            if (arrayMode) {
-                equipArrays(p, true, false);
-            } else {
-                equipLayout(p, true, false);
+        void equipVoucher(Player p, boolean tagStarter) {
+            PlayerInventory inv = p.getInventory();
+            ItemStack[] kitArmor = toStorageArmor();
+            if (kitArmor != null) {
+                ItemStack[] worn = inv.getArmorContents();
+                boolean armorChanged = false;
+                for (int i = 0; i < Math.min(4, kitArmor.length); i++) {
+                    ItemStack piece = prepareGive(kitArmor[i], tagStarter);
+                    if (piece == null) continue;
+                    if (i < worn.length && !hasItem(worn[i])) {
+                        worn[i] = piece;
+                        armorChanged = true;
+                    } else {
+                        giveOrDrop(p, piece);
+                    }
+                }
+                if (armorChanged) inv.setArmorContents(worn);
+            }
+
+            ItemStack[] stored = toStorageContents();
+            if (stored != null) {
+                for (int i = 0; i < stored.length; i++) {
+                    ItemStack item = prepareGive(stored[i], tagStarter);
+                    if (item != null) giveOrDrop(p, item);
+                }
+            }
+            p.updateInventory();
+        }
+
+        private static ItemStack prepareGive(ItemStack item, boolean tagStarter) {
+            if (!hasItem(item)) return null;
+            ItemStack clone = item.clone();
+            if (tagStarter && ItemSinkUtil.isDurableGear(clone)) {
+                ItemSinkUtil.applyStarterTag(clone);
+            }
+            return clone;
+        }
+
+        private static void giveOrDrop(Player p, ItemStack item) {
+            if (!hasItem(item)) return;
+            Map<Integer, ItemStack> overflow = p.getInventory().addItem(item);
+            for (ItemStack left : overflow.values()) {
+                if (hasItem(left)) {
+                    p.getWorld().dropItemNaturally(p.getLocation(), left);
+                }
             }
         }
 
@@ -1829,6 +1926,11 @@ public class KitManager {
             p.updateInventory();
         }
 
+        /**
+         * Spawn hotbar: sword, gapples, bow, rod, then health pots for the rest.
+         * Arrows, steak, leftover pots, and misc sit in inventory. Pearls stay on
+         * the hotbar after the rod when a kit actually has them.
+         */
         private void layoutContents(Inventory inv) {
             List<ItemStack> heals = new ArrayList<ItemStack>();
             List<ItemStack> speeds = new ArrayList<ItemStack>();
@@ -1853,43 +1955,34 @@ public class KitManager {
             ItemStack pearlStack = pearlRef[0];
             ItemStack expStack = expRef[0];
 
-            inv.setItem(0, weapon != null ? weapon.clone() : null);
-            inv.setItem(1, rod != null ? rod.clone() : null);
-            inv.setItem(2, pearlStack != null ? pearlStack.clone() : null);
+            List<ItemStack> hotbar = new ArrayList<ItemStack>(9);
+            appendHotbar(hotbar, weapon);
             if (gappleStack != null) {
-                inv.setItem(3, gappleStack.clone());
+                appendHotbar(hotbar, gappleStack);
             } else if (!godAppleStacks.isEmpty()) {
-                inv.setItem(3, godAppleStacks.remove(0).clone());
+                appendHotbar(hotbar, godAppleStacks.remove(0));
             }
-            inv.setItem(4, food != null ? food.clone() : null);
-            inv.setItem(5, bow != null ? bow.clone() : null);
-            inv.setItem(6, arrowStack != null ? arrowStack.clone() : null);
-
-            int speedIdx = 0;
-            if (!speeds.isEmpty()) {
-                inv.setItem(7, speeds.get(speedIdx++).clone());
-            }
+            appendHotbar(hotbar, bow);
+            appendHotbar(hotbar, rod);
+            appendHotbar(hotbar, pearlStack);
 
             int healIdx = 0;
-            if (!heals.isEmpty()) {
-                inv.setItem(8, heals.get(healIdx++).clone());
+            while (healIdx < heals.size() && hotbar.size() < 9) {
+                appendHotbar(hotbar, heals.get(healIdx++));
+            }
+
+            for (int i = 0; i < hotbar.size(); i++) {
+                inv.setItem(i, hotbar.get(i).clone());
             }
 
             int nextSlot = 9;
-            for (int slot = 2; slot <= 8 && healIdx < heals.size(); slot++) {
-                if (isInventorySlotEmpty(inv, slot)) {
-                    inv.setItem(slot, heals.get(healIdx++).clone());
-                }
+            nextSlot = placeStackInInventory(inv, nextSlot, arrowStack);
+            nextSlot = placeStackInInventory(inv, nextSlot, food);
+            for (; healIdx < heals.size(); healIdx++) {
+                nextSlot = placeStackInInventory(inv, nextSlot, heals.get(healIdx));
             }
-            for (; speedIdx < speeds.size() && nextSlot < 36; nextSlot++) {
-                if (isInventorySlotEmpty(inv, nextSlot)) {
-                    inv.setItem(nextSlot, speeds.get(speedIdx++).clone());
-                }
-            }
-            for (; healIdx < heals.size() && nextSlot < 36; nextSlot++) {
-                if (isInventorySlotEmpty(inv, nextSlot)) {
-                    inv.setItem(nextSlot, heals.get(healIdx++).clone());
-                }
+            for (int speedIdx = 0; speedIdx < speeds.size(); speedIdx++) {
+                nextSlot = placeStackInInventory(inv, nextSlot, speeds.get(speedIdx));
             }
             for (ItemStack god : godAppleStacks) {
                 nextSlot = placeStackInInventory(inv, nextSlot, god);
@@ -1902,6 +1995,12 @@ public class KitManager {
             }
             for (ItemStack m : misc) {
                 nextSlot = placeStackInInventory(inv, nextSlot, m);
+            }
+        }
+
+        private static void appendHotbar(List<ItemStack> hotbar, ItemStack item) {
+            if (item != null && item.getType() != Material.AIR && hotbar.size() < 9) {
+                hotbar.add(item);
             }
         }
 
@@ -2033,36 +2132,18 @@ public class KitManager {
         }
 
         void fillPreview(Inventory inv) {
-            if (arrayMode) {
-                fillPreviewFromArrays(inv, contents, armor);
-                return;
-            }
-            if (helm   != null) inv.setItem(12, helm.clone());
-            if (chest  != null) inv.setItem(21, chest.clone());
-            if (legs   != null) inv.setItem(30, legs.clone());
-            if (boots  != null) inv.setItem(39, boots.clone());
-            if (weapon != null) inv.setItem(14, weapon.clone());
-            if (bow    != null) inv.setItem(23, bow.clone());
-            int[] extraSlots = {28, 29, 31, 32, 33};
-            for (int i = 0; i < Math.min(extras.size(), extraSlots.length); i++) {
-                inv.setItem(extraSlots[i], extras.get(i).clone());
-            }
-        }
-
-        private static void fillPreviewFromArrays(Inventory inv, ItemStack[] contents, ItemStack[] armor) {
-            if (armor != null && armor.length >= 4) {
-                if (armor[3] != null) inv.setItem(12, armor[3].clone());
-                if (armor[2] != null) inv.setItem(21, armor[2].clone());
-                if (armor[1] != null) inv.setItem(30, armor[1].clone());
-                if (armor[0] != null) inv.setItem(39, armor[0].clone());
-            }
-            if (contents == null) return;
-            int[] extraSlots = {14, 23, 28, 29, 31, 32, 33, 34, 41, 42};
-            int idx = 0;
-            for (int i = 0; i < contents.length && idx < extraSlots.length; i++) {
-                ItemStack item = contents[i];
-                if (item == null || item.getType() == Material.AIR) continue;
-                inv.setItem(extraSlots[idx++], item.clone());
+            // Legacy slot layout kept for any caller that still uses fillPreview directly.
+            PreviewPieces pieces = toPreviewPieces();
+            if (pieces.helm != null)   inv.setItem(12, pieces.helm.clone());
+            if (pieces.chest != null)  inv.setItem(21, pieces.chest.clone());
+            if (pieces.legs != null)   inv.setItem(30, pieces.legs.clone());
+            if (pieces.boots != null)  inv.setItem(39, pieces.boots.clone());
+            if (pieces.weapon != null) inv.setItem(14, pieces.weapon.clone());
+            if (pieces.bow != null)    inv.setItem(23, pieces.bow.clone());
+            int[] extraSlots = {28, 29, 31, 32, 33, 34, 41, 42};
+            int count = Math.min(pieces.extras.size(), extraSlots.length);
+            for (int i = 0; i < count; i++) {
+                inv.setItem(extraSlots[i], pieces.extras.get(i).clone());
             }
         }
 
@@ -2162,7 +2243,9 @@ public class KitManager {
     private void sendKitAvailabilityReminder(Player p, List<String> readyKits) {
         int count = readyKits.size();
         String kitWord = count == 1 ? "kit" : "kits";
-        p.sendMessage(ChatUtil.color("&fYou have &6" + count + " " + kitWord + " &fready &7(/kits)"));
+        p.sendMessage(ChatUtil.channel("KITS")
+                + ChatUtil.color("&7You have &f" + count + " &7" + kitWord + " ready to claim."));
+        p.sendMessage(ChatUtil.color("&7Open &e/kits &7to claim them."));
         sound(p, Sound.NOTE_PLING);
     }
 

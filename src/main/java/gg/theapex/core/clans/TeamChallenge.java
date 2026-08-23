@@ -20,6 +20,8 @@ public class TeamChallenge {
     private int target;
     private int progress;
     private int tokenReward;
+    /** Top Team score paid on claim. Never spendable. */
+    private int pointsReward;
     private boolean claimed;
 
     /** Victim UUIDs for {@link TeamChallengeType#UNIQUE_OPPONENTS}. */
@@ -35,12 +37,18 @@ public class TeamChallenge {
 
     public TeamChallenge(String templateId, TeamChallengeType type, String displayName,
                          String description, int target, int tokenReward) {
+        this(templateId, type, displayName, description, target, tokenReward, 0);
+    }
+
+    public TeamChallenge(String templateId, TeamChallengeType type, String displayName,
+                         String description, int target, int tokenReward, int pointsReward) {
         this.templateId = templateId;
         this.type = type.name();
         this.displayName = displayName;
         this.description = description;
         this.target = Math.max(1, target);
         this.tokenReward = Math.max(0, tokenReward);
+        this.pointsReward = Math.max(0, pointsReward);
         this.progress = 0;
         this.claimed = false;
         this.uniqueVictims = new HashSet<String>();
@@ -111,6 +119,33 @@ public class TeamChallenge {
         }
     }
 
+    /** Adds fishing progress (any catch; {@code rareOrBetter} gates RARE_FISH). Returns true if progress changed. */
+    public boolean addFishProgress(boolean rareOrBetter) {
+        ensureCollections();
+        TeamChallengeType t = getTypeEnum();
+        if (t == null || claimed || progress >= target) return false;
+        if (t == TeamChallengeType.FISH_CATCHES) {
+            progress++;
+            return true;
+        }
+        if (t == TeamChallengeType.RARE_FISH && rareOrBetter) {
+            progress++;
+            return true;
+        }
+        return false;
+    }
+
+    /**
+     * Adds one toward a clan-level event challenge ({@link TeamChallengeType#KOTH_WINS},
+     * {@link TeamChallengeType#HARDPOINT_WINS}, {@link TeamChallengeType#OUTPOST_CAPTURES}).
+     */
+    public boolean addEventProgress(TeamChallengeType expected) {
+        TeamChallengeType t = getTypeEnum();
+        if (t != expected || claimed || progress >= target) return false;
+        progress++;
+        return true;
+    }
+
     /** Updates peak concurrent online. Returns true if progress changed. */
     public boolean updateOnlinePeak(int onlineEligible) {
         TeamChallengeType t = getTypeEnum();
@@ -127,6 +162,7 @@ public class TeamChallenge {
     public int getTarget() { return target; }
     public int getProgress() { return progress; }
     public int getTokenReward() { return tokenReward; }
+    public int getPointsReward() { return pointsReward; }
     public boolean isClaimed() { return claimed; }
     public void setClaimed(boolean claimed) { this.claimed = claimed; }
 
@@ -137,7 +173,13 @@ public class TeamChallenge {
     public String typeLabel() {
         TeamChallengeType t = getTypeEnum();
         if (t == null) return "Challenge";
-        String pretty = t.name().replace('_', ' ').toLowerCase(Locale.ENGLISH);
-        return Character.toUpperCase(pretty.charAt(0)) + pretty.substring(1);
+        switch (t) {
+            case KOTH_WINS: return "KoTH wins";
+            case HARDPOINT_WINS: return "Hardpoint wins";
+            case OUTPOST_CAPTURES: return "Outpost captures";
+            default:
+                String pretty = t.name().replace('_', ' ').toLowerCase(Locale.ENGLISH);
+                return Character.toUpperCase(pretty.charAt(0)) + pretty.substring(1);
+        }
     }
 }

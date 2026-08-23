@@ -166,6 +166,7 @@ public class CombatMechanicsListener implements Listener {
         }
 
         // ── Outpost combat buffs ──────────────────────────────────────────────
+        // Applied BEFORE getFinalDamage() is used for rewards/quests.
         // DamageUtil scales ARMOR/MAGIC too so the boost never leaks as true damage.
         if (attacker != null && !attacker.equals(victim)
                 && plugin.getOutpostManager().shouldApplyCombatBuffs(attacker, victim)) {

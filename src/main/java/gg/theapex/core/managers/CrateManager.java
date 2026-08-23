@@ -1,5 +1,7 @@
 package gg.theapex.core.managers;
 
+import eu.decentsoftware.holograms.api.DHAPI;
+import eu.decentsoftware.holograms.api.DecentHologramsAPI;
 import gg.theapex.core.ApexCore;
 import gg.theapex.core.utils.StackableItemUtil;
 import gg.theapex.core.crates.Crate;
@@ -15,8 +17,10 @@ import gg.theapex.core.sets.SetBonus;
 
 import org.bukkit.Bukkit;
 import org.bukkit.ChatColor;
+import org.bukkit.Effect;
 import org.bukkit.Location;
 import org.bukkit.Material;
+import org.bukkit.World;
 import org.bukkit.inventory.Inventory;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.file.FileConfiguration;
@@ -24,9 +28,14 @@ import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.enchantments.Enchantment;
 import org.bukkit.entity.ArmorStand;
 import org.bukkit.entity.Player;
+import org.bukkit.event.EventHandler;
+import org.bukkit.event.Listener;
+import org.bukkit.event.server.PluginEnableEvent;
 import org.bukkit.inventory.ItemFlag;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
+import org.bukkit.scheduler.BukkitRunnable;
+import org.bukkit.scheduler.BukkitTask;
 
 import java.io.File;
 import java.text.SimpleDateFormat;
@@ -52,6 +61,11 @@ public class CrateManager {
     private final LinkedList<CrateOpenLogEntry> recentOpens = new LinkedList<>();
     private static final SimpleDateFormat OPEN_LOG_TIME = new SimpleDateFormat("HH:mm:ss");
 
+    /** Soft idle FX at placed crates — Apex keeps its own 3D open show. */
+    private BukkitTask ambientParticleTask;
+    /** Startup holograms wait until DecentHolograms is actually running. */
+    private BukkitTask hologramStartupTask;
+
     private File              cratesFile;
     private FileConfiguration cratesConfig;
 
@@ -61,8 +75,16 @@ public class CrateManager {
         killOrphanedHolograms(); // nuke world-saved stands BEFORE spawning new ones
         loadCosmetics();
         loadCrates();
-        loadLocations();
+        loadLocations(false); // clicks work immediately; holos wait for DH / loaded chunks
+        startAmbientParticles();
         registerListeners();
+        scheduleStartupHolograms();
+    }
+
+    public void shutdown() {
+        cancelStartupHolograms();
+        stopAmbientParticles();
+        despawnAllHolograms();
     }
 
     // ── File setup ────────────────────────────────────────────────────────────
@@ -121,6 +143,15 @@ public class CrateManager {
         if (listenersRegistered) return;
         listenersRegistered = true;
         plugin.getServer().getPluginManager().registerEvents(new CrateAdminGUI(plugin), plugin);
+        plugin.getServer().getPluginManager().registerEvents(new CrateHologramListener(), plugin);
+    }
+
+    private final class CrateHologramListener implements Listener {
+        @EventHandler
+        public void onPluginEnable(PluginEnableEvent event) {
+            if (!"DecentHolograms".equals(event.getPlugin().getName())) return;
+            spawnAllCrateHolograms();
+        }
     }
 
     // ── Crate loading ─────────────────────────────────────────────────────────
@@ -203,7 +234,12 @@ public class CrateManager {
                 rewards.add(reward);
             }
 
-            crates.put(id, new Crate(id, name, keyItem, glassColor, rewards, hologramLines, hologramEnabled, crateCosmetic));
+            int defaultMin = "apex".equalsIgnoreCase(id) ? 3 : 1;
+            int defaultMax = "apex".equalsIgnoreCase(id) ? 6 : 1;
+            int rewardsMin = cratesConfig.getInt(path + ".rewards-min", defaultMin);
+            int rewardsMax = cratesConfig.getInt(path + ".rewards-max", defaultMax);
+
+            crates.put(id, new Crate(id, name, keyItem, glassColor, rewards, hologramLines, hologramEnabled, crateCosmetic, rewardsMin, rewardsMax));
         }
 
         validateCrateTables();
@@ -251,27 +287,24 @@ public class CrateManager {
     }
 
     /**
-     * If any command is "giveitem set_<setId>_random", creates a sample chestplate from that
-     * set so the preview GUI shows the real set-bonus lore instead of a blank icon.
+     * If any command is {@code giveitem set_<id>_random} or {@code setp4u3_<id>_random},
+     * creates a sample chestplate so the preview GUI shows set-bonus lore (title overridden
+     * to "{ShortName} Piece" in {@link gg.theapex.core.gui.CratePreviewGUI}).
      */
     private void trySetSetPreview(CrateReward reward) {
         if (reward.getPreviewItem() != null) return; // already set (e.g. pet)
         ItemManager itemManager = plugin.getItemManager();
         if (itemManager == null || plugin.getSetBonusManager() == null) return;
         for (String cmd : reward.getCommands()) {
+            SetBonus set = SetBonus.fromRandomSetCommand(cmd);
+            if (set == null) continue;
             String lower = cmd.trim().toLowerCase();
-            // matches: giveitem set_blackbeard_random %player%
-            if (lower.startsWith("giveitem set_") && lower.contains("_random")) {
-                int start = "giveitem set_".length();
-                int end = lower.indexOf("_random");
-                if (end <= start) continue;
-                String setId = lower.substring(start, end).toUpperCase();
-                try {
-                    SetBonus set = SetBonus.valueOf(setId);
-                    reward.setPreviewItem(itemManager.createSetPiece(set, Material.DIAMOND_CHESTPLATE));
-                    return;
-                } catch (IllegalArgumentException ignored) {}
-            }
+            boolean p4u3 = lower.startsWith("giveitem setp4u3_");
+            ItemStack sample = p4u3
+                    ? itemManager.createSetPieceP4U3(set, Material.DIAMOND_CHESTPLATE)
+                    : itemManager.createSetPiece(set, Material.DIAMOND_CHESTPLATE);
+            reward.setPreviewItem(sample);
+            return;
         }
     }
 
@@ -458,9 +491,52 @@ public class CrateManager {
     // loadCrates() + loadLocations() separately from public methods.
 
     public void reload() {
+        cancelStartupHolograms();
         loadCosmetics();
         loadCrates();
-        loadLocations(); // despawns old holograms + respawns fresh ones
+        loadLocations(true); // despawns old holograms + respawns fresh ones
+        startAmbientParticles();
+    }
+
+    // ── Ambient particles (all crates except Apex) ────────────────────────────
+
+    private void startAmbientParticles() {
+        stopAmbientParticles();
+        ambientParticleTask = new BukkitRunnable() {
+            double angle = 0;
+
+            @Override
+            public void run() {
+                if (crateLocations.isEmpty()) return;
+
+                for (Map.Entry<Location, String> entry : crateLocations.entrySet()) {
+                    String crateId = entry.getValue();
+                    if (crateId != null && crateId.equalsIgnoreCase("apex")) continue;
+
+                    Location loc = entry.getKey();
+                    if (loc == null || loc.getWorld() == null) continue;
+
+                    Location center = loc.clone().add(0.5, 0.55, 0.5);
+                    World world = center.getWorld();
+
+                    // Twin white sparks orbit the block — quiet, no green.
+                    for (int i = 0; i < 2; i++) {
+                        double a = angle + i * Math.PI;
+                        Location ring = center.clone().add(Math.cos(a) * 0.85, 0.1, Math.sin(a) * 0.85);
+                        world.spigot().playEffect(ring, Effect.FIREWORKS_SPARK, 0, 0, 0f, 0f, 0f, 0.01f, 1, 28);
+                    }
+                }
+
+                angle += Math.PI / 10;
+            }
+        }.runTaskTimer(plugin, 40L, 5L);
+    }
+
+    private void stopAmbientParticles() {
+        if (ambientParticleTask != null) {
+            ambientParticleTask.cancel();
+            ambientParticleTask = null;
+        }
     }
 
     // ── Locations ─────────────────────────────────────────────────────────────
@@ -497,7 +573,7 @@ public class CrateManager {
         saveConfig();
     }
 
-    private void loadLocations() {
+    private void loadLocations(boolean spawnHologramsNow) {
         despawnAllHolograms();
         crateLocations.clear();
         if (!cratesConfig.contains("locations")) return;
@@ -505,12 +581,52 @@ public class CrateManager {
         for (String s : cratesConfig.getStringList("locations")) {
             try {
                 String[] parts = s.split(",");
+                if (parts.length < 5) {
+                    plugin.getLogger().warning("[Crates] Bad location entry: " + s);
+                    continue;
+                }
                 org.bukkit.World w = org.bukkit.Bukkit.getWorld(parts[0]);
-                if (w == null) continue;
+                if (w == null) {
+                    plugin.getLogger().warning("[Crates] World not loaded for crate at " + s);
+                    continue;
+                }
                 Location loc = new Location(w, Integer.parseInt(parts[1]), Integer.parseInt(parts[2]), Integer.parseInt(parts[3]));
                 crateLocations.put(loc, parts[4]);
-                spawnHologram(loc, getCrate(parts[4]));
-            } catch (Exception ignored) {}
+            } catch (Exception ex) {
+                plugin.getLogger().warning("[Crates] Failed to load location '" + s + "': " + ex.getMessage());
+            }
+        }
+
+        if (spawnHologramsNow) {
+            spawnAllCrateHolograms();
+        }
+    }
+
+    private void scheduleStartupHolograms() {
+        cancelStartupHolograms();
+        hologramStartupTask = plugin.getServer().getScheduler().runTaskLater(plugin, new Runnable() {
+            @Override
+            public void run() {
+                hologramStartupTask = null;
+                spawnAllCrateHolograms();
+            }
+        }, 40L);
+    }
+
+    private void cancelStartupHolograms() {
+        if (hologramStartupTask != null) {
+            hologramStartupTask.cancel();
+            hologramStartupTask = null;
+        }
+    }
+
+    private void spawnAllCrateHolograms() {
+        for (Map.Entry<Location, String> entry : crateLocations.entrySet()) {
+            try {
+                spawnHologram(entry.getKey(), getCrate(entry.getValue()));
+            } catch (Exception ex) {
+                plugin.getLogger().warning("[Crates] Hologram spawn failed: " + ex.getMessage());
+            }
         }
     }
 
@@ -519,20 +635,78 @@ public class CrateManager {
     public void spawnHologram(Location loc, Crate crate) {
         despawnHologram(loc); // always clean before spawning
 
+        if (loc == null || loc.getWorld() == null) return;
         if (crate == null || !crate.isHologramEnabled()
                 || crate.getHologram() == null || crate.getHologram().isEmpty()) return;
 
-        List<ArmorStand> stands = new ArrayList<>();
-        double yOffset = 1.2 + (crate.getHologram().size() * 0.25);
+        ensureChunkLoaded(loc);
+
+        List<String> lines = hologramLinesFor(crate);
+        double yOffset = 1.2 + (lines.size() * 0.25);
+        Location holoLoc = loc.clone().add(0.5, yOffset, 0.5);
+
+        if (isDecentHologramsReady() && spawnDecentHologram(loc, holoLoc, lines)) {
+            return;
+        }
+
+        spawnArmorStandHologram(loc, lines);
+    }
+
+    private List<String> hologramLinesFor(Crate crate) {
+        List<String> lines = new ArrayList<String>(crate.getHologram());
+        if (!useVirtualKeys() || !isPluginEnabled("PlaceholderAPI")) {
+            return lines;
+        }
+
+        String countPh = "%apex_crate_keys_" + crate.getId() + "%";
+        boolean hasKeys = false;
+        for (int i = 0; i < lines.size(); i++) {
+            String line = lines.get(i);
+            if (line == null) continue;
+            if (line.contains("{keys}") || line.contains("{amount}")
+                    || line.toLowerCase(Locale.ROOT).contains("apex_crate_keys")) {
+                hasKeys = true;
+                lines.set(i, line.replace("{keys}", countPh).replace("{amount}", countPh));
+            }
+        }
+        if (!hasKeys) {
+            String format = plugin.getConfig().getString("crates.virtual-keys.hologram-line",
+                    "&7You have &f{amount} &7{word}");
+            if (format != null && !format.trim().isEmpty()) {
+                lines.add("%apex_crate_keys_line_" + crate.getId() + "%");
+            }
+        }
+        return lines;
+    }
+
+    private boolean spawnDecentHologram(Location crateLoc, Location holoLoc, List<String> lines) {
+        String id = crateHoloId(crateLoc);
+        try {
+            if (DHAPI.getHologram(id) != null) {
+                DHAPI.removeHologram(id);
+            }
+            DHAPI.createHologram(id, holoLoc, false, lines);
+            return DHAPI.getHologram(id) != null;
+        } catch (Exception e) {
+            plugin.getLogger().warning("[Crates] Hologram spawn failed at "
+                    + crateHoloId(crateLoc) + ": " + e.getMessage());
+            try { DHAPI.removeHologram(id); } catch (Exception ignored) {}
+            return false;
+        }
+    }
+
+    private void spawnArmorStandHologram(Location loc, List<String> lines) {
+        List<ArmorStand> stands = new ArrayList<ArmorStand>();
+        double yOffset = 1.2 + (lines.size() * 0.25);
         Location spawnLoc = loc.clone().add(0.5, yOffset, 0.5);
 
-        for (String line : crate.getHologram()) {
+        for (String line : lines) {
+            if (line == null || isPlaceholderHologramLine(line)) continue;
             ArmorStand stand = spawnLoc.getWorld().spawn(spawnLoc, ArmorStand.class);
             stand.setVisible(false);
             stand.setGravity(false);
             stand.setMarker(true);
             stand.setRemoveWhenFarAway(false);
-            // ── HOLOGRAM_TAG prefix: invisible to players, used for precise cleanup ──
             stand.setCustomName(HOLOGRAM_TAG + ChatColor.translateAlternateColorCodes('&', line));
             stand.setCustomNameVisible(true);
             stands.add(stand);
@@ -542,12 +716,51 @@ public class CrateManager {
         crateHolograms.put(normalizeLocation(loc), stands);
     }
 
+    private boolean isPlaceholderHologramLine(String line) {
+        String stripped = ChatColor.stripColor(line);
+        return stripped != null && stripped.toLowerCase(Locale.ROOT).contains("%apex_crate_keys");
+    }
+
+    private String crateHoloId(Location loc) {
+        Location n = normalizeLocation(loc);
+        String world = "world";
+        if (n.getWorld() != null && n.getWorld().getName() != null) {
+            world = n.getWorld().getName().replaceAll("[^A-Za-z0-9_-]", "_");
+        }
+        return "apex_crate_" + world + "_" + n.getBlockX() + "_" + n.getBlockY() + "_" + n.getBlockZ();
+    }
+
+    private boolean isPluginEnabled(String name) {
+        return Bukkit.getPluginManager().isPluginEnabled(name);
+    }
+
+    private boolean isDecentHologramsReady() {
+        if (!isPluginEnabled("DecentHolograms")) return false;
+        try {
+            return DecentHologramsAPI.isRunning();
+        } catch (Throwable ignored) {
+            return false;
+        }
+    }
+
+    private void ensureChunkLoaded(Location loc) {
+        World world = loc.getWorld();
+        if (world == null) return;
+        int cx = loc.getBlockX() >> 4;
+        int cz = loc.getBlockZ() >> 4;
+        if (!world.isChunkLoaded(cx, cz)) {
+            world.loadChunk(cx, cz);
+        }
+    }
+
     public void despawnHologram(Location loc) {
         List<ArmorStand> stands = crateHolograms.remove(normalizeLocation(loc));
-        if (stands == null) return;
-        for (ArmorStand stand : stands) {
-            if (stand != null && stand.isValid()) stand.remove();
+        if (stands != null) {
+            for (ArmorStand stand : stands) {
+                if (stand != null && stand.isValid()) stand.remove();
+            }
         }
+        removeDecentHologram(loc);
     }
 
     public void despawnAllHolograms() {
@@ -557,6 +770,14 @@ public class CrateManager {
             }
         }
         crateHolograms.clear();
+        for (Location loc : new ArrayList<Location>(crateLocations.keySet())) {
+            removeDecentHologram(loc);
+        }
+    }
+
+    private void removeDecentHologram(Location loc) {
+        if (!isDecentHologramsReady()) return;
+        try { DHAPI.removeHologram(crateHoloId(loc)); } catch (Exception ignored) {}
     }
 
     /**
@@ -578,20 +799,35 @@ public class CrateManager {
     // ── Admin operations ──────────────────────────────────────────────────────
 
     public void giveKey(Player p, String crateId, int amount) {
+        giveKey(p, crateId, amount, false);
+    }
+
+    /**
+     * @param silent when true, credits the key without the crates chat line
+     *               (callers that print their own message should pass true).
+     */
+    public void giveKey(Player p, String crateId, int amount, boolean silent) {
         Crate crate = getCrate(crateId);
-        if (crate == null) { p.sendMessage(ChatColor.RED + "Invalid crate."); return; }
+        if (crate == null) {
+            if (!silent) p.sendMessage(ChatColor.RED + "Invalid crate.");
+            return;
+        }
         int safeAmount = Math.max(1, amount);
         if (useVirtualKeys()) {
             plugin.getPlayerDataManager().addVirtualCrateKeys(p.getUniqueId(), crate.getId(), safeAmount);
-            p.sendMessage(ChatColor.translateAlternateColorCodes('&',
-                    "&b&lCRATES &8» &aReceived &fx" + safeAmount + " &aVirtual " + crate.getDisplayName() + " &aKey(s)."));
+            if (!silent) {
+                p.sendMessage(ChatColor.translateAlternateColorCodes('&',
+                        "&b&lCRATES &8» &aReceived &fx" + safeAmount + " &aVirtual " + crate.getDisplayName() + " &aKey(s)."));
+            }
             return;
         }
         ItemStack key = crate.getKeyItem().clone();
         key.setAmount(safeAmount);
         if (p.getInventory().firstEmpty() != -1) p.getInventory().addItem(key);
         else p.getWorld().dropItemNaturally(p.getLocation(), key);
-        p.sendMessage(ChatColor.GREEN + "Received x" + safeAmount + " " + crate.getDisplayName() + " Key!");
+        if (!silent) {
+            p.sendMessage(ChatColor.GREEN + "Received x" + safeAmount + " " + crate.getDisplayName() + " Key!");
+        }
     }
 
     public boolean useVirtualKeys() {
@@ -601,6 +837,22 @@ public class CrateManager {
     public int getVirtualKeyBalance(Player player, Crate crate) {
         if (player == null || crate == null || plugin.getPlayerDataManager() == null) return 0;
         return plugin.getPlayerDataManager().getVirtualCrateKeys(player.getUniqueId(), crate.getId());
+    }
+
+    public int getVirtualKeyBalance(Player player, String crateId) {
+        return getVirtualKeyBalance(player, getCrate(crateId));
+    }
+
+    /** Per-player crate hologram line, e.g. "You have 2 keys". */
+    public String formatVirtualKeyHologramLine(Player player, String crateId) {
+        int amount = getVirtualKeyBalance(player, crateId);
+        String word = amount == 1 ? "key" : "keys";
+        String format = plugin.getConfig().getString("crates.virtual-keys.hologram-line",
+                "&7You have &f{amount} &7{word}");
+        if (format == null || format.trim().isEmpty()) {
+            format = "&7You have &f{amount} &7{word}";
+        }
+        return format.replace("{amount}", String.valueOf(amount)).replace("{word}", word);
     }
 
     public int convertPhysicalKeys(Player player, Crate crate) {
@@ -966,7 +1218,9 @@ public class CrateManager {
             case "power":                 return Enchantment.ARROW_DAMAGE;
             case "punch":                 return Enchantment.ARROW_KNOCKBACK;
             case "flame":                 return Enchantment.ARROW_FIRE;
-            case "infinity":              return Enchantment.ARROW_INFINITE;
+            case "infinity":
+            case "infinite":              return Enchantment.ARROW_INFINITE;
+            case "luck":
             case "luck_of_the_sea":       return Enchantment.LUCK;
             case "lure":                  return Enchantment.LURE;
             case "depth_strider":         return Enchantment.DEPTH_STRIDER;

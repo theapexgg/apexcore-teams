@@ -72,7 +72,7 @@ public class CompetitiveQuestManager {
             } catch (Exception ex) {
                 continue;
             }
-            CompetitiveQuest q = QuestTemplate.fromPersistenceDocument(d, resolveClanPointReward(diff));
+            CompetitiveQuest q = QuestTemplate.fromPersistenceDocument(d, resolveClanPointReward(diff, questTypeOf(d)));
             if (q == null) continue;
             if (q.getDifficulty() == QuestDifficulty.WEEKLY && q.isExpired()) continue;
             list.add(q);
@@ -164,9 +164,9 @@ public class CompetitiveQuestManager {
 
         if (shouldOfferNewWeekly(quests)) {
             long weeklyExpiry = currentWeeklyPeriodEndMs();
-            quests.add(QuestTemplate.getRandom(QuestDifficulty.WEEKLY, online, inClan)
-                    .createQuest(QuestDifficulty.WEEKLY, weeklyExpiry,
-                            resolveClanPointReward(QuestDifficulty.WEEKLY)));
+            QuestTemplate weeklyTpl = QuestTemplate.getRandom(QuestDifficulty.WEEKLY, online, inClan);
+            quests.add(weeklyTpl.createQuest(QuestDifficulty.WEEKLY, weeklyExpiry,
+                    resolveClanPointReward(QuestDifficulty.WEEKLY, weeklyTpl.getType())));
         }
 
         playerQuests.put(uuid, quests);
@@ -240,11 +240,20 @@ public class CompetitiveQuestManager {
             picked.add(tpl);
         }
         for (QuestTemplate tpl : picked) {
-            quests.add(tpl.createQuest(difficulty, 0, resolveClanPointReward(difficulty)));
+            quests.add(tpl.createQuest(difficulty, 0, resolveClanPointReward(difficulty, tpl.getType())));
         }
     }
 
-    private double resolveClanPointReward(QuestDifficulty difficulty) {
+    private static QuestType questTypeOf(Document d) {
+        if (d == null) return null;
+        try {
+            return QuestTemplate.valueOf(d.getString("tpl")).getType();
+        } catch (Exception ex) {
+            return null;
+        }
+    }
+
+    private double resolveClanPointReward(QuestDifficulty difficulty, QuestType type) {
         if (difficulty == null) return 0;
         String key;
         double fallback;
@@ -268,7 +277,11 @@ public class CompetitiveQuestManager {
             default:
                 return 0;
         }
-        return plugin.getConfig().getDouble(key, fallback);
+        double amount = plugin.getConfig().getDouble(key, fallback);
+        if (difficulty == QuestDifficulty.WEEKLY && (type == null || !type.paysWeeklyTeamPoints())) {
+            return 0;
+        }
+        return amount;
     }
 
     private static List<QuestTemplate> filterTemplatesForPlayer(List<QuestTemplate> templates, Player player, boolean inClan) {
@@ -371,8 +384,8 @@ public class CompetitiveQuestManager {
         quest.setRewardClaimed(true);
         p.playSound(p.getLocation(), Sound.LEVEL_UP, 1f, 2f);
         p.sendMessage("");
-        p.sendMessage(ChatColor.translateAlternateColorCodes('&',
-                "&e&l✦ &6&lQUEST &8» &f" + quest.getName() + " &acompleted"));
+        p.sendMessage(ChatUtil.channel("QUEST")
+                + ChatUtil.color("&7You completed &f" + quest.getName() + "&7."));
 
         PlayerData pdata = plugin.getPlayerDataManager().getData(p);
         double mult = pdata != null ? QuestStreakMultiplier.multiplierForStreak(pdata.getQuestDailyStreak()) : 1.0;
@@ -484,8 +497,9 @@ public class CompetitiveQuestManager {
                 if (now - lastWeeklyResetEpochMs > WEEKLY_RESET_INTERVAL) {
                     lastWeeklyResetEpochMs = now;
                     saveWeeklyResetEpoch();
-                    Bukkit.broadcastMessage(ChatColor.translateAlternateColorCodes('&',
-                            "&e&l✦ &d&lWEEKLY QUESTS &8» &7New weekly quests are now available."));
+                    Bukkit.broadcastMessage(ChatUtil.channel("QUESTS")
+                            + ChatUtil.color("&7New weekly quests are available."));
+                    Bukkit.broadcastMessage(ChatUtil.color("&7Open &e/quests &7to view them."));
                     for (List<CompetitiveQuest> quests : playerQuests.values()) {
                         quests.removeIf(q -> q.getDifficulty() == QuestDifficulty.WEEKLY);
                     }
@@ -519,9 +533,9 @@ public class CompetitiveQuestManager {
             return false;
         }
         plugin.getEconomyManager().withdraw(p, cost);
-        CompetitiveQuest newQuest = QuestTemplate.getRandom(quest.getDifficulty(), p, isPlayerInClan(p.getUniqueId()))
-                .createQuest(quest.getDifficulty(), quest.getExpiryTime(),
-                        resolveClanPointReward(quest.getDifficulty()));
+        QuestTemplate rerollTpl = QuestTemplate.getRandom(quest.getDifficulty(), p, isPlayerInClan(p.getUniqueId()));
+        CompetitiveQuest newQuest = rerollTpl.createQuest(quest.getDifficulty(), quest.getExpiryTime(),
+                resolveClanPointReward(quest.getDifficulty(), rerollTpl.getType()));
         List<CompetitiveQuest> quests = getPlayerQuests(p);
         int index = quests.indexOf(quest);
         if (index >= 0) {

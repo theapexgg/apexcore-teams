@@ -1,7 +1,8 @@
 # ==========================================
 # THE APEX - BATTLE PASS REWARDS (200 Tiers)
 # ==========================================
-# Scarce-loot tuned: low eco, consumables/keys on filler tiers, rare gear at sparse milestones.
+# S3: scarce free track; premium = Spring-tier paid pass feel.
+# P4U3 set pieces (setp4u3_*), weekly vouchers only, L1 pets sparse, APEX key at 100/200.
 # Loaded from plugins/ApexCore/battlepass_rewards.yml on the server.
 # Regenerate: node scripts/generate_battlepass_yaml.mjs
 # Reload in-game: /pass reload
@@ -13,12 +14,12 @@ levels:
       name: "&7&lSupply Drop"
       icon: GOLD_NUGGET
       commands:
-        - "eco give %player% 123"
+        - "eco give %player% 40"
     premium:
       name: "&6&lPremium Stipend"
       icon: GOLD_NUGGET
       commands:
-        - "eco give %player% 152"
+        - "eco give %player% 50"
   2:
     free:
       name: "&7&lXP Tonic"
@@ -46,26 +47,26 @@ levels:
       name: "&7&lPatrol Payout"
       icon: INK_SACK
       commands:
-        - "eco give %player% 88"
+        - "eco give %player% 25"
     premium:
       name: "&6&lPremium Stipend"
       icon: GOLD_NUGGET
       commands:
-        - "eco give %player% 158"
+        - "eco give %player% 51"
   5:
     free:
       name: "&7&lCombat Utility Bundle"
       icon: WEB
       commands:
         - "giveitem combatweb %player%"
-        - "eco give %player% 155"
+        - "eco give %player% 51"
     premium:
       name: "&6&lTitan Stimulant"
       icon: POTION
       commands:
         - "giveitem pot_strength2_burst %player%"
         - "mobcoins give %player% 22"
-        - "eco give %player% 101"
+        - "eco give %player% 81"
   6:
     free:
       name: "&7&lWeb"
@@ -87,13 +88,13 @@ levels:
       name: "&6&lPremium Stipend"
       icon: GOLD_NUGGET
       commands:
-        - "eco give %player% 164"
+        - "eco give %player% 51"
   8:
     free:
       name: "&7&lPatrol Payout"
       icon: INK_SACK
       commands:
-        - "eco give %player% 96"
+        - "eco give %player% 26"
     premium:
       name: "&6&lCombat Consumable"
       icon: POTION
@@ -104,7 +105,7 @@ levels:
       name: "&7&lSupply Drop"
       icon: GOLD_NUGGET
       commands:
-        - "eco give %player% 147"
+        - "eco give %player% 42"
     premium:
       name: "&6&lMobCoin Boost"
       icon: GOLD_INGOT
@@ -116,7 +117,7 @@ levels:
       icon: TRIPWIRE_HOOK
       commands:
         - "crate key %player% vote 1"
-        - "eco give %player% 310"
+        - "eco give %player% 125"
     premium:
       name: "&6&lPremium Utility Pack"
       icon: PAPER
@@ -124,7 +125,7 @@ levels:
         - "giveitem rename %player%"
         - "giveitem stattrak %player%"
         - "mobcoins give %player% 40"
-        - "eco give %player% 360"
+        - "eco give %player% 185"
         - "mobcoins give %player% 42"
   11:
     free:
@@ -142,7 +143,7 @@ levels:
       name: "&7&lPatrol Payout"
       icon: INK_SACK
       commands:
-        - "eco give %player% 104"
+        - "eco give %player% 27"
     premium:
       name: "&6&lMobCoin Boost"
       icon: GOLD_INGOT
@@ -153,12 +154,12 @@ levels:
       name: "&7&lSupply Drop"
       icon: GOLD_NUGGET
       commands:
-        - "eco give %player% 159"
+        - "eco give %player% 43"
     premium:
       name: "&6&lPremium Stipend"
       icon: GOLD_NUGGET
       commands:
-        - "eco give %player% 176"
+        - "eco give %player% 53"
   14:
     free:
       name: "&7&lXP Tonic"
@@ -176,31 +177,31 @@ levels:
       icon: WEB
       commands:
         - "giveitem combatweb %player%"
-        - "eco give %player% 165"
+        - "eco give %player% 53"
     premium:
       name: "&6&lWeb"
       icon: WEB
       commands:
         - "giveitem combatweb %player%"
         - "mobcoins give %player% 23"
-        - "eco give %player% 103"
+        - "eco give %player% 83"
   16:
     free:
       name: "&7&lPatrol Payout"
       icon: INK_SACK
       commands:
-        - "eco give %player% 112"
+        - "eco give %player% 28"
     premium:
       name: "&6&lPremium Stipend"
       icon: GOLD_NUGGET
       commands:
-        - "eco give %player% 182"
+        - "eco give %player% 54"
   17:
     free:
       name: "&7&lSupply Drop"
       icon: GOLD_NUGGET
       commands:
-        - "eco give %player% 171"
+        - "eco give %player% 44"
     premium:
       name: "&6&lCombat Consumable"
       icon: POTION
@@ -227,28 +228,28 @@ levels:
       name: "&6&lPremium Stipend"
       icon: GOLD_NUGGET
       commands:
-        - "eco give %player% 188"
+        - "eco give %player% 54"
   20:
     free:
       name: "&e&lTier 20 Milestone"
       icon: TRIPWIRE_HOOK
       commands:
         - "crate key %player% kill 1"
-        - "eco give %player% 320"
+        - "eco give %player% 130"
     premium:
       name: "&6&lPremium Key Bundle"
       icon: TRIPWIRE_HOOK
       commands:
-        - "crate key %player% vote 1"
+        - "crate key %player% spring 1"
         - "crate key %player% event 1"
-        - "eco give %player% 370"
+        - "eco give %player% 190"
         - "mobcoins give %player% 45"
   21:
     free:
       name: "&7&lSupply Drop"
       icon: GOLD_NUGGET
       commands:
-        - "eco give %player% 183"
+        - "eco give %player% 45"
     premium:
       name: "&6&lMobCoin Boost"
       icon: GOLD_INGOT
@@ -264,7 +265,7 @@ levels:
       name: "&6&lPremium Stipend"
       icon: GOLD_NUGGET
       commands:
-        - "eco give %player% 194"
+        - "eco give %player% 55"
   23:
     free:
       name: "&7&lMobCoin Stipend"
@@ -281,7 +282,7 @@ levels:
       name: "&7&lPatrol Payout"
       icon: INK_SACK
       commands:
-        - "eco give %player% 128"
+        - "eco give %player% 29"
     premium:
       name: "&6&lMobCoin Boost"
       icon: GOLD_INGOT
@@ -294,14 +295,15 @@ levels:
       commands:
         - "crate key %player% vote 1"
         - "crate key %player% kill 1"
-        - "eco give %player% 1050"
+        - "eco give %player% 425"
     premium:
       name: "&6&lTier 25 Premium Bundle"
       icon: TRIPWIRE_HOOK
       commands:
         - "crate key %player% kill 1"
+        - "crate key %player% vote 1"
         - "mobcoins give %player% 55"
-        - "eco give %player% 625"
+        - "eco give %player% 312"
   26:
     free:
       name: "&7&lXP Tonic"
@@ -329,18 +331,18 @@ levels:
       name: "&7&lPatrol Payout"
       icon: INK_SACK
       commands:
-        - "eco give %player% 136"
+        - "eco give %player% 30"
     premium:
       name: "&6&lPremium Stipend"
       icon: GOLD_NUGGET
       commands:
-        - "eco give %player% 206"
+        - "eco give %player% 57"
   29:
     free:
       name: "&7&lSupply Drop"
       icon: GOLD_NUGGET
       commands:
-        - "eco give %player% 207"
+        - "eco give %player% 47"
     premium:
       name: "&6&lCombat Consumable"
       icon: POTION
@@ -352,14 +354,14 @@ levels:
       icon: TRIPWIRE_HOOK
       commands:
         - "crate key %player% vote 1"
-        - "eco give %player% 330"
+        - "eco give %player% 135"
     premium:
       name: "&6&lRare Enchant Tome"
       icon: BOOK
       commands:
         - "giveitem book_rare %player%"
         - "mobcoins give %player% 35"
-        - "eco give %player% 380"
+        - "eco give %player% 195"
         - "mobcoins give %player% 47"
   31:
     free:
@@ -371,13 +373,13 @@ levels:
       name: "&6&lPremium Stipend"
       icon: GOLD_NUGGET
       commands:
-        - "eco give %player% 212"
+        - "eco give %player% 57"
   32:
     free:
       name: "&7&lPatrol Payout"
       icon: INK_SACK
       commands:
-        - "eco give %player% 144"
+        - "eco give %player% 31"
     premium:
       name: "&6&lCombat Consumable"
       icon: POTION
@@ -388,7 +390,7 @@ levels:
       name: "&7&lSupply Drop"
       icon: GOLD_NUGGET
       commands:
-        - "eco give %player% 219"
+        - "eco give %player% 48"
     premium:
       name: "&6&lMobCoin Boost"
       icon: GOLD_INGOT
@@ -404,27 +406,27 @@ levels:
       name: "&6&lPremium Stipend"
       icon: GOLD_NUGGET
       commands:
-        - "eco give %player% 218"
+        - "eco give %player% 58"
   35:
     free:
       name: "&7&lCombat Utility Bundle"
       icon: WEB
       commands:
         - "giveitem combatweb %player%"
-        - "eco give %player% 185"
+        - "eco give %player% 58"
     premium:
-      name: "&6&lAPEX Stim"
-      icon: POTION
+      name: "&a&lSmall Money Pouch"
+      icon: ENDER_CHEST
       commands:
-        - "giveitem pot_hyper %player%"
+        - "giveitem money_pouch_small %player%"
         - "mobcoins give %player% 26"
-        - "eco give %player% 107"
+        - "eco give %player% 87"
   36:
     free:
       name: "&7&lPatrol Payout"
       icon: INK_SACK
       commands:
-        - "eco give %player% 152"
+        - "eco give %player% 32"
     premium:
       name: "&6&lMobCoin Boost"
       icon: GOLD_INGOT
@@ -435,12 +437,12 @@ levels:
       name: "&7&lSupply Drop"
       icon: GOLD_NUGGET
       commands:
-        - "eco give %player% 231"
+        - "eco give %player% 49"
     premium:
       name: "&6&lPremium Stipend"
       icon: GOLD_NUGGET
       commands:
-        - "eco give %player% 224"
+        - "eco give %player% 59"
   38:
     free:
       name: "&7&lXP Tonic"
@@ -469,21 +471,21 @@ levels:
       icon: TRIPWIRE_HOOK
       commands:
         - "crate key %player% parkour 1"
-        - "eco give %player% 340"
+        - "eco give %player% 140"
     premium:
       name: "&6&lStimulant Pack"
       icon: POTION
       commands:
         - "giveitem pot_strength2_burst %player%"
         - "giveitem pot_hyper %player%"
-        - "eco give %player% 390"
+        - "eco give %player% 200"
         - "mobcoins give %player% 50"
   41:
     free:
       name: "&7&lSupply Drop"
       icon: GOLD_NUGGET
       commands:
-        - "eco give %player% 243"
+        - "eco give %player% 50"
     premium:
       name: "&6&lCombat Consumable"
       icon: POTION
@@ -510,13 +512,13 @@ levels:
       name: "&6&lPremium Stipend"
       icon: GOLD_NUGGET
       commands:
-        - "eco give %player% 236"
+        - "eco give %player% 60"
   44:
     free:
       name: "&7&lPatrol Payout"
       icon: INK_SACK
       commands:
-        - "eco give %player% 168"
+        - "eco give %player% 33"
     premium:
       name: "&6&lCombat Consumable"
       icon: POTION
@@ -528,14 +530,14 @@ levels:
       icon: WEB
       commands:
         - "giveitem combatweb %player%"
-        - "eco give %player% 195"
+        - "eco give %player% 61"
     premium:
-      name: "&6&lWeb Field"
-      icon: WEB
+      name: "&6&lAPEX Stim"
+      icon: POTION
       commands:
-        - "giveitem rarecombatweb %player%"
+        - "giveitem pot_hyper %player%"
         - "mobcoins give %player% 27"
-        - "eco give %player% 109"
+        - "eco give %player% 89"
   46:
     free:
       name: "&7&lCommon Enchant"
@@ -546,7 +548,7 @@ levels:
       name: "&6&lPremium Stipend"
       icon: GOLD_NUGGET
       commands:
-        - "eco give %player% 242"
+        - "eco give %player% 61"
   47:
     free:
       name: "&7&lMobCoin Stipend"
@@ -563,7 +565,7 @@ levels:
       name: "&7&lPatrol Payout"
       icon: INK_SACK
       commands:
-        - "eco give %player% 176"
+        - "eco give %player% 34"
     premium:
       name: "&6&lMobCoin Boost"
       icon: GOLD_INGOT
@@ -574,26 +576,27 @@ levels:
       name: "&7&lSupply Drop"
       icon: GOLD_NUGGET
       commands:
-        - "eco give %player% 267"
+        - "eco give %player% 52"
     premium:
       name: "&6&lPremium Stipend"
       icon: GOLD_NUGGET
       commands:
-        - "eco give %player% 248"
+        - "eco give %player% 62"
   50:
     free:
       name: "&e&lTier 50 Bounty"
       icon: TRIPWIRE_HOOK
       commands:
-        - "crate key %player% vote 1"
+        - "crate key %player% spring 1"
         - "giveitem xpbottle_5k %player%"
-        - "eco give %player% 1200"
+        - "eco give %player% 700"
     premium:
       name: "&6&lTier 50 Premium Cache"
       icon: TRIPWIRE_HOOK
       commands:
         - "crate key %player% event 1"
-        - "crate key %player% vote 1"
+        - "crate key %player% spring 1"
+        - "giveitem vault_unlocker %player%"
         - "mobcoins give %player% 70"
         - "eco give %player% 800"
   51:
@@ -612,18 +615,18 @@ levels:
       name: "&7&lPatrol Payout"
       icon: INK_SACK
       commands:
-        - "eco give %player% 184"
+        - "eco give %player% 35"
     premium:
       name: "&6&lPremium Stipend"
       icon: GOLD_NUGGET
       commands:
-        - "eco give %player% 254"
+        - "eco give %player% 63"
   53:
     free:
       name: "&7&lSupply Drop"
       icon: GOLD_NUGGET
       commands:
-        - "eco give %player% 279"
+        - "eco give %player% 53"
     premium:
       name: "&6&lCombat Consumable"
       icon: POTION
@@ -646,20 +649,20 @@ levels:
       icon: WEB
       commands:
         - "giveitem combatweb %player%"
-        - "eco give %player% 205"
+        - "eco give %player% 63"
     premium:
-      name: "&6&lTitan Stimulant"
-      icon: POTION
+      name: "&6&lWeb Field"
+      icon: WEB
       commands:
-        - "giveitem pot_strength2_burst %player%"
+        - "giveitem rarecombatweb %player%"
         - "mobcoins give %player% 28"
-        - "eco give %player% 111"
+        - "eco give %player% 91"
   56:
     free:
       name: "&7&lPatrol Payout"
       icon: INK_SACK
       commands:
-        - "eco give %player% 192"
+        - "eco give %player% 36"
     premium:
       name: "&6&lCombat Consumable"
       icon: POTION
@@ -670,7 +673,7 @@ levels:
       name: "&7&lSupply Drop"
       icon: GOLD_NUGGET
       commands:
-        - "eco give %player% 291"
+        - "eco give %player% 54"
     premium:
       name: "&6&lMobCoin Boost"
       icon: GOLD_INGOT
@@ -686,7 +689,7 @@ levels:
       name: "&6&lPremium Stipend"
       icon: GOLD_NUGGET
       commands:
-        - "eco give %player% 266"
+        - "eco give %player% 64"
   59:
     free:
       name: "&7&lMobCoin Stipend"
@@ -704,26 +707,26 @@ levels:
       icon: TRIPWIRE_HOOK
       commands:
         - "crate key %player% koth 1"
-        - "eco give %player% 360"
+        - "eco give %player% 150"
     premium:
       name: "&6&lKOTH Key Cache"
       icon: TRIPWIRE_HOOK
       commands:
         - "crate key %player% koth 1"
         - "mobcoins give %player% 45"
-        - "eco give %player% 410"
+        - "eco give %player% 210"
         - "mobcoins give %player% 55"
   61:
     free:
       name: "&7&lSupply Drop"
       icon: GOLD_NUGGET
       commands:
-        - "eco give %player% 303"
+        - "eco give %player% 55"
     premium:
       name: "&6&lPremium Stipend"
       icon: GOLD_NUGGET
       commands:
-        - "eco give %player% 272"
+        - "eco give %player% 65"
   62:
     free:
       name: "&7&lXP Tonic"
@@ -751,26 +754,26 @@ levels:
       name: "&7&lPatrol Payout"
       icon: INK_SACK
       commands:
-        - "eco give %player% 208"
+        - "eco give %player% 37"
     premium:
       name: "&6&lPremium Stipend"
       icon: GOLD_NUGGET
       commands:
-        - "eco give %player% 278"
+        - "eco give %player% 66"
   65:
     free:
       name: "&7&lCombat Utility Bundle"
       icon: WEB
       commands:
         - "giveitem combatweb %player%"
-        - "eco give %player% 215"
+        - "eco give %player% 66"
     premium:
-      name: "&6&lWeb"
-      icon: WEB
+      name: "&b&lRename Token"
+      icon: PAPER
       commands:
-        - "giveitem combatweb %player%"
+        - "giveitem rename %player%"
         - "mobcoins give %player% 30"
-        - "eco give %player% 113"
+        - "eco give %player% 93"
   66:
     free:
       name: "&7&lWeb"
@@ -792,13 +795,13 @@ levels:
       name: "&6&lPremium Stipend"
       icon: GOLD_NUGGET
       commands:
-        - "eco give %player% 284"
+        - "eco give %player% 66"
   68:
     free:
       name: "&7&lPatrol Payout"
       icon: INK_SACK
       commands:
-        - "eco give %player% 216"
+        - "eco give %player% 38"
     premium:
       name: "&6&lCombat Consumable"
       icon: POTION
@@ -809,7 +812,7 @@ levels:
       name: "&7&lSupply Drop"
       icon: GOLD_NUGGET
       commands:
-        - "eco give %player% 327"
+        - "eco give %player% 57"
     premium:
       name: "&6&lMobCoin Boost"
       icon: GOLD_INGOT
@@ -821,13 +824,13 @@ levels:
       icon: TRIPWIRE_HOOK
       commands:
         - "crate key %player% kill 1"
-        - "eco give %player% 370"
+        - "eco give %player% 155"
     premium:
-      name: "&6&lEvent Key"
-      icon: TRIPWIRE_HOOK
+      name: "&d&lDrip Piece"
+      icon: DIAMOND_CHESTPLATE
       commands:
-        - "crate key %player% event 1"
-        - "eco give %player% 420"
+        - "giveitem setp4u3_immortal_random %player%"
+        - "eco give %player% 215"
         - "mobcoins give %player% 57"
   71:
     free:
@@ -845,7 +848,7 @@ levels:
       name: "&7&lPatrol Payout"
       icon: INK_SACK
       commands:
-        - "eco give %player% 224"
+        - "eco give %player% 39"
     premium:
       name: "&6&lMobCoin Boost"
       icon: GOLD_INGOT
@@ -856,12 +859,12 @@ levels:
       name: "&7&lSupply Drop"
       icon: GOLD_NUGGET
       commands:
-        - "eco give %player% 339"
+        - "eco give %player% 58"
     premium:
       name: "&6&lPremium Stipend"
       icon: GOLD_NUGGET
       commands:
-        - "eco give %player% 296"
+        - "eco give %player% 68"
   74:
     free:
       name: "&7&lXP Tonic"
@@ -880,31 +883,32 @@ levels:
       commands:
         - "crate key %player% vote 1"
         - "crate key %player% kill 1"
-        - "eco give %player% 1150"
+        - "eco give %player% 475"
     premium:
       name: "&6&lTier 75 Premium Bundle"
       icon: TRIPWIRE_HOOK
       commands:
         - "crate key %player% kill 1"
+        - "crate key %player% vote 1"
         - "mobcoins give %player% 65"
-        - "eco give %player% 675"
+        - "eco give %player% 337"
   76:
     free:
       name: "&7&lPatrol Payout"
       icon: INK_SACK
       commands:
-        - "eco give %player% 232"
+        - "eco give %player% 40"
     premium:
       name: "&6&lPremium Stipend"
       icon: GOLD_NUGGET
       commands:
-        - "eco give %player% 302"
+        - "eco give %player% 69"
   77:
     free:
       name: "&7&lSupply Drop"
       icon: GOLD_NUGGET
       commands:
-        - "eco give %player% 351"
+        - "eco give %player% 59"
     premium:
       name: "&6&lCombat Consumable"
       icon: POTION
@@ -931,27 +935,27 @@ levels:
       name: "&6&lPremium Stipend"
       icon: GOLD_NUGGET
       commands:
-        - "eco give %player% 308"
+        - "eco give %player% 69"
   80:
     free:
       name: "&e&lTier 80 Milestone"
       icon: TRIPWIRE_HOOK
       commands:
         - "crate key %player% parkour 1"
-        - "eco give %player% 380"
+        - "eco give %player% 160"
     premium:
-      name: "&6&lSpecial Kit Voucher"
+      name: "&e&lSpecial Kit Voucher"
       icon: PAPER
       commands:
         - "giveitem voucher_special_kit %player%"
-        - "eco give %player% 430"
+        - "eco give %player% 220"
         - "mobcoins give %player% 60"
   81:
     free:
       name: "&7&lSupply Drop"
       icon: GOLD_NUGGET
       commands:
-        - "eco give %player% 363"
+        - "eco give %player% 60"
     premium:
       name: "&6&lMobCoin Boost"
       icon: GOLD_INGOT
@@ -967,7 +971,7 @@ levels:
       name: "&6&lPremium Stipend"
       icon: GOLD_NUGGET
       commands:
-        - "eco give %player% 314"
+        - "eco give %player% 70"
   83:
     free:
       name: "&7&lMobCoin Stipend"
@@ -984,7 +988,7 @@ levels:
       name: "&7&lPatrol Payout"
       icon: INK_SACK
       commands:
-        - "eco give %player% 248"
+        - "eco give %player% 41"
     premium:
       name: "&6&lMobCoin Boost"
       icon: GOLD_INGOT
@@ -996,14 +1000,14 @@ levels:
       icon: WEB
       commands:
         - "giveitem combatweb %player%"
-        - "eco give %player% 235"
+        - "eco give %player% 71"
     premium:
-      name: "&6&lAPEX Stim"
-      icon: POTION
+      name: "&6&lWeb"
+      icon: WEB
       commands:
-        - "giveitem pot_hyper %player%"
+        - "giveitem combatweb %player%"
         - "mobcoins give %player% 32"
-        - "eco give %player% 117"
+        - "eco give %player% 97"
   86:
     free:
       name: "&7&lXP Tonic"
@@ -1031,18 +1035,18 @@ levels:
       name: "&7&lPatrol Payout"
       icon: INK_SACK
       commands:
-        - "eco give %player% 256"
+        - "eco give %player% 42"
     premium:
       name: "&6&lPremium Stipend"
       icon: GOLD_NUGGET
       commands:
-        - "eco give %player% 326"
+        - "eco give %player% 72"
   89:
     free:
       name: "&7&lSupply Drop"
       icon: GOLD_NUGGET
       commands:
-        - "eco give %player% 387"
+        - "eco give %player% 62"
     premium:
       name: "&6&lCombat Consumable"
       icon: POTION
@@ -1054,14 +1058,15 @@ levels:
       icon: TRIPWIRE_HOOK
       commands:
         - "crate key %player% event 1"
-        - "eco give %player% 390"
+        - "eco give %player% 165"
     premium:
-      name: "&6&lEvent Booster"
+      name: "&6&lEvent Key Cache"
       icon: TRIPWIRE_HOOK
       commands:
         - "crate key %player% event 1"
+        - "giveitem kill_money_booster %player%"
         - "mobcoins give %player% 75"
-        - "eco give %player% 440"
+        - "eco give %player% 225"
         - "mobcoins give %player% 62"
   91:
     free:
@@ -1073,13 +1078,13 @@ levels:
       name: "&6&lPremium Stipend"
       icon: GOLD_NUGGET
       commands:
-        - "eco give %player% 332"
+        - "eco give %player% 72"
   92:
     free:
       name: "&7&lPatrol Payout"
       icon: INK_SACK
       commands:
-        - "eco give %player% 264"
+        - "eco give %player% 43"
     premium:
       name: "&6&lCombat Consumable"
       icon: POTION
@@ -1090,7 +1095,7 @@ levels:
       name: "&7&lSupply Drop"
       icon: GOLD_NUGGET
       commands:
-        - "eco give %player% 399"
+        - "eco give %player% 63"
     premium:
       name: "&6&lMobCoin Boost"
       icon: GOLD_INGOT
@@ -1106,27 +1111,27 @@ levels:
       name: "&6&lPremium Stipend"
       icon: GOLD_NUGGET
       commands:
-        - "eco give %player% 338"
+        - "eco give %player% 73"
   95:
     free:
       name: "&7&lCombat Utility Bundle"
       icon: WEB
       commands:
         - "giveitem combatweb %player%"
-        - "eco give %player% 245"
+        - "eco give %player% 73"
     premium:
-      name: "&6&lWeb Field"
-      icon: WEB
+      name: "&6&lCommon Enchant"
+      icon: BOOK
       commands:
-        - "giveitem rarecombatweb %player%"
+        - "giveitem book_common %player%"
         - "mobcoins give %player% 33"
-        - "eco give %player% 119"
+        - "eco give %player% 99"
   96:
     free:
       name: "&7&lPatrol Payout"
       icon: INK_SACK
       commands:
-        - "eco give %player% 272"
+        - "eco give %player% 44"
     premium:
       name: "&6&lMobCoin Boost"
       icon: GOLD_INGOT
@@ -1137,12 +1142,12 @@ levels:
       name: "&7&lSupply Drop"
       icon: GOLD_NUGGET
       commands:
-        - "eco give %player% 400"
+        - "eco give %player% 64"
     premium:
       name: "&6&lPremium Stipend"
       icon: GOLD_NUGGET
       commands:
-        - "eco give %player% 344"
+        - "eco give %player% 74"
   98:
     free:
       name: "&7&lXP Tonic"
@@ -1171,22 +1176,23 @@ levels:
       icon: EMERALD
       commands:
         - "crate key %player% event 1"
-        - "crate key %player% vote 1"
-        - "eco give %player% 2000"
+        - "crate key %player% spring 1"
+        - "eco give %player% 1000"
     premium:
       name: "&6&lAPEX+ Grand Prize"
       icon: NETHER_STAR
       commands:
         - "crate key %player% apex 1"
-        - "giveitem voucher_apex_monthly %player%"
-        - "eco give %player% 3000"
+        - "giveitem setp4u3_blackbeard_random %player%"
+        - "giveitem voucher_apex_weekly %player%"
+        - "eco give %player% 1500"
         - "mobcoins give %player% 120"
   101:
     free:
       name: "&7&lSupply Drop"
       icon: GOLD_NUGGET
       commands:
-        - "eco give %player% 400"
+        - "eco give %player% 65"
     premium:
       name: "&6&lCombat Consumable"
       icon: POTION
@@ -1213,13 +1219,13 @@ levels:
       name: "&6&lPremium Stipend"
       icon: GOLD_NUGGET
       commands:
-        - "eco give %player% 356"
+        - "eco give %player% 75"
   104:
     free:
       name: "&7&lPatrol Payout"
       icon: INK_SACK
       commands:
-        - "eco give %player% 280"
+        - "eco give %player% 45"
     premium:
       name: "&6&lCombat Consumable"
       icon: POTION
@@ -1231,14 +1237,14 @@ levels:
       icon: WEB
       commands:
         - "giveitem combatweb %player%"
-        - "eco give %player% 250"
+        - "eco give %player% 76"
     premium:
-      name: "&6&lTitan Stimulant"
-      icon: POTION
+      name: "&a&lSmall Money Pouch"
+      icon: ENDER_CHEST
       commands:
-        - "giveitem pot_strength2_burst %player%"
+        - "giveitem money_pouch_small %player%"
         - "mobcoins give %player% 35"
-        - "eco give %player% 121"
+        - "eco give %player% 101"
   106:
     free:
       name: "&7&lCommon Enchant"
@@ -1249,7 +1255,7 @@ levels:
       name: "&6&lPremium Stipend"
       icon: GOLD_NUGGET
       commands:
-        - "eco give %player% 362"
+        - "eco give %player% 76"
   107:
     free:
       name: "&7&lMobCoin Stipend"
@@ -1266,7 +1272,7 @@ levels:
       name: "&7&lPatrol Payout"
       icon: INK_SACK
       commands:
-        - "eco give %player% 280"
+        - "eco give %player% 46"
     premium:
       name: "&6&lMobCoin Boost"
       icon: GOLD_INGOT
@@ -1277,26 +1283,27 @@ levels:
       name: "&7&lSupply Drop"
       icon: GOLD_NUGGET
       commands:
-        - "eco give %player% 400"
+        - "eco give %player% 67"
     premium:
       name: "&6&lPremium Stipend"
       icon: GOLD_NUGGET
       commands:
-        - "eco give %player% 368"
+        - "eco give %player% 77"
   110:
     free:
       name: "&e&lTier 110 Milestone"
       icon: TRIPWIRE_HOOK
       commands:
         - "crate key %player% vote 1"
-        - "eco give %player% 410"
+        - "eco give %player% 175"
     premium:
       name: "&6&lEnchant Resupply"
       icon: BOOK
       commands:
         - "giveitem book_rare %player%"
+        - "giveitem book_common %player%"
         - "mobcoins give %player% 45"
-        - "eco give %player% 460"
+        - "eco give %player% 235"
   111:
     free:
       name: "&7&lMobCoin Stipend"
@@ -1313,18 +1320,18 @@ levels:
       name: "&7&lPatrol Payout"
       icon: INK_SACK
       commands:
-        - "eco give %player% 280"
+        - "eco give %player% 47"
     premium:
       name: "&6&lPremium Stipend"
       icon: GOLD_NUGGET
       commands:
-        - "eco give %player% 374"
+        - "eco give %player% 78"
   113:
     free:
       name: "&7&lSupply Drop"
       icon: GOLD_NUGGET
       commands:
-        - "eco give %player% 400"
+        - "eco give %player% 68"
     premium:
       name: "&6&lCombat Consumable"
       icon: POTION
@@ -1347,20 +1354,20 @@ levels:
       icon: WEB
       commands:
         - "giveitem combatweb %player%"
-        - "eco give %player% 250"
+        - "eco give %player% 78"
     premium:
-      name: "&6&lWeb"
-      icon: WEB
+      name: "&6&lAPEX Stim"
+      icon: POTION
       commands:
-        - "giveitem combatweb %player%"
+        - "giveitem pot_hyper %player%"
         - "mobcoins give %player% 36"
-        - "eco give %player% 123"
+        - "eco give %player% 103"
   116:
     free:
       name: "&7&lPatrol Payout"
       icon: INK_SACK
       commands:
-        - "eco give %player% 280"
+        - "eco give %player% 48"
     premium:
       name: "&6&lCombat Consumable"
       icon: POTION
@@ -1371,7 +1378,7 @@ levels:
       name: "&7&lSupply Drop"
       icon: GOLD_NUGGET
       commands:
-        - "eco give %player% 400"
+        - "eco give %player% 69"
     premium:
       name: "&6&lMobCoin Boost"
       icon: GOLD_INGOT
@@ -1387,7 +1394,7 @@ levels:
       name: "&6&lPremium Stipend"
       icon: GOLD_NUGGET
       commands:
-        - "eco give %player% 386"
+        - "eco give %player% 79"
   119:
     free:
       name: "&7&lMobCoin Stipend"
@@ -1405,25 +1412,24 @@ levels:
       icon: TRIPWIRE_HOOK
       commands:
         - "crate key %player% kill 1"
-        - "eco give %player% 420"
+        - "eco give %player% 180"
     premium:
-      name: "&6&lVote & Kill Bundle"
-      icon: TRIPWIRE_HOOK
+      name: "&c&lArsenal Piece"
+      icon: DIAMOND_CHESTPLATE
       commands:
-        - "crate key %player% vote 1"
-        - "crate key %player% kill 1"
-        - "eco give %player% 470"
+        - "giveitem setp4u3_blackbeard_random %player%"
+        - "eco give %player% 240"
   121:
     free:
       name: "&7&lSupply Drop"
       icon: GOLD_NUGGET
       commands:
-        - "eco give %player% 400"
+        - "eco give %player% 70"
     premium:
       name: "&6&lPremium Stipend"
       icon: GOLD_NUGGET
       commands:
-        - "eco give %player% 392"
+        - "eco give %player% 80"
   122:
     free:
       name: "&7&lXP Tonic"
@@ -1451,12 +1457,12 @@ levels:
       name: "&7&lPatrol Payout"
       icon: INK_SACK
       commands:
-        - "eco give %player% 280"
+        - "eco give %player% 49"
     premium:
       name: "&6&lPremium Stipend"
       icon: GOLD_NUGGET
       commands:
-        - "eco give %player% 398"
+        - "eco give %player% 81"
   125:
     free:
       name: "&e&lTier 125 Cache"
@@ -1464,14 +1470,15 @@ levels:
       commands:
         - "crate key %player% vote 1"
         - "crate key %player% kill 1"
-        - "eco give %player% 1250"
+        - "eco give %player% 525"
     premium:
       name: "&6&lTier 125 Premium Bundle"
       icon: TRIPWIRE_HOOK
       commands:
         - "crate key %player% kill 1"
+        - "crate key %player% vote 1"
         - "mobcoins give %player% 75"
-        - "eco give %player% 725"
+        - "eco give %player% 362"
   126:
     free:
       name: "&7&lWeb"
@@ -1493,13 +1500,13 @@ levels:
       name: "&6&lPremium Stipend"
       icon: GOLD_NUGGET
       commands:
-        - "eco give %player% 404"
+        - "eco give %player% 81"
   128:
     free:
       name: "&7&lPatrol Payout"
       icon: INK_SACK
       commands:
-        - "eco give %player% 280"
+        - "eco give %player% 50"
     premium:
       name: "&6&lCombat Consumable"
       icon: POTION
@@ -1510,7 +1517,7 @@ levels:
       name: "&7&lSupply Drop"
       icon: GOLD_NUGGET
       commands:
-        - "eco give %player% 400"
+        - "eco give %player% 72"
     premium:
       name: "&6&lMobCoin Boost"
       icon: GOLD_INGOT
@@ -1522,13 +1529,13 @@ levels:
       icon: TRIPWIRE_HOOK
       commands:
         - "crate key %player% vote 1"
-        - "eco give %player% 430"
+        - "eco give %player% 185"
     premium:
       name: "&6&lLegendary Tome"
       icon: BOOK
       commands:
         - "giveitem book_legendary %player%"
-        - "eco give %player% 480"
+        - "eco give %player% 245"
   131:
     free:
       name: "&7&lMobCoin Stipend"
@@ -1545,7 +1552,7 @@ levels:
       name: "&7&lPatrol Payout"
       icon: INK_SACK
       commands:
-        - "eco give %player% 280"
+        - "eco give %player% 50"
     premium:
       name: "&6&lMobCoin Boost"
       icon: GOLD_INGOT
@@ -1556,12 +1563,12 @@ levels:
       name: "&7&lSupply Drop"
       icon: GOLD_NUGGET
       commands:
-        - "eco give %player% 400"
+        - "eco give %player% 73"
     premium:
       name: "&6&lPremium Stipend"
       icon: GOLD_NUGGET
       commands:
-        - "eco give %player% 416"
+        - "eco give %player% 83"
   134:
     free:
       name: "&7&lXP Tonic"
@@ -1579,31 +1586,31 @@ levels:
       icon: WEB
       commands:
         - "giveitem combatweb %player%"
-        - "eco give %player% 250"
+        - "eco give %player% 83"
     premium:
-      name: "&6&lAPEX Stim"
-      icon: POTION
+      name: "&b&lRename Token"
+      icon: PAPER
       commands:
-        - "giveitem pot_hyper %player%"
+        - "giveitem rename %player%"
         - "mobcoins give %player% 38"
-        - "eco give %player% 127"
+        - "eco give %player% 107"
   136:
     free:
       name: "&7&lPatrol Payout"
       icon: INK_SACK
       commands:
-        - "eco give %player% 280"
+        - "eco give %player% 50"
     premium:
       name: "&6&lPremium Stipend"
       icon: GOLD_NUGGET
       commands:
-        - "eco give %player% 422"
+        - "eco give %player% 84"
   137:
     free:
       name: "&7&lSupply Drop"
       icon: GOLD_NUGGET
       commands:
-        - "eco give %player% 400"
+        - "eco give %player% 74"
     premium:
       name: "&6&lCombat Consumable"
       icon: POTION
@@ -1630,27 +1637,27 @@ levels:
       name: "&6&lPremium Stipend"
       icon: GOLD_NUGGET
       commands:
-        - "eco give %player% 428"
+        - "eco give %player% 84"
   140:
     free:
       name: "&e&lTier 140 Milestone"
       icon: TRIPWIRE_HOOK
       commands:
         - "crate key %player% parkour 1"
-        - "eco give %player% 440"
+        - "eco give %player% 190"
     premium:
-      name: "&6&lRage Serum"
+      name: "&6&lRage Serum Pack"
       icon: POTION
       commands:
         - "giveitem pot_strength3 %player%"
         - "mobcoins give %player% 55"
-        - "eco give %player% 490"
+        - "eco give %player% 250"
   141:
     free:
       name: "&7&lSupply Drop"
       icon: GOLD_NUGGET
       commands:
-        - "eco give %player% 400"
+        - "eco give %player% 75"
     premium:
       name: "&6&lMobCoin Boost"
       icon: GOLD_INGOT
@@ -1666,7 +1673,7 @@ levels:
       name: "&6&lPremium Stipend"
       icon: GOLD_NUGGET
       commands:
-        - "eco give %player% 434"
+        - "eco give %player% 85"
   143:
     free:
       name: "&7&lMobCoin Stipend"
@@ -1683,7 +1690,7 @@ levels:
       name: "&7&lPatrol Payout"
       icon: INK_SACK
       commands:
-        - "eco give %player% 280"
+        - "eco give %player% 50"
     premium:
       name: "&6&lMobCoin Boost"
       icon: GOLD_INGOT
@@ -1695,14 +1702,14 @@ levels:
       icon: WEB
       commands:
         - "giveitem combatweb %player%"
-        - "eco give %player% 250"
+        - "eco give %player% 86"
     premium:
-      name: "&6&lWeb Field"
-      icon: WEB
+      name: "&6&lTitan Stimulant"
+      icon: POTION
       commands:
-        - "giveitem rarecombatweb %player%"
+        - "giveitem pot_strength2_burst %player%"
         - "mobcoins give %player% 40"
-        - "eco give %player% 129"
+        - "eco give %player% 109"
   146:
     free:
       name: "&7&lXP Tonic"
@@ -1730,18 +1737,18 @@ levels:
       name: "&7&lPatrol Payout"
       icon: INK_SACK
       commands:
-        - "eco give %player% 280"
+        - "eco give %player% 50"
     premium:
       name: "&6&lPremium Stipend"
       icon: GOLD_NUGGET
       commands:
-        - "eco give %player% 446"
+        - "eco give %player% 87"
   149:
     free:
       name: "&7&lSupply Drop"
       icon: GOLD_NUGGET
       commands:
-        - "eco give %player% 400"
+        - "eco give %player% 77"
     premium:
       name: "&6&lCombat Consumable"
       icon: POTION
@@ -1752,17 +1759,18 @@ levels:
       name: "&e&lTier 150 Bounty"
       icon: TRIPWIRE_HOOK
       commands:
-        - "crate key %player% vote 1"
+        - "crate key %player% spring 1"
         - "giveitem xpbottle_5k %player%"
-        - "eco give %player% 1500"
+        - "eco give %player% 900"
     premium:
       name: "&6&lTier 150 Premium Cache"
       icon: TRIPWIRE_HOOK
       commands:
         - "crate key %player% event 1"
-        - "crate key %player% vote 1"
+        - "crate key %player% spring 1"
+        - "giveitem setp4u3_aether_random %player%"
         - "mobcoins give %player% 90"
-        - "eco give %player% 1000"
+        - "eco give %player% 900"
   151:
     free:
       name: "&7&lMobCoin Stipend"
@@ -1773,13 +1781,13 @@ levels:
       name: "&6&lPremium Stipend"
       icon: GOLD_NUGGET
       commands:
-        - "eco give %player% 450"
+        - "eco give %player% 87"
   152:
     free:
       name: "&7&lPatrol Payout"
       icon: INK_SACK
       commands:
-        - "eco give %player% 280"
+        - "eco give %player% 50"
     premium:
       name: "&6&lCombat Consumable"
       icon: POTION
@@ -1790,7 +1798,7 @@ levels:
       name: "&7&lSupply Drop"
       icon: GOLD_NUGGET
       commands:
-        - "eco give %player% 400"
+        - "eco give %player% 78"
     premium:
       name: "&6&lMobCoin Boost"
       icon: GOLD_INGOT
@@ -1806,27 +1814,27 @@ levels:
       name: "&6&lPremium Stipend"
       icon: GOLD_NUGGET
       commands:
-        - "eco give %player% 450"
+        - "eco give %player% 88"
   155:
     free:
       name: "&7&lCombat Utility Bundle"
       icon: WEB
       commands:
         - "giveitem combatweb %player%"
-        - "eco give %player% 250"
+        - "eco give %player% 88"
     premium:
-      name: "&6&lTitan Stimulant"
-      icon: POTION
+      name: "&6&lWeb"
+      icon: WEB
       commands:
-        - "giveitem pot_strength2_burst %player%"
+        - "giveitem combatweb %player%"
         - "mobcoins give %player% 41"
-        - "eco give %player% 131"
+        - "eco give %player% 111"
   156:
     free:
       name: "&7&lPatrol Payout"
       icon: INK_SACK
       commands:
-        - "eco give %player% 280"
+        - "eco give %player% 50"
     premium:
       name: "&6&lMobCoin Boost"
       icon: GOLD_INGOT
@@ -1837,12 +1845,12 @@ levels:
       name: "&7&lSupply Drop"
       icon: GOLD_NUGGET
       commands:
-        - "eco give %player% 400"
+        - "eco give %player% 79"
     premium:
       name: "&6&lPremium Stipend"
       icon: GOLD_NUGGET
       commands:
-        - "eco give %player% 450"
+        - "eco give %player% 89"
   158:
     free:
       name: "&7&lXP Tonic"
@@ -1871,19 +1879,19 @@ levels:
       icon: TRIPWIRE_HOOK
       commands:
         - "crate key %player% koth 1"
-        - "eco give %player% 460"
+        - "eco give %player% 200"
     premium:
-      name: "&6&lParkour Key"
-      icon: TRIPWIRE_HOOK
+      name: "&6&lCheetah Pet (Lv.1)"
+      icon: SKULL_ITEM
       commands:
-        - "crate key %player% parkour 1"
-        - "eco give %player% 510"
+        - "pet give %player% cheetah 1"
+        - "eco give %player% 260"
   161:
     free:
       name: "&7&lSupply Drop"
       icon: GOLD_NUGGET
       commands:
-        - "eco give %player% 400"
+        - "eco give %player% 80"
     premium:
       name: "&6&lCombat Consumable"
       icon: POTION
@@ -1910,13 +1918,13 @@ levels:
       name: "&6&lPremium Stipend"
       icon: GOLD_NUGGET
       commands:
-        - "eco give %player% 450"
+        - "eco give %player% 90"
   164:
     free:
       name: "&7&lPatrol Payout"
       icon: INK_SACK
       commands:
-        - "eco give %player% 280"
+        - "eco give %player% 50"
     premium:
       name: "&6&lCombat Consumable"
       icon: POTION
@@ -1928,14 +1936,14 @@ levels:
       icon: WEB
       commands:
         - "giveitem combatweb %player%"
-        - "eco give %player% 250"
+        - "eco give %player% 91"
     premium:
-      name: "&6&lWeb"
-      icon: WEB
+      name: "&6&lCommon Enchant"
+      icon: BOOK
       commands:
-        - "giveitem combatweb %player%"
+        - "giveitem book_common %player%"
         - "mobcoins give %player% 42"
-        - "eco give %player% 133"
+        - "eco give %player% 113"
   166:
     free:
       name: "&7&lCommon Enchant"
@@ -1946,7 +1954,7 @@ levels:
       name: "&6&lPremium Stipend"
       icon: GOLD_NUGGET
       commands:
-        - "eco give %player% 450"
+        - "eco give %player% 91"
   167:
     free:
       name: "&7&lMobCoin Stipend"
@@ -1963,7 +1971,7 @@ levels:
       name: "&7&lPatrol Payout"
       icon: INK_SACK
       commands:
-        - "eco give %player% 280"
+        - "eco give %player% 50"
     premium:
       name: "&6&lMobCoin Boost"
       icon: GOLD_INGOT
@@ -1974,26 +1982,26 @@ levels:
       name: "&7&lSupply Drop"
       icon: GOLD_NUGGET
       commands:
-        - "eco give %player% 400"
+        - "eco give %player% 80"
     premium:
       name: "&6&lPremium Stipend"
       icon: GOLD_NUGGET
       commands:
-        - "eco give %player% 450"
+        - "eco give %player% 92"
   170:
     free:
       name: "&e&lTier 170 Milestone"
       icon: TRIPWIRE_HOOK
       commands:
         - "crate key %player% kill 1"
-        - "eco give %player% 470"
+        - "eco give %player% 200"
     premium:
       name: "&6&lEvent & Spring Keys"
       icon: TRIPWIRE_HOOK
       commands:
         - "crate key %player% event 1"
-        - "crate key %player% vote 1"
-        - "eco give %player% 520"
+        - "crate key %player% spring 1"
+        - "eco give %player% 265"
   171:
     free:
       name: "&7&lMobCoin Stipend"
@@ -2010,18 +2018,18 @@ levels:
       name: "&7&lPatrol Payout"
       icon: INK_SACK
       commands:
-        - "eco give %player% 280"
+        - "eco give %player% 50"
     premium:
       name: "&6&lPremium Stipend"
       icon: GOLD_NUGGET
       commands:
-        - "eco give %player% 450"
+        - "eco give %player% 93"
   173:
     free:
       name: "&7&lSupply Drop"
       icon: GOLD_NUGGET
       commands:
-        - "eco give %player% 400"
+        - "eco give %player% 80"
     premium:
       name: "&6&lCombat Consumable"
       icon: POTION
@@ -2045,20 +2053,21 @@ levels:
       commands:
         - "crate key %player% vote 1"
         - "crate key %player% kill 1"
-        - "eco give %player% 1350"
+        - "eco give %player% 575"
     premium:
       name: "&6&lTier 175 Premium Bundle"
       icon: TRIPWIRE_HOOK
       commands:
         - "crate key %player% kill 1"
+        - "crate key %player% vote 1"
         - "mobcoins give %player% 85"
-        - "eco give %player% 775"
+        - "eco give %player% 387"
   176:
     free:
       name: "&7&lPatrol Payout"
       icon: INK_SACK
       commands:
-        - "eco give %player% 280"
+        - "eco give %player% 50"
     premium:
       name: "&6&lCombat Consumable"
       icon: POTION
@@ -2069,7 +2078,7 @@ levels:
       name: "&7&lSupply Drop"
       icon: GOLD_NUGGET
       commands:
-        - "eco give %player% 400"
+        - "eco give %player% 80"
     premium:
       name: "&6&lMobCoin Boost"
       icon: GOLD_INGOT
@@ -2085,7 +2094,7 @@ levels:
       name: "&6&lPremium Stipend"
       icon: GOLD_NUGGET
       commands:
-        - "eco give %player% 450"
+        - "eco give %player% 94"
   179:
     free:
       name: "&7&lMobCoin Stipend"
@@ -2103,25 +2112,24 @@ levels:
       icon: TRIPWIRE_HOOK
       commands:
         - "crate key %player% parkour 1"
-        - "eco give %player% 480"
+        - "eco give %player% 200"
     premium:
-      name: "&6&lSpring Key"
-      icon: TRIPWIRE_HOOK
+      name: "&a&lSerpent Weekly Voucher"
+      icon: PAPER
       commands:
-        - "crate key %player% vote 1"
-        - "mobcoins give %player% 65"
-        - "eco give %player% 530"
+        - "giveitem voucher_serpent_weekly %player%"
+        - "eco give %player% 270"
   181:
     free:
       name: "&7&lSupply Drop"
       icon: GOLD_NUGGET
       commands:
-        - "eco give %player% 400"
+        - "eco give %player% 80"
     premium:
       name: "&6&lPremium Stipend"
       icon: GOLD_NUGGET
       commands:
-        - "eco give %player% 450"
+        - "eco give %player% 95"
   182:
     free:
       name: "&7&lXP Tonic"
@@ -2149,26 +2157,26 @@ levels:
       name: "&7&lPatrol Payout"
       icon: INK_SACK
       commands:
-        - "eco give %player% 280"
+        - "eco give %player% 50"
     premium:
       name: "&6&lPremium Stipend"
       icon: GOLD_NUGGET
       commands:
-        - "eco give %player% 450"
+        - "eco give %player% 96"
   185:
     free:
       name: "&7&lCombat Utility Bundle"
       icon: WEB
       commands:
         - "giveitem combatweb %player%"
-        - "eco give %player% 250"
+        - "eco give %player% 96"
     premium:
       name: "&6&lAPEX Stim"
       icon: POTION
       commands:
         - "giveitem pot_hyper %player%"
         - "mobcoins give %player% 45"
-        - "eco give %player% 137"
+        - "eco give %player% 117"
   186:
     free:
       name: "&7&lWeb"
@@ -2190,13 +2198,13 @@ levels:
       name: "&6&lPremium Stipend"
       icon: GOLD_NUGGET
       commands:
-        - "eco give %player% 450"
+        - "eco give %player% 96"
   188:
     free:
       name: "&7&lPatrol Payout"
       icon: INK_SACK
       commands:
-        - "eco give %player% 280"
+        - "eco give %player% 50"
     premium:
       name: "&6&lCombat Consumable"
       icon: POTION
@@ -2207,7 +2215,7 @@ levels:
       name: "&7&lSupply Drop"
       icon: GOLD_NUGGET
       commands:
-        - "eco give %player% 400"
+        - "eco give %player% 80"
     premium:
       name: "&6&lMobCoin Boost"
       icon: GOLD_INGOT
@@ -2219,13 +2227,13 @@ levels:
       icon: TRIPWIRE_HOOK
       commands:
         - "crate key %player% event 1"
-        - "eco give %player% 490"
+        - "eco give %player% 200"
     premium:
-      name: "&6&lMobCoin Reserve"
-      icon: GOLD_INGOT
+      name: "&6&lRhino Pet (Lv.1)"
+      icon: SKULL_ITEM
       commands:
-        - "mobcoins give %player% 80"
-        - "eco give %player% 540"
+        - "pet give %player% rhino 1"
+        - "eco give %player% 275"
   191:
     free:
       name: "&7&lMobCoin Stipend"
@@ -2242,7 +2250,7 @@ levels:
       name: "&7&lPatrol Payout"
       icon: INK_SACK
       commands:
-        - "eco give %player% 280"
+        - "eco give %player% 50"
     premium:
       name: "&6&lMobCoin Boost"
       icon: GOLD_INGOT
@@ -2253,12 +2261,12 @@ levels:
       name: "&7&lSupply Drop"
       icon: GOLD_NUGGET
       commands:
-        - "eco give %player% 400"
+        - "eco give %player% 80"
     premium:
       name: "&6&lPremium Stipend"
       icon: GOLD_NUGGET
       commands:
-        - "eco give %player% 450"
+        - "eco give %player% 98"
   194:
     free:
       name: "&7&lXP Tonic"
@@ -2276,31 +2284,31 @@ levels:
       icon: WEB
       commands:
         - "giveitem combatweb %player%"
-        - "eco give %player% 250"
+        - "eco give %player% 98"
     premium:
       name: "&6&lWeb Field"
       icon: WEB
       commands:
         - "giveitem rarecombatweb %player%"
         - "mobcoins give %player% 46"
-        - "eco give %player% 139"
+        - "eco give %player% 119"
   196:
     free:
       name: "&7&lPatrol Payout"
       icon: INK_SACK
       commands:
-        - "eco give %player% 280"
+        - "eco give %player% 50"
     premium:
       name: "&6&lPremium Stipend"
       icon: GOLD_NUGGET
       commands:
-        - "eco give %player% 450"
+        - "eco give %player% 99"
   197:
     free:
       name: "&7&lSupply Drop"
       icon: GOLD_NUGGET
       commands:
-        - "eco give %player% 400"
+        - "eco give %player% 80"
     premium:
       name: "&6&lCombat Consumable"
       icon: POTION
@@ -2327,22 +2335,23 @@ levels:
       name: "&6&lPremium Stipend"
       icon: GOLD_NUGGET
       commands:
-        - "eco give %player% 450"
+        - "eco give %player% 99"
   200:
     free:
       name: "&6&lUltimate Season Capstone"
       icon: EMERALD_BLOCK
       commands:
         - "crate key %player% event 1"
-        - "crate key %player% vote 1"
+        - "crate key %player% spring 1"
         - "crate key %player% parkour 1"
-        - "eco give %player% 3500"
+        - "eco give %player% 1500"
     premium:
       name: "&6&lAPEX+ Ultimate Grand Prize"
       icon: NETHER_STAR
       commands:
         - "crate key %player% apex 1"
-        - "crate key %player% spring 1"
-        - "giveitem voucher_apex_monthly %player%"
-        - "eco give %player% 5000"
+        - "giveitem setp4u3_immortal_random %player%"
+        - "giveitem setp4u3_oblivion_random %player%"
+        - "giveitem voucher_apex_weekly %player%"
+        - "eco give %player% 2000"
         - "mobcoins give %player% 250"

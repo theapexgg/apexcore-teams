@@ -1,0 +1,23 @@
+# DecentHolograms — Citadel capture board
+# Paste into plugins/DecentHolograms/holograms/
+# Requires PlaceholderAPI + ApexCore (%apex_*%)
+# Set location to the Citadel zone (conquest_zone).
+# Bar ticks: 3:00 / 7:00 / 12:00  →  [----::-----::------::]
+location: world:0.500:80.000:0.500
+enabled: true
+display-range: 48
+update-range: 48
+update-interval: 250
+facing: 0.0
+down-origin: false
+pages:
+- lines:
+  - content: '&5&l✦ <#ANIM:wave:&d&l,&5&l> Citadel </#ANIM> &5&l✦ '
+    height: 0.3
+  - content: '&7Capture Progress'
+    height: 0.3
+  - content: '%apex_citadel_progress_bar%'
+    height: 0.3
+  - content: '&7Next event &8&l| &d%apex_citadel_next%'
+    height: 0.28
+  actions: {}

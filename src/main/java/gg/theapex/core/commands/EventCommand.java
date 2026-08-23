@@ -48,7 +48,13 @@ public class EventCommand implements CommandExecutor, TabCompleter {
 
         switch (sub) {
             case "join": manager.joinEvent(p); break;
-            case "leave": manager.leaveEvent(p); break;
+            case "leave":
+            case "quit":
+            case "exit":
+                if (manager.leaveSpectatorOrEvent(p)) break;
+                if (manager.isPlayerInEvent(p) || manager.isSpectating(p)) break;
+                p.sendMessage(ChatUtil.color("&c&l! &7You're not in a minigame."));
+                break;
             case "pick": {
                 // Used during Red Rover draft phase
                 gg.theapex.core.events.GameEvent current = manager.getCurrentEvent();
@@ -78,12 +84,27 @@ public class EventCommand implements CommandExecutor, TabCompleter {
             }
             case "stats": new EventStatsGUI(plugin).open(p); break;
             case "spectate":
-                if (args.length < 2) { p.sendMessage(ChatUtil.color("&cUsage: /event spectate <player>")); return true; }
-                if (args[1].equalsIgnoreCase("leave")) { manager.stopSpectating(p); return true; }
+            case "spec": {
+                if (args.length < 2 || isSpectateLeaveArg(args[1])) {
+                    if (manager.isPassiveSpectator(p)) {
+                        if (!manager.leaveSpectatorOrEvent(p)) {
+                            p.sendMessage(ChatUtil.color("&c&l! &7You're not spectating."));
+                        }
+                        return true;
+                    }
+                    if (args.length >= 2) {
+                        p.sendMessage(ChatUtil.color("&c&l! &7You're not spectating."));
+                        return true;
+                    }
+                    p.sendMessage(ChatUtil.color("&cUsage: /event spectate <player>"));
+                    p.sendMessage(ChatUtil.color("&7Or &f/event spectate leave &7to stop watching."));
+                    return true;
+                }
                 Player target = Bukkit.getPlayer(args[1]);
                 if (target == null || !manager.isPlayerInEvent(target)) { p.sendMessage(ChatUtil.color("&cPlayer not in match.")); return true; }
                 manager.startSpectating(p, target);
                 break;
+            }
             case "admin":
                 if (!p.hasPermission("apex.admin")) return true;
                 if (adminGUI == null) adminGUI = new EventAdminGUI(plugin);
@@ -202,7 +223,9 @@ public class EventCommand implements CommandExecutor, TabCompleter {
     private void sendHelp(Player p) {
         p.sendMessage(ChatUtil.color("&8&m--------&6&l EVENT COMMANDS &8&m--------"));
         p.sendMessage(ChatUtil.color(" &6/event join &8- &7Join mini game lobby"));
-        p.sendMessage(ChatUtil.color(" &6/event leave &8- &7Quit the mini game"));
+        p.sendMessage(ChatUtil.color(" &6/event leave &8- &7Quit, or stop spectating after a death"));
+        p.sendMessage(ChatUtil.color(" &6/event spectate <player> &8- &7Watch a live match"));
+        p.sendMessage(ChatUtil.color(" &6/leave &8- &7Same as leave / stop spectating"));
         p.sendMessage(ChatUtil.color(" &6/event stats &8- &7View records"));
         if (p.hasPermission("apex.admin")) {
             p.sendMessage(ChatUtil.color(""));
@@ -257,6 +280,12 @@ public class EventCommand implements CommandExecutor, TabCompleter {
         p.sendMessage(ChatUtil.color("&8&m+--------------------------------------------------+"));
     }
 
+    private static boolean isSpectateLeaveArg(String arg) {
+        if (arg == null) return false;
+        String s = arg.toLowerCase();
+        return s.equals("leave") || s.equals("exit") || s.equals("stop") || s.equals("quit");
+    }
+
     private void sendSetLocationHelp(Player p) {
         p.sendMessage(ChatUtil.color("&8&m----------&6&l MAP SETUP &8&m----------"));
         p.sendMessage(ChatUtil.color(" &6Standard (TDM/FFA/OITC/LMS):"));
@@ -272,6 +301,14 @@ public class EventCommand implements CommandExecutor, TabCompleter {
         if (!(sender instanceof Player)) return Collections.emptyList();
         Player p = (Player) sender;
         EventManager manager = plugin.getEventManager();
+
+        if (args.length == 2 && (args[0].equalsIgnoreCase("spectate") || args[0].equalsIgnoreCase("spec"))) {
+            List<String> spec = new ArrayList<>(Arrays.asList("leave", "exit", "stop"));
+            for (Player online : Bukkit.getOnlinePlayers()) {
+                if (manager.isPlayerInEvent(online)) spec.add(online.getName());
+            }
+            return StringUtil.copyPartialMatches(args[1], spec, new ArrayList<>());
+        }
 
         if (args.length == 1) {
             List<String> list = new ArrayList<>(Arrays.asList("join", "leave", "stats", "spectate"));

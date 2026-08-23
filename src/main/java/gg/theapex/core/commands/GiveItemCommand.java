@@ -9,14 +9,17 @@ import org.bukkit.Material;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandExecutor;
 import org.bukkit.command.CommandSender;
+import org.bukkit.command.TabCompleter;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.potion.Potion;
 import org.bukkit.potion.PotionType;
 
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
-import java.util.Random;
+import java.util.concurrent.ThreadLocalRandom;
 
 /**
  * APEX GiveItem Command — Admin item distribution system
@@ -28,7 +31,7 @@ import java.util.Random;
  * - Crate keys and economy items
  * - Pets and cosmetics
  */
-public class GiveItemCommand implements CommandExecutor {
+public class GiveItemCommand implements CommandExecutor, TabCompleter {
 
     private final ApexCore plugin;
     private final AdminItemGUI gui;
@@ -257,25 +260,30 @@ public class GiveItemCommand implements CommandExecutor {
             return moneyPouch;
         }
 
+        // Random set pieces before GUI clone — AdminItemGUI registers _random as a chestplate icon.
+        if (type.startsWith("setp4u3_")) {
+            ItemStack randomP4 = resolveSetP4U3RandomItem(type);
+            if (randomP4 != null) {
+                return randomP4;
+            }
+        } else if (type.startsWith("set_")) {
+            ItemStack randomItem = resolveSetRandomItem(type);
+            if (randomItem != null) {
+                return randomItem;
+            }
+        }
+
         // ─── Priority 1: GUI Items ───────────────────────────────────────────
         ItemStack guiItem = gui.createGiveItem(type);
         if (guiItem != null) {
             return guiItem;
         }
 
-        // ─── Priority 2: Set Items (P5U5 default, setp4u3_ = standard P4U3) ─
+        // ─── Priority 2: Named set pieces (P5U5 default, setp4u3_ = P4U3) ─
         if (type.startsWith("setp4u3_")) {
-            ItemStack randomP4 = resolveSetP4U3RandomItem(type);
-            if (randomP4 != null) {
-                return randomP4;
-            }
             return resolveSetP4U3Item(type);
         }
         if (type.startsWith("set_")) {
-            ItemStack randomItem = resolveSetRandomItem(type);
-            if (randomItem != null) {
-                return randomItem;
-            }
             return resolveSetItem(type);
         }
 
@@ -303,6 +311,10 @@ public class GiveItemCommand implements CommandExecutor {
             case "rename":
             case "token":
                 return plugin.getItemManager().getRenameToken();
+            case "enchant_removal":
+            case "ceremoval":
+            case "disenchant":
+                return plugin.getItemManager().createEnchantRemovalToken();
 
             // ── Rank Redeems ──────────────────────────────────────────────
             case "redeemvanguard":
@@ -335,14 +347,22 @@ public class GiveItemCommand implements CommandExecutor {
                 return plugin.getItemManager().createDamageSword(
                         plugin.getItemManager().getWeaponDamageCapPercent());
             case "blackbeardsword":
+            case "arsenalsword":
+            case "arsenalblade":
                 return plugin.getItemManager().createBlackbeardSword();
             case "immortalsword":
+            case "dripsword":
+            case "dripblade":
                 return plugin.getItemManager().createImmortalSword();
             case "armandossword":
+            case "titansword":
+            case "titanblade":
                 return plugin.getItemManager().createArmandosSword();
             case "corsairscleave":
+            case "arsenalaxe":
                 return plugin.getItemManager().createCorsairsCleave();
             case "warlordsfury":
+            case "dripaxe":
                 return plugin.getItemManager().createWarlordsFury();
 
             // ── Combat Potions ────────────────────────────────────────────
@@ -473,77 +493,42 @@ public class GiveItemCommand implements CommandExecutor {
 
     private ItemStack resolveSetP4U3Item(String type) {
         String remainder = type.substring("setp4u3_".length());
-        SetBonus matchedSet = null;
-        String materialPart = null;
-
-        for (SetBonus set : SetBonus.values()) {
-            String enumKey = set.name().toLowerCase();
-            if (remainder.startsWith(enumKey + "_")) {
-                matchedSet = set;
-                materialPart = remainder.substring(enumKey.length() + 1).toUpperCase();
-                break;
-            }
-        }
-
-        if (matchedSet == null || materialPart == null) {
-            return null;
-        }
-
-        Material mat = Material.matchMaterial(materialPart);
-        if (mat == null) {
-            mat = Material.matchMaterial("DIAMOND_" + materialPart);
-        }
-        if (mat == null) {
-            return null;
-        }
-
-        return plugin.getItemManager().createSetPieceP4U3(matchedSet, mat);
+        SetKeyMatch match = matchSetKey(remainder);
+        if (match == null || remainder.length() <= match.key.length() + 1) return null;
+        String materialPart = remainder.substring(match.key.length() + 1).toUpperCase();
+        return createNamedSetPiece(match.set, materialPart, true);
     }
 
     private ItemStack resolveSetP4U3RandomItem(String type) {
         String remainder = type.substring("setp4u3_".length());
-        SetBonus matchedSet = null;
-
-        for (SetBonus set : SetBonus.values()) {
-            String enumKey = set.name().toLowerCase();
-            if (remainder.startsWith(enumKey + "_random")) {
-                matchedSet = set;
-                break;
-            }
-        }
-
-        if (matchedSet == null) {
+        SetKeyMatch match = matchSetKey(remainder);
+        if (match == null || !remainder.startsWith(match.key + "_random")) {
             return null;
         }
-
-        List<Material> validPieces = gui.getValidSetPieces(matchedSet);
-        if (validPieces.isEmpty()) {
-            return null;
-        }
-
-        Material randomPiece = validPieces.get(new Random().nextInt(validPieces.size()));
-        return plugin.getItemManager().createSetPieceP4U3(matchedSet, randomPiece);
+        return createRandomSetPiece(match.set, true);
     }
 
     private ItemStack resolveSetItem(String type) {
         String remainder = type.substring(4);
+        SetKeyMatch match = matchSetKey(remainder);
+        if (match == null || remainder.length() <= match.key.length() + 1) return null;
+        String materialPart = remainder.substring(match.key.length() + 1).toUpperCase();
+        return createNamedSetPiece(match.set, materialPart, false);
+    }
 
-        SetBonus matchedSet = null;
-        String materialPart = null;
-
-        for (SetBonus set : SetBonus.values()) {
-            String enumKey = set.name().toLowerCase();
-            if (remainder.startsWith(enumKey + "_")) {
-                matchedSet = set;
-                materialPart = remainder.substring(enumKey.length() + 1).toUpperCase();
-                break;
-            }
-        }
-
-        if (matchedSet == null || materialPart == null) {
+    private ItemStack resolveSetRandomItem(String type) {
+        String remainder = type.substring(4);
+        SetKeyMatch match = matchSetKey(remainder);
+        if (match == null || !remainder.startsWith(match.key + "_random")) {
             return null;
         }
+        return createRandomSetPiece(match.set, false);
+    }
 
+    private ItemStack createNamedSetPiece(SetBonus set, String materialPart, boolean p4u3) {
+        if (materialPart == null || materialPart.isEmpty() || materialPart.startsWith("RANDOM")) {
+            return null;
+        }
         Material mat = Material.matchMaterial(materialPart);
         if (mat == null) {
             mat = Material.matchMaterial("DIAMOND_" + materialPart);
@@ -551,34 +536,49 @@ public class GiveItemCommand implements CommandExecutor {
         if (mat == null) {
             return null;
         }
-
-        return gui.createSetPiecePublic(matchedSet, mat);
+        if (p4u3) {
+            return plugin.getItemManager().createSetPieceP4U3(set, mat);
+        }
+        return gui.createSetPiecePublic(set, mat);
     }
 
-    private ItemStack resolveSetRandomItem(String type) {
-        String remainder = type.substring(4);
-        SetBonus matchedSet = null;
-
-        for (SetBonus set : SetBonus.values()) {
-            String enumKey = set.name().toLowerCase();
-            if (remainder.startsWith(enumKey + "_random")) {
-                matchedSet = set;
-                break;
-            }
-        }
-
-        if (matchedSet == null) {
-            return null;
-        }
-
-        List<Material> validPieces = gui.getValidSetPieces(matchedSet);
+    private ItemStack createRandomSetPiece(SetBonus set, boolean p4u3) {
+        List<Material> validPieces = gui.getValidSetPieces(set);
         if (validPieces.isEmpty()) {
             return null;
         }
+        Material randomPiece = validPieces.get(ThreadLocalRandom.current().nextInt(validPieces.size()));
+        if (p4u3) {
+            return plugin.getItemManager().createSetPieceP4U3(set, randomPiece);
+        }
+        return gui.createSetPiecePublic(set, randomPiece);
+    }
 
-        Random random = new Random();
-        Material randomPiece = validPieces.get(random.nextInt(validPieces.size()));
-        return gui.createSetPiecePublic(matchedSet, randomPiece);
+    private static SetKeyMatch matchSetKey(String remainder) {
+        if (remainder == null || remainder.isEmpty()) return null;
+        SetKeyMatch best = null;
+        for (SetBonus set : SetBonus.values()) {
+            String[] keys = set.getCommandKeys();
+            for (int i = 0; i < keys.length; i++) {
+                String key = keys[i];
+                if (remainder.equals(key) || remainder.startsWith(key + "_")) {
+                    if (best == null || key.length() > best.key.length()) {
+                        best = new SetKeyMatch(set, key);
+                    }
+                }
+            }
+        }
+        return best;
+    }
+
+    private static final class SetKeyMatch {
+        final SetBonus set;
+        final String key;
+
+        SetKeyMatch(SetBonus set, String key) {
+            this.set = set;
+            this.key = key;
+        }
     }
 
     private ItemStack resolvePetItem(String type) {
@@ -618,7 +618,7 @@ public class GiveItemCommand implements CommandExecutor {
                 Material.IRON_LEGGINGS,
                 Material.IRON_BOOTS
         };
-        return createP5IronArmor(pieces[new Random().nextInt(pieces.length)]);
+        return createP5IronArmor(pieces[ThreadLocalRandom.current().nextInt(pieces.length)]);
     }
 
     private ItemStack createP5IronArmor(Material type) {
@@ -627,11 +627,20 @@ public class GiveItemCommand implements CommandExecutor {
         piece.addUnsafeEnchantment(org.bukkit.enchantments.Enchantment.DURABILITY, 5);
         ItemMeta meta = piece.getItemMeta();
         if (meta != null) {
-            meta.setDisplayName(ChatColor.GRAY + "" + ChatColor.BOLD
-                    + type.name().replace("IRON_", "").replace("_", " ") + " P5 Iron");
+            meta.setDisplayName(ChatColor.translateAlternateColorCodes('&',
+                    "&7Iron " + ironPieceLabel(type)));
             piece.setItemMeta(meta);
         }
         return piece;
+    }
+
+    private static String ironPieceLabel(Material type) {
+        String name = type.name();
+        if (name.endsWith("_HELMET")) return "Helmet";
+        if (name.endsWith("_CHESTPLATE")) return "Chestplate";
+        if (name.endsWith("_LEGGINGS")) return "Leggings";
+        if (name.endsWith("_BOOTS")) return "Boots";
+        return name.replace("IRON_", "").replace('_', ' ');
     }
 
     private ItemStack createP5U5Sword() {
@@ -718,5 +727,55 @@ public class GiveItemCommand implements CommandExecutor {
         sender.sendMessage(ChatColor.translateAlternateColorCodes('&', 
                 "&8&m─────────────────────────────────"));
         sender.sendMessage("");
+    }
+
+    @Override
+    public List<String> onTabComplete(CommandSender sender, Command command, String alias, String[] args) {
+        if (args.length == 1) {
+            List<String> subs = new ArrayList<String>(java.util.Arrays.asList("give", "help", "categories", "list", "search"));
+            for (String cat : gui.getCategoryIds()) {
+                for (String id : gui.getItemIdsByCategory(cat)) {
+                    subs.add(id);
+                }
+            }
+            return filter(args[0], subs);
+        }
+        if (args.length == 2 && args[0].equalsIgnoreCase("give")) {
+            List<String> ids = new ArrayList<String>();
+            for (String cat : gui.getCategoryIds()) {
+                ids.addAll(gui.getItemIdsByCategory(cat));
+            }
+            return filter(args[1], ids);
+        }
+        if (args.length == 2 && args[0].equalsIgnoreCase("list")) {
+            return filter(args[1], gui.getCategoryIds());
+        }
+        if (args.length == 3 && args[0].equalsIgnoreCase("give")) {
+            return matchPlayers(args[2]);
+        }
+        if (args.length == 2 && !args[0].equalsIgnoreCase("give") && !args[0].equalsIgnoreCase("list")
+                && !args[0].equalsIgnoreCase("search") && !args[0].equalsIgnoreCase("help")
+                && !args[0].equalsIgnoreCase("categories")) {
+            return matchPlayers(args[1]);
+        }
+        return Collections.emptyList();
+    }
+
+    private List<String> filter(String prefix, List<String> options) {
+        List<String> out = new ArrayList<String>();
+        String p = prefix == null ? "" : prefix.toLowerCase();
+        for (String o : options) {
+            if (o.toLowerCase().startsWith(p)) out.add(o);
+        }
+        return out;
+    }
+
+    private List<String> matchPlayers(String prefix) {
+        List<String> out = new ArrayList<String>();
+        String p = prefix == null ? "" : prefix.toLowerCase();
+        for (Player pl : Bukkit.getOnlinePlayers()) {
+            if (pl.getName().toLowerCase().startsWith(p)) out.add(pl.getName());
+        }
+        return out;
     }
 }

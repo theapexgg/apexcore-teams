@@ -14,6 +14,7 @@ import gg.theapex.core.managers.KothManager;
 import gg.theapex.core.managers.KothHill;
 import gg.theapex.core.managers.OutpostManager;
 import gg.theapex.core.managers.StatsManager;
+import gg.theapex.core.managers.TeamSprintManager;
 import gg.theapex.core.quests.CompetitiveQuest;
 import gg.theapex.core.quests.Quest;
 import me.clip.placeholderapi.expansion.PlaceholderExpansion;
@@ -28,6 +29,7 @@ import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Comparator;
 import java.util.Collections;
 import java.util.List;
@@ -83,6 +85,17 @@ public class ApexExpansion extends PlaceholderExpansion {
                 topCache.clear();
                 lastCacheClear = now;
             }
+        }
+
+        // ------------------------------------------------------------------ //
+        //  prefix — Vault/LP rank prefix with /rankcolor overlay (for TAB)     //
+        //  %apex_prefix%                                                       //
+        // ------------------------------------------------------------------ //
+        if (params.equalsIgnoreCase("prefix")
+                || params.equalsIgnoreCase("rank_prefix")) {
+            if (player == null || plugin.getChatTagManager() == null) return "";
+            String prefix = plugin.getChatTagManager().getVaultPrefix(player);
+            return prefix != null ? prefix : "";
         }
 
         // ------------------------------------------------------------------ //
@@ -146,15 +159,25 @@ public class ApexExpansion extends PlaceholderExpansion {
         }
 
         // ------------------------------------------------------------------ //
-        //  sprint_reset — weekly Team Top countdown                            //
+        //  sprint_* — Season 3 weekly Team Top windows                         //
+        //  %apex_sprint_week%  %apex_sprint_reset%  %apex_sprint_countdown%    //
         // ------------------------------------------------------------------ //
+        if (params.equalsIgnoreCase("sprint_week")
+                || params.equalsIgnoreCase("weekly_week")) {
+            TeamSprintManager sprint = plugin.getTeamSprintManager();
+            if (sprint == null) return "-";
+            int week = sprint.getWeekNumber();
+            return week > 0 ? String.valueOf(week) : "-";
+        }
         if (params.equalsIgnoreCase("sprint_reset")
                 || params.equalsIgnoreCase("weekly_reset")
                 || params.equalsIgnoreCase("sprint_reset_remaining")) {
             if (plugin.getTeamSprintManager() == null) return "-";
             return plugin.getTeamSprintManager().formatResetRemaining();
         }
-
+        if (params.equalsIgnoreCase("sprint_countdown")) {
+            return formatSprintResetCountdown();
+        }
 
         // ------------------------------------------------------------------ //
         //  clan_*                                                              //
@@ -165,30 +188,34 @@ public class ApexExpansion extends PlaceholderExpansion {
             if (clan == null) return "";
             String sub = params.substring(5).toLowerCase();
             switch (sub) {
-                case "name":
-                case "tag":         return clan.getName();
+                case "name":        return clan.getName();
+                case "tag":         return clan.getDisplayTag();
+                case "chat":
+                case "chat_tag":    return clan.getChatPrefix();
                 case "points":      return df.format(clan.getPoints());
                 case "weekly":
                 case "weekly_points":
-                                    return df.format(clan.getWeeklyPoints());
+                    return df.format(currentWeeklyPoints(clan));
                 case "kills":       return String.valueOf(clan.getKills());
                 case "kdr":         return dfKdr.format(clan.getKDR());
                 case "members":     return String.valueOf(clan.getMembers().size());
-                case "max_members": return "8";
+                case "max_members": return String.valueOf(clan.getMaxMembers());
                 default:            return null;
             }
         }
 
 // ------------------------------------------------------------------ //
-//  snow_koth_* / end_koth_* (per-hill holograms)                       //
+//  snow_koth_* / colosseum_koth_* / end_koth_* (per-hill holograms)   //
 // ------------------------------------------------------------------ //
-        if (params.equalsIgnoreCase("snow_koth_progress_bar")) {
+        if (params.equalsIgnoreCase("snow_koth_progress_bar")
+                || params.equalsIgnoreCase("colosseum_koth_progress_bar")) {
             return kothProgressBarForHill(KothHill.SNOW);
         }
         if (params.equalsIgnoreCase("end_koth_progress_bar")) {
             return kothProgressBarForHill(KothHill.END);
         }
-        if (params.equalsIgnoreCase("snow_koth_next")) {
+        if (params.equalsIgnoreCase("snow_koth_next")
+                || params.equalsIgnoreCase("colosseum_koth_next")) {
             return ChatColor.translateAlternateColorCodes('&',
                     plugin.getKothManager().getNextEventFormatted(KothEvent.KothType.STANDARD, KothHill.SNOW));
         }
@@ -205,65 +232,44 @@ public class ApexExpansion extends PlaceholderExpansion {
         }
 
 // ------------------------------------------------------------------ //
-//  koth_*                                                              //
+//  koth_* / conquest_* / citadel_*                                     //
 // ------------------------------------------------------------------ //
+        if (params.equalsIgnoreCase("conquest_next")) {
+            return ChatColor.translateAlternateColorCodes('&',
+                    plugin.getKothManager().getNextEventFormatted(KothEvent.KothType.CONQUEST));
+        }
+        if (params.equalsIgnoreCase("citadel_next")) {
+            return ChatColor.translateAlternateColorCodes('&',
+                    plugin.getKothManager().getNextEventFormatted(KothEvent.KothType.CITADEL));
+        }
+        if (params.equalsIgnoreCase("conquest_progress_bar")) {
+            try {
+                KothManager km = plugin.getKothManager();
+                if (km == null || !km.isRunning()) return emptyKothBar();
+                KothEvent koth = km.getActiveKoth();
+                if (koth == null || koth.getType() != KothEvent.KothType.CONQUEST)
+                    return emptyKothBar();
+                int maxTime = Math.max(koth.getMaxTime(), 60);
+                int remaining = koth.getConquestTimeRemaining();
+                int elapsed = Math.max(0, maxTime - remaining);
+                return ChatColor.translateAlternateColorCodes('&', "&8[" + buildBar(elapsed, maxTime) + "&8]");
+            } catch (Exception e) {
+                return emptyKothBar();
+            }
+        }
+        if (params.equalsIgnoreCase("citadel_progress_bar")) {
+            return citadelProgressBar();
+        }
+
         if (params.startsWith("koth_")) {
             if (params.equalsIgnoreCase("koth_progress_bar")) {
                 return kothProgressBarForHill(null);
             }
 
             if (params.equalsIgnoreCase("koth_next")) {
-                // FIX: reads from scheduler instead of hardcoded string
                 return ChatColor.translateAlternateColorCodes('&',
                         plugin.getKothManager().getNextEventFormatted(KothEvent.KothType.STANDARD));
             }
-
-            if (params.equalsIgnoreCase("conquest_next")) {
-                return ChatColor.translateAlternateColorCodes('&',
-                        plugin.getKothManager().getNextEventFormatted(KothEvent.KothType.CONQUEST));
-            }
-
-            if (params.equalsIgnoreCase("citadel_next")) {
-                return ChatColor.translateAlternateColorCodes('&',
-                        plugin.getKothManager().getNextEventFormatted(KothEvent.KothType.CITADEL));
-            }
-
-            if (params.equalsIgnoreCase("conquest_progress_bar")) {
-                try {
-                    KothManager km = plugin.getKothManager();
-                    if (km == null || !km.isRunning()) return "&8[&7::::::::::::::::::::&8]";
-                    KothEvent koth = km.getActiveKoth();
-                    if (koth == null || koth.getType() != KothEvent.KothType.CONQUEST)
-                        return "&8[&7::::::::::::::::::::&8]";
-                    int maxTime = Math.max(koth.getMaxTime(), 60);
-                    int remaining = koth.getConquestTimeRemaining();
-                    int elapsed = Math.max(0, maxTime - remaining);
-                    return ChatColor.translateAlternateColorCodes('&', "&8[" + buildBar(elapsed, maxTime) + "&8]");
-                } catch (Exception e) {
-                    return "&8[&7::::::::::::::::::::&8]";
-                }
-            }
-
-            if (params.equalsIgnoreCase("citadel_progress_bar")) {
-                try {
-                    KothManager km = plugin.getKothManager();
-                    if (km == null || !km.isRunning()) return "&8[&7::::::::::::::::::::&8]";
-                    KothEvent koth = km.getActiveKoth();
-                    if (koth == null || koth.getType() != KothEvent.KothType.CITADEL)
-                        return "&8[&7::::::::::::::::::::&8]";
-                    int maxTime = Math.max(koth.getCitadelWinSeconds(), 60);
-                    String controller = koth.getCitadelControllerKey();
-                    int progress = 0;
-                    if (controller != null) {
-                        Integer p = koth.getCitadelProgress().get(controller);
-                        if (p != null) progress = p;
-                    }
-                    return ChatColor.translateAlternateColorCodes('&', "&8[" + buildBar(progress, maxTime) + "&8]");
-                } catch (Exception e) {
-                    return "&8[&7::::::::::::::::::::&8]";
-                }
-            }
-
         }
 
         // ------------------------------------------------------------------ //
@@ -438,7 +444,7 @@ public class ApexExpansion extends PlaceholderExpansion {
                 String id = om.resolveOutpostIdKey(params.substring(13));
                 Outpost op = om.getOutpost(id);
                 if (op == null) return "Error";
-                return om.getOutpostLine(id);
+                return om.getOutpostLine(id, player);
             }
 
             if (params.startsWith("outpost_status_")) {
@@ -523,27 +529,26 @@ public class ApexExpansion extends PlaceholderExpansion {
         }
 
         // ------------------------------------------------------------------ //
-        //  quest_daily_name_<n>  — muted gray; strikethrough when finished    //
+        //  quest_daily_name_<n>  — name + progress; strikethrough when done   //
         // ------------------------------------------------------------------ //
         if (params.startsWith("quest_daily_name_")) {
             if (player == null) return "";
             try {
                 int index = Integer.parseInt(params.split("_")[3]) - 1;
-                if (plugin.getCompetitiveQuestManager() == null) return "&8·";
+                if (plugin.getCompetitiveQuestManager() == null) return "&7·";
                 List<CompetitiveQuest> quests = plugin.getCompetitiveQuestManager().getDisplayQuests(player);
-                if (index < 0 || index >= quests.size()) return "&8·";
+                if (index < 0 || index >= quests.size()) return "&7·";
                 CompetitiveQuest q = quests.get(index);
                 String label = ChatColor.stripColor(ChatColor.translateAlternateColorCodes('&', q.getName()));
                 if (q.isCompleted()) {
                     return "&8&m" + label;
                 }
-                // Compact progress so the TAB line stays useful without going yellow.
-                return "&7" + label + " &8" + q.getProgress() + "&8/&7" + q.getTarget();
-            } catch (Exception e) { return "&8·"; }
+                return "&7" + label + " &f" + df.format(q.getProgress()) + "&7/&f" + df.format(q.getTarget());
+            } catch (Exception e) { return "&7·"; }
         }
 
         //  quest_daily_bar_<n>     — compact meter for scoreboard / quest-addon UIs
-        //  quest_daily_progress_<n> — e.g. &f12&8/&710
+        //  quest_daily_progress_<n> — e.g. &f12&7/&f10
         // ------------------------------------------------------------------ //
         if (params.startsWith("quest_daily_bar_")) {
             if (player == null) return "";
@@ -565,7 +570,7 @@ public class ApexExpansion extends PlaceholderExpansion {
                 List<CompetitiveQuest> quests = plugin.getCompetitiveQuestManager().getDisplayQuests(player);
                 if (idx < 0 || idx >= quests.size()) return "&7-";
                 CompetitiveQuest q = quests.get(idx);
-                return "&f" + q.getProgress() + "&8/&7" + q.getTarget();
+                return "&f" + df.format(q.getProgress()) + "&7/&f" + df.format(q.getTarget());
             } catch (Exception e) {
                 return "&7-";
             }
@@ -641,6 +646,21 @@ public class ApexExpansion extends PlaceholderExpansion {
         }
 
         // ------------------------------------------------------------------ //
+        //  crate_keys_* — viewing player's virtual crate keys (holograms)      //
+        //  %apex_crate_keys_vote%  %apex_crate_keys_line_vote%                 //
+        // ------------------------------------------------------------------ //
+        if (lowerParams.startsWith("crate_keys_line_")) {
+            String crateId = lowerParams.substring("crate_keys_line_".length());
+            if (plugin.getCrateManager() == null) return "&7You have &f0 &7keys";
+            return plugin.getCrateManager().formatVirtualKeyHologramLine(player, crateId);
+        }
+        if (lowerParams.startsWith("crate_keys_")) {
+            String crateId = lowerParams.substring("crate_keys_".length());
+            if (plugin.getCrateManager() == null) return "0";
+            return String.valueOf(plugin.getCrateManager().getVirtualKeyBalance(player, crateId));
+        }
+
+        // ------------------------------------------------------------------ //
         //  top_<category>_<type>_<rank>  — GLOBAL leaderboard rows           //
         //  e.g. %apex_top_kills_value_1% = #1 player's kills (not your kills) //
         //  For kills/kdr/streak/target, online players use live memory (same  //
@@ -700,7 +720,7 @@ public class ApexExpansion extends PlaceholderExpansion {
                             return String.valueOf(clan.getKothWins());
                         case "weekly_clan":
                         case "clan_weekly":
-                            return df.format(clan.getWeeklyPoints());
+                            return df.format(currentWeeklyPoints(clan));
                         default:
                             return df.format(clan.getPoints());
                     }
@@ -765,9 +785,11 @@ public class ApexExpansion extends PlaceholderExpansion {
                             : Collections.emptyList();
                 case "weekly_clan":
                 case "clan_weekly":
-                    return plugin.getClanManager() != null
-                            ? plugin.getClanManager().getTopWeeklyClans()
-                            : Collections.emptyList();
+                    if (plugin.getClanManager() == null) return Collections.emptyList();
+                    return new ArrayList<>(plugin.getClanManager().getAllClans()).stream()
+                            .sorted(Comparator.comparingDouble(this::currentWeeklyPoints).reversed())
+                            .limit(10)
+                            .collect(java.util.stream.Collectors.toList());
                 case "clan_kills":
                 case "clankills":
                     if (plugin.getClanManager() == null) return Collections.emptyList();
@@ -889,6 +911,93 @@ public class ApexExpansion extends PlaceholderExpansion {
         return ChatColor.translateAlternateColorCodes('&', "&8[&7::::::::::::::::::::&8]");
     }
 
+    /**
+     * Citadel hold bar with {@code ::} floor ticks at each milestone and the 12:00 win.
+     * Idle holograms still show the ticks so the structure is readable off-event.
+     */
+    private String citadelProgressBar() {
+        KothManager km = plugin.getKothManager();
+        try {
+            if (km == null || !km.isRunning()) {
+                return emptyCitadelBar(km);
+            }
+            KothEvent koth = km.getActiveKoth();
+            if (koth == null || koth.getType() != KothEvent.KothType.CITADEL) {
+                return emptyCitadelBar(km);
+            }
+            int maxTime = Math.max(koth.getCitadelWinSeconds(), 60);
+            int progress = citadelLeadingProgress(koth);
+            boolean contested = koth.getKothStatus() == KothEvent.KothStatus.CONTESTED;
+            return ChatColor.translateAlternateColorCodes('&',
+                    "&8[" + buildCitadelMilestoneBar(progress, maxTime, koth.getCitadelMilestones(), contested) + "&8]");
+        } catch (Exception e) {
+            return emptyCitadelBar(km);
+        }
+    }
+
+    private String emptyCitadelBar(KothManager km) {
+        int win = km != null ? km.getCitadelWinSeconds() : 720;
+        List<Integer> miles = km != null
+                ? km.getCitadelMilestones()
+                : Arrays.asList(180, 420);
+        return ChatColor.translateAlternateColorCodes('&',
+                "&8[" + buildCitadelMilestoneBar(0, win, miles, false) + "&8]");
+    }
+
+    /** Controller hold, or the best locked/bleeding progress when the zone is empty or contested. */
+    private int citadelLeadingProgress(KothEvent koth) {
+        String controller = koth.getCitadelControllerKey();
+        if (controller != null) {
+            Integer held = koth.getCitadelProgress().get(controller);
+            if (held != null) return held;
+        }
+        int best = 0;
+        for (Integer value : koth.getCitadelProgress().values()) {
+            if (value != null && value > best) best = value;
+        }
+        return best;
+    }
+
+    /**
+     * 20-dash track with {@code ::} notches after 3:00 / 7:00 (config milestones) and at 12:00.
+     * Gold ticks are locked floors; purple ticks are still ahead.
+     */
+    private String buildCitadelMilestoneBar(int progress, int max, List<Integer> milestones, boolean contested) {
+        if (max <= 0) max = 1;
+        int barLen = 20;
+        int filled = Math.max(0, Math.min(barLen, (int) ((progress / (double) max) * barLen)));
+
+        int[] tickSeconds = new int[barLen + 1];
+        if (milestones != null) {
+            for (Integer milestone : milestones) {
+                if (milestone == null || milestone <= 0 || milestone >= max) continue;
+                int slot = (int) Math.round(milestone * (double) barLen / max);
+                if (slot < 1) slot = 1;
+                if (slot > barLen - 1) slot = barLen - 1;
+                tickSeconds[slot] = milestone;
+            }
+        }
+        tickSeconds[barLen] = max;
+
+        String fill = contested ? "&c" : "&d";
+        String empty = "&7";
+        StringBuilder sb = new StringBuilder();
+        String lastColor = null;
+        for (int i = 1; i <= barLen; i++) {
+            String color = i <= filled ? fill : empty;
+            if (!color.equals(lastColor)) {
+                sb.append(color);
+                lastColor = color;
+            }
+            sb.append("-");
+            if (tickSeconds[i] > 0) {
+                sb.append(progress >= tickSeconds[i] ? "&6" : "&5").append("::");
+                lastColor = null;
+            }
+        }
+        return sb.toString();
+    }
+
     private static final DateTimeFormatter SEASON_END_DATE_FMT = DateTimeFormatter.ISO_LOCAL_DATE;
 
     /** Calendar days until {@code season.map-end-date}; 0 once the end date is reached or passed. */
@@ -904,6 +1013,30 @@ public class ApexExpansion extends PlaceholderExpansion {
         if (!label.isEmpty()) return label;
         LocalDate end = resolveSeasonEndDate();
         return end != null ? end.format(SEASON_END_DATE_FMT) : "Unknown";
+    }
+
+    private double currentWeeklyPoints(Clan clan) {
+        TeamSprintManager sprint = plugin.getTeamSprintManager();
+        if (sprint == null) return clan == null ? 0D : clan.getWeeklyPoints();
+        return sprint.currentWeeklyPoints(clan);
+    }
+
+    private String formatSprintResetCountdown() {
+        TeamSprintManager sprint = plugin.getTeamSprintManager();
+        if (sprint == null) return "&7--";
+        long ms = sprint.getNextResetMs() - System.currentTimeMillis();
+        if (ms <= 0L) return "&e<1m";
+        long sec = ms / 1000L;
+        long days = sec / 86400L;
+        long hours = (sec % 86400L) / 3600L;
+        long minutes = (sec % 3600L) / 60L;
+        if (days > 0L) {
+            if (hours > 0L) return "&e" + days + "d " + hours + "h";
+            return "&e" + days + "d";
+        }
+        if (hours > 0L) return "&e" + hours + "h " + minutes + "m";
+        if (minutes > 0L) return "&e" + minutes + "m";
+        return "&e<1m";
     }
 
     private LocalDate resolveSeasonEndDate() {
@@ -1016,13 +1149,16 @@ public class ApexExpansion extends PlaceholderExpansion {
     }
 
     private String formatEtaColoredForLadder(long sec) {
-        if (sec <= 0L) return "&a&lLIVE";
-        if (sec == Long.MAX_VALUE) return "&8—";
+        if (sec <= 0L) return "&aLIVE";
+        if (sec == Long.MAX_VALUE) return "&7--";
         long hours   = sec / 3600;
         long minutes = (sec % 3600) / 60;
-        if (hours > 0) return "&6" + hours + "h&7" + minutes + "m";
-        if (minutes > 0) return "&6" + minutes + "m";
-        return "&6<1m";
+        if (hours > 0) {
+            if (minutes > 0) return "&e" + hours + "h &7" + minutes + "m";
+            return "&e" + hours + "h";
+        }
+        if (minutes > 0) return "&e" + minutes + "m";
+        return "&e<1m";
     }
 
     private List<String> getCachedEventsLadderLines() {
@@ -1081,10 +1217,13 @@ public class ApexExpansion extends PlaceholderExpansion {
         List<String> lines = new ArrayList<>(rows.size());
         for (int i = 0; i < rows.size(); i++) {
             UpcomingEventRow r = rows.get(i);
-            if (i == 0) {
-                lines.add("&f" + r.label + " &8· " + formatEtaColoredForLadder(r.secondsUntil));
+            String eta = formatEtaColoredForLadder(r.secondsUntil);
+            if (r.secondsUntil <= 0L) {
+                lines.add("&e" + r.label + " &7» " + eta);
+            } else if (i == 0) {
+                lines.add("&f" + r.label + " &7» " + eta);
             } else {
-                lines.add("&7" + r.label + " &8· " + formatEtaColoredForLadder(r.secondsUntil));
+                lines.add("&7" + r.label + " &7» " + eta);
             }
         }
         return lines;

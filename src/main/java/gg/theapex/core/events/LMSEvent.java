@@ -169,6 +169,7 @@ public class LMSEvent extends GameEvent implements Listener {
     @Override
     public void onPlayerQuit(Player p) {
         eliminate(p, null, true);
+        eliminatedSpectators.remove(p.getUniqueId());
     }
 
     @EventHandler
@@ -200,10 +201,8 @@ public class LMSEvent extends GameEvent implements Listener {
         final Location finalSpec = spec == null ? p.getWorld().getSpawnLocation() : spec.clone().add(0.0D, 1.0D, 0.0D);
 
         Bukkit.getScheduler().runTaskLater(plugin, () -> {
-            if (!p.isOnline() || ended || !manager.isEventRunning()) return;
-            p.teleport(finalSpec);
-            p.setGameMode(GameMode.SPECTATOR);
-            p.sendMessage(ChatUtil.color("&c&lELIMINATED &8» &7You are now spectating until LMS ends."));
+            if (ended) return;
+            manager.applyEliminatedSpectator(p, finalSpec);
         }, 1L);
     }
 
