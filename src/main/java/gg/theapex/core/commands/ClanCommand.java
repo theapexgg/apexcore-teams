@@ -1317,6 +1317,17 @@ public class ClanCommand implements CommandExecutor, TabCompleter {
             if (sub.equals("invite") || sub.equals("kick") || sub.equals("promote") || sub.equals("demote")) {
                 return matchPlayers(args[1]);
             }
+            if (sub.equals("info") || sub.equals("who")) {
+                List<String> out = new ArrayList<String>();
+                String p = args[1].toLowerCase();
+                for (Clan c : clanManager.getAllClans()) {
+                    if (c.getName().toLowerCase().startsWith(p)) out.add(c.getName());
+                }
+                for (Player pl : Bukkit.getOnlinePlayers()) {
+                    if (pl.getName().toLowerCase().startsWith(p)) out.add(pl.getName());
+                }
+                return out;
+            }
             if (sub.equals("admin") && sender.hasPermission("apex.admin")) {
                 return filter(args[1], Arrays.asList("inspect", "list", "history", "summary"));
             }
