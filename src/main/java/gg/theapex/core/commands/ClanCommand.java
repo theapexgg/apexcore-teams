@@ -538,8 +538,6 @@ public class ClanCommand implements CommandExecutor, TabCompleter {
         if (clan.getNametagColorCode() != null) {
             p.sendMessage(ChatColor.LIGHT_PURPLE + "Nametag: " + clan.getNametagColorFormatted()
                     + "■ " + ChatColor.GREEN + "Unlocked");
-        } else {
-            p.sendMessage(ChatColor.LIGHT_PURPLE + "Nametag: " + TEXT + "Not unlocked");
         }
         if (!clan.getAccolades().isEmpty()) {
             p.sendMessage(ChatColor.LIGHT_PURPLE + "Accolades: " + VALUE + clan.getAccolades().size()
