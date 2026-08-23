@@ -15,6 +15,7 @@ import org.bukkit.Bukkit;
 import org.bukkit.ChatColor;
 import org.bukkit.entity.Player;
 import org.bukkit.scheduler.BukkitRunnable;
+import org.bukkit.scoreboard.Criterias;
 import org.bukkit.scoreboard.DisplaySlot;
 import org.bukkit.scoreboard.Objective;
 import org.bukkit.scoreboard.Scoreboard;
@@ -104,6 +105,26 @@ public class BoardTask extends BukkitRunnable {
         }
     }
 
+    /**
+     * Adds the same below-name health objective used by FFA without replacing
+     * the player's scoreboard or disturbing its sidebar/other objectives.
+     */
+    private void ensureHealthObjective(Scoreboard board) {
+        Objective health = board.getObjective("showhealth");
+        if (health == null) {
+            health = board.registerNewObjective("showhealth", Criterias.HEALTH);
+        }
+
+        if (health.getDisplaySlot() != DisplaySlot.BELOW_NAME) {
+            health.setDisplaySlot(DisplaySlot.BELOW_NAME);
+        }
+
+        String displayName = cc("&4&l❤");
+        if (!displayName.equals(health.getDisplayName())) {
+            health.setDisplayName(displayName);
+        }
+    }
+
     private boolean needsBoard(Player player) {
         Scoreboard board = player.getScoreboard();
         if (board == null || board.equals(Bukkit.getScoreboardManager().getMainScoreboard())) {
@@ -127,6 +148,8 @@ public class BoardTask extends BukkitRunnable {
             board = Bukkit.getScoreboardManager().getNewScoreboard();
             player.setScoreboard(board);
         }
+
+        ensureHealthObjective(board);
 
         Objective obj = board.getObjective("ApexBoard");
         if (obj == null) {
