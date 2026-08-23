@@ -73,6 +73,7 @@ public class ClanCommand implements CommandExecutor, TabCompleter {
             case "w": handleWithdraw(p, clan, args); break;
             case "info":
             case "who":
+            case "show":
                 handleInfo(p, args.length > 1 ? args[1] : null, clan);
                 break;
             case "vault":
@@ -1307,7 +1308,7 @@ public class ClanCommand implements CommandExecutor, TabCompleter {
                     "upgrade", "upgrades", "tokens", "token",
                     "challenges", "challenge", "accolades", "accolade",
                     "ff", "friendlyfire", "promote", "demote",
-                    "chat", "c", "top", "list", "admin"));
+                    "chat", "c", "top", "list", "show", "admin"));
             return filter(args[0], subs);
         }
         if (args.length == 2) {
@@ -1315,7 +1316,7 @@ public class ClanCommand implements CommandExecutor, TabCompleter {
             if (sub.equals("invite") || sub.equals("kick") || sub.equals("promote") || sub.equals("demote")) {
                 return matchPlayers(args[1]);
             }
-            if (sub.equals("info") || sub.equals("who")) {
+            if (sub.equals("info") || sub.equals("who") || sub.equals("show")) {
                 List<String> out = new ArrayList<String>();
                 String p = args[1].toLowerCase();
                 for (Clan c : clanManager.getAllClans()) {
