@@ -181,6 +181,21 @@ public final class AFKPoolManager implements Listener {
         progress.clear();
     }
 
+    public int getRewardSeconds() {
+        return Math.max(
+                1, plugin.getConfig().getInt("afk-pool.reward-seconds", 3540));
+    }
+
+    public void setRewardSeconds(int seconds) {
+        int safeSeconds = Math.max(1, seconds);
+        plugin.getConfig().set("afk-pool.reward-seconds", safeSeconds);
+        plugin.saveConfig();
+
+        for (Progress current : progress.values()) {
+            current.seconds = 0;
+        }
+    }
+
     public void shutdown() {
         if (tickTask != null) {
             tickTask.cancel();
@@ -205,8 +220,7 @@ public final class AFKPoolManager implements Listener {
             return;
         }
 
-        int rewardSeconds = Math.max(
-                1, plugin.getConfig().getInt("afk-pool.reward-seconds", 3540));
+        int rewardSeconds = getRewardSeconds();
 
         for (Player player : Bukkit.getOnlinePlayers()) {
             PoolRegion pool = findPool(player.getLocation());
