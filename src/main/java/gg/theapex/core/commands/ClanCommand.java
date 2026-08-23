@@ -1,6 +1,7 @@
 package gg.theapex.core.commands;
 
 import gg.theapex.core.ApexCore;
+import gg.theapex.core.clans.ClanRole;
 import gg.theapex.core.clans.TeamPermission;
 import gg.theapex.core.data.Clan;
 import gg.theapex.core.gui.ClanAdminGUI;
@@ -38,7 +39,7 @@ public class ClanCommand implements CommandExecutor, TabCompleter {
     private final String ERROR_PREFIX = ChatColor.RED + "X " + ChatColor.GRAY;
     private final String SUCCESS_PREFIX = ChatColor.GREEN + "+ " + ChatColor.GRAY;
 
-    private final String LINE = ChatColor.DARK_GRAY + "  ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯  ";
+    private final String LINE = ChatColor.GRAY + "" + ChatColor.BOLD + "" + ChatColor.STRIKETHROUGH + "  ----------------------------------------  ";
 
     public ClanCommand(ApexCore plugin) {
         this.plugin = plugin;
@@ -499,78 +500,42 @@ public class ClanCommand implements CommandExecutor, TabCompleter {
 
         String kdrStr = String.format("%.2f", clan.getKDR());
 
-        p.sendMessage(LINE);
-
-        p.sendMessage("         " + PRIMARY + ChatColor.BOLD + clan.getName().toUpperCase()
-                + ChatColor.DARK_GRAY + " ┃ " + VALUE + clan.getMembers().size() + "/" + clan.getMaxMembers());
-        p.sendMessage("");
-
-        p.sendMessage(TEXT + "  Leader: " + VALUE + resolveLeaderName(clan)
-                + TEXT + "  Rank: " + ChatColor.GOLD + "#" + resolveClanRank(clan));
-
-        p.sendMessage(TEXT + "  Points: " + ChatColor.GOLD + String.format("%.0f", clan.getPoints())
-                + TEXT + "  Kills: " + VALUE + clan.getKills()
-                + TEXT + "  Deaths: " + VALUE + clan.getDeaths()
-                + TEXT + "  KDR: " + VALUE + kdrStr);
-        p.sendMessage(TEXT + "  KoTH wins: " + ChatColor.GOLD + clan.getKothWins()
-                + TEXT + "  Bank: " + ChatColor.GREEN + "$" + String.format("%,.0f", clan.getBalance())
-                + TEXT + "/" + VALUE + "$" + String.format("%,d", clanManager.getBankCapacity(clan)));
-
         String strikesColor = clan.getStrikes() >= 2 ? ChatColor.RED.toString()
                 : (clan.getStrikes() == 1 ? ChatColor.YELLOW.toString() : ChatColor.GREEN.toString());
         int vaultSlots = clan.getVaultLevel() * 9;
-        String ffStatus = clan.isFriendlyFire() ? ChatColor.RED + "On" : ChatColor.GREEN + "Off";
-        p.sendMessage(TEXT + "  Vault: " + ACCENT + "Lv " + clan.getVaultLevel()
-                + TEXT + " (" + VALUE + vaultSlots + TEXT + " slots)  Strikes: " + strikesColor + clan.getStrikes() + "/3"
-                + TEXT + "  FF: " + ffStatus);
+        String ffStatus = clan.isFriendlyFire() ? ChatColor.RED + "Enabled" : ChatColor.GREEN + "Disabled";
 
+        p.sendMessage(LINE);
+        p.sendMessage(ChatColor.GREEN + clan.getName()
+                + TEXT + " [" + VALUE + clan.getMembers().size() + TEXT + "/"
+                + VALUE + clan.getMaxMembers() + TEXT + "]");
+        p.sendMessage(ChatColor.YELLOW + "Leader: " + formatInfoMember(clan, clan.getLeader()));
+        p.sendMessage(ChatColor.YELLOW + "Co-Leaders: " + formatInfoMembers(clan, ClanRole.CAPTAIN));
+        p.sendMessage(ChatColor.YELLOW + "Members: " + formatInfoMembers(clan, ClanRole.MEMBER));
+        p.sendMessage(ChatColor.YELLOW + "Balance: " + ChatColor.GOLD + "$" + String.format("%,.0f", clan.getBalance())
+                + TEXT + "/" + ChatColor.GOLD + "$" + String.format("%,d", clanManager.getBankCapacity(clan)));
+        p.sendMessage(ChatColor.YELLOW + "Points: " + ChatColor.GOLD + String.format("%.0f", clan.getPoints())
+                + TEXT + " (#" + resolveClanRank(clan) + ")");
+        p.sendMessage(ChatColor.YELLOW + "KOTH Captures: " + ChatColor.GOLD + clan.getKothWins());
+        p.sendMessage(ChatColor.AQUA + "Team Tokens: " + VALUE + clan.getTeamTokens());
+        p.sendMessage(ChatColor.YELLOW + "Vault: " + ACCENT + "Lv " + clan.getVaultLevel()
+                + TEXT + " (" + VALUE + vaultSlots + TEXT + " slots)");
         if (clan.getNametagColorCode() != null) {
-            p.sendMessage(TEXT + "  Nametag: " + clan.getNametagColorFormatted() + "■ " + ChatColor.GREEN + "Unlocked");
+            p.sendMessage(ChatColor.LIGHT_PURPLE + "Nametag: " + clan.getNametagColorFormatted()
+                    + "■ " + ChatColor.GREEN + "Unlocked");
         } else {
-            p.sendMessage(TEXT + "  Nametag: " + TEXT + "Not unlocked");
+            p.sendMessage(ChatColor.LIGHT_PURPLE + "Nametag: " + TEXT + "Not unlocked");
         }
-
-        p.sendMessage(TEXT + "  Roster Cap: " + VALUE + clan.getMaxMembers()
-                + TEXT + "  Tokens: " + ChatColor.AQUA + clan.getTeamTokens());
         if (!clan.getAccolades().isEmpty()) {
-            p.sendMessage(TEXT + "  Accolades: " + ACCENT + clan.getAccolades().size()
+            p.sendMessage(ChatColor.LIGHT_PURPLE + "Accolades: " + VALUE + clan.getAccolades().size()
                     + ChatColor.DARK_GRAY + " (/team accolades)");
         }
-
-        p.sendMessage("");
-        p.sendMessage(TEXT + "  Team Members:");
-
-        final Clan rosterClan = clan;
-        List<UUID> sortedMembers = new ArrayList<>(rosterClan.getMembers().keySet());
-        sortedMembers.sort((id1, id2) -> {
-            int w1 = getWeight(rosterClan, id1);
-            int w2 = getWeight(rosterClan, id2);
-            return Integer.compare(w2, w1);
-        });
-
-        StringBuilder roster = new StringBuilder();
-        for (UUID id : sortedMembers) {
-            Player online = Bukkit.getPlayer(id);
-            boolean isOnline = online != null && online.isOnline();
-
-            String name = clan.getCachedMemberName(id);
-            if (name == null) name = "Unknown";
-
-            String rolePrefix;
-            if (clan.isLeader(id)) {
-                rolePrefix = ChatColor.GOLD + "**";
-            } else if (clan.isCaptain(id)) {
-                rolePrefix = ChatColor.YELLOW + "*";
-            } else {
-                rolePrefix = "";
-            }
-
-            String statusColor = isOnline ? ChatColor.GREEN + "●" : ChatColor.RED + "●";
-
-            roster.append(statusColor).append(" ").append(rolePrefix).append(name).append(ChatColor.RESET).append(" ");
-        }
-
-        p.sendMessage("  " + roster.toString());
+        p.sendMessage(ChatColor.YELLOW + "State: " + VALUE + "Inviting Only"
+                + TEXT + " / FF: " + ffStatus
+                + TEXT + " / Strikes: " + strikesColor + clan.getStrikes() + "/3");
+        p.sendMessage(ChatColor.GREEN + "Stats: " + VALUE + clan.getKills() + TEXT + " Kills / "
+                + ChatColor.RED + clan.getDeaths() + TEXT + " Deaths / "
+                + ChatColor.GOLD + kdrStr + TEXT + " KDR");
         p.sendMessage(LINE);
     }
 
@@ -1247,10 +1212,44 @@ public class ClanCommand implements CommandExecutor, TabCompleter {
         p.sendMessage(LINE);
     }
 
-    private int getWeight(Clan c, UUID id) {
-        if (c.isLeader(id)) return 3;
-        if (c.isCaptain(id)) return 2;
-        return 1;
+    private String formatInfoMembers(Clan clan, ClanRole role) {
+        List<UUID> members = new ArrayList<>();
+        for (UUID id : clan.getMembers().keySet()) {
+            if (clan.getRole(id) == role) {
+                members.add(id);
+            }
+        }
+
+        members.sort((first, second) ->
+                getInfoMemberName(clan, first).compareToIgnoreCase(getInfoMemberName(clan, second)));
+
+        if (members.isEmpty()) {
+            return TEXT + "None";
+        }
+
+        StringBuilder formatted = new StringBuilder();
+        for (UUID id : members) {
+            if (formatted.length() > 0) {
+                formatted.append(ChatColor.DARK_GRAY).append(", ");
+            }
+            formatted.append(formatInfoMember(clan, id));
+        }
+        return formatted.toString();
+    }
+
+    private String formatInfoMember(Clan clan, UUID id) {
+        if (id == null) {
+            return TEXT + "Unknown";
+        }
+
+        Player online = Bukkit.getPlayer(id);
+        String name = getInfoMemberName(clan, id);
+        return (online != null && online.isOnline() ? ChatColor.GREEN : ChatColor.GRAY) + name;
+    }
+
+    private String getInfoMemberName(Clan clan, UUID id) {
+        String cached = clan.getCachedMemberName(id);
+        return cached != null && !cached.isEmpty() ? cached : "Unknown";
     }
 
     private String resolveLeaderName(Clan clan) {

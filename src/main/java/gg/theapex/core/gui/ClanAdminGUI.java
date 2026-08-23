@@ -163,7 +163,7 @@ public class ClanAdminGUI implements Listener {
         fillFrame(inv);
 
         List<String> infoLore = new ArrayList<String>();
-        infoLore.add(cc("&8⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯"));
+        infoLore.add(cc("&7&l&m----------------"));
         infoLore.add(cc("&7Tag: &f[" + clan.getTag() + "]"));
         infoLore.add(cc("&7Members: &f" + clan.getMembers().size() + "/" + clan.getMaxMembers()));
         infoLore.add(cc("&7Points: &e" + DF.format(clan.getPoints())));
@@ -176,7 +176,7 @@ public class ClanAdminGUI implements Listener {
         if (clan.getAnnouncement() != null && !clan.getAnnouncement().isEmpty()) {
             infoLore.add(cc("&7MOTD: &f" + clan.getAnnouncement()));
         }
-        infoLore.add(cc("&8⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯"));
+        infoLore.add(cc("&7&l&m----------------"));
         inv.setItem(SLOT_INFO, makeItem(Material.NETHER_STAR,
                 cc("&6&l" + clan.getName().toUpperCase()), infoLore));
 
