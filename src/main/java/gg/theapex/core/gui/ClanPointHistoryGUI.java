@@ -133,7 +133,8 @@ public class ClanPointHistoryGUI implements Listener {
         inv.setItem(SLOT_INFO, makeItem(Material.BOOK,
                 cc("&6&l" + clan.getName()),
                 Arrays.asList(
-                        cc("&7Current CP: &e" + ClanManager.formatClanPoints(clan.getPoints())),
+                        cc("&7Board: &e" + plugin.getClanManager().formatBoardPoints(clan)),
+                        cc("&7Earned: &e" + ClanManager.formatClanPoints(clan.getPoints())),
                         cc("&7Entries: &f" + totalEntries + " &8(newest first)"),
                         cc("&7Page &f" + page + "&7/&f" + totalPages))));
         inv.setItem(SLOT_BACK, makeItem(Material.BARRIER, cc("&cBack to Inspect"),
@@ -164,7 +165,8 @@ public class ClanPointHistoryGUI implements Listener {
         boolean mismatch = Math.abs(current - net) >= 0.05;
 
         List<String> infoLore = new ArrayList<String>();
-        infoLore.add(cc("&7Current CP: &e" + ClanManager.formatClanPoints(current)));
+        infoLore.add(cc("&7Board: &e" + plugin.getClanManager().formatBoardPoints(clan)));
+        infoLore.add(cc("&7Earned: &e" + ClanManager.formatClanPoints(current)));
         infoLore.add(cc("&7Net from history: &e" + ClanManager.formatClanPoints(net)));
         if (mismatch) {
             infoLore.add(cc("&8Pre-audit / season balance"));

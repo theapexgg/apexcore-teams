@@ -32,7 +32,9 @@ import java.util.Set;
 import java.util.UUID;
 
 /**
- * Dump leftover CE / mystery books for XP levels added to the player bar. Gear is not accepted.
+ * Dump leftover CE / mystery books for a scrap of XP. Salvage only — payout is
+ * capped below table cost so enchanting books then recycling cannot print levels.
+ * Gear is not accepted.
  */
 public class EnchantRecycleGUI implements Listener {
 
@@ -41,6 +43,9 @@ public class EnchantRecycleGUI implements Listener {
     private static final int SLOT_HEADER = 4;
     private static final int SLOT_BACK = 45;
     private static final int SLOT_CONFIRM = 49;
+
+    /** Hard ceiling per book. Table cost is 8+ (30 with shelves); never pay enough to farm. */
+    private static final int HARD_MAX_LEVELS_PER_BOOK = 2;
 
     private static final int[] INPUT_SLOTS = {
             10, 11, 12, 13, 14, 15, 16,
@@ -430,7 +435,8 @@ public class EnchantRecycleGUI implements Listener {
         lore.add(ChatUtil.color("&7Place named custom enchant books"));
         lore.add(ChatUtil.color("&7or unopened mystery books below."));
         lore.add("");
-        lore.add(ChatUtil.color("&7Pays &eXP levels &7straight to your bar."));
+        lore.add(ChatUtil.color("&7Pays a scrap of &eXP &7for leftovers."));
+        lore.add(ChatUtil.color("&7Not a refund of the enchant table."));
         lore.add(ChatUtil.color("&cGear is not accepted."));
         lore.add("");
         lore.add(ChatUtil.color("&8Hybrid table books &8» &7vanilla enchants on"));
@@ -495,34 +501,50 @@ public class EnchantRecycleGUI implements Listener {
             named = resolveFromDisplayName(item);
         }
         if (named == null) return 0;
-        return namedXp(named.enchant.getRarityTier(), named.level);
+        return namedXp(named.enchant.getRarityTier());
     }
 
-    private int namedXp(int tier, int level) {
-        int perLevel;
+    private int namedXp(int tier) {
+        int base;
         switch (tier) {
             case 2:
-                perLevel = plugin.getConfig().getInt("enchanting.recycle.xp-per-level.rare", 8);
+                base = plugin.getConfig().getInt("enchanting.recycle.xp-per-book.rare", 1);
                 break;
             case 3:
-                perLevel = plugin.getConfig().getInt("enchanting.recycle.xp-per-level.legendary", 14);
+                base = plugin.getConfig().getInt("enchanting.recycle.xp-per-book.legendary", 2);
                 break;
             default:
-                perLevel = plugin.getConfig().getInt("enchanting.recycle.xp-per-level.common", 4);
+                base = plugin.getConfig().getInt("enchanting.recycle.xp-per-book.common", 1);
                 break;
         }
-        return Math.max(0, perLevel) * Math.max(1, level);
+        return clampRecycleXp(base);
     }
 
     private int mysteryXp(int tier) {
+        int xp;
         switch (tier) {
             case 2:
-                return Math.max(0, plugin.getConfig().getInt("enchanting.recycle.mystery-xp.rare", 6));
+                xp = plugin.getConfig().getInt("enchanting.recycle.mystery-xp.rare", 1);
+                break;
             case 3:
-                return Math.max(0, plugin.getConfig().getInt("enchanting.recycle.mystery-xp.legendary", 10));
+                xp = plugin.getConfig().getInt("enchanting.recycle.mystery-xp.legendary", 1);
+                break;
             default:
-                return Math.max(0, plugin.getConfig().getInt("enchanting.recycle.mystery-xp.common", 3));
+                xp = plugin.getConfig().getInt("enchanting.recycle.mystery-xp.common", 1);
+                break;
         }
+        return clampRecycleXp(xp);
+    }
+
+    private int clampRecycleXp(int xp) {
+        int cap = plugin.getConfig().getInt("enchanting.recycle.max-xp-per-book", HARD_MAX_LEVELS_PER_BOOK);
+        if (cap < 0) {
+            cap = 0;
+        }
+        if (cap > HARD_MAX_LEVELS_PER_BOOK) {
+            cap = HARD_MAX_LEVELS_PER_BOOK;
+        }
+        return Math.max(0, Math.min(cap, xp));
     }
 
     /** 1/2/3 for mystery books, or 0 if not a mystery book. */

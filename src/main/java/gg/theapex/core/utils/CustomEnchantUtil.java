@@ -52,19 +52,18 @@ public final class CustomEnchantUtil {
     }
 
     /**
-     * Gear tooltip block:
+     * Gear tooltip: all CE names (vanilla-enchant style), blank line, then all {@code *} descriptions.
      * <pre>
+     * Life Leech II
      * Poison III
      *
+     * * Steals a small amount of health from
+     *   enemies you hit.
      * * Has a chance to poison enemies on hit.
      * </pre>
      */
-    public static List<String> gearLoreBlock(ApexEnchant enchant, int level) {
-        List<String> block = new ArrayList<>();
-        block.add(enchant.getRarity().getColor() + enchant.getDisplayName(level));
-        block.add("");
-        block.addAll(descriptionBulletLines(enchant));
-        return block;
+    public static String gearNameLine(ApexEnchant enchant, int level) {
+        return enchant.getRarity().getColor() + enchant.getDisplayName(level);
     }
 
     /** {@code * description} lines used on gear and books. */
@@ -81,105 +80,92 @@ public final class CustomEnchantUtil {
         return lines;
     }
 
-    /** Writes NBT level and the name + bullet description block. */
+    /** Writes NBT level and rebuilds grouped gear CE lore. Books keep their own lore. */
     public static ItemStack setLevel(ItemStack item, ApexEnchant enchant, int level) {
         if (item == null || enchant == null) return item;
         level = Math.max(1, Math.min(level, enchant.getMaxLevel()));
-
-        ItemMeta meta = item.getItemMeta();
-        if (meta == null) return item;
-        List<String> lore = meta.hasLore() ? new ArrayList<>(meta.getLore()) : new ArrayList<String>();
-
-        int insertAt = removeEnchantBlock(lore, enchant);
-        if (insertAt < 0) insertAt = findAppendIndex(lore);
-
-        if (insertAt > 0 && insertAt <= lore.size() && !isBlank(lore.get(insertAt - 1))) {
-            lore.add(insertAt, "");
-            insertAt++;
-        }
-
-        List<String> block = gearLoreBlock(enchant, level);
-        lore.addAll(insertAt, block);
-
-        int after = insertAt + block.size();
-        if (after < lore.size() && !isBlank(lore.get(after))) {
-            lore.add(after, "");
-        }
-
-        meta.setLore(lore);
-        item.setItemMeta(meta);
-
         try {
             NBTItem nbt = new NBTItem(item);
             nbt.setInteger(nbtKey(enchant), level);
-            return nbt.getItem();
-        } catch (Throwable ignored) {
-            return item;
-        }
+            item = nbt.getItem();
+        } catch (Throwable ignored) { }
+        if (item.getType() == Material.ENCHANTED_BOOK) return item;
+        return refreshGearLore(item, enchant, level, null);
     }
 
-    /** Removes NBT + the name/description block for an enchant. */
+    /** Removes NBT and rebuilds grouped gear CE lore without this enchant. */
     public static ItemStack clearLevel(ItemStack item, ApexEnchant enchant) {
         if (item == null || enchant == null) return item;
-        if (item.hasItemMeta() && item.getItemMeta().hasLore()) {
-            ItemMeta meta = item.getItemMeta();
-            List<String> lore = new ArrayList<>(meta.getLore());
-            removeEnchantBlock(lore, enchant);
-            meta.setLore(lore);
-            item.setItemMeta(meta);
-        }
         try {
             NBTItem nbt = new NBTItem(item);
             nbt.removeKey(nbtKey(enchant));
-            return nbt.getItem();
-        } catch (Throwable ignored) {
-            return item;
-        }
+            item = nbt.getItem();
+        } catch (Throwable ignored) { }
+        if (item.getType() == Material.ENCHANTED_BOOK) return item;
+        return refreshGearLore(item, null, 0, enchant);
     }
 
     /**
-     * Rewrites gear CE lore to the bullet format from NBT/lore levels.
-     * Books are left alone. Unchanged items keep the same instance.
+     * Rewrites gear CE lore from NBT/lore levels. Books are left alone.
+     * Unchanged items keep the same instance. Existing gear restyles on login.
      */
     public static ItemStack refreshGearLore(ItemStack item) {
+        return refreshGearLore(item, null, 0, null);
+    }
+
+    private static ItemStack refreshGearLore(ItemStack item, ApexEnchant ensure, int ensureLevel, ApexEnchant skip) {
         if (item == null || item.getType() == Material.AIR) return item;
         if (item.getType() == Material.ENCHANTED_BOOK) return item;
 
         List<ApexEnchant> ordered = new ArrayList<>();
         for (ApexEnchant ae : ApexEnchant.values()) {
-            if (getLevel(item, ae) <= 0) continue;
+            if (skip != null && ae == skip) continue;
+            int lvl = resolvedLevel(item, ae, ensure, ensureLevel);
+            if (lvl <= 0) continue;
             ordered.add(ae);
         }
-        if (ordered.isEmpty()) return item;
-
         ordered.sort((a, b) -> Integer.compare(b.getRarityTier(), a.getRarityTier()));
-        List<Integer> sortedLevels = new ArrayList<>(ordered.size());
-        for (ApexEnchant ae : ordered) {
-            sortedLevels.add(getLevel(item, ae));
-        }
 
         List<String> extra = extractNonEnchantLore(item);
         List<String> newLore = new ArrayList<>();
-        boolean extraFirst = hasNonEnchantPrefix(item);
-        if (extraFirst && !extra.isEmpty()) {
+        if (ordered.isEmpty()) {
             newLore.addAll(extra);
-        }
-        for (int i = 0; i < ordered.size(); i++) {
-            if (!newLore.isEmpty()) newLore.add("");
-            newLore.addAll(gearLoreBlock(ordered.get(i), sortedLevels.get(i)));
-        }
-        if (!extraFirst && !extra.isEmpty()) {
-            if (!newLore.isEmpty() && !isBlank(extra.get(0))) newLore.add("");
-            newLore.addAll(extra);
+        } else {
+            boolean extraFirst = hasNonEnchantPrefix(item);
+            if (extraFirst && !extra.isEmpty()) {
+                newLore.addAll(extra);
+                if (!isBlank(newLore.get(newLore.size() - 1))) {
+                    newLore.add("");
+                }
+            }
+            for (ApexEnchant ae : ordered) {
+                newLore.add(gearNameLine(ae, resolvedLevel(item, ae, ensure, ensureLevel)));
+            }
+            newLore.add("");
+            for (ApexEnchant ae : ordered) {
+                newLore.addAll(descriptionBulletLines(ae));
+            }
+            if (!extraFirst && !extra.isEmpty()) {
+                if (!isBlank(extra.get(0))) newLore.add("");
+                newLore.addAll(extra);
+            }
         }
 
         ItemMeta meta = item.getItemMeta();
         List<String> current = (meta != null && meta.hasLore()) ? meta.getLore() : Collections.<String>emptyList();
         if (current.equals(newLore)) return item;
         if (meta == null) return item;
-        meta.setLore(newLore);
+        meta.setLore(newLore.isEmpty() ? null : newLore);
         item.setItemMeta(meta);
         return item;
+    }
+
+    private static int resolvedLevel(ItemStack item, ApexEnchant ae, ApexEnchant ensure, int ensureLevel) {
+        int lvl = getLevel(item, ae);
+        if (ensure != null && ae == ensure) {
+            return Math.max(lvl, ensureLevel);
+        }
+        return lvl;
     }
 
     /** Lore that is not a custom-enchant name or its description. */
@@ -279,49 +265,6 @@ public final class CustomEnchantUtil {
         } catch (NumberFormatException e) {
             return 0;
         }
-    }
-
-    /**
-     * Removes this enchant's name + following description lines.
-     * @return index where the block started, or -1 if it was not present
-     */
-    private static int removeEnchantBlock(List<String> lore, ApexEnchant enchant) {
-        int start = -1;
-        for (int i = 0; i < lore.size(); i++) {
-            if (parseNameLine(lore.get(i)) == enchant) {
-                start = i;
-                break;
-            }
-        }
-        if (start < 0) return -1;
-        int end = start + 1;
-        while (end < lore.size()
-                && parseNameLine(lore.get(end)) == null
-                && isFlavorOrBlank(lore.get(end))) {
-            end++;
-        }
-        lore.subList(start, end).clear();
-        return start;
-    }
-
-    /** After the last CE block, or at the end if none. */
-    private static int findAppendIndex(List<String> lore) {
-        int lastEnd = -1;
-        int i = 0;
-        while (i < lore.size()) {
-            if (parseNameLine(lore.get(i)) != null) {
-                i++;
-                while (i < lore.size()
-                        && parseNameLine(lore.get(i)) == null
-                        && isFlavorOrBlank(lore.get(i))) {
-                    i++;
-                }
-                lastEnd = i;
-            } else {
-                i++;
-            }
-        }
-        return lastEnd >= 0 ? lastEnd : lore.size();
     }
 
     private static boolean isFlavorOrBlank(String line) {

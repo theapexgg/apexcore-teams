@@ -70,7 +70,7 @@ public class ClanManager {
         } else {
             strikeAnnounceLines.add("&6%clan% &7has received a &c&lteam strike &7(&e%strikes%/%max%&7).");
             strikeAnnounceLines.add("&8(&7%reason%&7)");
-            strikeAnnounceLines.add("&7-%penalty_percent%% team points applied.");
+            strikeAnnounceLines.add("&7Standing -%penalty_percent%% Team Points on the board.");
         }
 
         if (disband != null && !disband.isEmpty()) {
@@ -185,6 +185,12 @@ public class ClanManager {
         if (clan.getSchemaVersion() < 4) {
             applyRosterCap(clan);
             clan.setSchemaVersion(4);
+            changed = true;
+        }
+
+        if (clan.getSchemaVersion() < 5) {
+            restoreOneShotStrikePenalties(clan);
+            clan.setSchemaVersion(5);
             changed = true;
         }
 
@@ -559,7 +565,10 @@ public class ClanManager {
     }
 
     public void updateLeaderboard() {
-        this.topClans = clansById.values().stream().sorted(Comparator.comparingDouble(Clan::getPoints).reversed()).limit(10).collect(Collectors.toList());
+        this.topClans = clansById.values().stream()
+                .sorted(Comparator.comparingDouble(this::getEffectivePoints).reversed())
+                .limit(10)
+                .collect(Collectors.toList());
         TeamSprintManager sprint = plugin.getTeamSprintManager();
         if (sprint != null) {
             for (Clan clan : clansById.values()) {
@@ -567,7 +576,7 @@ public class ClanManager {
             }
         }
         this.topWeeklyClans = clansById.values().stream()
-                .sorted(Comparator.comparingDouble(Clan::getWeeklyPoints).reversed())
+                .sorted(Comparator.comparingDouble(this::getEffectiveWeeklyPoints).reversed())
                 .limit(10)
                 .collect(Collectors.toList());
         lastLeaderboardUpdate = System.currentTimeMillis();
@@ -677,17 +686,90 @@ public class ClanManager {
         return Math.max(0, penalties.get(penalties.size() - 1));
     }
 
-    /** Deducts configured % of current team points for this strike tier. Returns amount removed. */
-    public double applyStrikePointPenalty(Clan clan, int strikeNumber) {
-        if (clan == null || strikeNumber <= 0) return 0;
-        int percent = getStrikePenaltyPercent(strikeNumber);
-        if (percent <= 0) return 0;
-        double currentPoints = clan.getPoints();
-        if (currentPoints <= 0) return 0;
-        double penalty = currentPoints * (percent / 100.0);
-        modifyCompetitivePoints(clan, -penalty, false, "strike-penalty", "system",
-                "strike " + strikeNumber + " (-" + percent + "%)");
-        return penalty;
+    /**
+     * Standing board tax for the clan's current strike count.
+     * Strike 1 = 10%, strike 2 = 20% (not stacked). Zero strikes = 0.
+     */
+    public int getActiveStrikePenaltyPercent(Clan clan) {
+        if (clan == null || clan.getStrikes() <= 0) return 0;
+        return getStrikePenaltyPercent(clan.getStrikes());
+    }
+
+    /** Gross stored points with the standing strike tax applied. Used for rank and player-facing totals. */
+    public double getEffectivePoints(Clan clan) {
+        if (clan == null) return 0;
+        return applyStandingStrikeTax(clan, clan.getPoints());
+    }
+
+    /** Weekly sprint points with the same standing strike tax. */
+    public double getEffectiveWeeklyPoints(Clan clan) {
+        if (clan == null) return 0;
+        TeamSprintManager sprint = plugin.getTeamSprintManager();
+        double weekly = sprint != null ? sprint.currentWeeklyPoints(clan) : clan.getWeeklyPoints();
+        return applyStandingStrikeTax(clan, weekly);
+    }
+
+    public double applyStandingStrikeTax(Clan clan, double gross) {
+        if (gross <= 0) return 0;
+        int percent = getActiveStrikePenaltyPercent(clan);
+        if (percent <= 0) return gross;
+        return gross * (1.0 - percent / 100.0);
+    }
+
+    /** Amount currently hidden from the board (earned − displayed). */
+    public double getStandingStrikeWithheld(Clan clan) {
+        if (clan == null) return 0;
+        return Math.max(0D, clan.getPoints() - getEffectivePoints(clan));
+    }
+
+    /** Player-facing total, with a strike-tax suffix when the clan is struck. */
+    public String formatBoardPoints(Clan clan) {
+        String board = formatClanPoints(getEffectivePoints(clan));
+        int pct = getActiveStrikePenaltyPercent(clan);
+        if (pct <= 0) return board;
+        return board + " (-" + pct + "%)";
+    }
+
+    /**
+     * Refunds one-shot {@code strike-penalty} cuts so earned totals are whole again.
+     * The standing tax then applies on display. Safe to run once per clan (schema v5).
+     */
+    private void restoreOneShotStrikePenalties(Clan clan) {
+        if (clan == null || clan.getPointHistory() == null || clan.getPointHistory().isEmpty()) return;
+        double refund = 0;
+        double weeklyRefund = 0;
+        long weekEpoch = clan.getWeeklyPointsEpochMs();
+        for (String entry : clan.getPointHistory()) {
+            String[] parts = Clan.parsePointHistoryEntry(entry);
+            if (parts == null || parts.length < 4) continue;
+            if (!"strike-penalty".equalsIgnoreCase(parts[1])) continue;
+            double applied;
+            try {
+                applied = Double.parseDouble(parts[3]);
+            } catch (NumberFormatException ex) {
+                continue;
+            }
+            if (applied >= 0) continue;
+            double abs = -applied;
+            refund += abs;
+            try {
+                long ts = Long.parseLong(parts[0]);
+                if (weekEpoch > 0L && ts >= weekEpoch) {
+                    weeklyRefund += abs;
+                }
+            } catch (NumberFormatException ignored) {
+                // history timestamp unreadable — season total still restored
+            }
+        }
+        if (refund <= 0) return;
+        clan.setPoints(clan.getPoints() + refund);
+        if (weeklyRefund > 0) {
+            clan.setWeeklyPoints(clan.getWeeklyPoints() + weeklyRefund);
+        }
+        clan.addPointHistoryEntry("strike-penalty-restore", refund, refund, "system",
+                "restore one-shot strike cut for standing tax", getPointHistoryLimit());
+        plugin.getLogger().info("[ClanManager] Restored " + formatClanPoints(refund)
+                + " one-shot strike points to '" + clan.getName() + "' (standing tax now applies on the board).");
     }
 
     /** Result of {@link #issueStrike(Player, Clan, String)} for staff feedback. */
@@ -715,7 +797,8 @@ public class ClanManager {
     }
 
     /**
-     * Issues a team strike: public announce, member follow-up, point penalty or force-disband.
+     * Issues a team strike: public announce, member follow-up, standing point tax or force-disband.
+     * Stored (earned) points are not mutated — the board shows earned minus the strike percent.
      */
     public StrikeIssueResult issueStrike(Player staff, Clan clan, String reason) {
         clan.addStrike(reason, staff.getName());
@@ -734,11 +817,12 @@ public class ClanManager {
         }
 
         int penaltyPercent = getStrikePenaltyPercent(currentStrikes);
-        double penalty = applyStrikePointPenalty(clan, currentStrikes);
-        broadcastStrikeAnnounce(clan, reason, currentStrikes, strikeMax, staff.getName(), penalty, penaltyPercent);
+        double withheld = getStandingStrikeWithheld(clan);
+        broadcastStrikeAnnounce(clan, reason, currentStrikes, strikeMax, staff.getName(), withheld, penaltyPercent);
         notifyMembersOfStrike(clan, reason, currentStrikes, strikeMax, disbandAt, staff.getName());
         saveClan(clan);
-        return new StrikeIssueResult(currentStrikes, strikeMax, false, penalty, penaltyPercent);
+        updateLeaderboard();
+        return new StrikeIssueResult(currentStrikes, strikeMax, false, withheld, penaltyPercent);
     }
 
     private void notifyMembersOfStrike(Clan clan, String reason, int currentStrikes, int strikeMax,
@@ -748,6 +832,12 @@ public class ClanManager {
             member.sendMessage(ChatColor.RED + "Your team has received a strike from " + staffName + ".");
             member.sendMessage(ChatColor.RED + "Reason: " + ChatColor.GRAY + reason);
             member.sendMessage(ChatColor.RED + "Current Strikes: " + ChatColor.YELLOW + currentStrikes + "/" + strikeMax);
+            int tax = getActiveStrikePenaltyPercent(clan);
+            if (tax > 0 && currentStrikes < disbandAt) {
+                member.sendMessage(ChatColor.RED + "Standing penalty: " + ChatColor.YELLOW + "-" + tax + "% Team Points"
+                        + ChatColor.GRAY + " (board " + formatClanPoints(getEffectivePoints(clan))
+                        + " of " + formatClanPoints(clan.getPoints()) + " earned).");
+            }
             if (currentStrikes >= disbandAt) {
                 member.sendMessage(ChatColor.DARK_RED + "" + ChatColor.BOLD + "YOUR CLAN IS BEING DISBANDED.");
             }
@@ -976,7 +1066,19 @@ public class ClanManager {
 
     public List<Clan> getAllClansSortedByPoints() {
         List<Clan> sorted = new ArrayList<>(clansById.values());
-        sorted.sort((a, b) -> Double.compare(b.getPoints(), a.getPoints()));
+        sorted.sort((a, b) -> Double.compare(getEffectivePoints(b), getEffectivePoints(a)));
+        return sorted;
+    }
+
+    public List<Clan> getAllClansSortedByWeeklyPoints() {
+        TeamSprintManager sprint = plugin.getTeamSprintManager();
+        if (sprint != null) {
+            for (Clan clan : clansById.values()) {
+                sprint.ensureClanWeekCurrent(clan);
+            }
+        }
+        List<Clan> sorted = new ArrayList<>(clansById.values());
+        sorted.sort((a, b) -> Double.compare(getEffectiveWeeklyPoints(b), getEffectiveWeeklyPoints(a)));
         return sorted;
     }
 

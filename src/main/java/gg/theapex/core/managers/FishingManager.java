@@ -166,6 +166,19 @@ public class FishingManager {
 
     public FishingContest getFishingContest() { return contest; }
 
+    public boolean isContestActive() {
+        return contest != null && contest.isActive();
+    }
+
+    /** Seconds until the next scheduled contest, {@code 0} if live, or {@link Long#MAX_VALUE} if unscheduled. */
+    public long getSecondsUntilNextContest() {
+        if (isContestActive()) return 0L;
+        if (dailyScheduler == null) return Long.MAX_VALUE;
+        long ms = dailyScheduler.millisUntilNext();
+        if (ms == Long.MAX_VALUE) return Long.MAX_VALUE;
+        return Math.max(1L, (ms + 999L) / 1000L);
+    }
+
     public void shutdown() {
         if (dailyScheduler != null) dailyScheduler.stop();
         if (contest != null && contest.isActive()) contest.stop();
@@ -647,7 +660,7 @@ public class FishingManager {
                 {"&7River Dace",    "Small and unimpressive."}
         };
         String[] pick = fish[ThreadLocalRandom.current().nextInt(fish.length)];
-        return buildFish(pick[0], "&7Common Catch", pick[1], 12, 28, FishTier.COMMON);
+        return buildFish(pick[0], "&7Common Catch", pick[1], 20, 42, FishTier.COMMON);
     }
 
     private ItemStack getCommonFish() {
@@ -659,7 +672,7 @@ public class FishingManager {
                 {"&7River Dace",    "Small and unimpressive."}
         };
         String[] pick = fish[ThreadLocalRandom.current().nextInt(fish.length)];
-        return buildFish(pick[0], "&7Common Catch", pick[1], 12, 28, FishTier.COMMON);
+        return buildFish(pick[0], "&7Common Catch", pick[1], 20, 42, FishTier.COMMON);
     }
 
     private ItemStack getUncommonLoot() {
@@ -672,7 +685,7 @@ public class FishingManager {
                     {"&aSpotted Dace",     "Quick and elusive."}
             };
             String[] pick = fish[r.nextInt(fish.length)];
-            return buildFish(pick[0], "&a&l✦ &aUncommon Catch", pick[1], 28, 55, FishTier.UNCOMMON);
+            return buildFish(pick[0], "&a&l✦ &aUncommon Catch", pick[1], 42, 85, FishTier.UNCOMMON);
         } else if (roll == 1) {
             ItemStack armor = getRandomDiamondArmor();
             applyWear(armor);
@@ -691,7 +704,7 @@ public class FishingManager {
                 {"&aSpotted Dace",     "Quick and elusive."}
         };
         String[] pick = fish[ThreadLocalRandom.current().nextInt(fish.length)];
-        return buildFish(pick[0], "&a&l✦ &aUncommon Catch", pick[1], 28, 55, FishTier.UNCOMMON);
+        return buildFish(pick[0], "&a&l✦ &aUncommon Catch", pick[1], 42, 85, FishTier.UNCOMMON);
     }
 
     private ItemStack getRareLoot() {
@@ -704,7 +717,7 @@ public class FishingManager {
                     {"&bLantern Eel",    "Faintly bioluminescent."}
             };
             String[] pick = fish[r.nextInt(fish.length)];
-            return buildFish(pick[0], "&b&l✦ &bRare Catch", pick[1], 55, 95, FishTier.RARE);
+            return buildFish(pick[0], "&b&l✦ &bRare Catch", pick[1], 85, 145, FishTier.RARE);
         } else if (roll == 1) {
             return plugin.getItemManager().getCombatWeb(1);
         } else if (roll == 2) {
@@ -735,7 +748,7 @@ public class FishingManager {
                 {"&bLantern Eel",    "Faintly bioluminescent."}
         };
         String[] pick = fish[ThreadLocalRandom.current().nextInt(fish.length)];
-        return buildFish(pick[0], "&b&l✦ &bRare Catch", pick[1], 55, 95, FishTier.RARE);
+        return buildFish(pick[0], "&b&l✦ &bRare Catch", pick[1], 85, 145, FishTier.RARE);
     }
 
     private ItemStack getSuperRareLoot() {
@@ -748,7 +761,7 @@ public class FishingManager {
                     {"&dVoid Snapper",    "Smells like the abyss."}
             };
             String[] pick = fish[r.nextInt(fish.length)];
-            return buildFish(pick[0], "&d&l✦ &dSuper Rare Catch", pick[1], 90, 160, FishTier.SUPER_RARE);
+            return buildFish(pick[0], "&d&l✦ &dSuper Rare Catch", pick[1], 140, 240, FishTier.SUPER_RARE);
         } else if (roll == 1) {
             return plugin.getItemManager().getRareCombatWeb(2);
         } else if (roll == 2) {
@@ -781,7 +794,7 @@ public class FishingManager {
                 {"&dVoid Snapper",    "Smells like the abyss."}
         };
         String[] pick = fish[ThreadLocalRandom.current().nextInt(fish.length)];
-        return buildFish(pick[0], "&d&l✦ &dSuper Rare Catch", pick[1], 90, 160, FishTier.SUPER_RARE);
+        return buildFish(pick[0], "&d&l✦ &dSuper Rare Catch", pick[1], 140, 240, FishTier.SUPER_RARE);
     }
 
     private ItemStack getLegendaryLoot() {
@@ -794,7 +807,7 @@ public class FishingManager {
                     {"&6&lGilded Titan",      "Scales like hammered gold."}
             };
             String[] pick = fish[r.nextInt(fish.length)];
-            return buildFish(pick[0], "&6&l✦ LEGENDARY CATCH", pick[1], 220, 480, FishTier.LEGENDARY);
+            return buildFish(pick[0], "&6&l✦ LEGENDARY CATCH", pick[1], 330, 720, FishTier.LEGENDARY);
         } else if (roll == 1) {
             ItemStack axe  = new ItemStack(Material.DIAMOND_AXE);
             ItemMeta  meta = axe.getItemMeta();
@@ -834,7 +847,7 @@ public class FishingManager {
                 {"&6&lGilded Titan",      "Scales like hammered gold."}
         };
         String[] pick = fish[ThreadLocalRandom.current().nextInt(fish.length)];
-        return buildFish(pick[0], "&6&l✦ LEGENDARY CATCH", pick[1], 220, 480, FishTier.LEGENDARY);
+        return buildFish(pick[0], "&6&l✦ LEGENDARY CATCH", pick[1], 330, 720, FishTier.LEGENDARY);
     }
 
     // ── Item Helpers ──────────────────────────────────────────────────────────

@@ -7,10 +7,10 @@ import org.bukkit.configuration.file.FileConfiguration;
 import org.bukkit.entity.Player;
 import org.bukkit.scheduler.BukkitRunnable;
 
+import java.text.Normalizer;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.regex.Pattern;
-import java.util.stream.Collectors;
 
 /**
  * ApexCore ChatFilterManager
@@ -19,6 +19,9 @@ import java.util.stream.Collectors;
 public class ChatFilterManager {
 
     private final ApexCore plugin;
+
+    private static final Pattern LEGACY_COLOR = Pattern.compile("(?i)[&§][0-9a-fk-or]");
+    private static final Pattern COMBINING = Pattern.compile("\\p{M}+");
 
     // --- REGEX PATTERNS ---
     // Fixed: no ^ $ anchors so .find() works on substrings within messages
@@ -47,6 +50,7 @@ public class ChatFilterManager {
     private int breakMs;             // How long chat is forced-silent after burst (e.g. 3000ms)
     private int spamStrikeThreshold; // Strikes before auto-mute
     private int muteDefaultMinutes;
+    private int slurMuteMinutes;
     private String advertisingMuteDuration;
     private volatile boolean chatLocked;
 
@@ -81,7 +85,8 @@ public class ChatFilterManager {
         FileConfiguration cfg = plugin.getConfig();
 
         cfg.addDefault("filter.blacklist", Arrays.asList(
-                "nigger", "faggot", "retard", "hitler", "kys", "dox", "kill your self"
+                "hitler", "suicide", "nigga", "faggot", "retard",
+                "kill yourself", "kys", "nigger"
         ));
         cfg.addDefault("filter.whitelist-domains", Arrays.asList(
                 "theapex.gg",
@@ -99,15 +104,26 @@ public class ChatFilterManager {
         // 3 forced breaks (spam-strikes) = auto-mute
         cfg.addDefault("filter.spam-strike-threshold", 3);
         cfg.addDefault("filter.mute-default-minutes", 1);
+        cfg.addDefault("filter.slur-mute-minutes", 15);
         cfg.addDefault("filter.chat-locked", false);
 
         cfg.options().copyDefaults(true);
         plugin.saveConfig();
 
-        blacklistedWords = cfg.getStringList("filter.blacklist").stream()
-                .map(String::toLowerCase).collect(Collectors.toList());
-        whitelistedDomains = cfg.getStringList("filter.whitelist-domains").stream()
-                .map(String::toLowerCase).collect(Collectors.toList());
+        LinkedHashSet<String> terms = new LinkedHashSet<String>();
+        for (String item : cfg.getStringList("filter.blacklist")) {
+            if (item == null) continue;
+            String collapsed = collapseLetters(item);
+            if (!collapsed.isEmpty()) terms.add(collapsed);
+        }
+        addSlurAliases(terms);
+        blacklistedWords = new ArrayList<String>(terms);
+        whitelistedDomains = new ArrayList<String>();
+        for (String domain : cfg.getStringList("filter.whitelist-domains")) {
+            if (domain != null && !domain.isEmpty()) {
+                whitelistedDomains.add(domain.toLowerCase(Locale.ROOT));
+            }
+        }
         blockCaps          = cfg.getBoolean("filter.block-caps");
         maxCapsPercent     = cfg.getInt("filter.max-caps-percent");
         burstWindowMs      = cfg.getInt("filter.burst-window-ms");
@@ -115,6 +131,7 @@ public class ChatFilterManager {
         breakMs            = cfg.getInt("filter.break-ms");
         spamStrikeThreshold = cfg.getInt("filter.spam-strike-threshold");
         muteDefaultMinutes = cfg.getInt("filter.mute-default-minutes");
+        slurMuteMinutes    = Math.max(1, cfg.getInt("filter.slur-mute-minutes", 15));
         advertisingMuteDuration = cfg.getString("filter.advertising-mute-duration", "1h");
         chatLocked         = cfg.getBoolean("filter.chat-locked");
     }
@@ -190,13 +207,11 @@ public class ChatFilterManager {
             return block("&cAdvertising is not allowed.");
         }
 
-        // 10. Blacklist
-        for (String bad : blacklistedWords) {
-            if (norm.contains(bad)) {
-                sendStaffAlert(p, message, "Prohibited Word");
-                executeMute(p, "(Auto) Toxicity/Slurs", muteDefaultMinutes + "m");
-                return block("&cThat word is not allowed.");
-            }
+        // 10. Blacklist (collapsed letters so "kill yourself" / "k.y.s" / "n1gger" still hit)
+        if (hitsBlacklist(message, norm)) {
+            sendStaffAlert(p, message, "Prohibited Word");
+            executeMute(p, "(Auto) Toxicity/Slurs", slurMuteMinutes + "m");
+            return block("&cThat word is not allowed.");
         }
 
         // 11. Caps filter (soft — converts, does not block)
@@ -379,8 +394,191 @@ public class ChatFilterManager {
     // UTILS
     // -------------------------------------------------------------------------
 
+    /**
+     * Duplicate-check form: lowercase, drop color and punctuation, keep digits.
+     * Does not collapse repeats (lolol vs lol should stay distinct).
+     */
     private String normalize(String msg) {
-        return msg.toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9]", "");
+        return collapseLetters(msg, false, true);
+    }
+
+    /** @return filtered body, or null if the message was blocked (player already notified) */
+    public String processOrDeny(Player p, String message) {
+        FilterResult result = process(p, message);
+        if (result.isBlocked()) {
+            if (result.getReason() != null) {
+                p.sendMessage(ChatColor.translateAlternateColorCodes('&', result.getReason()));
+            }
+            return null;
+        }
+        return result.getFilteredMessage() != null ? result.getFilteredMessage() : message;
+    }
+
+    private boolean hitsBlacklist(String original, String duplicateNorm) {
+        if (blacklistedWords == null || blacklistedWords.isEmpty()) return false;
+        String collapsed = collapseLetters(original, true, false);
+        String spaced = spacedLetters(original);
+        for (int i = 0; i < blacklistedWords.size(); i++) {
+            String bad = blacklistedWords.get(i);
+            if (bad == null || bad.isEmpty()) continue;
+            if (bad.length() >= 4) {
+                if (collapsed.contains(bad) || duplicateNorm.contains(bad)) return true;
+            } else if (hitsShortTerm(collapsed, spaced, bad)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static boolean hitsShortTerm(String collapsed, String spaced, String term) {
+        if (collapsed.equals(term)) return true;
+        if (isWholeToken(spaced, term)) return true;
+        int from = 0;
+        int idx;
+        while ((idx = collapsed.indexOf(term, from)) >= 0) {
+            // "skyscraper" contains kys; "gokys" should still flag
+            if (!("kys".equals(term) && idx > 0 && collapsed.charAt(idx - 1) == 's')) {
+                return true;
+            }
+            from = idx + 1;
+        }
+        return false;
+    }
+
+    private static boolean isWholeToken(String spaced, String term) {
+        int from = 0;
+        int idx;
+        while ((idx = spaced.indexOf(term, from)) >= 0) {
+            boolean left = idx == 0 || spaced.charAt(idx - 1) == ' ';
+            int end = idx + term.length();
+            boolean right = end == spaced.length() || spaced.charAt(end) == ' ';
+            if (left && right) return true;
+            from = idx + 1;
+        }
+        return false;
+    }
+
+    private static String collapseLetters(String raw) {
+        return collapseLetters(raw, true, false);
+    }
+
+    private static String collapseLetters(String raw, boolean collapseRepeats, boolean keepDigits) {
+        if (raw == null || raw.isEmpty()) return "";
+        String stripped = LEGACY_COLOR.matcher(raw).replaceAll("");
+        String nfd = Normalizer.normalize(stripped, Normalizer.Form.NFD);
+        nfd = COMBINING.matcher(nfd).replaceAll("");
+        StringBuilder out = new StringBuilder(nfd.length());
+        char prev = 0;
+        for (int i = 0; i < nfd.length(); i++) {
+            char mapped = mapChar(nfd.charAt(i), keepDigits);
+            if (mapped == 0) continue;
+            if (collapseRepeats && mapped == prev) continue;
+            out.append(mapped);
+            prev = mapped;
+        }
+        return out.toString();
+    }
+
+    private static String spacedLetters(String raw) {
+        if (raw == null || raw.isEmpty()) return "";
+        String stripped = LEGACY_COLOR.matcher(raw).replaceAll("");
+        String nfd = Normalizer.normalize(stripped, Normalizer.Form.NFD);
+        nfd = COMBINING.matcher(nfd).replaceAll("");
+        StringBuilder out = new StringBuilder(nfd.length());
+        boolean gap = true;
+        for (int i = 0; i < nfd.length(); i++) {
+            char mapped = mapChar(nfd.charAt(i), false);
+            if (mapped == 0) {
+                if (!gap && out.length() > 0) {
+                    out.append(' ');
+                    gap = true;
+                }
+                continue;
+            }
+            out.append(mapped);
+            gap = false;
+        }
+        int end = out.length();
+        while (end > 0 && out.charAt(end - 1) == ' ') end--;
+        return out.substring(0, end);
+    }
+
+    /**
+     * Map a character to a matching latin letter, or 0 to skip.
+     * Leetspeak and common homoglyphs fold in so n1gger / nìgger still hit.
+     */
+    private static char mapChar(char c, boolean keepDigits) {
+        switch (c) {
+            case '0':
+            case '@':
+                return 'o';
+            case '1':
+            case '!':
+                return 'i';
+            case '3':
+                return 'e';
+            case '4':
+                return 'a';
+            case '5':
+            case '$':
+                return 's';
+            case '7':
+                return 't';
+            default:
+                break;
+        }
+        if (c >= 'A' && c <= 'Z') return (char) (c + 32);
+        if (c >= 'a' && c <= 'z') return c;
+        if (keepDigits && c >= '0' && c <= '9') return c;
+        switch (c) {
+            case '\u0430': // а
+            case '\u00e0':
+            case '\u00e1':
+            case '\u00e2':
+            case '\u00e4':
+            case '\u00e5':
+            case '\u00e3':
+                return 'a';
+            case '\u0435': // е
+            case '\u00e8':
+            case '\u00e9':
+            case '\u00ea':
+            case '\u00eb':
+                return 'e';
+            case '\u0456': // і
+            case '\u0457': // ї
+            case '\u0131': // ı
+            case '\u03b9': // ι
+                return 'i';
+            case '\u043e': // о
+            case '\u00f3':
+            case '\u00f6':
+            case '\u00f4':
+                return 'o';
+            case '\u0441': // с
+            case '\u00e7':
+                return 'c';
+            case '\u0443': // у
+                return 'y';
+            case '\u043d': // н looks like H, skip — too noisy
+                return 0;
+            case '\u0261': // ɡ
+                return 'g';
+            default:
+                return 0;
+        }
+    }
+
+    /** Extra folds for the usual i/l/q swaps that survive letter collapse. */
+    private static void addSlurAliases(Set<String> terms) {
+        if (terms.contains("niger")) {
+            terms.add("nlger");
+            terms.add("niqer");
+        }
+        if (terms.contains("niga")) {
+            terms.add("nlga");
+            terms.add("niqa");
+        }
     }
 
     /** True if the message only references allowed domains (e.g. play.theapex.gg matches theapex.gg). */

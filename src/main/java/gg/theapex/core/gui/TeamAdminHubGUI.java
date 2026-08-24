@@ -669,7 +669,7 @@ public final class TeamAdminHubGUI implements Listener {
         lore.add(cc("&7&l&m----------------"));
         lore.add(cc("&7Tag: &f[" + clan.getTag() + "]"));
         lore.add(cc("&7Members: &f" + clan.getMembers().size() + "/" + clan.getMaxMembers()));
-        lore.add(cc("&7Points: &e" + DF.format(clan.getPoints())));
+        lore.add(cc("&7Board: &e" + plugin.getClanManager().formatBoardPoints(clan)));
         lore.add(cc("&7Bank: &a$" + DF.format(clan.getBalance())));
         lore.add(cc("&7Tokens: &b" + clan.getTeamTokens()));
         lore.add(cc("&7Strikes: " + (clan.getStrikes() >= 2 ? "&c" : "&e") + clan.getStrikes() + "/3"));

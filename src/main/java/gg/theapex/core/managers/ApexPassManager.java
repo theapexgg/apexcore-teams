@@ -89,19 +89,19 @@ public class ApexPassManager {
     private PassReward createDefaultReward(int level, boolean premium) {
         if (premium) {
             return new PassReward(
-                    color(BattlePassRewardTable.premiumName(level)),
+                    BattlePassRewardTable.premiumName(level),
                     BattlePassRewardTable.premiumIcon(level),
                     new ArrayList<>(BattlePassRewardTable.premiumCommands(level)));
         }
         return new PassReward(
-                color(BattlePassRewardTable.freeName(level)),
+                BattlePassRewardTable.freeName(level),
                 BattlePassRewardTable.freeIcon(level),
                 new ArrayList<>(BattlePassRewardTable.freeCommands(level)));
     }
 
     private PassReward parseReward(String path, int level, boolean premium) {
         if (!customConfig.contains(path)) return null;
-        String name = color(customConfig.getString(path + ".name", "&7Mystery Reward"));
+        String name = customConfig.getString(path + ".name", "&7Mystery Reward");
         Material icon = Material.matchMaterial(customConfig.getString(path + ".icon", "CHEST"));
         List<String> commands = customConfig.getStringList(path + ".commands");
         List<String> normalized = new ArrayList<>();
@@ -124,7 +124,134 @@ public class ApexPassManager {
         PassLevel pl = passLevels.get(level);
         if (pl == null) return isPremium ? "&6Premium Loot" : "&7Basic Loot";
         PassReward reward = isPremium ? pl.premium : pl.free;
-        return (reward != null) ? reward.name : "&7Hidden Loot";
+        return (reward != null) ? color(toAmpersand(reward.name)) : "&7Hidden Loot";
+    }
+
+    public String getRewardNameRaw(int level, boolean isPremium) {
+        PassReward reward = rewardAt(level, isPremium);
+        if (reward == null || reward.name == null) return isPremium ? "&6Premium Loot" : "&7Basic Loot";
+        return toAmpersand(reward.name);
+    }
+
+    public List<String> getRewardCommands(int level, boolean isPremium) {
+        PassReward reward = rewardAt(level, isPremium);
+        if (reward == null || reward.commands == null) return new ArrayList<String>();
+        return new ArrayList<String>(reward.commands);
+    }
+
+    public boolean setRewardName(int level, boolean isPremium, String name) {
+        PassReward reward = rewardAt(level, isPremium);
+        if (reward == null || name == null || name.trim().isEmpty()) return false;
+        reward.name = name.trim();
+        return saveRewardsConfig();
+    }
+
+    public boolean setRewardIcon(int level, boolean isPremium, Material icon) {
+        PassReward reward = rewardAt(level, isPremium);
+        if (reward == null || icon == null || icon == Material.AIR) return false;
+        reward.icon = icon;
+        return saveRewardsConfig();
+    }
+
+    public boolean addRewardCommand(int level, boolean isPremium, String command) {
+        PassReward reward = rewardAt(level, isPremium);
+        if (reward == null || command == null || command.trim().isEmpty()) return false;
+        if (reward.commands == null) reward.commands = new ArrayList<String>();
+        if (reward.commands.size() >= 14) return false;
+        reward.commands.add(command.trim());
+        return saveRewardsConfig();
+    }
+
+    public boolean replaceRewardCommand(int level, boolean isPremium, int index, String command) {
+        PassReward reward = rewardAt(level, isPremium);
+        if (reward == null || reward.commands == null) return false;
+        if (index < 0 || index >= reward.commands.size()) return false;
+        if (command == null || command.trim().isEmpty()) return false;
+        reward.commands.set(index, command.trim());
+        return saveRewardsConfig();
+    }
+
+    public boolean removeRewardCommand(int level, boolean isPremium, int index) {
+        PassReward reward = rewardAt(level, isPremium);
+        if (reward == null || reward.commands == null) return false;
+        if (index < 0 || index >= reward.commands.size()) return false;
+        reward.commands.remove(index);
+        return saveRewardsConfig();
+    }
+
+    public boolean moveRewardCommand(int level, boolean isPremium, int index, int delta) {
+        PassReward reward = rewardAt(level, isPremium);
+        if (reward == null || reward.commands == null) return false;
+        int dest = index + delta;
+        if (index < 0 || index >= reward.commands.size()) return false;
+        if (dest < 0 || dest >= reward.commands.size()) return false;
+        String cmd = reward.commands.remove(index);
+        reward.commands.add(dest, cmd);
+        return saveRewardsConfig();
+    }
+
+    public boolean resetRewardToDefault(int level, boolean isPremium) {
+        PassLevel pl = passLevels.get(level);
+        if (pl == null) return false;
+        PassReward fresh = createDefaultReward(level, isPremium);
+        if (isPremium) pl.premium = fresh;
+        else pl.free = fresh;
+        return saveRewardsConfig();
+    }
+
+    public boolean testGiveReward(Player player, int level, boolean isPremium) {
+        PassReward reward = rewardAt(level, isPremium);
+        if (reward == null || reward.commands == null || reward.commands.isEmpty()) return false;
+        boolean allOk = true;
+        for (String cmd : reward.commands) {
+            if (cmd == null || cmd.trim().isEmpty()) continue;
+            try {
+                if (!BattlePassRewardTable.executeCommand(plugin, player, cmd)) {
+                    allOk = false;
+                    player.sendMessage(color("&c&lPASS EDITOR &8» &7Failed: &f" + cmd));
+                }
+            } catch (Throwable t) {
+                allOk = false;
+                plugin.getLogger().log(Level.SEVERE, "[ApexPass] Editor test threw: " + cmd, t);
+                player.sendMessage(color("&c&lPASS EDITOR &8» &7Threw: &f" + cmd));
+            }
+        }
+        return allOk;
+    }
+
+    public boolean saveRewardsConfig() {
+        if (customConfig == null || customConfigFile == null) return false;
+        for (int level = 1; level <= MAX_LEVEL; level++) {
+            PassLevel pl = passLevels.get(level);
+            if (pl == null) continue;
+            writeReward("levels." + level + ".free", pl.free);
+            writeReward("levels." + level + ".premium", pl.premium);
+        }
+        try {
+            customConfig.save(customConfigFile);
+            return true;
+        } catch (IOException ex) {
+            plugin.getLogger().log(Level.WARNING, "[ApexPass] Could not save battlepass_rewards.yml: " + ex.getMessage(), ex);
+            return false;
+        }
+    }
+
+    private void writeReward(String path, PassReward reward) {
+        if (reward == null) return;
+        customConfig.set(path + ".name", toAmpersand(reward.name));
+        customConfig.set(path + ".icon", reward.icon != null ? reward.icon.name() : "CHEST");
+        customConfig.set(path + ".commands", reward.commands != null ? new ArrayList<String>(reward.commands) : new ArrayList<String>());
+    }
+
+    private PassReward rewardAt(int level, boolean premium) {
+        PassLevel pl = passLevels.get(level);
+        if (pl == null) return null;
+        return premium ? pl.premium : pl.free;
+    }
+
+    private static String toAmpersand(String s) {
+        if (s == null) return "";
+        return s.replace(ChatColor.COLOR_CHAR, '&');
     }
 
     public void claimSingleReward(Player p, int level, boolean isPremium) {

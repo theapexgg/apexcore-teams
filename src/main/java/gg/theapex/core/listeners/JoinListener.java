@@ -183,7 +183,7 @@ public class JoinListener implements Listener {
                 && plugin.getOnboardingGUI().needsOnboarding(p)
                 && plugin.getConfig().getBoolean("onboarding.prompt-returning", false)) {
             p.sendMessage(ChatUtil.channel("GUIDE")
-                    + ChatUtil.color("&7New player tour available: &e/guide start"));
+                    + ChatUtil.color("&e/guide start"));
         } else {
             p.sendMessage(ChatUtil.color("&8"));
             p.sendMessage(ChatUtil.color("&8&l             &6&lThe APEX"));
@@ -200,9 +200,8 @@ public class JoinListener implements Listener {
 
     private void sendFirstJoinWelcome(Player p) {
         p.sendMessage(ChatUtil.channel("GUIDE")
-                + ChatUtil.color("&7Welcome &f" + p.getName()
-                + "&7 — &equick tour &7opened. Follow the steps."));
-        p.sendMessage(ChatUtil.color("&7Reference anytime: &e/guide"));
+                + ChatUtil.color("&7Welcome. Tour opened."));
+        p.sendMessage(ChatUtil.color("&e/guide &7if you skip it."));
     }
 
     private void scheduleOnboardingOpen(Player p) {

@@ -79,29 +79,15 @@ public class LotteryManager {
 
     /**
      * Full pot-status announcement (15m / 10m / 5m / 1m marks).
-     * Matches {@link gg.theapex.core.gui.LotteryGUI} status lore layout.
+     * Centered stack — same typography as Outpost.
      */
     private void announcePotStatus(long secondsLeft) {
-        int totalTickets = getTotalTickets();
-
-        ApexTheme.announce(
-                "&6&lLottery",
-                "&7Pot &8» &a$" + df.format(pot),
-                "&7Draw &8» &e" + formatTime(secondsLeft),
-                "&7Entries &8» &f" + totalTickets,
-                "&7Buy &8» &e/lottery"
-        );
+        ApexTheme.announceLotteryStatus(df.format(pot), formatTime(secondsLeft), getTotalTickets());
     }
 
     /** Compact countdown (30s and 10s). */
     private void announceCountdown(long secondsLeft) {
-        int totalTickets = getTotalTickets();
-
-        ApexTheme.announce(
-                "&6&lLottery &8» &c" + secondsLeft + "s",
-                "&7Pot &8» &a$" + df.format(pot),
-                "&7Entries &8» &f" + totalTickets
-        );
+        ApexTheme.announceLotteryCountdown(secondsLeft, df.format(pot));
     }
 
     /** Winner announcement. */
@@ -109,25 +95,20 @@ public class LotteryManager {
         double chancePercent = (double) winnerTickets / totalTickets * 100.0;
         long secondsLeft = Math.max(0, (drawAtMillis - System.currentTimeMillis()) / 1000);
 
-        ApexTheme.announce(
-                "&6&lLottery",
-                "&f" + winnerName,
-                "&7Prize &8» &a$" + df.format(prize),
-                "&7Chance &8» &e" + String.format("%.1f", chancePercent) + "% &8| &f"
-                        + winnerTickets + "/" + totalTickets,
-                "&7Next &8» &e" + formatTime(secondsLeft)
+        ApexTheme.announceLotteryWinner(
+                winnerName,
+                df.format(prize),
+                String.format("%.1f", chancePercent),
+                winnerTickets,
+                totalTickets,
+                formatTime(secondsLeft)
         );
     }
 
     /** No entries — pot rolls over. */
     private void announceRollover() {
         long secondsLeft = Math.max(0, (drawAtMillis - System.currentTimeMillis()) / 1000);
-
-        ApexTheme.announce(
-                "&6&lLottery",
-                "&7No entries",
-                "&7Pot &8» &a$" + df.format(pot) + " &8| &7next &e" + formatTime(secondsLeft)
-        );
+        ApexTheme.announceLotteryRollover(df.format(pot), formatTime(secondsLeft));
     }
 
     private static String formatTime(long seconds) {
@@ -155,7 +136,7 @@ public class LotteryManager {
         if (remaining <= 0) {
             sendStatusMessage(p,
                     "&cTicket cap reached.",
-                    "&7Your Entries: &f" + currentTickets + "/" + maxTickets);
+                    "&7Your entries &f" + currentTickets + "/" + maxTickets);
             p.playSound(p.getLocation(), Sound.VILLAGER_NO, 1f, 1f);
             return;
         }
@@ -166,9 +147,9 @@ public class LotteryManager {
 
         if (!plugin.getEconomyManager().has(p, totalCost)) {
             sendStatusMessage(p,
-                    "&cInsufficient funds.",
-                    "&7Cost: &c$" + df.format(totalCost),
-                    "&7Tickets: &f" + toBuy);
+                    "&cNot enough money.",
+                    "&7Cost &8· &c$" + df.format(totalCost)
+                            + " &8· &f" + toBuy + " &7ticket" + (toBuy == 1 ? "" : "s"));
             p.playSound(p.getLocation(), Sound.VILLAGER_NO, 1f, 1f);
             return;
         }
@@ -184,12 +165,11 @@ public class LotteryManager {
         long secondsLeft = Math.max(0, (drawAtMillis - System.currentTimeMillis()) / 1000);
 
         sendStatusMessage(p,
-                "&aPurchased &f" + toBuy + " &7ticket" + (toBuy == 1 ? "" : "s") + " &7for &a$" + df.format(totalCost),
-                "&7Current Pot: &a$" + df.format(pot),
-                "&7Drawing in: &e" + formatTime(secondsLeft),
-                "",
-                "&7Your Entries: &f" + yourTickets + "/" + maxTickets,
-                "&7Your Win Chance: &e" + String.format("%.1f", chance) + "%");
+                "&aBought &f" + toBuy + " &7ticket" + (toBuy == 1 ? "" : "s")
+                        + " for &a$" + df.format(totalCost) + "&7.",
+                "&a$" + df.format(pot) + " &7draws in &e" + formatTime(secondsLeft) + "&7.",
+                "&7Your entries &f" + yourTickets + "/" + maxTickets
+                        + " &8· &e" + String.format("%.1f", chance) + "%");
         p.playSound(p.getLocation(), Sound.NOTE_PLING, 1f, 1.5f);
     }
 
@@ -248,7 +228,7 @@ public class LotteryManager {
     /** Personal message block — same layout/colors as GUI status lore. */
     private void sendStatusMessage(Player p, String... lines) {
         p.sendMessage("");
-        p.sendMessage(ChatUtil.color("  &6&lLottery"));
+        p.sendMessage(ChatUtil.color("  &6&lLOTTERY"));
         for (String line : lines) {
             if (line == null || line.isEmpty()) {
                 p.sendMessage("");

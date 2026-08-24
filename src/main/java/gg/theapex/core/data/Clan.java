@@ -35,7 +35,7 @@ import java.util.*;
 public class Clan {
 
     /** Current Clan document schema; bumped when a one-shot migration is required. */
-    public static final int CURRENT_SCHEMA_VERSION = 4;
+    public static final int CURRENT_SCHEMA_VERSION = 5;
 
     // ─── Identity ───────────────────────────────────────────────────────────
     private final String id;

@@ -13,16 +13,18 @@ import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
 
+import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.HashMap;
-import java.util.Map;
+import java.util.List;
 
 public class RankChatColorGUI implements Listener {
 
     public static final String TITLE = ChatColor.DARK_GRAY + "Chat Color";
 
+    private static final int[] COLOR_SLOTS = {10, 11, 12, 13, 14, 15, 16};
+
     private final ApexCore plugin;
-    private final Map<Integer, ColorChoice> slotChoices = new HashMap<>();
+    private final List<ColorChoice> choices = new ArrayList<ColorChoice>();
 
     public RankChatColorGUI(ApexCore plugin) {
         this.plugin = plugin;
@@ -34,8 +36,9 @@ public class RankChatColorGUI implements Listener {
         Inventory inv = Bukkit.createInventory(null, 27, TITLE);
         fillBorder(inv);
 
-        for (Map.Entry<Integer, ColorChoice> entry : slotChoices.entrySet()) {
-            inv.setItem(entry.getKey(), buildChoiceItem(entry.getValue(), player));
+        List<ColorChoice> visible = visibleChoices(player);
+        for (int i = 0; i < visible.size() && i < COLOR_SLOTS.length; i++) {
+            inv.setItem(COLOR_SLOTS[i], buildChoiceItem(visible.get(i), player));
         }
 
         inv.setItem(22, buildResetItem());
@@ -61,8 +64,9 @@ public class RankChatColorGUI implements Listener {
             return;
         }
 
-        ColorChoice choice = slotChoices.get(slot);
+        ColorChoice choice = choiceAt(player, slot);
         if (choice == null) return;
+        if (choice.staffOnly && !isStaff(player)) return;
 
         plugin.getPlayerDataManager().setChatColor(player.getUniqueId(), choice.legacyCode);
         plugin.getPlayerDataManager().saveData(player.getUniqueId());
@@ -106,25 +110,54 @@ public class RankChatColorGUI implements Listener {
         return item;
     }
 
+    private List<ColorChoice> visibleChoices(Player player) {
+        List<ColorChoice> visible = new ArrayList<ColorChoice>();
+        boolean staff = isStaff(player);
+        for (int i = 0; i < choices.size(); i++) {
+            ColorChoice choice = choices.get(i);
+            if (choice.staffOnly && !staff) continue;
+            visible.add(choice);
+        }
+        return visible;
+    }
+
+    private ColorChoice choiceAt(Player player, int slot) {
+        List<ColorChoice> visible = visibleChoices(player);
+        for (int i = 0; i < visible.size() && i < COLOR_SLOTS.length; i++) {
+            if (COLOR_SLOTS[i] == slot) return visible.get(i);
+        }
+        return null;
+    }
+
     private void seedChoices() {
-        slotChoices.put(10, new ColorChoice("Green", "&a", (short) 10));
-        slotChoices.put(11, new ColorChoice("Aqua", "&b", (short) 12));
-        slotChoices.put(12, new ColorChoice("Gold", "&6", (short) 14));
-        slotChoices.put(13, new ColorChoice("Yellow", "&e", (short) 11));
-        slotChoices.put(14, new ColorChoice("Red", "&c", (short) 1));
-        slotChoices.put(15, new ColorChoice("Light Purple", "&d", (short) 9));
-        slotChoices.put(16, new ColorChoice("White", "&f", (short) 15));
+        choices.add(new ColorChoice("Green", "&a", (short) 10));
+        choices.add(new ColorChoice("Aqua", "&b", (short) 12));
+        choices.add(new ColorChoice("Gold", "&6", (short) 14));
+        choices.add(new ColorChoice("Yellow", "&e", (short) 11));
+        choices.add(new ColorChoice("Red", "&c", (short) 1, true));
+        choices.add(new ColorChoice("Light Purple", "&d", (short) 9));
+        choices.add(new ColorChoice("White", "&f", (short) 15));
+    }
+
+    private static boolean isStaff(Player player) {
+        return player.hasPermission("apex.staff") || player.hasPermission("apex.admin");
     }
 
     private static class ColorChoice {
         private final String name;
         private final String legacyCode;
         private final short dyeData;
+        private final boolean staffOnly;
 
         private ColorChoice(String name, String legacyCode, short dyeData) {
+            this(name, legacyCode, dyeData, false);
+        }
+
+        private ColorChoice(String name, String legacyCode, short dyeData, boolean staffOnly) {
             this.name = name;
             this.legacyCode = legacyCode;
             this.dyeData = dyeData;
+            this.staffOnly = staffOnly;
         }
     }
 }

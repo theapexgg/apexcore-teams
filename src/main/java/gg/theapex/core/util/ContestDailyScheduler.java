@@ -4,6 +4,7 @@ import gg.theapex.core.ApexCore;
 import org.bukkit.scheduler.BukkitRunnable;
 import org.bukkit.scheduler.BukkitTask;
 
+import java.time.Duration;
 import java.time.LocalTime;
 import java.time.ZoneId;
 import java.time.ZonedDateTime;
@@ -83,5 +84,24 @@ public final class ContestDailyScheduler {
             task.cancel();
             task = null;
         }
+    }
+
+    /**
+     * Millis until the next configured HH:mm slot in this timezone,
+     * or {@link Long#MAX_VALUE} if nothing is scheduled.
+     */
+    public long millisUntilNext() {
+        if (slots.isEmpty()) return Long.MAX_VALUE;
+        ZonedDateTime now = ZonedDateTime.now(zoneId);
+        long best = Long.MAX_VALUE;
+        for (LocalTime slot : slots) {
+            ZonedDateTime next = now.toLocalDate().atTime(slot).atZone(zoneId);
+            if (!next.isAfter(now)) {
+                next = next.plusDays(1);
+            }
+            long ms = Duration.between(now, next).toMillis();
+            if (ms >= 0L && ms < best) best = ms;
+        }
+        return best;
     }
 }

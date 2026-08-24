@@ -78,7 +78,7 @@ public class SupplyCacheManager {
             "Strength 8:00", "Jackpot", "Lucky", "Uncommon", "Usable", "Junk"
     };
 
-    private static final int LOOT_SEED_VERSION = 2;
+    private static final int LOOT_SEED_VERSION = 3;
 
     private final ApexCore plugin;
     private final File supplyFile;
@@ -165,7 +165,8 @@ public class SupplyCacheManager {
 
     /**
      * When loot-seed lags the JAR, rewrite envoy/signal profiles, rarity weights,
-     * and roll counts from the bundled supply.yml. Region / schedule / Y-cap stay.
+     * roll counts, and airdrop presets from the bundled supply.yml.
+     * Region / schedule / Y-cap stay.
      */
     private void migrateLootSeed() {
         int current = supplyConfig.getInt("loot-seed", 0);
@@ -184,6 +185,9 @@ public class SupplyCacheManager {
         supplyConfig.set("envoy.loot-rolls-max", defaults.getInt("envoy.loot-rolls-max"));
         supplyConfig.set("signal.rolls-min", defaults.getInt("signal.rolls-min"));
         supplyConfig.set("signal.rolls-max", defaults.getInt("signal.rolls-max"));
+        if (defaults.get("airdrop.presets") != null) {
+            supplyConfig.set("airdrop.presets", defaults.get("airdrop.presets"));
+        }
         supplyConfig.set("loot-seed", LOOT_SEED_VERSION);
         saveConfig();
         plugin.getLogger().info("[SupplyCache] Migrating loot-seed " + current + " -> " + LOOT_SEED_VERSION);

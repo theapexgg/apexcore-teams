@@ -56,6 +56,11 @@ public class ClanChatCommand implements CommandExecutor {
     public static void sendClanChat(Player sender, Clan clan, String message) {
         ApexCore core = ApexCore.getInstance();
         if (core != null && core.getPunishmentManager().tryBlockMutedChat(sender)) return;
+        if (core != null && core.getChatFilterManager() != null) {
+            String filtered = core.getChatFilterManager().processOrDeny(sender, message);
+            if (filtered == null) return;
+            message = filtered;
+        }
         ChatColor nameColor = clan.getNametagColorCode() != null
                 ? ChatColor.getByChar(clan.getNametagColorCode().charAt(0))
                 : ChatColor.YELLOW;

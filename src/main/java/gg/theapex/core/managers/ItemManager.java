@@ -488,15 +488,93 @@ public class ItemManager implements Listener {
     }
 
     public ItemStack createHead(String owner) {
+        return createPlayerHead(owner, false);
+    }
+
+    public ItemStack createBountyHead(String owner) {
+        return createPlayerHead(owner, true);
+    }
+
+    private ItemStack createPlayerHead(String owner, boolean bounty) {
+        double price = getConfiguredHeadSellPrice();
         ItemStack skull = new ItemStack(Material.SKULL_ITEM, 1, (short) 3);
         SkullMeta meta = (SkullMeta) skull.getItemMeta();
         meta.setOwner(owner);
-        meta.setDisplayName(ChatColor.GOLD + owner + "'s Head");
+        if (bounty) {
+            meta.setDisplayName(ChatColor.RED.toString() + ChatColor.BOLD + "Head of " + owner);
+        } else {
+            meta.setDisplayName(ChatColor.GOLD + owner + "'s Head");
+        }
         List<String> lore = new ArrayList<>();
-        lore.add(ChatColor.GRAY + "Value: " + ChatColor.GREEN + "$50");
+        lore.add(ChatColor.GRAY + "Value: " + ChatColor.GREEN + "$" + formatHeadPrice(price));
+        lore.add(ChatColor.DARK_GRAY + "Right-click to sell");
         meta.setLore(lore);
         skull.setItemMeta(meta);
-        return skull;
+
+        try {
+            NBTItem nbt = new NBTItem(skull);
+            nbt.setBoolean("apex_player_head", true);
+            nbt.setDouble("apex_head_value", price);
+            nbt.setString("apex_head_owner", owner != null ? owner : "");
+            ItemStack tagged = nbt.getItem();
+            ItemMeta outMeta = tagged.getItemMeta();
+            if (outMeta instanceof SkullMeta) {
+                ((SkullMeta) outMeta).setOwner(owner);
+                tagged.setItemMeta(outMeta);
+            }
+            return tagged;
+        } catch (Throwable ignored) {
+            return skull;
+        }
+    }
+
+    public double getConfiguredHeadSellPrice() {
+        return Math.max(0.0D, plugin.getConfig().getDouble("economy.head-sell-price", 50.0D));
+    }
+
+    public boolean isSellablePlayerHead(ItemStack item) {
+        if (item == null || item.getType() != Material.SKULL_ITEM || item.getDurability() != 3) {
+            return false;
+        }
+        try {
+            NBTItem nbt = new NBTItem(item);
+            if (nbt.hasKey("apex_pet")) return false;
+            if (nbt.getBoolean("apex_player_head")) return true;
+        } catch (Throwable ignored) {
+        }
+        if (!item.hasItemMeta() || !item.getItemMeta().hasDisplayName()) return false;
+        String name = ChatColor.stripColor(item.getItemMeta().getDisplayName());
+        return name != null && (name.endsWith("'s Head") || name.startsWith("Head of "));
+    }
+
+    public double getHeadSellPrice(ItemStack item) {
+        try {
+            NBTItem nbt = new NBTItem(item);
+            if (nbt.hasKey("apex_head_value")) {
+                double tagged = nbt.getDouble("apex_head_value");
+                if (Double.isFinite(tagged) && tagged > 0.0D) return tagged;
+            }
+        } catch (Throwable ignored) {
+        }
+        if (item != null && item.hasItemMeta() && item.getItemMeta().hasLore()) {
+            for (String line : item.getItemMeta().getLore()) {
+                String stripped = ChatColor.stripColor(line);
+                if (stripped == null || !stripped.startsWith("Value: $")) continue;
+                try {
+                    double parsed = Double.parseDouble(stripped.substring("Value: $".length()).replace(",", "").trim());
+                    if (Double.isFinite(parsed) && parsed > 0.0D) return parsed;
+                } catch (NumberFormatException ignored) {
+                }
+            }
+        }
+        return getConfiguredHeadSellPrice();
+    }
+
+    public static String formatHeadPrice(double price) {
+        if (price == Math.floor(price) && !Double.isInfinite(price)) {
+            return String.format("%.0f", price);
+        }
+        return String.format("%.2f", price);
     }
 
     public ItemStack getClassUnlocker(String className) {

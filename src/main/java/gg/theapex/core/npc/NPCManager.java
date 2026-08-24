@@ -45,6 +45,8 @@ public class NPCManager implements Listener {
     private final Map<String, Set<UUID>> npcViewers = new ConcurrentHashMap<>();
     private final Map<UUID, Map<String, Long>> playerCooldowns = new ConcurrentHashMap<>();
     private final Map<UUID, Long> clickAntiSpam = new ConcurrentHashMap<>();
+    /** Players currently inside an NPC click {@code performCommand} (same tick, main thread). */
+    private final Set<UUID> npcPlayerDispatch = ConcurrentHashMap.newKeySet();
 
     private File file;
     private FileConfiguration config;
@@ -680,9 +682,26 @@ public class NPCManager implements Listener {
                     Bukkit.dispatchCommand(Bukkit.getConsoleSender(),
                             formatted.replace("[CONSOLE]", "").trim());
                 else
-                    p.performCommand(formatted);
+                    dispatchPlayerNpcCommand(p, formatted);
             }
             break;
+        }
+    }
+
+    /**
+     * True while {@link #handleNPCClick} is running {@link Player#performCommand} for this player.
+     * Merchant commands use this so typed chat cannot open the sell GUI.
+     */
+    public boolean isNpcPlayerDispatch(UUID uuid) {
+        return npcPlayerDispatch.contains(uuid);
+    }
+
+    private void dispatchPlayerNpcCommand(Player p, String command) {
+        npcPlayerDispatch.add(p.getUniqueId());
+        try {
+            p.performCommand(command);
+        } finally {
+            npcPlayerDispatch.remove(p.getUniqueId());
         }
     }
 }

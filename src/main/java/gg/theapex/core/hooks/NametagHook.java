@@ -71,10 +71,8 @@ public class NametagHook {
             if (ApexCore.getInstance() == null) return "";
             double bountyVal = ApexCore.getInstance().getPlayerDataManager().getData(player).getBounty();
             if (bountyVal <= 0) return "";
-            if (bountyVal >= 1000) {
-                return ChatColor.translateAlternateColorCodes('&', " &6&l$" + formatShort(bountyVal));
-            }
-            return ChatColor.translateAlternateColorCodes('&', " &6$" + (int) bountyVal);
+            String amount = bountyVal >= 1000 ? formatShort(bountyVal) : String.valueOf((int) bountyVal);
+            return ChatColor.translateAlternateColorCodes('&', " &6&l$" + amount);
         } catch (Exception ignored) {
             return "";
         }

@@ -1,6 +1,5 @@
 package gg.theapex.core.listeners;
 
-import gg.theapex.core.events.GameEvent;
 import gg.theapex.core.managers.EventManager;
 import gg.theapex.core.utils.ChatUtil;
 import org.bukkit.entity.Player;
@@ -24,11 +23,11 @@ public class LobbyListener implements Listener {
     // Covers common aliases from external plugins too (/ec, /enderchest, /pv, etc.).
     private static final Set<String> BLOCKED_LOBBY_COMMANDS = new HashSet<>(Arrays.asList(
             "ec", "echest", "enderchest",
-            "pv", "playervault", "vault",
-            "shop", "kit", "kits",
-            "tinker", "auction", "ah", "trade", "coinflip",
-            "fix", "enchant", "enchantlist", "xpbottle",
-            "crate", "crates", "envoy"
+            "pv", "playervault", "vault", "vaults", "pvault",
+            "shop", "market", "mobshop", "kit", "kits",
+            "tinker", "auction", "auctions", "ah", "trade", "coinflip",
+            "fix", "repair", "enchant", "enchantlist", "xpbottle",
+            "crate", "crates", "envoy", "gift", "gifts"
     ));
     private static final Set<String> ALLOWED_LOBBY_COMMANDS = new HashSet<>(Arrays.asList(
             "event", "minigame", "mg", "leave", "unspec", "unspectate",
@@ -40,15 +39,13 @@ public class LobbyListener implements Listener {
         this.manager = manager;
     }
 
-    // 3. Prevent using item/economy commands that would let players smuggle gear into events
+    // 3. Prevent using item/economy commands that would let players smuggle gear
+    //    into events, or smuggle the event kit OUT (/ec, /pv, /trade, /ah mid-match).
+    //    Event players are never combat-tagged, so CombatManager's list never applies.
     @EventHandler(priority = EventPriority.HIGHEST)
     public void onCommand(PlayerCommandPreprocessEvent e) {
         Player p = e.getPlayer();
         if (!manager.isPlayerInEvent(p)) return;
-
-        // Restrict in pre-start lobby for all events, and also in Sumo runtime
-        // where queued/spectating participants could otherwise pull items mid-event.
-        if (!isRestrictedPhase()) return;
 
         String raw = e.getMessage();
         if (raw == null || raw.length() < 2 || raw.charAt(0) != '/') return;
@@ -56,17 +53,22 @@ public class LobbyListener implements Listener {
         String root = raw.substring(1).split(" ")[0].toLowerCase();
         if (root.contains(":")) root = root.substring(root.indexOf(':') + 1);
 
-        // Hard block known smuggle commands, and default-deny everything except a tiny whitelist.
+        // LMS finale runs on real gear with real-world rules — only deny the
+        // stash/sell commands that would dodge the death drop.
+        if (manager.isEventRunning() && manager.isServerLmsEvent()) {
+            if (BLOCKED_LOBBY_COMMANDS.contains(root)) {
+                e.setCancelled(true);
+                p.sendMessage(ChatUtil.color("&c&l! &7You cannot use &f/" + root + " &7during the Season Finale."));
+            }
+            return;
+        }
+
+        // Lobby AND live minigame: hard block known smuggle commands, and
+        // default-deny everything except a tiny whitelist.
         if (BLOCKED_LOBBY_COMMANDS.contains(root) || !ALLOWED_LOBBY_COMMANDS.contains(root)) {
             e.setCancelled(true);
-            p.sendMessage(ChatUtil.color("&c&l! &7You cannot use &f/" + root + " &7while in the event lobby."));
+            p.sendMessage(ChatUtil.color("&c&l! &7You cannot use &f/" + root + " &7while in a minigame."));
         }
-    }
-
-    private boolean isRestrictedPhase() {
-        if (!manager.isEventRunning()) return true;
-        GameEvent current = manager.getCurrentEvent();
-        return current != null && current.getName().equalsIgnoreCase("Sumo");
     }
 
     // 1. Prevent TAKING any kind of damage (Fall, Fire, Void, Etc.)

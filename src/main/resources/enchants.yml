@@ -1,24 +1,31 @@
 # Custom Enchant live settings — edited via /ce editor
 # Roll weights overlay enum defaults (0 = stop new rolls; retired CEs stay enum weight 0).
-# ce-on-vanilla-chance is the level-30 stamp rate. Lower table slots scale down.
+# ce-on-vanilla-chance is the full stamp rate at displayed cost 8+ (1.8 spawn max
+# without 15 bookshelves). Blank gear (not books) gets empty-gear-bonus on top.
+# Pity stamps after N consecutive misses.
 
 enchanting:
-  table-seed: 2
-  ce-on-vanilla-chance: 0.35
+  table-seed: 5
+  ce-on-vanilla-chance: 0.55
+  empty-gear-bonus: 0.20
+  pity-misses: 2
+  slot-scale:
+    mid: 0.88
+    cheap: 0.70
   rarity-bias:
     common: 48
     rare: 36
     legendary: 22
   combat-type-divisor: 2
   enchanter-prices:
-    common: 1200
-    rare: 3500
-    legendary: 10000
+    common: 450
+    rare: 1350
+    legendary: 2700
   book-level-weights:
     # Relative odds for mystery / enchanter book levels (max-level capped per CE).
-    level-1: 60
-    level-2: 30
-    level-3: 10
+    level-1: 35
+    level-2: 50
+    level-3: 15
 
 # Per-enchant roll weight (defaults match ApexEnchant enum). Omit to use enum.
 weights: {}

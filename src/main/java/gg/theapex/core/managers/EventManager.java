@@ -1170,6 +1170,13 @@ public class EventManager {
             previousInventory.remove(p.getUniqueId());
             previousArmor.remove(p.getUniqueId());
         } else {
+            // Always strip the live (event) kit first. A missing stash used to
+            // leave diamond FFA/TDM loot on the player after /spawn.
+            p.closeInventory();
+            p.setItemOnCursor(null);
+            p.getInventory().clear();
+            p.getInventory().setArmorContents(null);
+
             if (previousInventory.containsKey(p.getUniqueId())) {
                 ItemStack[] saved = previousInventory.remove(p.getUniqueId());
                 ItemStack[] restore = new ItemStack[saved.length];

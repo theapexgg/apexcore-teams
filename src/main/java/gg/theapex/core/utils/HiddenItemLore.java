@@ -163,7 +163,7 @@ public final class HiddenItemLore {
             cleaned.add(line);
         }
 
-        if (!changed) return item;
+        if (!changed) return CustomEnchantUtil.refreshGearLore(item);
 
         boolean writeNbt = foundLucky || foundJackpot || lorePotionHyper
                 || (loreVoucherId != null && !loreVoucherId.isEmpty() && !hasLoadoutNbt)

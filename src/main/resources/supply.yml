@@ -51,7 +51,7 @@ profiles:
         entry: GOLDEN_APPLE 1-2
       - weight: 25
         entry: potion:8226:&bSpeed II
-      - weight: 25
+      - weight: 10
         entry: item:grind_emerald:3-6
       - weight: 18
         entry: EXP_BOTTLE 4-8
@@ -136,7 +136,7 @@ profiles:
         entry: GOLDEN_APPLE 1-2
       - weight: 30
         entry: potion:8226:&bSpeed II
-      - weight: 25
+      - weight: 10
         entry: item:grind_emerald:3-6
       - weight: 7
         entry: potion:16426:&7Slowness Splash
@@ -259,7 +259,7 @@ airdrop:
         - "item:mystery_book:Rare"
         - "item:mystery_book:Common"
         - "item:crate_key:vote"
-        - "item:grind_emerald:8-16"
+        - { chance: 40, entry: "item:grind_emerald:4-8" }
         - "EXP_BOTTLE 16-24"
         - "GOLDEN_APPLE 4-8"
         - "ENDER_PEARL 4-8"
@@ -281,4 +281,4 @@ airdrop:
         - "EXP_BOTTLE 18-28"
         - "ENCHANTED_GOLDEN_APPLE 1"
         - { chance: 40, entry: "item:crate_key:vote" }
-loot-seed: 2
+loot-seed: 3

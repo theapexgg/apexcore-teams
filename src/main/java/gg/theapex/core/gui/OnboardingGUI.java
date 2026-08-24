@@ -3,19 +3,16 @@ package gg.theapex.core.gui;
 import gg.theapex.core.ApexCore;
 import gg.theapex.core.data.PlayerData;
 import gg.theapex.core.utils.ChatUtil;
-import gg.theapex.core.utils.GuiTypography;
 import gg.theapex.core.utils.TitleUtils;
 import org.bukkit.Bukkit;
 import org.bukkit.Material;
 import org.bukkit.Sound;
-import org.bukkit.enchantments.Enchantment;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
 import org.bukkit.event.inventory.InventoryClickEvent;
 import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.InventoryHolder;
-import org.bukkit.inventory.ItemFlag;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
 
@@ -23,7 +20,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * First-session walkthrough — short path from spawn to first fight.
+ * Short first-join walkthrough. Spawn → drop → shop → fight.
  */
 public final class OnboardingGUI implements Listener {
 
@@ -56,12 +53,12 @@ public final class OnboardingGUI implements Listener {
 
     public enum Step {
         WELCOME(0, "Welcome", "&6Welcome", Material.NETHER_STAR),
-        GEAR(1, "Your Gear", "&aYour Gear", Material.DIAMOND_CHESTPLATE),
+        GEAR(1, "Gear", "&aGear", Material.DIAMOND_CHESTPLATE),
         WARZONE(2, "Warzone", "&cWarzone", Material.DIAMOND_SWORD),
-        SHOP(3, "Earn & Spend", "&6Shop", Material.GOLD_INGOT),
+        SHOP(3, "Shop", "&6Shop", Material.GOLD_INGOT),
         TEAM(4, "Teams", "&eTeams", Material.GOLD_HELMET),
         EVENTS(5, "Events", "&6Events", Material.WATCH),
-        GO(6, "Go Fight", "&aGo Fight", Material.EMERALD);
+        GO(6, "Go", "&aGo", Material.EMERALD);
 
         final int index;
         final String label;
@@ -93,26 +90,25 @@ public final class OnboardingGUI implements Listener {
             return;
         }
         Step step = Step.of(stepIndex);
-        Holder holder = new Holder(step.index);
-        Inventory inv = Bukkit.createInventory(holder, 54, TITLE_PREFIX + ChatUtil.color(step.titleColor));
+        Inventory inv = Bukkit.createInventory(new Holder(step.index), 54,
+                TITLE_PREFIX + ChatUtil.color(step.titleColor));
 
         fillFrame(inv);
         inv.setItem(SLOT_CONTENT, stepIcon(step));
 
         if (step.index > 0) {
-            inv.setItem(SLOT_BACK, button(Material.ARROW, "&eBack", "&7Previous step"));
+            inv.setItem(SLOT_BACK, icon(Material.ARROW, "&eBack"));
         }
         if (step.index < Step.GO.index) {
-            inv.setItem(SLOT_SKIP, button(Material.PAPER, "&7Skip tour",
-                    "&7Finish early &8· &7smaller bonus"));
-            inv.setItem(SLOT_NEXT, button(Material.ARROW, "&aNext", "&7Continue"));
+            inv.setItem(SLOT_SKIP, icon(Material.PAPER, "&7Skip", "&7Smaller bonus"));
+            inv.setItem(SLOT_NEXT, icon(Material.ARROW, "&aNext"));
         } else {
-            inv.setItem(SLOT_NEXT, button(Material.EMERALD, "&a&lFinish", "&7Claim bonus and play"));
+            inv.setItem(SLOT_NEXT, icon(Material.EMERALD, "&a&lFinish", "&7Take the bonus"));
         }
 
         String tryCommand = tryCommandFor(step);
         if (tryCommand != null && !tryCommand.isEmpty()) {
-            inv.setItem(SLOT_TRY, actionButton(tryLabelFor(step, tryCommand), tryCommand));
+            inv.setItem(SLOT_TRY, icon(Material.CHEST, "&e" + tryCommand, "&7Open"));
         }
 
         player.openInventory(inv);
@@ -142,21 +138,21 @@ public final class OnboardingGUI implements Listener {
             if (plugin.getConfig().getBoolean("onboarding.complete-reward-enabled", true) && money > 0) {
                 plugin.getEconomyManager().deposit(player, money);
                 player.sendMessage(ChatUtil.channel("GUIDE")
-                        + ChatUtil.color("&7Starter bonus: &a$" + String.format("%,.0f", money)));
+                        + ChatUtil.color("&a$" + String.format("%,.0f", money)));
             }
         }
 
         if (skipped) {
             player.sendMessage(ChatUtil.channel("GUIDE")
-                    + ChatUtil.color("&7Skipped the tour. Full reference: &e/guide"));
+                    + ChatUtil.color("&7Skipped. &e/guide &7if you need it."));
         } else {
             String msg = plugin.getConfig().getString("onboarding.complete-message",
-                    "&7Tour complete! Use &e/guide &7anytime for more.");
+                    "&7Done. &e/guide &7if you need it.");
             player.sendMessage(ChatUtil.channel("GUIDE") + ChatUtil.color(msg));
         }
 
         String fight = plugin.getConfig().getString("onboarding.go-fight-message",
-                "&aYour turn &8· &7walk ahead from spawn and &cdrop into the warzone&7.");
+                "&7Walk forward from spawn and &cdrop in&7.");
         player.sendMessage(ChatUtil.channel("GUIDE") + ChatUtil.color(fight));
 
         player.playSound(player.getLocation(), Sound.LEVEL_UP, 0.5f, 1.2f);
@@ -205,7 +201,7 @@ public final class OnboardingGUI implements Listener {
             return;
         }
         if (slot == SLOT_TRY) {
-            String cmd = readActionCommand(event.getCurrentItem());
+            String cmd = tryCommandFor(Step.of(holder.step));
             if (cmd != null && !cmd.isEmpty()) {
                 player.closeInventory();
                 player.performCommand(cmd.startsWith("/") ? cmd.substring(1) : cmd);
@@ -217,74 +213,47 @@ public final class OnboardingGUI implements Listener {
         switch (step) {
             case WELCOME:
                 return new String[] {
-                        "You joined the &cTeams &7realm &8— &7competitive KitPvP.",
-                        "Kill players, earn gold, gear up, join a team.",
-                        "",
-                        GuiTypography.row("Season", "&e/team top &7ladder"),
-                        GuiTypography.row("This tour", "&e~60 seconds"),
-                        "",
-                        GuiTypography.note("Reopen anytime with &e/guide start&7.")
+                        "&7You're on Teams.",
+                        "&7Kill players. Spend gold. Join a team."
                 };
             case GEAR:
                 return new String[] {
-                        "Your &bwelcome loadout &7is already equipped.",
-                        "",
-                        GuiTypography.row("Armor", "&bDiamond &7&8· &7no enchants"),
-                        GuiTypography.row("Weapon", "&fIron sword"),
-                        GuiTypography.row("If you die", "&e/kit &7gives iron respawn gear"),
-                        "",
-                        GuiTypography.note("Buy Protection books in &e/shop &7next.")
+                        "&7You spawned in diamond. No enchants.",
+                        "&7Die once and &e/kit &7is iron."
                 };
             case WARZONE:
                 return new String[] {
-                        "You are in a &asafe zone &7at spawn.",
-                        "Player fights and loot happen in the &cwarzone&7.",
-                        "",
-                        GuiTypography.row("Get there", warzoneHint()),
-                        GuiTypography.row("Earnings", "&aGold &7per kill"),
-                        GuiTypography.row("Combat tag", "&cNo escape commands while fighting"),
-                        "",
-                        GuiTypography.note("Walk straight ahead and drop down when you finish.")
+                        "&7Spawn is safe.",
+                        warzoneHint(),
+                        "&7Kills pay. Combat tag is real."
                 };
             case SHOP:
                 return new String[] {
-                        "Gold from kills pays for upgrades.",
-                        "",
-                        GuiTypography.row("Shop", "&e/shop &7&8· &7books, food, basics"),
-                        GuiTypography.row("Auctions", "&e/ah &7&8· &7player listings"),
-                        GuiTypography.row("Repair", "&e/fix"),
-                        "",
-                        GuiTypography.note("Protection and Unbreaking are the first goals.")
+                        "&e/shop &7books, food, pots",
+                        "&e/ah &7player listings",
+                        "&e/fix"
                 };
             case TEAM:
                 return new String[] {
-                        "Optional but strong on Teams.",
+                        "&e/team create <name>",
+                        "&e/team vault",
+                        "&e/team top",
                         "",
-                        GuiTypography.row("Create", "&e/team create <name>"),
-                        GuiTypography.row("Shared bank", "&e/team vault"),
-                        GuiTypography.row("Standings", "&e/team top"),
-                        "",
-                        GuiTypography.note("Do this when you are ready — fighting comes first.")
+                        "&7Fight first if you want."
                 };
             case EVENTS:
                 return new String[] {
-                        "Big rewards show up in chat.",
-                        "",
-                        GuiTypography.row("Look for", "&6KOTH &8» &aNow Live"),
-                        GuiTypography.row("Then run", "&e/koth &7for info and coords"),
-                        GuiTypography.row("Daily login", "&e/rewards"),
-                        "",
-                        GuiTypography.note("No event right now? Keep fighting — one will start.")
+                        "&7When chat says KOTH is live:",
+                        "&e/koth",
+                        "&e/rewards &7daily"
                 };
             case GO:
                 return new String[] {
-                        "You are set for your first session.",
+                        "&7That's it. Drop in.",
                         "",
-                        GuiTypography.row("Need help later", "&e/guide"),
-                        GuiTypography.row("Rules", "&e/rules"),
-                        GuiTypography.row("Discord", "&9discord.gg/theapex"),
-                        "",
-                        GuiTypography.note("Click &aFinish &7for your starter bonus.")
+                        "&e/guide",
+                        "&e/rules",
+                        "&9discord.gg/theapex"
                 };
             default:
                 return new String[] { "&7..." };
@@ -293,85 +262,34 @@ public final class OnboardingGUI implements Listener {
 
     private String warzoneHint() {
         return plugin.getConfig().getString("onboarding.warzone-direction-hint",
-                "Walk straight ahead from spawn and &cdrop down &7into the warzone");
+                "&7Walk forward from spawn and &cdrop in&7.");
     }
 
     private String tryCommandFor(Step step) {
         switch (step) {
-            case GEAR:
-                return null;
-            case WARZONE:
-                return plugin.getConfig().getString("onboarding.warzone-try-command", "warp");
             case SHOP:
                 return "/shop";
             case TEAM:
                 return "/team";
             case EVENTS:
                 return "/rewards";
+            case WARZONE:
+                String warp = plugin.getConfig().getString("onboarding.warzone-try-command", "");
+                return warp == null || warp.trim().isEmpty() ? null : warp;
             default:
                 return null;
         }
     }
 
-    private String tryLabelFor(Step step, String command) {
-        switch (step) {
-            case WARZONE:
-                return "&eOpen /warp";
-            case SHOP:
-                return "&eOpen /shop";
-            case TEAM:
-                return "&eOpen /team";
-            case EVENTS:
-                return "&eOpen /rewards";
-            default:
-                return "&eTry " + command;
-        }
-    }
-
     private ItemStack stepIcon(Step step) {
-        List<String> lore = new ArrayList<String>();
-        lore.add(ChatUtil.color(GuiTypography.DIV));
-        for (String line : bodyFor(step)) {
-            if (line == null || line.isEmpty()) {
-                lore.add("");
-            } else {
-                lore.add(ChatUtil.color(line));
-            }
+        List<String> lines = new ArrayList<String>();
+        String[] body = bodyFor(step);
+        for (int i = 0; i < body.length; i++) {
+            lines.add(body[i]);
         }
-        lore.add(ChatUtil.color(GuiTypography.DIV));
-        lore.add(ChatUtil.color(GuiTypography.note("Step &f" + (step.index + 1)
-                + " &8· &f" + Step.values().length)));
-
-        ItemStack item = new ItemStack(step.icon, 1);
-        ItemMeta meta = item.getItemMeta();
-        meta.setDisplayName(ChatUtil.color(step.titleColor + "&l " + step.label));
-        meta.setLore(lore);
-        meta.addEnchant(Enchantment.DURABILITY, 1, true);
-        meta.addItemFlags(ItemFlag.HIDE_ENCHANTS);
-        item.setItemMeta(meta);
-        return item;
-    }
-
-    private ItemStack actionButton(String name, String command) {
-        ItemStack item = button(Material.HOPPER, name, "&7Click to run");
-        ItemMeta meta = item.getItemMeta();
-        List<String> lore = meta.getLore();
-        if (lore == null) lore = new ArrayList<String>();
-        lore.add(ChatUtil.color("&0action:" + command));
-        meta.setLore(lore);
-        item.setItemMeta(meta);
-        return item;
-    }
-
-    private static String readActionCommand(ItemStack item) {
-        if (item == null || !item.hasItemMeta() || !item.getItemMeta().hasLore()) return null;
-        for (String line : item.getItemMeta().getLore()) {
-            String plain = ChatUtil.color(line);
-            if (plain.startsWith("§0action:")) {
-                return plain.substring("§0action:".length());
-            }
-        }
-        return null;
+        lines.add("");
+        lines.add("&8" + (step.index + 1) + "/" + Step.values().length);
+        return icon(step.icon, step.titleColor + "&l" + step.label, lines.toArray(new String[lines.size()]));
     }
 
     private void fillFrame(Inventory inv) {
@@ -396,13 +314,20 @@ public final class OnboardingGUI implements Listener {
         return g;
     }
 
-    private static ItemStack button(Material mat, String name, String... lore) {
+    private static ItemStack icon(Material mat, String name, String... lore) {
         ItemStack it = new ItemStack(mat, 1);
         ItemMeta meta = it.getItemMeta();
         meta.setDisplayName(ChatUtil.color(name));
         List<String> lines = new ArrayList<String>();
-        for (String s : lore) {
-            lines.add(ChatUtil.color(s));
+        if (lore != null) {
+            for (int i = 0; i < lore.length; i++) {
+                String s = lore[i];
+                if (s == null || s.isEmpty()) {
+                    lines.add("");
+                } else {
+                    lines.add(ChatUtil.color(s));
+                }
+            }
         }
         meta.setLore(lines);
         it.setItemMeta(meta);

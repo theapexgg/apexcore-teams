@@ -1,6 +1,7 @@
 package gg.theapex.core.managers;
 
 import gg.theapex.core.ApexCore;
+import gg.theapex.core.utils.ApexTheme;
 import gg.theapex.core.utils.ChatUtil;
 import gg.theapex.core.utils.VanillaXpUtil;
 import eu.decentsoftware.holograms.api.DHAPI;
@@ -62,6 +63,8 @@ public class SupplySignalManager {
     public boolean startSignal(final Location loc, final Player owner) {
         final Location blockLoc = toBlockLocation(loc);
         final SupplyCacheManager.SignalSettings ss = settings();
+        String coords = blockLoc.getBlockX() + ", " + blockLoc.getBlockY() + ", " + blockLoc.getBlockZ();
+        ApexTheme.announceSupplySignalCalled(owner.getName(), coords, ss.getDropDelaySeconds());
 
         new BukkitRunnable() {
             int seconds = ss.getDropDelaySeconds();
@@ -97,6 +100,7 @@ public class SupplySignalManager {
         createSupplyHologram(chestLoc, owner.getName(), ss.getOwnerLockSeconds());
 
         chestLoc.getWorld().strikeLightningEffect(chestLoc);
+        ApexTheme.announceSupplySignalLanded(owner.getName(), ss.getOwnerLockSeconds());
 
         long lockTicks = ss.getOwnerLockSeconds() * 20L;
         if (lockTicks > 0) {
@@ -220,7 +224,7 @@ public class SupplySignalManager {
             player.sendMessage(ChatUtil.color("&6&lAPEX &8» &e" + presetLabel
                     + " &7airdrop opened. Loot at your feet."));
         } else {
-            player.sendMessage(ChatUtil.color("&6&lAPEX &8» &7Supply cache opened. Loot at your feet."));
+            player.sendMessage(ChatUtil.color("&&7Supply cache opened. Loot at your feet"));
         }
         VanillaXpUtil.awardRangeFromConfig(plugin, player,
                 "vanilla-xp.envoy-claim-min", "vanilla-xp.envoy-claim-max");

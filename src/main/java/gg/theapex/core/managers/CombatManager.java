@@ -443,9 +443,6 @@ public class CombatManager implements Listener {
     private void loadBlockedCommands() {
         blockedCommands.add("/spawn");
         blockedCommands.add("/home");
-        blockedCommands.add("/tpa");
-        blockedCommands.add("/tpaccept");
-        blockedCommands.add("/tpdeny");
         blockedCommands.add("/clan");
         blockedCommands.add("/team");
         blockedCommands.add("/c");

@@ -35,6 +35,8 @@ public class ChatColorCommand implements CommandExecutor {
     private boolean hasAccess(Player player) {
         return player.hasPermission("apex.rank.serpent")
                 || player.hasPermission("apex.rank.apex")
-                || player.hasPermission("apex.chatcolor");
+                || player.hasPermission("apex.chatcolor")
+                || player.hasPermission("apex.staff")
+                || player.hasPermission("apex.admin");
     }
 }

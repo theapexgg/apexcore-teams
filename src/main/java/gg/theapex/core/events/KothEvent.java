@@ -319,8 +319,7 @@ public class KothEvent extends GameEvent {
 
     private void handleCitadelEnd() {
         if (citadelProgress.isEmpty() && citadelWinnerKey == null) {
-            ApexTheme.announce(ApexTheme.eventTitle("CITADEL", "&7Ended"),
-                    "&7Nobody made hold progress this round");
+            ApexTheme.announceCitadelNoProgress();
             return;
         }
 
@@ -426,7 +425,7 @@ public class KothEvent extends GameEvent {
             body.addAll(payoutLines);
         }
 
-        ApexTheme.announce(ApexTheme.eventTitle("CITADEL", "&aComplete"), body.toArray(new String[0]));
+        ApexTheme.announceCitadelResult(winnerName, citadelWinnerKey != null, body);
 
         if (plugin.getCompetitiveQuestManager() != null) {
             Set<UUID> countedParticipation = new HashSet<>();
@@ -468,8 +467,7 @@ public class KothEvent extends GameEvent {
 
     private void handleConquestEnd(boolean naturalEnd) {
         if (conquestPoints.isEmpty()) {
-            ApexTheme.announce(ApexTheme.eventTitle("CONQUEST", "&7Ended"),
-                    "&7Nobody scored points this round");
+            ApexTheme.announceConquestNoScore();
             return;
         }
 
@@ -558,7 +556,7 @@ public class KothEvent extends GameEvent {
             body.addAll(payoutLines);
         }
 
-        ApexTheme.announce(ApexTheme.eventTitle("CONQUEST", "&aComplete"), body.toArray(new String[0]));
+        ApexTheme.announceConquestWon(winnerName, winnerPts, body);
 
         if (plugin.getCompetitiveQuestManager() != null) {
             Set<UUID> countedParticipation = new HashSet<>();
@@ -1240,9 +1238,7 @@ public class KothEvent extends GameEvent {
         standardElapsedSeconds++;
         int cancelSeconds = plugin.getConfig().getInt("koth.auto-cancel-minutes", 55) * 60;
         if (cancelSeconds > 0 && standardElapsedSeconds >= cancelSeconds && standardCaptureWinnerKey == null) {
-            ApexTheme.broadcastKoth("&f" + displayName
-                    + " &7was &cauto-cancelled &7— not captured within &e"
-                    + (cancelSeconds / 60) + " minutes&7.");
+            ApexTheme.announceKothCancelled(displayName, cancelSeconds / 60);
             plugin.getKothManager().stopKoth();
             return;
         }

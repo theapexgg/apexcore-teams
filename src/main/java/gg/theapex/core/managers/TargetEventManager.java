@@ -145,6 +145,17 @@ public class TargetEventManager implements Listener {
         return currentTarget != null;
     }
 
+    /**
+     * Seconds until Target may start. {@code 0} if live or cooldown is over.
+     * Returns 60s before the first run so the TAB row is not marked LIVE at boot.
+     */
+    public long getSecondsUntilCanStart() {
+        if (isActive()) return 0L;
+        if (lastEventEndTime <= 0L) return 60L;
+        long remaining = MIN_COOLDOWN_MS - (System.currentTimeMillis() - lastEventEndTime);
+        return remaining <= 0L ? 0L : remaining / 1000L;
+    }
+
     public UUID getCurrentTarget() {
         return currentTarget;
     }

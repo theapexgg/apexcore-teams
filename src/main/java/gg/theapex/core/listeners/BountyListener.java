@@ -1,14 +1,11 @@
 package gg.theapex.core.listeners;
 
 import gg.theapex.core.ApexCore;
-import org.bukkit.Material;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.entity.PlayerDeathEvent;
-import org.bukkit.inventory.ItemStack;
-import org.bukkit.inventory.meta.SkullMeta;
 
 public class BountyListener implements Listener {
 
@@ -37,15 +34,8 @@ public class BountyListener implements Listener {
             // Process Claim
             plugin.getBountyManager().claimBounty(killer, victim);
 
-            // 3. Drop Head of Victim
-            ItemStack head = new ItemStack(Material.SKULL_ITEM, 1, (short) 3);
-            SkullMeta meta = (SkullMeta) head.getItemMeta();
-            meta.setOwner(victim.getName());
-            meta.setDisplayName("§c§lHead of " + victim.getName());
-            head.setItemMeta(meta);
-
-            // Drop naturally at location
-            event.getDrops().add(head);
+            // 3. Drop Head of Victim (right-click to sell, same as kill-drop heads)
+            event.getDrops().add(plugin.getItemManager().createBountyHead(victim.getName()));
         }
     }
 }

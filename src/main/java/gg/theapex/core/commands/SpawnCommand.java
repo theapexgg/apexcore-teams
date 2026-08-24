@@ -12,6 +12,7 @@ import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.entity.EntityDamageEvent;
+import org.bukkit.event.player.PlayerCommandPreprocessEvent;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandExecutor;
 import org.bukkit.command.CommandSender;
@@ -42,6 +43,24 @@ public class SpawnCommand implements CommandExecutor {
                 cancelWarmup(pl.getUniqueId());
                 pl.sendMessage(ChatUtil.channel("SPAWN") + ChatUtil.color("&cTeleport cancelled &7— you took damage."));
                 TitleUtils.sendActionBar(pl, ChatUtil.color("&6&lSPAWN &8» &cWarmup cancelled &8| &7damage"));
+            }
+
+            /**
+             * NetworkCore (and similar) still answer {@code /networkcore:spawn}.
+             * Route those through ApexCore so FFA/TDM leaveEvent always runs.
+             */
+            @EventHandler(priority = EventPriority.LOWEST, ignoreCancelled = true)
+            public void onNamespacedSpawn(PlayerCommandPreprocessEvent e) {
+                String raw = e.getMessage();
+                if (raw == null) return;
+                String token = raw.trim().split("\\s+")[0];
+                if (token.isEmpty() || token.charAt(0) != '/') return;
+                int colon = token.indexOf(':');
+                if (colon < 0) return;
+                String root = token.substring(colon + 1).toLowerCase();
+                if (!root.equals("spawn") && !root.equals("home")) return;
+                e.setCancelled(true);
+                onCommand(e.getPlayer(), null, root, new String[0]);
             }
         }, plugin);
     }
