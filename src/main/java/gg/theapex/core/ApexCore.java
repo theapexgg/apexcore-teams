@@ -75,6 +75,7 @@ public class ApexCore extends JavaPlugin {
     private gg.theapex.core.hooks.ApexExpansion apexExpansion;
     private FilterManager filterManager;
     private PunishmentManager punishmentManager;
+    private PunishmentCommand punishmentCommand;
     private RulesManager rulesManager;
     private CommandLogManager commandLogManager;
     private StaffLogManager staffLogManager;
@@ -934,9 +935,8 @@ public class ApexCore extends JavaPlugin {
 
         reg("acban", new gg.theapex.core.commands.AcBanCommand(this));
         reg("migratepunishments", new gg.theapex.core.commands.MigratePunishmentsCommand(this));
-        gg.theapex.core.commands.PunishmentCommand punishListCmd =
-                new gg.theapex.core.commands.PunishmentCommand(this);
-        reg("punishments", punishListCmd);
+        this.punishmentCommand = new gg.theapex.core.commands.PunishmentCommand(this);
+        reg("punishments", this.punishmentCommand);
 
         gg.theapex.core.commands.JailCreditsCommand jailCreditsCmd = new gg.theapex.core.commands.JailCreditsCommand(this);
         reg("jailcredits", jailCreditsCmd);
@@ -1319,6 +1319,7 @@ public class ApexCore extends JavaPlugin {
     public FishingContest getFishingContest() { return fishingManager != null ? fishingManager.getFishingContest() : null; }
     public StaffChatManager getStaffChatManager() { return staffChatManager; }
     public PunishmentManager getPunishmentManager() { return punishmentManager; }
+    public PunishmentCommand getPunishmentCommand() { return punishmentCommand; }
     public RulesManager getRulesManager() { return rulesManager; }
     public RulesGUI getRulesGUI() { return rulesGUI; }
     public GuideGUI getGuideGUI() { return guideGUI; }

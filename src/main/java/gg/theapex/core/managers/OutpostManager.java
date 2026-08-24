@@ -1462,7 +1462,6 @@ public class OutpostManager {
 
     /**
      * True while the player stands inside any loaded outpost WG region.
-     * Used by CombatManager to suppress enchant knockback on live capture points.
      */
     public boolean isInsideOutpostRegion(Player p) {
         if (p == null || wg == null || outpostsByRegionIdLower.isEmpty()) return false;

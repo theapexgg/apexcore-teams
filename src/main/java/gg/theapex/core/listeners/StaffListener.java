@@ -2,6 +2,7 @@ package gg.theapex.core.listeners;
 
 import gg.theapex.core.ApexCore;
 import gg.theapex.core.commands.ReportCommand;
+import gg.theapex.core.data.Punishment;
 import gg.theapex.core.managers.StaffItems;
 import gg.theapex.core.managers.StaffManager;
 import gg.theapex.core.utils.ChatUtil;
@@ -310,6 +311,8 @@ public class StaffListener implements Listener {
                 || e.getInventory().getHolder() instanceof StaffMenuHolder
                 || e.getInventory().getHolder() instanceof InspectHolder
                 || e.getInventory().getHolder() instanceof InspectViewHolder
+                || e.getInventory().getHolder() instanceof InspectPunishHolder
+                || e.getInventory().getHolder() instanceof InspectWarnConfirmHolder
                 || e.getInventory().getHolder() instanceof EventUtilityHolder
                 || e.getInventory().getHolder() instanceof RollbackTargetHolder
                 || e.getInventory().getHolder() instanceof CommandLogTargetHolder
@@ -548,6 +551,17 @@ public class StaffListener implements Listener {
                 .addGlow()
                 .build());
 
+        inv.setItem(5, new ItemBuilder(Material.IRON_FENCE)
+                .setName("&c&lPunish Player")
+                .setLore(
+                        "&8Apex Staff Tool",
+                        "",
+                        "&7Manage punishments for &f" + target.getName() + "&7.",
+                        "",
+                        "&eClick to open."
+                )
+                .addGlow()
+                .build());
         if (staff.hasPermission("core.command.freeze")
                 || staff.hasPermission("apex.staff.freeze")) {
             inv.setItem(8, new ItemBuilder(Material.PACKED_ICE)
@@ -680,6 +694,10 @@ public class StaffListener implements Listener {
         }
 
         int slot = e.getRawSlot();
+        if (slot == 5) {
+            openInspectPunishGUI(staff, target);
+            return;
+        }
         if (slot == 6) {
             openPlayerEditorActionGUI(staff, target);
             return;
@@ -700,6 +718,228 @@ public class StaffListener implements Listener {
             }
         }
     }
+    private void openInspectPunishGUI(Player staff, Player target) {
+        InspectPunishHolder holder = new InspectPunishHolder(
+                target.getUniqueId(), target.getName());
+        Inventory inv = Bukkit.createInventory(holder, 27,
+                ChatUtil.color("&8Punish &c" + target.getName()));
+        fillPunishMenu(inv);
+
+        inv.setItem(4, skull(target,
+                ChatUtil.color("&6&l" + target.getName()),
+                Arrays.asList(
+                        ChatUtil.color("&8Punishment Target"),
+                        "",
+                        ChatUtil.color("&7Choose an action below.")
+                )));
+
+        inv.setItem(11, new ItemBuilder(Material.STAINED_CLAY, 1, (short) 14)
+                .setName("&c&lBan Player")
+                .setLore(
+                        "&8Punishment Action",
+                        "",
+                        "&7Select a reason and the",
+                        "&7appropriate ban sentence.",
+                        "",
+                        "&eClick to continue."
+                ).build());
+        inv.setItem(13, new ItemBuilder(Material.STAINED_CLAY, 1, (short) 4)
+                .setName("&e&lMute Player")
+                .setLore(
+                        "&8Punishment Action",
+                        "",
+                        "&7Select a reason and the",
+                        "&7appropriate mute sentence.",
+                        "",
+                        "&eClick to continue."
+                ).build());
+        inv.setItem(15, new ItemBuilder(Material.STAINED_CLAY, 1, (short) 5)
+                .setName("&a&lWarn Player")
+                .setLore(
+                        "&8Punishment Action",
+                        "",
+                        "&7Send an official warning to",
+                        "&f" + target.getName() + "&7.",
+                        "",
+                        "&eClick to continue."
+                ).build());
+
+        inv.setItem(18, new ItemBuilder(Material.ARROW)
+                .setName("&7&lBack to Inventory")
+                .setLore("&7Return to the inventory inspector.")
+                .build());
+        inv.setItem(22, new ItemBuilder(Material.BOOK)
+                .setName("&b&lPunishment History")
+                .setLore(
+                        "&8Player Records",
+                        "",
+                        "&7View previous punishments for",
+                        "&f" + target.getName() + "&7.",
+                        "",
+                        "&eClick to view."
+                ).build());
+        inv.setItem(26, new ItemBuilder(Material.BARRIER)
+                .setName("&c&lClose")
+                .setLore("&7Close this menu.")
+                .build());
+
+        staff.openInventory(inv);
+        staff.playSound(staff.getLocation(), Sound.CHEST_OPEN, 1F, 1F);
+    }
+
+    private void fillPunishMenu(Inventory inv) {
+        ItemStack filler = new ItemBuilder(
+                Material.STAINED_GLASS_PANE, 1, (short) 15)
+                .setName("&7")
+                .build();
+        for (int slot = 0; slot < inv.getSize(); slot++) {
+            inv.setItem(slot, filler);
+        }
+    }
+
+    @EventHandler
+    public void onInspectPunishClick(InventoryClickEvent e) {
+        if (!(e.getInventory().getHolder() instanceof InspectPunishHolder)) return;
+        e.setCancelled(true);
+        if (!(e.getWhoClicked() instanceof Player)) return;
+
+        Player staff = (Player) e.getWhoClicked();
+        InspectPunishHolder holder = (InspectPunishHolder) e.getInventory().getHolder();
+        int slot = e.getRawSlot();
+
+        if (slot == 26) {
+            staff.closeInventory();
+            return;
+        }
+        if (slot == 18) {
+            Player target = Bukkit.getPlayer(holder.getTargetUUID());
+            if (target == null) {
+                staff.closeInventory();
+                staff.sendMessage(ChatUtil.color("&c✖ &f" + holder.getTargetName()
+                        + " &7is no longer online."));
+                return;
+            }
+            openTargetInventoryView(staff, target);
+            return;
+        }
+        if (slot == 11 || slot == 13) {
+            if (!staff.hasPermission("apex.punish.use")) {
+                denyPunishAction(staff);
+                return;
+            }
+            if (plugin.getPunishmentCommand() == null) {
+                staff.sendMessage(ChatUtil.color("&c✖ &7The punishment menu is not ready."));
+                return;
+            }
+            if (slot == 11) {
+                plugin.getPunishmentCommand().getPunishmentGUI()
+                        .openBanMenu(staff, holder.getTargetName());
+            } else {
+                plugin.getPunishmentCommand().getPunishmentGUI()
+                        .openMuteMenu(staff, holder.getTargetName());
+            }
+            return;
+        }
+        if (slot == 15) {
+            if (!staff.hasPermission("apex.punish.warn")) {
+                denyPunishAction(staff);
+                return;
+            }
+            openInspectWarnConfirm(staff, holder);
+            return;
+        }
+        if (slot == 22) {
+            if (!staff.hasPermission("apex.punish.history")) {
+                denyPunishAction(staff);
+                return;
+            }
+            if (plugin.getPunishmentCommand() == null) {
+                staff.sendMessage(ChatUtil.color("&c✖ &7The punishment history is not ready."));
+                return;
+            }
+            plugin.getPunishmentCommand().getHistoryGUI().openMainMenu(
+                    staff, holder.getTargetName(), holder.getTargetUUID(), false);
+        }
+    }
+
+    private void openInspectWarnConfirm(Player staff, InspectPunishHolder target) {
+        InspectWarnConfirmHolder holder = new InspectWarnConfirmHolder(
+                target.getTargetUUID(), target.getTargetName());
+        Inventory inv = Bukkit.createInventory(holder, 27,
+                ChatUtil.color("&8Warn &c" + target.getTargetName()));
+        fillPunishMenu(inv);
+
+        inv.setItem(4, new ItemBuilder(Material.PAPER)
+                .setName("&e&lWarn " + target.getTargetName() + "?")
+                .setLore(
+                        "&8Confirmation",
+                        "",
+                        "&7This will issue an official warning",
+                        "&7to &f" + target.getTargetName() + "&7."
+                ).build());
+        inv.setItem(11, new ItemBuilder(Material.STAINED_CLAY, 1, (short) 5)
+                .setName("&a&lConfirm Warning")
+                .setLore("&7Click to issue the warning.")
+                .addGlow()
+                .build());
+        inv.setItem(15, new ItemBuilder(Material.STAINED_CLAY, 1, (short) 14)
+                .setName("&c&lCancel")
+                .setLore("&7Return to the punishment menu.")
+                .build());
+
+        staff.openInventory(inv);
+        staff.playSound(staff.getLocation(), Sound.CLICK, 1F, 1F);
+    }
+
+    @EventHandler
+    public void onInspectWarnConfirmClick(InventoryClickEvent e) {
+        if (!(e.getInventory().getHolder() instanceof InspectWarnConfirmHolder)) return;
+        e.setCancelled(true);
+        if (!(e.getWhoClicked() instanceof Player)) return;
+
+        Player staff = (Player) e.getWhoClicked();
+        InspectWarnConfirmHolder holder =
+                (InspectWarnConfirmHolder) e.getInventory().getHolder();
+        int slot = e.getRawSlot();
+
+        if (slot == 15) {
+            Player target = Bukkit.getPlayer(holder.getTargetUUID());
+            if (target == null) {
+                staff.closeInventory();
+                staff.sendMessage(ChatUtil.color("&c✖ &f" + holder.getTargetName()
+                        + " &7is no longer online."));
+                return;
+            }
+            openInspectPunishGUI(staff, target);
+            return;
+        }
+        if (slot != 11) return;
+        if (!staff.hasPermission("apex.punish.warn")) {
+            denyPunishAction(staff);
+            return;
+        }
+
+        Player target = Bukkit.getPlayer(holder.getTargetUUID());
+        if (target == null || !target.isOnline()) {
+            staff.closeInventory();
+            staff.sendMessage(ChatUtil.color("&c✖ &f" + holder.getTargetName()
+                    + " &7is no longer online."));
+            return;
+        }
+
+        plugin.getPunishmentManager().issuePunishment(
+                target.getName(), target.getUniqueId(), staff,
+                Punishment.Type.WARN, "Warned by staff", 0L);
+        staff.playSound(staff.getLocation(), Sound.LEVEL_UP, 1F, 1.2F);
+        staff.closeInventory();
+    }
+
+    private void denyPunishAction(Player staff) {
+        staff.sendMessage(ChatUtil.color(
+                "&c✖ &7You do not have permission to use this action."));
+        staff.playSound(staff.getLocation(), Sound.VILLAGER_NO, 1F, 1F);
+    }
+
     // ═══════════════════════════════════════════════════════════════
     // GUI: ANTICHEAT LOGS
     // ═══════════════════════════════════════════════════════════════
@@ -1317,6 +1557,34 @@ public class StaffListener implements Listener {
         private final UUID targetUUID;
         public InspectViewHolder(UUID uuid) { this.targetUUID = uuid; }
         public UUID getTargetUUID() { return targetUUID; }
+        @Override public Inventory getInventory() { return null; }
+    }
+
+    public static class InspectPunishHolder implements InventoryHolder {
+        private final UUID targetUUID;
+        private final String targetName;
+
+        public InspectPunishHolder(UUID targetUUID, String targetName) {
+            this.targetUUID = targetUUID;
+            this.targetName = targetName;
+        }
+
+        public UUID getTargetUUID() { return targetUUID; }
+        public String getTargetName() { return targetName; }
+        @Override public Inventory getInventory() { return null; }
+    }
+
+    public static class InspectWarnConfirmHolder implements InventoryHolder {
+        private final UUID targetUUID;
+        private final String targetName;
+
+        public InspectWarnConfirmHolder(UUID targetUUID, String targetName) {
+            this.targetUUID = targetUUID;
+            this.targetName = targetName;
+        }
+
+        public UUID getTargetUUID() { return targetUUID; }
+        public String getTargetName() { return targetName; }
         @Override public Inventory getInventory() { return null; }
     }
 

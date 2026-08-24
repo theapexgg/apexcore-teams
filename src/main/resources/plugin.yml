@@ -758,6 +758,12 @@ permissions:
   apex.punish.history:
     description: View punishment history and active network list (/punishments /banlist)
     default: op
+  apex.punish.use:
+    description: Open and use the ban and mute punishment menus
+    default: op
+  apex.punish.warn:
+    description: Issue player warnings
+    default: op
   apex.punish.revoke:
     description: Revoke bans, mutes, and blacklists
     default: op

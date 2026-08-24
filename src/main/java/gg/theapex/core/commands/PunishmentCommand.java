@@ -36,6 +36,14 @@ public class PunishmentCommand implements CommandExecutor {
         this.punishHubGUI  = new PunishHubGUI(plugin, punishmentGUI, historyGUI);
     }
 
+    public PunishmentGUI getPunishmentGUI() {
+        return punishmentGUI;
+    }
+
+    public HistoryGUI getHistoryGUI() {
+        return historyGUI;
+    }
+
     @Override
     public boolean onCommand(CommandSender sender, Command cmd, String label, String[] args) {
         String name = cmd.getName().toLowerCase();

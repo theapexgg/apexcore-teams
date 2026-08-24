@@ -18,7 +18,6 @@ import org.bukkit.event.player.PlayerCommandPreprocessEvent;
 import org.bukkit.event.player.PlayerKickEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.event.player.PlayerTeleportEvent;
-import org.bukkit.util.Vector;
 import org.bukkit.scheduler.BukkitRunnable;
 import org.bukkit.scheduler.BukkitTask;
 
@@ -139,24 +138,9 @@ public class CombatManager implements Listener {
         }
     }
 
-    /** Punch / KB velocity disabled on KoTH, outpost, Citadel, and Conquest cap regions. */
+    /** True in configured no-bow-boost / no-knockback regions and active boss zones. */
     public boolean isCapKnockbackDisabled(Player player) {
         return isBowBoostDisabledAt(player);
-    }
-
-    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
-    public void onCapKnockbackZero(EntityDamageByEntityEvent e) {
-        if (!(e.getEntity() instanceof Player)) return;
-        final Player victim = (Player) e.getEntity();
-        if (!isCapKnockbackDisabled(victim)) return;
-        Bukkit.getScheduler().runTask(plugin, new Runnable() {
-            @Override
-            public void run() {
-                if (victim.isOnline()) {
-                    victim.setVelocity(new Vector(0, 0, 0));
-                }
-            }
-        });
     }
 
     private boolean isBowBoostDisabledAt(Player p) {
