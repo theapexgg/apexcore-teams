@@ -10,7 +10,8 @@ import org.bukkit.command.ConsoleCommandSender;
 import org.bukkit.entity.Player;
 
 /**
- * Player interact / {@code /starmerchant} opens the Star Merchant sell GUI.
+ * NPC click / {@code /starmerchant} opens the Star Merchant sell GUI.
+ * Typed chat is rejected — sell is merchant-only.
  * Console {@code starmerchant sell <player>} sells immediately (admin).
  */
 public class StarMerchantCommand implements CommandExecutor {
@@ -47,7 +48,11 @@ public class StarMerchantCommand implements CommandExecutor {
             return true;
         }
 
-        // No args (or NPC-triggered /starmerchant): open sell GUI
+        if (!plugin.getNPCManager().isNpcPlayerDispatch(p.getUniqueId())) {
+            p.sendMessage(ChatUtil.color("&6&lSTAR MERCHANT &8» &7Visit the merchant to sell your stars."));
+            return true;
+        }
+
         plugin.getStarMerchantGUI().open(p);
         return true;
     }

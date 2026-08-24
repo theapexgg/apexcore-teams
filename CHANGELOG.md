@@ -6,6 +6,232 @@ Player- and staff-facing notes for shipped changes. Newest first.
 
 ---
 
+## 2026-08-24 — `/team show` Apex card
+
+### Changed
+- **`/team show`** puts the team name in the top strikethrough rail with `[online/total] · #weekly`, keeps the HCF roster body, and adds an Outposts line.
+- Face drops Invite-Only, Vault, Nametag, Accolades, FF, Strikes, and KoTH rows. Those live on hover; live point boosters suffix Points; 3+ outposts tint gold.
+- Staff inspect is click-on-name (no `[Inspect]` button).
+
+---
+
+## 2026-08-24 — Recycle is CE-menu only
+
+### Changed
+- **`/ce recycle`** no longer opens salvage. Use Recycle on the `/ce` menu.
+
+---
+
+## 2026-08-24 — KoTH capture chat
+
+### Changed
+- KoTH start, cap, capture, cancel, and timeout use the centered `KOTH` / `KOTH CAPTURED` stack (same as outposts). Capture time, coordinates, rewards, and standings sit on hover.
+- Citadel and Conquest start/end/milestones match that stack.
+
+---
+
+## 2026-08-24 — Guide copy
+
+### Fixed
+- **`/help` / `/guide`** no longer stuffs `action:/shop` (and friends) into item lore. Clicks run from the menu holder.
+
+### Changed
+- Hub, topic pages, and the new-player tour are short command lines. No "interactive walkthrough", glow books, or wiki sections.
+
+---
+
+## 2026-08-24 — Merchant sell is NPC-only
+
+### Changed
+- **`/sellfish`**, **`/starmerchant`**, and **`/emeraldmerchant`** no longer open sell menus from chat. Click the merchant NPC. Console `sell <player>` still works.
+
+---
+
+## 2026-08-24 — Chat filter catches slurs again
+
+### Fixed
+- Public chat skipped the Apex blacklist whenever NetworkCore was loaded, so the word list in `config.yml` never ran on Teams.
+- Phrases like `kill yourself` never matched (spaces stripped from the message but not the list). `kys` no longer hits inside words like skyscraper.
+
+### Changed
+- Filter folds spacing, punctuation, color codes, leetspeak, and repeated letters. Slur auto-mute is **15m** (`filter.slur-mute-minutes`). Spam stays 1m. Team chat (`/cc`, `/team chat`) uses the same list.
+
+---
+
+## 2026-08-24 — CE recycle is salvage, not an XP farm
+
+### Changed
+- **`/ce recycle`** pays **1 level** (common/rare) or **2** (legendary) per book, hard-capped at 2. CE level no longer multiplies the payout. Enchanting books at 30 then recycling cannot print levels.
+
+---
+
+## 2026-08-24 — Bold gold bounty nametags
+
+### Changed
+- **Bounties** on nametags are always `&6&l` (gold bold), including amounts under $1,000.
+
+---
+
+## 2026-08-24 — Standing strike tax on Team Points
+
+### Changed
+- Team strikes are a **standing board tax**, not a one-time cut. 1st strike = **−10% of earned Team Points at all times**. 2nd = **−20%**. Removing a strike restores that slice immediately.
+- Leaderboards, `/team info`, holograms, and scoreboard use the taxed total. Earned points still store in full.
+- Teams that already took a one-shot strike cut get that amount restored on load, then the standing tax applies so they are not taxed twice.
+
+---
+
+## 2026-08-24 — Grouped custom enchant lore
+
+### Changed
+- Gear CE tooltips list **all names first** (under vanilla enchants), then one blank line, then all `* description` bullets. Existing gear restyles on login.
+
+---
+
+## 2026-08-24 — CE table is a roll again
+
+### Changed
+- First CE is no longer guaranteed every click. Blank **gear** is **~75%** at cost 8+ (55% + 20%). Books use the 55% rate with no blank bonus.
+- Pity is back to **2 misses** (3rd enchant), not every other click.
+
+---
+
+## 2026-08-24 — Outpost capture chat
+
+### Changed
+- Outpost capture broadcasts use the centered `OUTPOST CAPTURED` stack again (killstreak style). Lock time and capture points sit on hover, not extra chat lines.
+
+---
+
+## 2026-08-24 — Staff-only red chat color
+
+### Changed
+- **`/chatcolor`** — `&c` (red) is staff-only (`apex.staff` / `apex.admin`). Non-staff never see the dye. Saved red falls back to white in chat. Staff can open the menu without Serpent/APEX.
+
+---
+
+## 2026-08-24 — Silent fishing blacklist
+
+### Changed
+- **Fishing** — rod casts in blocked WorldGuard regions (spawn by default) still do nothing. The "You can't fish here" chat line is gone.
+
+---
+
+## 2026-08-24 — Fewer grind emeralds in caches
+
+### Changed
+- **Supply caches** — grind emeralds are junk filler, not a cash printer. Envoy/signal junk weight **25 → 10** (about 1 in 6 chests instead of 1 in 3). Locked airdrop Cache no longer always dumps 8–16; **40%** chance of **4–8**. Live `supply.yml` rewrites on `loot-seed` 3.
+
+---
+
+## 2026-08-24 — Fishing sell prices
+
+### Changed
+- **Fish sell** — commons $20–42 through legendaries $330–720 (was $12–28 / $220–480). Same loot table; the pond pays closer to a shop session without printing set upgrades.
+
+---
+
+## 2026-08-24 — Lottery typography
+
+### Changed
+- **Lottery** global chat matches Outpost: centered `LOTTERY` stack, one sentence for pot pings / countdown / winner / rollover. Chance and ticket split sit on hover. Menu title is `LOTTERY`; buy confirmations use the same ALL-CAPS header.
+
+---
+
+## 2026-08-24 — Fishing captcha GUI
+
+### Changed
+- **Fishing check** is a menu now: **Click the (random colour)** wool. Chat codes are gone.
+- Closing the menu, taking too long, three wrong colours, or disconnecting mid-check **fishing-bans for 10 minutes**.
+
+---
+
+## 2026-08-24 — NetworkCore punish subscribe
+
+### Fixed
+- **Punishments** — Apex can subscribe to NetworkCore's punish bus again. The reflective listener proxy returned null from `equals()`, which crashed subscribe when NetworkCore already had a listener on that channel. Cross-server apply (ban/mute/kick landing on Colosseum) was dead after boot.
+
+---
+
+## 2026-08-24 — Duel pre-pearl kit leak
+
+### Fixed
+- **Duels** — a pearl thrown before the match can no longer land after you are given the duel kit and pull you out of the arena. In-flight pearls are cleared on enter, and pearl teleports that land outside the arena are cancelled.
+
+---
+
+## 2026-08-24 — Right-click sell player heads
+
+### Added
+- **Player heads** dropped from kills and bounty claims can be **right-clicked** to sell instantly for **$50** each (`economy.head-sell-price`). Held stacks sell in one click. Pet heads are ignored.
+
+---
+
+## 2026-08-24 — Drip capture TP removed
+
+### Changed
+- **The Drip** no longer pays **+75 Team Points** on capture. The site is unlocked, so that bonus was a flip farm. Hold ticker stays **+8 TP / 2m**. Capture announce no longer mentions a capture bonus.
+
+---
+
+## 2026-08-24 — /r after a real PM
+
+### Fixed
+- **`/r`** — a live private message no longer answers "You have no recent conversation to reply to." Teams had kept a local `/r` that never saw NetworkCore PMs, so reply always looked empty.
+
+---
+
+## 2026-08-24 — Bloodbath / Supply Caches typography
+
+### Changed
+- **Bloodbath** global chat matches Outpost: centered `BLOODBATH` stack, one sentence on start/warn, podium on finish with payouts on hover.
+- **Supply Caches** (Envoy) start, 3m/1m warnings, all-claimed, and expired use the same centered `SUPPLY CACHES` stack. Per-cache claim lines stay inline.
+- **Supply Signal** call/land uses the same centered `SUPPLY SIGNAL` stack.
+
+---
+
+## 2026-08-24 — CE table: get going faster
+
+### Changed
+- **Spawn tables were the 14% trap.** 1.8 without 15 bookshelves caps around displayed cost **8**, so every click used the old cheap-slot rate. Flaynt-style "$4k XP, 0 CEs" was that bucket, not a 30-level roll. Full rate now starts at **cost 8+** (55%). 4–7 ≈ 48%. Only 1–3 stay cheap (~38%).
+- **Blank gear** — **+20%** first-CE bonus on armor/weapons only (~75% at cost 8+). Books stay on the base rate.
+- **Pity** — after **2** misses, the next valid roll is guaranteed.
+- **Stamps actually land** — won rolls retry over a few ticks and trust the table slot. A silent miss no longer eats the pity.
+- **Mystery books** — level mix is **35 / 50 / 15** (I / II / III). II is the typical first book, not I.
+- **Enchanter prices** — **$450 / $1,350 / $2,700**, same as `/shop` mystery books (was $1,200 / $3,500 / $10,000).
+- Live `enchants.yml` still on seed 2/3 stock values migrates on load. `/ce editor` can tune blank-gear bonus and pity.
+
+---
+
+## 2026-08-24 — Bloodbath / Supply Caches typography
+
+### Changed
+- **Bloodbath** global chat matches Outpost: centered `BLOODBATH` stack, one sentence on start/warn, podium on finish with payouts on hover.
+- **Supply Caches** (Envoy) start, 3m/1m warnings, all-claimed, and expired use the same centered `SUPPLY CACHES` stack. Per-cache claim lines stay inline.
+
+---
+
+## 2026-08-23 — Remove rank /tpa
+
+### Removed
+- **Rank `/tpa`** — `/tpa`, `/tpaccept`, and `/tpdeny` removed from KitPvP.
+
+---
+
+## 2026-08-23 — Minigame /spawn loot leak
+
+### Fixed
+- **FFA / TDM `/spawn`** — NetworkCore could own `/spawn` and teleport you out still wearing the event diamond kit. ApexCore now claims `/spawn` and `/home` (same as `/warp`), routes `/networkcore:spawn`, and always strips the live kit before restoring your stashed PvP gear.
+
+---
+
+## 2026-08-23 — Battle pass editor
+
+### Added
+- **`/pass editor`** — in-game admin editor for live `battlepass_rewards.yml` (names, icons, payout commands, test give, reset to S3 default). Also on `/apexcore manage`.
+
+---
+
 ## 2026-08-23 — No Team Points on kill/death
 
 ### Changed

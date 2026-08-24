@@ -41,22 +41,26 @@ public final class EnchantSettings {
     private final File file;
     private FileConfiguration config;
 
-    /** Level-30 table stamp chance. Lower slots scale down in {@link #getCeOnVanillaChanceForCost(int)}. */
-    private double ceOnVanillaChance = 0.35D;
+    /** Full-rate table stamp chance. Spawn tables without 15 shelves cap around 8, not 30. */
+    private double ceOnVanillaChance = 0.55D;
+    private double emptyGearBonus = 0.20D;
+    private int pityMisses = 2;
+    private double slotScaleMid = 0.88D;
+    private double slotScaleCheap = 0.70D;
     private int rarityBiasCommon = 48;
     private int rarityBiasRare = 36;
     private int rarityBiasLegendary = 22;
     private int combatTypeDivisor = 2;
 
-    private static final int TABLE_SEED = 2;
+    private static final int TABLE_SEED = 5;
 
-    private double priceCommon = 1200.0D;
-    private double priceRare = 3500.0D;
-    private double priceLegendary = 10000.0D;
+    private double priceCommon = 450.0D;
+    private double priceRare = 1350.0D;
+    private double priceLegendary = 2700.0D;
 
-    private int bookLevel1 = 60;
-    private int bookLevel2 = 30;
-    private int bookLevel3 = 10;
+    private int bookLevel1 = 35;
+    private int bookLevel2 = 50;
+    private int bookLevel3 = 15;
 
     /** Overlay only — missing keys fall back to enum weight. */
     private final Map<ApexEnchant, Integer> weightOverlay = new ConcurrentHashMap<ApexEnchant, Integer>();
@@ -85,8 +89,21 @@ public final class EnchantSettings {
     private void seedFromLegacyIfNeeded() {
         boolean dirty = false;
         if (!config.isSet("enchanting.ce-on-vanilla-chance")) {
-            double fromConfig = plugin.getConfig().getDouble("enchanting.ce-on-vanilla-chance", 0.35D);
+            double fromConfig = plugin.getConfig().getDouble("enchanting.ce-on-vanilla-chance", 0.55D);
             config.set("enchanting.ce-on-vanilla-chance", fromConfig);
+            dirty = true;
+        }
+        if (!config.isSet("enchanting.empty-gear-bonus")) {
+            config.set("enchanting.empty-gear-bonus", 0.20D);
+            dirty = true;
+        }
+        if (!config.isSet("enchanting.pity-misses")) {
+            config.set("enchanting.pity-misses", 2);
+            dirty = true;
+        }
+        if (!config.isSet("enchanting.slot-scale.mid")) {
+            config.set("enchanting.slot-scale.mid", 0.88D);
+            config.set("enchanting.slot-scale.cheap", 0.70D);
             dirty = true;
         }
         if (!config.isSet("enchanting.rarity-bias.common")) {
@@ -101,15 +118,15 @@ public final class EnchantSettings {
             dirty = true;
         }
         if (!config.isSet("enchanting.enchanter-prices.common")) {
-            config.set("enchanting.enchanter-prices.common", 1200);
-            config.set("enchanting.enchanter-prices.rare", 3500);
-            config.set("enchanting.enchanter-prices.legendary", 10000);
+            config.set("enchanting.enchanter-prices.common", 450);
+            config.set("enchanting.enchanter-prices.rare", 1350);
+            config.set("enchanting.enchanter-prices.legendary", 2700);
             dirty = true;
         }
         if (!config.isSet("enchanting.book-level-weights.level-1")) {
-            config.set("enchanting.book-level-weights.level-1", 60);
-            config.set("enchanting.book-level-weights.level-2", 30);
-            config.set("enchanting.book-level-weights.level-3", 10);
+            config.set("enchanting.book-level-weights.level-1", 35);
+            config.set("enchanting.book-level-weights.level-2", 50);
+            config.set("enchanting.book-level-weights.level-3", 15);
             dirty = true;
         }
 
@@ -140,27 +157,98 @@ public final class EnchantSettings {
     }
 
     /**
-     * Stock 12% + 70/24/6 dumped Poison on swords. Bump live files that still
-     * have those defaults. Custom /ce editor values are left alone.
+     * Stock migrations. Custom /ce editor values are left alone.
+     * Seed 2: 12% + 70/24/6 dumped Poison.
+     * Seed 3: 35% was still too slow.
+     * Seed 4: spawn tables without 15 shelves never reached cost 30 (stuck at ~14%).
+     * Seed 5: +50% blank + pity 1 made every click a CE. Pull back to a roll.
      */
     private boolean migrateTableSeed() {
         int seed = config.getInt("enchanting.table-seed", 1);
         if (seed >= TABLE_SEED) return false;
 
-        double chance = config.getDouble("enchanting.ce-on-vanilla-chance", 0.12D);
-        if (Math.abs(chance - 0.12D) < 0.0001D) {
-            config.set("enchanting.ce-on-vanilla-chance", 0.35D);
-            plugin.getConfig().set("enchanting.ce-on-vanilla-chance", 0.35D);
-            plugin.saveConfig();
+        if (seed < 2) {
+            double chance = config.getDouble("enchanting.ce-on-vanilla-chance", 0.12D);
+            if (Math.abs(chance - 0.12D) < 0.0001D) {
+                config.set("enchanting.ce-on-vanilla-chance", 0.35D);
+                plugin.getConfig().set("enchanting.ce-on-vanilla-chance", 0.35D);
+                plugin.saveConfig();
+            }
+            int common = config.getInt("enchanting.rarity-bias.common", 70);
+            int rare = config.getInt("enchanting.rarity-bias.rare", 24);
+            int legendary = config.getInt("enchanting.rarity-bias.legendary", 6);
+            if (common == 70 && rare == 24 && legendary == 6) {
+                config.set("enchanting.rarity-bias.common", 48);
+                config.set("enchanting.rarity-bias.rare", 36);
+                config.set("enchanting.rarity-bias.legendary", 22);
+            }
         }
-        int common = config.getInt("enchanting.rarity-bias.common", 70);
-        int rare = config.getInt("enchanting.rarity-bias.rare", 24);
-        int legendary = config.getInt("enchanting.rarity-bias.legendary", 6);
-        if (common == 70 && rare == 24 && legendary == 6) {
-            config.set("enchanting.rarity-bias.common", 48);
-            config.set("enchanting.rarity-bias.rare", 36);
-            config.set("enchanting.rarity-bias.legendary", 22);
+
+        if (seed < 3) {
+            double chance = config.getDouble("enchanting.ce-on-vanilla-chance", 0.35D);
+            if (Math.abs(chance - 0.12D) < 0.0001D || Math.abs(chance - 0.35D) < 0.0001D) {
+                config.set("enchanting.ce-on-vanilla-chance", 0.55D);
+                plugin.getConfig().set("enchanting.ce-on-vanilla-chance", 0.55D);
+                plugin.saveConfig();
+            }
+            int l1 = config.getInt("enchanting.book-level-weights.level-1", 60);
+            int l2 = config.getInt("enchanting.book-level-weights.level-2", 30);
+            int l3 = config.getInt("enchanting.book-level-weights.level-3", 10);
+            if (l1 == 60 && l2 == 30 && l3 == 10) {
+                config.set("enchanting.book-level-weights.level-1", 35);
+                config.set("enchanting.book-level-weights.level-2", 50);
+                config.set("enchanting.book-level-weights.level-3", 15);
+            }
+            double pc = config.getDouble("enchanting.enchanter-prices.common", 1200.0D);
+            double pr = config.getDouble("enchanting.enchanter-prices.rare", 3500.0D);
+            double pl = config.getDouble("enchanting.enchanter-prices.legendary", 10000.0D);
+            if (Math.abs(pc - 1200.0D) < 0.01D
+                    && Math.abs(pr - 3500.0D) < 0.01D
+                    && Math.abs(pl - 10000.0D) < 0.01D) {
+                config.set("enchanting.enchanter-prices.common", 450);
+                config.set("enchanting.enchanter-prices.rare", 1350);
+                config.set("enchanting.enchanter-prices.legendary", 2700);
+            }
+            if (!config.isSet("enchanting.empty-gear-bonus")) {
+                config.set("enchanting.empty-gear-bonus", 0.25D);
+            }
+            if (!config.isSet("enchanting.pity-misses")) {
+                config.set("enchanting.pity-misses", 2);
+            }
+            if (!config.isSet("enchanting.slot-scale.mid")) {
+                config.set("enchanting.slot-scale.mid", 0.88D);
+                config.set("enchanting.slot-scale.cheap", 0.70D);
+            }
         }
+
+        if (seed < 4) {
+            double empty = config.getDouble("enchanting.empty-gear-bonus", 0.25D);
+            if (Math.abs(empty - 0.25D) < 0.0001D) {
+                config.set("enchanting.empty-gear-bonus", 0.50D);
+            }
+            int pity = config.getInt("enchanting.pity-misses", 2);
+            if (pity == 2) {
+                config.set("enchanting.pity-misses", 1);
+            }
+            double chance = config.getDouble("enchanting.ce-on-vanilla-chance", 0.55D);
+            if (Math.abs(chance - 0.12D) < 0.0001D || Math.abs(chance - 0.35D) < 0.0001D) {
+                config.set("enchanting.ce-on-vanilla-chance", 0.55D);
+                plugin.getConfig().set("enchanting.ce-on-vanilla-chance", 0.55D);
+                plugin.saveConfig();
+            }
+        }
+
+        if (seed < 5) {
+            double empty = config.getDouble("enchanting.empty-gear-bonus", 0.20D);
+            if (Math.abs(empty - 0.50D) < 0.0001D) {
+                config.set("enchanting.empty-gear-bonus", 0.20D);
+            }
+            int pity = config.getInt("enchanting.pity-misses", 1);
+            if (pity == 1) {
+                config.set("enchanting.pity-misses", 2);
+            }
+        }
+
         config.set("enchanting.table-seed", TABLE_SEED);
         return true;
     }
@@ -192,19 +280,23 @@ public final class EnchantSettings {
     }
 
     private void readAll() {
-        ceOnVanillaChance = clamp01(config.getDouble("enchanting.ce-on-vanilla-chance", 0.35D));
+        ceOnVanillaChance = clamp01(config.getDouble("enchanting.ce-on-vanilla-chance", 0.55D));
+        emptyGearBonus = clamp01(config.getDouble("enchanting.empty-gear-bonus", 0.20D));
+        pityMisses = Math.max(0, config.getInt("enchanting.pity-misses", 2));
+        slotScaleMid = clamp01(config.getDouble("enchanting.slot-scale.mid", 0.88D));
+        slotScaleCheap = clamp01(config.getDouble("enchanting.slot-scale.cheap", 0.70D));
         rarityBiasCommon = Math.max(0, config.getInt("enchanting.rarity-bias.common", 48));
         rarityBiasRare = Math.max(0, config.getInt("enchanting.rarity-bias.rare", 36));
         rarityBiasLegendary = Math.max(0, config.getInt("enchanting.rarity-bias.legendary", 22));
         combatTypeDivisor = Math.max(1, config.getInt("enchanting.combat-type-divisor", 2));
 
-        priceCommon = Math.max(0.0D, config.getDouble("enchanting.enchanter-prices.common", 1200.0D));
-        priceRare = Math.max(0.0D, config.getDouble("enchanting.enchanter-prices.rare", 3500.0D));
-        priceLegendary = Math.max(0.0D, config.getDouble("enchanting.enchanter-prices.legendary", 10000.0D));
+        priceCommon = Math.max(0.0D, config.getDouble("enchanting.enchanter-prices.common", 450.0D));
+        priceRare = Math.max(0.0D, config.getDouble("enchanting.enchanter-prices.rare", 1350.0D));
+        priceLegendary = Math.max(0.0D, config.getDouble("enchanting.enchanter-prices.legendary", 2700.0D));
 
-        bookLevel1 = Math.max(0, config.getInt("enchanting.book-level-weights.level-1", 60));
-        bookLevel2 = Math.max(0, config.getInt("enchanting.book-level-weights.level-2", 30));
-        bookLevel3 = Math.max(0, config.getInt("enchanting.book-level-weights.level-3", 10));
+        bookLevel1 = Math.max(0, config.getInt("enchanting.book-level-weights.level-1", 35));
+        bookLevel2 = Math.max(0, config.getInt("enchanting.book-level-weights.level-2", 50));
+        bookLevel3 = Math.max(0, config.getInt("enchanting.book-level-weights.level-3", 15));
 
         weightOverlay.clear();
         ConfigurationSection weights = config.getConfigurationSection("weights");
@@ -291,13 +383,21 @@ public final class EnchantSettings {
     }
 
     /**
-     * Table stamp chance for this enchant cost. Configured value is the level-30 rate.
-     * Mid slots (16–29) use 68% of that; cheap slots use 40%.
+     * Table stamp chance for this displayed enchant cost.
+     * 1.8 spawn tables without 15 bookshelves cap around 8, so full rate starts there
+     * (not 30). Mid is 4–7; only the weakest 1–3 offers scale to cheap.
      */
     public double getCeOnVanillaChanceForCost(int expCost) {
-        if (expCost >= 30) return ceOnVanillaChance;
-        if (expCost >= 16) return clamp01(ceOnVanillaChance * 0.68D);
-        return clamp01(ceOnVanillaChance * 0.40D);
+        if (expCost >= 8) return ceOnVanillaChance;
+        if (expCost >= 4) return clamp01(ceOnVanillaChance * slotScaleMid);
+        return clamp01(ceOnVanillaChance * slotScaleCheap);
+    }
+
+    /** Base slot chance plus empty-gear bonus when armor/weapon has no CE yet. Books do not use this. */
+    public double getTableStampChance(int expCost, boolean emptyGear) {
+        double chance = getCeOnVanillaChanceForCost(expCost);
+        if (emptyGear) chance = clamp01(chance + emptyGearBonus);
+        return chance;
     }
 
     public void setCeOnVanillaChance(double chance) {
@@ -311,6 +411,35 @@ public final class EnchantSettings {
 
     public void adjustCeOnVanillaChance(double delta) {
         setCeOnVanillaChance(ceOnVanillaChance + delta);
+    }
+
+    public double getEmptyGearBonus() {
+        return emptyGearBonus;
+    }
+
+    public void setEmptyGearBonus(double bonus) {
+        emptyGearBonus = clamp01(bonus);
+        config.set("enchanting.empty-gear-bonus", emptyGearBonus);
+        saveQuiet();
+    }
+
+    public void adjustEmptyGearBonus(double delta) {
+        setEmptyGearBonus(emptyGearBonus + delta);
+    }
+
+    /** Consecutive table misses before the next stamp is guaranteed. 0 = off. */
+    public int getPityMisses() {
+        return pityMisses;
+    }
+
+    public void setPityMisses(int misses) {
+        pityMisses = Math.max(0, Math.min(8, misses));
+        config.set("enchanting.pity-misses", pityMisses);
+        saveQuiet();
+    }
+
+    public void adjustPityMisses(int delta) {
+        setPityMisses(pityMisses + delta);
     }
 
     public int getRarityBias(int tier) {

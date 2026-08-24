@@ -112,6 +112,17 @@ public class ClanBoosterManager {
         return b == null ? 1.0 : b.value;
     }
 
+    /**
+     * Compact face suffix for {@code /team show} Points line, e.g. {@code +25% 12m}.
+     * Null when no point booster is running.
+     */
+    public String describeActivePointBooster(Clan clan) {
+        ActiveBooster b = get(pointBoosters, clan);
+        if (b == null) return null;
+        int pct = (int) Math.round(b.value);
+        return "+" + pct + "% " + remaining(b);
+    }
+
     // ─── Internals ───────────────────────────────────────────────────────────
 
     private ActiveBooster get(Map<String, ActiveBooster> map, Clan clan) {

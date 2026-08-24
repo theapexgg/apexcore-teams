@@ -43,6 +43,27 @@ public class ApexPassCommand implements CommandExecutor, TabCompleter {
             return true;
         }
 
+        if (args[0].equalsIgnoreCase("editor") || args[0].equalsIgnoreCase("edit")) {
+            if (!p.hasPermission("apex.admin")) {
+                p.sendMessage(ChatColor.RED + "No permission.");
+                return true;
+            }
+            if (plugin.getBattlePassEditorGUI() == null) {
+                p.sendMessage(ChatColor.RED + "Pass editor is not loaded.");
+                return true;
+            }
+            int start = 1;
+            if (args.length > 1) {
+                try {
+                    start = Integer.parseInt(args[1]);
+                } catch (NumberFormatException ignored) {
+                    start = 1;
+                }
+            }
+            plugin.getBattlePassEditorGUI().openTrack(p, start, false);
+            return true;
+        }
+
         // --- ADMIN: GRANT APEX+ ---
         if (args.length > 1 && args[0].equalsIgnoreCase("grant")) {
             if (!p.hasPermission("apex.admin")) {
@@ -87,6 +108,7 @@ public class ApexPassCommand implements CommandExecutor, TabCompleter {
         p.sendMessage(ChatColor.YELLOW + " /pass claim " + ChatColor.GRAY + "- Quick Claim All");
         if (p.hasPermission("apex.admin")) {
             p.sendMessage(ChatColor.RED + " /pass reload " + ChatColor.GRAY + "- Reload config");
+            p.sendMessage(ChatColor.RED + " /pass editor " + ChatColor.GRAY + "- Edit live rewards");
         }
         p.sendMessage(color("&8&m----------------------------"));
 
@@ -104,6 +126,8 @@ public class ApexPassCommand implements CommandExecutor, TabCompleter {
             if (sender.hasPermission("apex.admin")) {
                 subs.add("reload");
                 subs.add("grant");
+                subs.add("editor");
+                subs.add("edit");
             }
             return filter(args[0], subs);
         }

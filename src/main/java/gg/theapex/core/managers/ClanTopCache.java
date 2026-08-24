@@ -39,16 +39,17 @@ public class ClanTopCache extends BukkitRunnable {
             }
         }
 
+        ClanManager clans = plugin.getClanManager();
         List<CachedClan> seasonCache = buildTop(
-                plugin.getClanManager().getAllClans().stream()
-                        .sorted(Comparator.comparingDouble(Clan::getPoints).reversed())
+                clans.getAllClans().stream()
+                        .sorted(Comparator.comparingDouble(clans::getEffectivePoints).reversed())
                         .limit(10)
                         .collect(Collectors.toList()),
                 ClanTopGUI.Mode.SEASON);
 
         List<CachedClan> weeklyCache = buildTop(
-                plugin.getClanManager().getAllClans().stream()
-                        .sorted(Comparator.comparingDouble(Clan::getWeeklyPoints).reversed())
+                clans.getAllClans().stream()
+                        .sorted(Comparator.comparingDouble(clans::getEffectiveWeeklyPoints).reversed())
                         .limit(10)
                         .collect(Collectors.toList()),
                 ClanTopGUI.Mode.WEEKLY);

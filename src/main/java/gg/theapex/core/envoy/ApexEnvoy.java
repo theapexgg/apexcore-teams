@@ -210,7 +210,7 @@ public class ApexEnvoy implements Listener, CommandExecutor {
 
         if (remaining <= 0) {
             Bukkit.getScheduler().runTaskLater(plugin, () -> {
-                ApexTheme.announceSupplyClaimedAll();
+                ApexTheme.announceSupplyCachesCleared();
                 envoyRunning.set(false);
             }, 20L);
         }
@@ -482,7 +482,10 @@ public class ApexEnvoy implements Listener, CommandExecutor {
 
     private void broadcastEnvoyStart(int count) {
         int minutes = Math.max(1, envoySettings().getDurationSeconds() / 60);
-        ApexTheme.announceSupplyCaches(count, minutes);
+        ApexTheme.announceSupplyCachesStart(count, minutes,
+                "&6&lSupply Caches\n\n&7Expire in &f" + minutes
+                        + " minute" + (minutes == 1 ? "" : "s")
+                        + "\n&7First come, first loot.");
 
         for (Player p : Bukkit.getOnlinePlayers())
             p.playSound(p.getLocation(), Sound.ENDERDRAGON_GROWL, 0.7f, 0.8f);
@@ -492,14 +495,14 @@ public class ApexEnvoy implements Listener, CommandExecutor {
         scheduledTasks.add(new BukkitRunnable() {
             @Override public void run() {
                 if (envoyRunning.get())
-                    ApexTheme.announceSupplyWarn(3);
+                    ApexTheme.announceSupplyCachesWarning(activeChestKeys.size(), 3);
             }
         }.runTaskLater(plugin, (durationMs() - 180_000L) / 50L));
 
         scheduledTasks.add(new BukkitRunnable() {
             @Override public void run() {
                 if (envoyRunning.get()) {
-                    ApexTheme.announceSupplyWarn(1);
+                    ApexTheme.announceSupplyCachesWarning(activeChestKeys.size(), 1);
                 }
             }
         }.runTaskLater(plugin, (durationMs() - 60_000L) / 50L));
@@ -507,7 +510,7 @@ public class ApexEnvoy implements Listener, CommandExecutor {
         scheduledTasks.add(new BukkitRunnable() {
             @Override public void run() {
                 if (envoyRunning.get()) {
-                    ApexTheme.announceSupplyEnd("&f" + activeChestKeys.size() + " &7unclaimed");
+                    ApexTheme.announceSupplyCachesExpired(activeChestKeys.size());
                     cleanupChests();
                     envoyRunning.set(false);
                 }

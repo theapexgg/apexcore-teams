@@ -92,8 +92,6 @@ public class OutpostManager {
     // Domination tracking: clans that have already received a domination broadcast this session
     private final Set<String> dominationAlerted = Collections.newSetFromMap(new ConcurrentHashMap<>());
 
-    /** Drip hold auto-neutral warning (~2m before max hold). */
-    private final Map<String, Boolean> dripNeutralWarnSent = new ConcurrentHashMap<String, Boolean>();
     private BukkitTask dripTeamTickerTask;
 
     /** One global "~2 min until auto-neutral" warning per max-hold window. */
@@ -696,7 +694,7 @@ public class OutpostManager {
 
         saveOutpostsDeferred();
 
-        // Per-site capture bonus (Drip uses its own capture-team-points path below).
+        // Per-site capture bonus. Drip pays hold ticker only — capture TP was lockless-flip farm.
         double captureBonus = plugin.getConfig().getDouble(
                 "outposts." + outpost.getId().toLowerCase(Locale.ENGLISH) + ".capture-points", 0.0);
         if (captureBonus > 0 && !"drip".equalsIgnoreCase(outpost.getId())) {
@@ -704,32 +702,24 @@ public class OutpostManager {
                     "outpost-capture", "system", outpost.getId() + " capture bonus");
         }
 
-        List<String> captureBody = new ArrayList<String>();
-        captureBody.add("&6" + clan.getName() + " &ehas captured &f" + outpost.getDisplayName() + "&e.");
+        StringBuilder captureHover = new StringBuilder();
         if (captureBonus > 0 && !"drip".equalsIgnoreCase(outpost.getId())) {
-            captureBody.add("&6+" + (int) captureBonus + " team points &7for the capture.");
+            captureHover.append("&6+").append((int) captureBonus).append(" team points &7for the capture.");
         }
         if (appliedLockMs > 0L) {
-            captureBody.add("&7Locked for &f" + formatLockCountdown(appliedLockMs / 1000L) + "&7.");
+            if (captureHover.length() > 0) captureHover.append("\n");
+            captureHover.append("&7Locked for &f").append(formatLockCountdown(appliedLockMs / 1000L)).append("&7.");
         } else {
-            captureBody.add("&7Open for immediate contest.");
+            if (captureHover.length() > 0) captureHover.append("\n");
+            captureHover.append("&7Open for immediate contest.");
         }
+        ApexTheme.announceOutpostCaptured(
+                clan.getName(),
+                outpost.getDisplayName(),
+                captureHover.toString());
 
         if ("drip".equalsIgnoreCase(outpost.getId())) {
-            dripNeutralWarnSent.remove(outpost.getId());
-            double captureTp = plugin.getConfig().getDouble("outposts.drip.capture-team-points", 75.0);
-            if (captureTp > 0) {
-                plugin.getClanManager().modifyCompetitivePoints(clan, captureTp, true,
-                        "drip-capture", clan.getName(), "Drip outpost capture");
-            }
             ensureDripTeamTicker();
-            ApexTheme.announce(
-                    "&d&lDrip Outpost",
-                    "&6" + clan.getName() + " &7captured &f" + outpost.getDisplayName() + "&7.",
-                    "&7+" + (int) captureTp + " team points on capture."
-            );
-        } else {
-            ApexTheme.announce("&aOutpost Captured", captureBody.toArray(new String[0]));
         }
 
         int progressionXp = plugin.getConfig().getInt("progression-xp.outpost-capture", 120);
@@ -1208,6 +1198,11 @@ public class OutpostManager {
 
             case CLAN_POINTS_DRIP: {
                 Double preview = nextClanPointsDripPreview.remove(outpost.getId());
+                if ("drip".equalsIgnoreCase(outpost.getId())) {
+                    // Hold ticker is the sole +8 TP path; this cycle only advances holo preview.
+                    nextClanPointsDripPreview.put(outpost.getId(), rollClanPointsDripAmount(config));
+                    break;
+                }
                 double points = preview != null ? preview : rollClanPointsDripAmount(config);
                 double applied = plugin.getClanManager().modifyCompetitivePoints(owner, points, true,
                         "outpost-drip", "system", outpost.getId());

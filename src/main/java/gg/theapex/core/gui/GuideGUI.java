@@ -5,18 +5,15 @@ import gg.theapex.core.data.Clan;
 import gg.theapex.core.data.PlayerData;
 import gg.theapex.core.commands.GuideCommand;
 import gg.theapex.core.utils.ChatUtil;
-import gg.theapex.core.utils.GuiTypography;
 import org.bukkit.Bukkit;
 import org.bukkit.Material;
 import org.bukkit.Sound;
-import org.bukkit.enchantments.Enchantment;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
 import org.bukkit.event.inventory.InventoryClickEvent;
 import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.InventoryHolder;
-import org.bukkit.inventory.ItemFlag;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.inventory.meta.SkullMeta;
@@ -26,7 +23,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Interactive server guide — hub plus topic detail pages.
+ * /help /guide hub and topic pages.
  */
 public final class GuideGUI implements Listener {
 
@@ -42,7 +39,7 @@ public final class GuideGUI implements Listener {
     private static final int SLOT_DETAIL_ACTION_2 = 24;
 
     private final ApexCore plugin;
-    private static final DecimalFormat MONEY = new DecimalFormat("#,##0.00");
+    private static final DecimalFormat MONEY = new DecimalFormat("#,##0");
     private static final DecimalFormat KD = new DecimalFormat("0.00");
 
     public GuideGUI(ApexCore plugin) {
@@ -50,107 +47,108 @@ public final class GuideGUI implements Listener {
     }
 
     public enum Topic {
-        WARZONE("warzone", "&cWarzone", Material.DIAMOND_SWORD, (short) 0,
+        WARZONE("Warzone", "&c", Material.DIAMOND_SWORD,
                 new String[] {
-                        GuiTypography.section("Fight & earn"),
-                        GuiTypography.row("Spawn", "&e/spawn &7— safe area"),
-                        GuiTypography.row("Gold", "&aPlayer kills &7pay cash"),
-                        GuiTypography.row("Combat tag", "&cNo escape commands while tagged"),
+                        "&7Kills pay gold.",
+                        "&7Drop in from spawn."
+                },
+                new String[] {
+                        "&7Spawn is safe. The map is not.",
+                        "&7Combat tag blocks /spawn.",
                         "",
-                        GuiTypography.section("Gear up"),
-                        GuiTypography.row("Shop", "&e/shop"),
-                        GuiTypography.row("Auctions", "&e/ah"),
-                        GuiTypography.row("Repair", "&e/fix"),
+                        "&e/spawn",
+                        "&e/shop",
+                        "&e/ah",
+                        "&e/fix"
                 },
                 "/spawn", "/shop"),
-        TEAMS("teams", "&eTeams", Material.GOLD_HELMET, (short) 0,
+        TEAMS("Teams", "&e", Material.GOLD_HELMET,
                 new String[] {
-                        GuiTypography.section("Your roster"),
-                        GuiTypography.row("Menu", "&e/team"),
-                        GuiTypography.row("Create", "&e/team create <name>"),
-                        GuiTypography.row("Vault", "&e/team vault &7— shared storage"),
-                        GuiTypography.row("Top", "&e/team top &7— season ladder"),
-                        "",
-                        GuiTypography.section("Progress"),
-                        GuiTypography.row("Tokens", "&6Earn from events &7— spend on upgrades"),
-                        GuiTypography.row("Upgrades", "&e/team upgrades"),
-                        GuiTypography.row("Challenges", "&e/team challenges"),
+                        "&7Share a vault.",
+                        "&7Fight for /team top."
+                },
+                new String[] {
+                        "&e/team",
+                        "&e/team create <name>",
+                        "&e/team vault",
+                        "&e/team top",
+                        "&e/team upgrades"
                 },
                 "/team", "/team top"),
-        ECONOMY("economy", "&6Economy", Material.GOLD_INGOT, (short) 0,
+        ECONOMY("Shop", "&6", Material.GOLD_INGOT,
                 new String[] {
-                        GuiTypography.section("Spend & trade"),
-                        GuiTypography.row("Shop", "&e/shop"),
-                        GuiTypography.row("Auctions", "&e/ah &7— list with shift-click"),
-                        GuiTypography.row("Trade", "&e/trade <player>"),
-                        GuiTypography.row("Pay", "&e/pay <player> <amount>"),
-                        "",
-                        GuiTypography.section("Side grinds"),
-                        GuiTypography.row("Fishing", "&bFish Merchant NPC &7in fishing zone"),
-                        GuiTypography.row("MobCoins", "&e/mobshop"),
-                        GuiTypography.row("Coinflip", "&e/cf"),
+                        "&7Spend kill gold here.",
+                        "&e/shop &8· &e/ah"
+                },
+                new String[] {
+                        "&e/shop &7books, food, pots",
+                        "&e/ah &7player listings",
+                        "&e/trade <player>",
+                        "&e/pay <player> <amount>",
+                        "&e/fix",
+                        "&e/mobshop"
                 },
                 "/shop", "/ah"),
-        EVENTS("events", "&6Events", Material.BEACON, (short) 0,
+        EVENTS("Events", "&6", Material.BEACON,
                 new String[] {
-                        GuiTypography.section("Warzone schedule"),
-                        GuiTypography.row("KoTH / Citadel", "&e/koth"),
-                        GuiTypography.row("Hardpoint", "&7rotating cap zones"),
-                        GuiTypography.row("Target", "&7marked bounty in warzone"),
-                        GuiTypography.row("Bloodbath", "&7top damage wins"),
-                        GuiTypography.row("Supply", "&7envoy caches in warzone"),
-                        "",
-                        GuiTypography.section("More"),
-                        GuiTypography.row("Bosses", "&e/boss"),
-                        GuiTypography.row("Minigames", "&e/event"),
-                        GuiTypography.row("Tournament", "&e/tournament"),
+                        "&7KOTH, Hardpoint, Supply.",
+                        "&7Watch chat."
+                },
+                new String[] {
+                        "&7When chat says it's live:",
+                        "&e/koth",
+                        "&e/boss",
+                        "&e/event",
+                        "&e/tournament"
                 },
                 "/koth", "/boss"),
-        PROGRESSION("progression", "&bProgression", Material.ENCHANTMENT_TABLE, (short) 0,
+        PROGRESSION("Kits", "&b", Material.ENCHANTMENT_TABLE,
                 new String[] {
-                        GuiTypography.section("Loadouts"),
-                        GuiTypography.row("Kits", "&e/kit &7— iron free kits; diamond on weekly ranks"),
-                        GuiTypography.row("Rewards", "&e/rewards &7— daily login track"),
-                        GuiTypography.row("Battle pass", "&e/pass"),
-                        GuiTypography.row("Quests", "&e/quests"),
-                        "",
-                        GuiTypography.section("Power"),
-                        GuiTypography.row("Enchants", "&e/enchants"),
-                        GuiTypography.row("Outposts", "&e/outpost &7— team buffs"),
-                        GuiTypography.row("Pets", "&e/pet"),
-                        GuiTypography.row("Crates", "&7physical blocks + keys"),
+                        "&7Iron kits free.",
+                        "&7Diamond on weekly ranks."
+                },
+                new String[] {
+                        "&e/kit",
+                        "&e/rewards",
+                        "&e/pass",
+                        "&e/quests",
+                        "&e/enchants",
+                        "&e/outpost",
+                        "&e/pet"
                 },
                 "/kit", "/rewards"),
-        SOCIAL("social", "&dLinks", Material.PAPER, (short) 0,
+        SOCIAL("Discord", "&d", Material.PAPER,
                 new String[] {
-                        GuiTypography.section("Community"),
-                        GuiTypography.row("Discord", "&9discord.gg/theapex"),
-                        GuiTypography.row("Store", "&fstore.theapex.gg"),
-                        GuiTypography.row("Vote", "&e/vote"),
-                        GuiTypography.row("Rules", "&e/rules"),
+                        "&9discord.gg/theapex",
+                        "&fstore.theapex.gg"
+                },
+                new String[] {
+                        "&9discord.gg/theapex",
+                        "&fstore.theapex.gg",
+                        "&ftheapex.gg",
                         "",
-                        GuiTypography.section("Stats"),
-                        GuiTypography.row("Profile", "&e/stats"),
-                        GuiTypography.row("Leaderboards", "&e/stats &7menu"),
-                        GuiTypography.row("Report", "&e/report"),
+                        "&e/vote",
+                        "&e/rules",
+                        "&e/stats",
+                        "&e/report"
                 },
                 null, null);
 
-        final String id;
-        final String titleColor;
+        final String name;
+        final String color;
         final Material icon;
-        final short data;
-        final String[] lines;
+        final String[] hub;
+        final String[] detail;
         final String action1;
         final String action2;
 
-        Topic(String id, String titleColor, Material icon, short data, String[] lines,
+        Topic(String name, String color, Material icon, String[] hub, String[] detail,
               String action1, String action2) {
-            this.id = id;
-            this.titleColor = titleColor;
+            this.name = name;
+            this.color = color;
             this.icon = icon;
-            this.data = data;
-            this.lines = lines;
+            this.hub = hub;
+            this.detail = detail;
             this.action1 = action1;
             this.action2 = action2;
         }
@@ -176,7 +174,6 @@ public final class GuideGUI implements Listener {
         }
     }
 
-    /** Legacy title check for GUIListener. */
     public static boolean isHubTitle(String title) {
         return HUB_TITLE.equals(title) || GuideCommand.GUI_MENU_TITLE.equals(title);
     }
@@ -187,83 +184,54 @@ public final class GuideGUI implements Listener {
     }
 
     public void openHub(Player player) {
-        HubHolder holder = new HubHolder();
-        Inventory inv = Bukkit.createInventory(holder, 54, HUB_TITLE);
+        Inventory inv = Bukkit.createInventory(new HubHolder(), 54, HUB_TITLE);
         fillFrame(inv);
 
         inv.setItem(SLOT_PLAYER, buildPlayerCard(player));
 
-        inv.setItem(SLOT_ONBOARDING, topicHubIcon(
-                Material.BOOK_AND_QUILL, "&a&lNew Player Tour",
-                "&7Interactive walkthrough",
-                "&7for your first session.",
-                "",
-                GuiTypography.note("Click to start")));
+        inv.setItem(SLOT_ONBOARDING, icon(Material.BOOK_AND_QUILL, "&a&lTour",
+                "&7Spawn, shop, first fight."));
 
         Topic[] topics = Topic.values();
         for (int i = 0; i < topics.length && i < HUB_TOPIC_SLOTS.length; i++) {
             Topic topic = topics[i];
-            inv.setItem(HUB_TOPIC_SLOTS[i], topicHubIcon(topic));
+            inv.setItem(HUB_TOPIC_SLOTS[i], icon(topic.icon, topic.color + "&l" + topic.name, topic.hub));
         }
 
-        inv.setItem(31, topicHubIcon(Material.COMPASS, "&f&lQuick Start",
-                GuiTypography.row("1", "&7Diamond armor is already on you"),
-                GuiTypography.row("2", "Walk ahead from spawn and &cdrop down"),
-                GuiTypography.row("3", "&e/shop &7with kill gold"),
-                GuiTypography.row("4", "&e/team &7when you are ready"),
-                "",
-                GuiTypography.note("New? Run &e/guide start&7.")));
+        inv.setItem(31, icon(Material.COMPASS, "&f&lQuick start",
+                "&71. You're in diamond",
+                "&72. Walk forward and &cdrop",
+                "&73. &e/shop &7with kill gold",
+                "&74. &e/team &7when you want"));
 
-        inv.setItem(SLOT_RULES, topicHubIcon(Material.BOOK, "&c&lRules",
-                "&7Network policies and team strikes.",
-                "",
-                GuiTypography.note("Click to open &e/rules")));
+        inv.setItem(SLOT_RULES, icon(Material.BOOK, "&c&lRules",
+                "&7Don't cheat. Don't abuse.",
+                "&e/rules"));
 
-        inv.setItem(49, topicHubIcon(Material.NETHER_STAR, "&6&lLinks",
-                GuiTypography.row("Discord", "&9discord.gg/theapex"),
-                GuiTypography.row("Store", "&fstore.theapex.gg"),
-                GuiTypography.row("Site", "&ftheapex.gg")));
+        inv.setItem(49, icon(Material.NETHER_STAR, "&6&lLinks",
+                "&9discord.gg/theapex",
+                "&fstore.theapex.gg"));
 
         player.openInventory(inv);
-        player.playSound(player.getLocation(), Sound.LEVEL_UP, 0.15f, 1.35f);
+        player.playSound(player.getLocation(), Sound.CLICK, 0.35f, 1.2f);
     }
 
     public void openTopic(Player player, Topic topic) {
-        DetailHolder holder = new DetailHolder(topic);
-        String plain = capitalize(topic.id);
-        Inventory inv = Bukkit.createInventory(holder, 45,
-                ChatUtil.color("&8Guide &8» &7" + plain));
+        Inventory inv = Bukkit.createInventory(new DetailHolder(topic), 45,
+                ChatUtil.color("&8Guide &8» &7" + topic.name));
 
         fillFrameSmall(inv);
 
-        List<String> lore = new ArrayList<String>();
-        lore.add(ChatUtil.color(GuiTypography.DIV));
-        for (String line : topic.lines) {
-            if (line == null || line.isEmpty()) {
-                lore.add("");
-            } else {
-                lore.add(ChatUtil.color(line));
-            }
-        }
-        lore.add(ChatUtil.color(GuiTypography.DIV));
-
-        ItemStack book = new ItemStack(topic.icon, 1, topic.data);
-        ItemMeta meta = book.getItemMeta();
-        meta.setDisplayName(ChatUtil.color(topic.titleColor + "&l " + capitalize(topic.id)));
-        meta.setLore(lore);
-        meta.addEnchant(Enchantment.DURABILITY, 1, true);
-        meta.addItemFlags(ItemFlag.HIDE_ENCHANTS);
-        book.setItemMeta(meta);
-        inv.setItem(13, book);
+        inv.setItem(13, icon(topic.icon, topic.color + "&l" + topic.name, topic.detail));
 
         if (topic.action1 != null) {
-            inv.setItem(SLOT_DETAIL_ACTION, actionButton("Try " + topic.action1, topic.action1));
+            inv.setItem(SLOT_DETAIL_ACTION, icon(Material.CHEST, "&e" + topic.action1, "&7Open"));
         }
         if (topic.action2 != null) {
-            inv.setItem(SLOT_DETAIL_ACTION_2, actionButton("Try " + topic.action2, topic.action2));
+            inv.setItem(SLOT_DETAIL_ACTION_2, icon(Material.CHEST, "&e" + topic.action2, "&7Open"));
         }
 
-        inv.setItem(SLOT_BACK, button(Material.ARROW, "&eBack", "&7Return to guide hub"));
+        inv.setItem(SLOT_BACK, icon(Material.ARROW, "&eBack", "&7Guide"));
 
         player.openInventory(inv);
         player.playSound(player.getLocation(), Sound.CLICK, 0.35f, 1.2f);
@@ -316,12 +284,12 @@ public final class GuideGUI implements Listener {
             openHub(player);
             return;
         }
-        if (slot == SLOT_DETAIL_ACTION || slot == SLOT_DETAIL_ACTION_2) {
-            String cmd = readActionCommand(event.getCurrentItem());
-            if (cmd != null && !cmd.isEmpty()) {
-                player.closeInventory();
-                player.performCommand(cmd.startsWith("/") ? cmd.substring(1) : cmd);
-            }
+        String cmd = null;
+        if (slot == SLOT_DETAIL_ACTION) cmd = holder.topic.action1;
+        if (slot == SLOT_DETAIL_ACTION_2) cmd = holder.topic.action2;
+        if (cmd != null && !cmd.isEmpty()) {
+            player.closeInventory();
+            player.performCommand(cmd.startsWith("/") ? cmd.substring(1) : cmd);
         }
     }
 
@@ -346,91 +314,48 @@ public final class GuideGUI implements Listener {
         int deaths = d != null ? d.getDeaths() : 0;
         double kdr = deaths <= 0 ? kills : (double) kills / Math.max(1, deaths);
 
-        String clanLine = GuiTypography.row("Team", "&7—");
+        String team = "&7Solo";
         Clan clan = plugin.getClanManager().getClanByPlayer(p);
         if (clan != null) {
             String tag = clan.getTag();
             if (tag != null && !tag.isEmpty()) {
-                clanLine = GuiTypography.row("Team", "&f[" + tag.toUpperCase() + "] " + clan.getName());
+                team = "&f[" + tag.toUpperCase() + "] " + clan.getName();
             } else {
-                clanLine = GuiTypography.row("Team", "&f" + clan.getName());
+                team = "&f" + clan.getName();
             }
         }
 
-        List<String> lore = GuiTypography.frame(
-                GuiTypography.row("Balance", "&a$" + MONEY.format(bal)),
-                GuiTypography.row("Kills", "&f" + kills),
-                GuiTypography.row("Deaths", "&f" + deaths),
-                GuiTypography.row("KDR", "&e" + KD.format(kdr)),
-                clanLine,
-                "",
-                GuiTypography.note("Updated each time you open /guide")
-        );
-        sm.setLore(lore);
+        sm.setLore(lore(
+                "&a$" + MONEY.format(bal),
+                "&f" + kills + " &7kills &8· &f" + deaths + " &7deaths",
+                "&e" + KD.format(kdr) + " &7kdr",
+                team
+        ));
         skull.setItemMeta(sm);
         return skull;
     }
 
-    private ItemStack topicHubIcon(Topic topic) {
-        return topicHubIcon(topic.icon, topic.titleColor + "&l " + capitalize(topic.id),
-                topic.lines.length > 0 ? topic.lines[0] : "",
-                topic.lines.length > 2 ? topic.lines[2] : "",
-                "",
-                GuiTypography.note("Click for details"));
-    }
-
-    private ItemStack topicHubIcon(Material mat, String name, String... loreLines) {
+    private static ItemStack icon(Material mat, String name, String... lines) {
         ItemStack item = new ItemStack(mat, 1);
         ItemMeta meta = item.getItemMeta();
         meta.setDisplayName(ChatUtil.color(name));
-        List<String> lore = new ArrayList<String>();
-        for (String line : loreLines) {
+        meta.setLore(lore(lines));
+        item.setItemMeta(meta);
+        return item;
+    }
+
+    private static List<String> lore(String... lines) {
+        List<String> out = new ArrayList<String>();
+        if (lines == null) return out;
+        for (int i = 0; i < lines.length; i++) {
+            String line = lines[i];
             if (line == null || line.isEmpty()) {
-                lore.add("");
+                out.add("");
             } else {
-                lore.add(ChatUtil.color(line));
+                out.add(ChatUtil.color(line));
             }
         }
-        meta.setLore(lore);
-        meta.addEnchant(Enchantment.DURABILITY, 1, true);
-        meta.addItemFlags(ItemFlag.HIDE_ENCHANTS);
-        item.setItemMeta(meta);
-        return item;
-    }
-
-    private ItemStack actionButton(String name, String command) {
-        ItemStack item = button(Material.HOPPER, name, "&7Click to run");
-        ItemMeta meta = item.getItemMeta();
-        List<String> lore = meta.getLore();
-        if (lore == null) lore = new ArrayList<String>();
-        lore.add(ChatUtil.color("&0action:" + command));
-        meta.setLore(lore);
-        item.setItemMeta(meta);
-        return item;
-    }
-
-    private static String readActionCommand(ItemStack item) {
-        if (item == null || !item.hasItemMeta() || !item.getItemMeta().hasLore()) return null;
-        for (String line : item.getItemMeta().getLore()) {
-            if (line != null && line.contains("action:")) {
-                int idx = line.lastIndexOf("action:");
-                return line.substring(idx + "action:".length()).trim();
-            }
-        }
-        return null;
-    }
-
-    private static ItemStack button(Material mat, String name, String... lore) {
-        ItemStack it = new ItemStack(mat, 1);
-        ItemMeta meta = it.getItemMeta();
-        meta.setDisplayName(ChatUtil.color(name));
-        List<String> lines = new ArrayList<String>();
-        for (String s : lore) {
-            lines.add(ChatUtil.color(s));
-        }
-        meta.setLore(lines);
-        it.setItemMeta(meta);
-        return it;
+        return out;
     }
 
     private void fillFrame(Inventory inv) {
@@ -463,10 +388,5 @@ public final class GuideGUI implements Listener {
         m.setDisplayName(" ");
         g.setItemMeta(m);
         return g;
-    }
-
-    private static String capitalize(String s) {
-        if (s == null || s.isEmpty()) return s;
-        return Character.toUpperCase(s.charAt(0)) + s.substring(1);
     }
 }

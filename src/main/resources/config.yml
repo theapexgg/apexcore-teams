@@ -172,6 +172,8 @@ clans:
   strikes:
     max: 3
     disband-at: 3
+    # Standing board tax by strike count (not a one-time cut). 1st = 10% off earned
+    # Team Points at all times, 2nd = 20%. Removing a strike restores that slice.
     penalties:
     - 10
     - 20
@@ -180,7 +182,7 @@ clans:
       strike:
       - '&6%clan% &7has received a &c&lteam strike &7(&e%strikes%/%max%&7).'
       - '&8(&7%reason%&7)'
-      - '&7-%penalty_percent%% team points applied.'
+      - '&7Standing -%penalty_percent%% Team Points on the board.'
       disband:
       - '&6%clan% &7has been &4&lforce-disbanded &7for reaching &c%max% strikes&7.'
 clan-points:
@@ -383,9 +385,15 @@ kill-anti-farm:
   block-same-clan: true
   notify-killer: false
 filter:
+  # Matching ignores spaces, punctuation, color codes, and repeated letters.
+  # Short terms (kys) do not match inside words like skyscraper.
   blacklist:
   - hitler
   - suicide
+  - nigga
+  - faggot
+  - retard
+  - kill yourself
   - kys
   - nigger
   whitelist-domains:
@@ -402,6 +410,7 @@ filter:
   break-ms: 3000
   spam-strike-threshold: 3
   mute-default-minutes: 1
+  slur-mute-minutes: 15
   chat-locked: false
   message-cooldown-ms: 500
   duplicate-window-ms: 20000
@@ -420,15 +429,15 @@ onboarding:
   auto-open-delay-ticks: 100
   prompt-returning: false
   suppress-kit-chat: true
-  warzone-direction-hint: 'Walk straight ahead from spawn and &cdrop down &7into the warzone'
+  warzone-direction-hint: '&7Walk forward from spawn and &cdrop in&7.'
   warzone-try-command: ''
   complete-reward-enabled: true
   complete-reward-money: 250.0
   skip-reward-enabled: true
   skip-reward-money: 100.0
   complete-open-hub: false
-  complete-message: '&7Tour complete! Use &e/guide &7when you need more.'
-  go-fight-message: '&aYour turn &8· &7walk ahead from spawn and &cdrop into the warzone&7.'
+  complete-message: '&7Done. &e/guide &7if you need it.'
+  go-fight-message: '&7Walk forward from spawn and &cdrop in&7.'
   join-broadcast: '&8[&a+&8] &a%player%'
   quit-broadcast: '&8[&c-&8] &c%player%'
   welcome:
@@ -655,6 +664,8 @@ economy:
   max-reward: 18.05
   kill-message: '&6&l» &7You killed &e%victim% &7and received &a$%amount%&7'
   nether-star-sell-price: 12
+  head-sell-price: 50
+  # 1.0 = current S3 sell table (common $20–42 … legendary $330–720).
   fishing-sell-multiplier: 1.0
   auction-listing-fee-percent: 7.0
   gambling-house-percent: 3.0
@@ -757,19 +768,23 @@ combat-balance:
   pvp-melee-damage-multiplier: 1.28
   strength-2-damage-multiplier: 1.18
 enchanting:
-  # Level-30 table stamp rate (EnchantSettings). Lower slots scale down.
-  ce-on-vanilla-chance: 0.35
+  # Full table stamp rate at displayed cost 8+ (EnchantSettings / enchants.yml).
+  # 1.8 spawn tables without 15 shelves never reach 30.
+  ce-on-vanilla-chance: 0.55
   recycle:
-    # XP levels added to the player per CE level on a named book (Poison II = 2 × rate).
-    xp-per-level:
-      common: 4
-      rare: 8
-      legendary: 14
+    # Salvage only. Must stay below table cost (8+ at spawn, 30 with shelves)
+    # so enchanting books then recycling cannot print levels. CE level does not multiply.
+    # Hard-capped at 2 in code even if these numbers are raised.
+    xp-per-book:
+      common: 1
+      rare: 1
+      legendary: 2
+    max-xp-per-book: 2
     # Flat XP levels for unopened mystery / Enchantment Books.
     mystery-xp:
-      common: 3
-      rare: 6
-      legendary: 10
+      common: 1
+      rare: 1
+      legendary: 1
 exp-bottles:
   right-click-redeem: true
   xp-min-per-bottle: 3
@@ -1289,9 +1304,9 @@ outposts:
   drip:
     name: The Drip
     max-hold-minutes: 45
-    capture-team-points: 75
+    capture-team-points: 0
     periodic-team-points: 8
-    capture-points: 75
+    capture-points: 0
     region: outpost_drip
     capture-time: 45
     coords:
@@ -1501,7 +1516,7 @@ lottery:
   payout-percent: 80.0
   max-pot: 1500000.0
   messages:
-    prefix: '&e&lLottery &8» &r'
+    prefix: '&6&lLOTTERY &8» &r'
 vote:
   enabled: true
   rewards:

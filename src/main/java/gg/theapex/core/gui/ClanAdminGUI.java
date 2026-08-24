@@ -166,7 +166,11 @@ public class ClanAdminGUI implements Listener {
         infoLore.add(cc("&7&l&m----------------"));
         infoLore.add(cc("&7Tag: &f[" + clan.getTag() + "]"));
         infoLore.add(cc("&7Members: &f" + clan.getMembers().size() + "/" + clan.getMaxMembers()));
-        infoLore.add(cc("&7Points: &e" + DF.format(clan.getPoints())));
+        ClanManager cm = plugin.getClanManager();
+        infoLore.add(cc("&7Board: &e" + cm.formatBoardPoints(clan)));
+        if (cm.getActiveStrikePenaltyPercent(clan) > 0) {
+            infoLore.add(cc("&7Earned: &f" + DF.format(clan.getPoints())));
+        }
         infoLore.add(cc("&7Tokens: &b" + clan.getTeamTokens()));
         infoLore.add(cc("&7Kills: &a" + clan.getKills() + "  &7Deaths: &c" + clan.getDeaths()));
         infoLore.add(cc("&7KDR: &f" + DF.format(clan.getKDR())));
@@ -209,11 +213,13 @@ public class ClanAdminGUI implements Listener {
         inv.setItem(SLOT_STRIKE, makeItem(Material.REDSTONE,
                 cc("&c&lISSUE STRIKE"),
                 Arrays.asList(cc("&7Left-click, then type a reason in chat."),
-                        cc("&8Penalties: 1st=−10% pts, 2nd=−20% pts, 3rd=disband."))));
+                        cc("&8Standing tax: 1st=−10% of all points, 2nd=−20%, 3rd=disband."),
+                        cc("&8The cut stays on the board until the strike is removed."))));
 
         inv.setItem(SLOT_RMSTRIKE, makeItem(Material.EMERALD,
                 cc("&a&lREMOVE LAST STRIKE"),
                 Arrays.asList(cc("&7Removes the most recent strike."),
+                        cc("&7Restores that slice of points on the board."),
                         cc("&7Current: &e" + clan.getStrikes() + "/3"))));
 
         inv.setItem(SLOT_CLRSTRIKE, makeItem(Material.BARRIER,
@@ -227,7 +233,8 @@ public class ClanAdminGUI implements Listener {
 
         inv.setItem(SLOT_POINTS, makeItem(Material.GOLD_BLOCK,
                 cc("&6&lEDIT POINTS"),
-                Arrays.asList(cc("&7Points: &e" + DF.format(clan.getPoints())),
+                Arrays.asList(cc("&7Earned: &e" + DF.format(clan.getPoints())),
+                        cc("&7Board: &e" + plugin.getClanManager().formatBoardPoints(clan)),
                         cc("&eClick &7to add, take, set, or reset."))));
 
         inv.setItem(SLOT_TOKENS, makeItem(Material.DIAMOND,
@@ -286,7 +293,8 @@ public class ClanAdminGUI implements Listener {
 
         String current;
         if (menu == SubMenu.POINTS) {
-            current = "&7Current: &e" + DF.format(clan.getPoints()) + " pts";
+            current = "&7Earned: &e" + DF.format(clan.getPoints())
+                    + "  &7Board: &e" + plugin.getClanManager().formatBoardPoints(clan);
         } else if (menu == SubMenu.BANK) {
             current = "&7Current: &a$" + DF.format(clan.getBalance());
         } else {
@@ -425,9 +433,19 @@ public class ClanAdminGUI implements Listener {
                 }
                 clan.removeLastStrike();
                 plugin.getClanManager().saveClan(clan);
+                plugin.getClanManager().updateLeaderboard();
                 staff.sendMessage(ChatColor.GREEN + "✔ Removed one strike. Now: "
                         + clan.getStrikes() + "/3");
-                clan.broadcast(ChatColor.GREEN + "✔ A strike has been removed by " + staff.getName() + ".");
+                int tax = plugin.getClanManager().getActiveStrikePenaltyPercent(clan);
+                if (tax > 0) {
+                    staff.sendMessage(ChatColor.GRAY + "Standing board tax is now -" + tax + "%.");
+                    clan.broadcast(ChatColor.GREEN + "✔ A strike has been removed by " + staff.getName()
+                            + ChatColor.GRAY + " (point tax now -" + tax + "%).");
+                } else {
+                    staff.sendMessage(ChatColor.GRAY + "Standing point tax cleared.");
+                    clan.broadcast(ChatColor.GREEN + "✔ A strike has been removed by " + staff.getName()
+                            + ChatColor.GRAY + " (point tax cleared).");
+                }
                 open(staff, clan);
                 break;
 
@@ -435,8 +453,11 @@ public class ClanAdminGUI implements Listener {
                 int old = clan.getStrikes();
                 clan.clearStrikes();
                 plugin.getClanManager().saveClan(clan);
+                plugin.getClanManager().updateLeaderboard();
                 staff.sendMessage(ChatColor.GREEN + "✔ Cleared " + old + " strikes.");
-                clan.broadcast(ChatColor.GREEN + "✔ All strikes cleared by " + staff.getName() + ".");
+                staff.sendMessage(ChatColor.GRAY + "Standing point tax cleared.");
+                clan.broadcast(ChatColor.GREEN + "✔ All strikes cleared by " + staff.getName()
+                        + ChatColor.GRAY + " (point tax cleared).");
                 open(staff, clan);
                 break;
 
@@ -625,7 +646,9 @@ public class ClanAdminGUI implements Listener {
                     }
                     cm.modifyCompetitivePoints(clan, delta, false, source, staff.getName(), op + " " + amount);
                     LogUtil.logAdminAction(staff.getName(), "team points " + op, clan.getName() + " -> " + clan.getPoints());
-                    staff.sendMessage(ChatColor.GREEN + "✔ " + clan.getName() + " points updated to " + DF.format(clan.getPoints()));
+                    staff.sendMessage(ChatColor.GREEN + "✔ " + clan.getName() + " earned points updated to "
+                            + DF.format(clan.getPoints()) + ChatColor.GRAY + " (board "
+                            + plugin.getClanManager().formatBoardPoints(clan) + ").");
                 } else {
                     String op = type == PendingType.BANK_ADD ? "add"
                             : (type == PendingType.BANK_REMOVE ? "remove" : "set");
@@ -678,6 +701,12 @@ public class ClanAdminGUI implements Listener {
                 ClanManager.StrikeIssueResult result = cm.issueStrike(staff, clan, message);
                 staff.sendMessage(ChatColor.GREEN + "✔ Issued strike to " + clan.getName()
                         + ". They now have " + result.getCurrentStrikes() + " strikes.");
+                if (!result.isDisbanded() && result.getPenaltyPercent() > 0) {
+                    staff.sendMessage(ChatColor.GRAY + "Standing -" + result.getPenaltyPercent()
+                            + "% on the board. Board: "
+                            + ClanManager.formatClanPoints(cm.getEffectivePoints(clan))
+                            + " (earned " + ClanManager.formatClanPoints(clan.getPoints()) + ").");
+                }
                 if (!result.isDisbanded()) {
                     open(staff, clan);
                 } else if (plugin.getTeamAdminHubGUI() != null) {

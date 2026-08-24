@@ -335,7 +335,10 @@ public class BoardTask extends BukkitRunnable {
                 lines.add(layout.format("clan.header", "clan", clan.getName()));
                 Integer rank = clanRankMap.get(clan.getId());
                 lines.add(layout.format("clan.ranking", "rank", rank != null ? String.valueOf(rank) : "?"));
-                lines.add(layout.format("clan.points", "points", formatMoneyShort(clan.getPoints())));
+                double boardPts = plugin.getClanManager() != null
+                        ? plugin.getClanManager().getEffectivePoints(clan)
+                        : clan.getPoints();
+                lines.add(layout.format("clan.points", "points", formatMoneyShort(boardPts)));
             } else {
                 lines.add(layout.format("clan.no-team"));
                 lines.add(layout.format("clan.no-team-hint-1"));

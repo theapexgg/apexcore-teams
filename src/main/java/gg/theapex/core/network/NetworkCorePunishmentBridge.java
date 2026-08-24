@@ -74,10 +74,7 @@ public final class NetworkCorePunishmentBridge {
                 new InvocationHandler() {
                     @Override
                     public Object invoke(Object proxy, Method method, Object[] args) {
-                        if ("onMessage".equals(method.getName()) && args != null && args.length == 1) {
-                            handleNetworkMessage(args[0]);
-                        }
-                        return null;
+                        return invokeListener(proxy, method, args);
                     }
                 }
             );
@@ -500,6 +497,29 @@ public final class NetworkCorePunishmentBridge {
         } catch (NoSuchMethodException ignored) {
         }
         return punishment;
+    }
+
+    /**
+     * JDK proxies dispatch Object.equals/hashCode/toString here. NetworkCore stores
+     * listeners in a CopyOnWriteArraySet, so a null equals() result NPEs on subscribe.
+     */
+    private Object invokeListener(Object proxy, Method method, Object[] args) {
+        String name = method.getName();
+        int argc = method.getParameterCount();
+        if ("equals".equals(name) && argc == 1) {
+            Object other = args != null && args.length > 0 ? args[0] : null;
+            return Boolean.valueOf(proxy == other);
+        }
+        if ("hashCode".equals(name) && argc == 0) {
+            return Integer.valueOf(System.identityHashCode(proxy));
+        }
+        if ("toString".equals(name) && argc == 0) {
+            return "NetworkCorePunishmentListener@" + Integer.toHexString(System.identityHashCode(proxy));
+        }
+        if ("onMessage".equals(name) && args != null && args.length == 1) {
+            handleNetworkMessage(args[0]);
+        }
+        return null;
     }
 
     private void handleNetworkMessage(Object message) {

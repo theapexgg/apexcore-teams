@@ -82,14 +82,14 @@ public class EnchantListCommand implements CommandExecutor, Listener, TabComplet
             return true;
         }
 
-        // Player recycle GUI: /ce recycle
+        // Recycle is CE-menu only — do not open from /ce recycle
         if (args.length >= 1 && (args[0].equalsIgnoreCase("recycle") || args[0].equalsIgnoreCase("salvage"))) {
-            if (!(sender instanceof Player)) {
-                sender.sendMessage(ChatColor.RED + "Players only.");
-                return true;
-            }
-            if (plugin.getEnchantRecycleGUI() != null) {
-                plugin.getEnchantRecycleGUI().open((Player) sender);
+            if (sender instanceof Player) {
+                Player p = (Player) sender;
+                p.sendMessage(ChatUtil.channel("ENCHANT")
+                        + ChatUtil.color("&7Open &e/ce &7and click Recycle."));
+            } else {
+                sender.sendMessage("Recycle is the hopper on the /ce menu.");
             }
             return true;
         }
@@ -362,8 +362,7 @@ public class EnchantListCommand implements CommandExecutor, Listener, TabComplet
         meta.setLore(Arrays.asList(
                 ChatUtil.color("&8Dump leftover CE books"),
                 "",
-                ChatUtil.color("&7Turn unused books into &eXP levels&7."),
-                ChatUtil.color("&7Also: &e/ce recycle"),
+                ChatUtil.color("&7Scrap unused books for a bit of &eXP&7."),
                 "",
                 ChatUtil.color("&eClick to open.")
         ));
@@ -384,7 +383,7 @@ public class EnchantListCommand implements CommandExecutor, Listener, TabComplet
                 ChatUtil.color("&7Need a book now? &e/shop"),
                 ChatUtil.color("&7Drag a book onto gear to apply."),
                 "",
-                ChatUtil.color("&7Leftovers? &e/ce recycle")
+                ChatUtil.color("&7Leftovers? Recycle on this menu.")
         ));
         info.setItemMeta(im);
         return info;
@@ -635,11 +634,9 @@ public class EnchantListCommand implements CommandExecutor, Listener, TabComplet
     @Override
     public List<String> onTabComplete(CommandSender sender, Command command, String alias, String[] args) {
         if (args.length == 1) {
-            List<String> subs = new ArrayList<String>(Arrays.asList("give", "table", "recycle", "salvage"));
+            List<String> subs = new ArrayList<String>();
             if (sender.hasPermission("apex.admin")) {
-                subs.add("editor");
-                subs.add("admin");
-                subs.add("gui");
+                subs.addAll(Arrays.asList("give", "table", "editor", "admin", "gui"));
             }
             return filter(args[0], subs);
         }

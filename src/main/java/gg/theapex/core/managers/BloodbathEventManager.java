@@ -75,6 +75,13 @@ public class BloodbathEventManager implements Listener {
         return active;
     }
 
+    public long getSecondsUntilCanStart() {
+        if (active) return 0L;
+        if (lastEventEndTime <= 0L) return 60L;
+        long remaining = MIN_COOLDOWN_MS - (System.currentTimeMillis() - lastEventEndTime);
+        return remaining <= 0L ? 0L : remaining / 1000L;
+    }
+
     public void forceStart() {
         attemptStart(true);
     }
@@ -183,7 +190,6 @@ public class BloodbathEventManager implements Listener {
         });
 
         List<String> body = new ArrayList<String>();
-        body.add("&7Standings");
         for (int i = 0; i < Math.min(3, sorted.size()); i++) {
             UUID id = sorted.get(i).getKey();
             Player p = Bukkit.getPlayer(id);
@@ -193,7 +199,7 @@ public class BloodbathEventManager implements Listener {
             payPlacement(p, i);
         }
         if (sorted.isEmpty()) {
-            body.add("&7No qualifying damage was recorded");
+            body.add("&7Over — nobody spilled enough blood.");
         }
         ApexTheme.announceBloodbathEnd(body.toArray(new String[0]));
         stopInternal(true);

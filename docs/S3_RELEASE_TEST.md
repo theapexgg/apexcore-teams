@@ -13,7 +13,7 @@ Use on **staging Teams realm** before production. Tick boxes in order; note fail
 - [ ] NetworkCore CORE + Velocity JARs built and staged
 - [ ] `config.yml` diff reviewed on live server (KoTH schedule, outposts, hardpoint, bloodbath, locked-airdrop)
 - [ ] Mongo connected on boot (`Successfully connected to MongoDB`)
-- [ ] No startup errors for Bloodbath / LockedAirdrop / Tpa command registration
+- [ ] No startup errors for Bloodbath / LockedAirdrop command registration
 - [ ] `/core reload` or full restart plan agreed (prefer restart for S3)
 
 ---
@@ -24,30 +24,17 @@ Use on **staging Teams realm** before production. Tick boxes in order; note fail
 - [ ] `/lobby` same as `/hub`
 - [ ] `/spawn` teleports to **warzone spawn** (does **not** act as network hub)
 - [ ] `/send <player> hub` still works (staff)
-- [ ] Combat blocks `/hub`, `/lobby`, `/spawn`, `/tpa` with clear message
+- [ ] Combat blocks `/hub`, `/lobby`, `/spawn` with clear message
 
 ---
 
-## 2. Rank `/tpa`
-
-- [ ] Non-rank: denied with rank message
-- [ ] `/tpa <player>` sends request; target sees prompt
-- [ ] `/tpaccept` starts **10s** stand-still warmup; completes if no move/damage
-- [ ] Move or damage during warmup → cancelled
-- [ ] Combat during request or warmup → cancelled
-- [ ] `/tpdeny` clears pending request
-- [ ] Request expires after ~60s
-- [ ] No `/tpahere` command exists
-
----
-
-## 3. KoTH (Snow / End / Dino)
+## 2. KoTH (Snow / End / Dino)
 
 - [ ] **Sat-only** schedule — hills do not auto-start Mon–Fri
-- [ ] Start announce: `KOTH » Now Live` with Objective, Capture time, Location, **Coordinates**, Rewards
+- [ ] Start announce: centered `KOTH` / `{hill} is now live.` Capture time, coordinates, rewards on hover
 - [ ] Title subtitle shows coordinates when enabled
 - [ ] Capture pays **#1** rewards; **#2 / #3** get configured payouts + tokens
-- [ ] End: **Standings** block (not “Placements” / “pts” abbreviations)
+- [ ] Capture: centered `KOTH CAPTURED` / `{team} has captured {hill}.` Standings and rewards on hover
 - [ ] Punch / KB enchants **do not** add velocity on cap region
 - [ ] `/koth` hub + setup GUI show **Coordinates** label
 
@@ -55,12 +42,12 @@ Use on **staging Teams realm** before production. Tick boxes in order; note fail
 
 ## 4. Citadel & Conquest
 
-- [ ] Weekend Citadel start: full rules block (Hold time, Milestones, Contested, Max duration, Rewards)
+- [ ] Weekend Citadel start: centered `CITADEL` / `{name} is now live.` Rules and rewards on hover
 - [ ] Milestone floors apply; contested pauses timer
 - [ ] Leave-floor snap + bleed after grace
 - [ ] 90m hard cap ends event
-- [ ] End: **Standings** + **Team Points** in reward lines
-- [ ] Conquest (admin start): zones, death penalty, instant-win points in start copy
+- [ ] End: centered `CITADEL CAPTURED` / `{team} has captured the Citadel.` Standings + Team Points on hover
+- [ ] Conquest (admin start): centered `CONQUEST` stack; zones, death penalty, instant-win on hover
 - [ ] Cap regions: no KB velocity punch
 
 ---
@@ -106,7 +93,7 @@ Use on **staging Teams realm** before production. Tick boxes in order; note fail
 ## 8. Outposts
 
 - [ ] Capture each outpost (Arsenal, Forge, Shrine, Mint, Drip) — rewards match S3 config
-- [ ] **Drip**: +75 TP on cap; team ticker +8 TP / 2m while held
+- [ ] **Drip**: no TP on cap; team ticker +8 TP / 2m while held
 - [ ] Drip neutral warn ~2m before idle neutralize
 - [ ] Forge / Shrine / Mint interval rewards fire
 - [ ] Outpost GUI shows **Coordinates**
@@ -174,7 +161,7 @@ Spot-check one message each — should use `»` channel, `·` metadata, full wor
 
 | Area | Tester | Pass / Fail | Notes |
 |------|--------|-------------|-------|
-| Network + TPA | | | |
+| Network | | | |
 | Warzone events | | | |
 | Outposts + fishing | | | |
 | Teams / Mongo | | | |

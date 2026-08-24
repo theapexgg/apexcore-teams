@@ -184,6 +184,7 @@ public class ApexCore extends JavaPlugin {
     private gg.theapex.core.gui.SeasonFinaleGUI seasonFinaleGUI;
     private gg.theapex.core.gui.ApexManageGUI apexManageGUI;
     private gg.theapex.core.gui.ReclaimEditorGUI reclaimEditorGUI;
+    private gg.theapex.core.gui.BattlePassEditorGUI battlePassEditorGUI;
     private StaffChatManager staffChatManager;
 
     private WarpGUI warpGUI;
@@ -465,6 +466,8 @@ public class ApexCore extends JavaPlugin {
         getServer().getPluginManager().registerEvents(this.apexManageGUI, this);
         this.reclaimEditorGUI = new gg.theapex.core.gui.ReclaimEditorGUI(this);
         getServer().getPluginManager().registerEvents(this.reclaimEditorGUI, this);
+        this.battlePassEditorGUI = new gg.theapex.core.gui.BattlePassEditorGUI(this);
+        getServer().getPluginManager().registerEvents(this.battlePassEditorGUI, this);
         this.staffChatManager = new StaffChatManager(this);
         this.commandLogManager = new CommandLogManager(this);
         this.staffLogManager = new StaffLogManager(this);
@@ -706,6 +709,7 @@ public class ApexCore extends JavaPlugin {
                 new FishMerchantProtectionListener(this),
                 questGUI,
                 new BountyListener(this),
+                new HeadSellListener(this),
                 new CombatWebListener(this),
                 new SupplySignalListener(this),
                 new DeathDropDebugListener(this),
@@ -789,9 +793,19 @@ public class ApexCore extends JavaPlugin {
         reg("keyall", new KeyAllCommand(crateManager));
         reg("lottery", new LotteryCommand(this));
         reg("gorlock", new GorlockCommand(this));
-        reg("spawn", new SpawnCommand(this));
+        // Claim unprefixed labels so NetworkCore (softdepend, loads first) cannot
+        // keep /spawn or /warp. NetworkCore /spawn teleports without leaveEvent,
+        // so FFA/TDM kits walk out of the arena.
+        SpawnCommand spawnCommand = new SpawnCommand(this);
+        regClaim("spawn", spawnCommand);
+        PluginCommand spawnPluginCommand = getCommand("spawn");
+        if (spawnPluginCommand != null) {
+            String previousHome = claimCommandLabel("home", spawnPluginCommand);
+            if (previousHome != null) {
+                getLogger().info("Claimed /home for ApexCore (was " + previousHome + ").");
+            }
+        }
         reg("setspawn", new SetSpawnCommand(this));
-        // Claim unprefixed labels so NetworkCore (softdepend, loads first) does not keep /warp.
         regClaim("warp", new WarpCommand(this));
         regClaim("setwarp", new SetWarpCommand(this));
         reg("trade", new TradeCommand(this));
@@ -880,10 +894,6 @@ public class ApexCore extends JavaPlugin {
         reg("boss", new BossCommand(this));
         reg("bosscrate", new BosscrateCommand(this));
         reg("hardpoint", new HardpointCommand(this));
-        TpaCommand tpaCommand = new TpaCommand(this);
-        reg("tpa", tpaCommand);
-        reg("tpaccept", tpaCommand);
-        reg("tpdeny", tpaCommand);
         this.giveItemCommand = new GiveItemCommand(this, adminItemGUI);
         reg("giveitem", giveItemCommand);
         if (crateManager != null) {
@@ -957,17 +967,21 @@ public class ApexCore extends JavaPlugin {
         getCommand("player").setExecutor(new PlayerAdminCommand(this));
 
         // ── Player utilities ──────────────────────────────────────────────
-        MsgCommand msgCmd = new MsgCommand(this);
-        reg("msg", msgCmd);
-        reg("tell", msgCmd);
-        reg("w", msgCmd);
-
-        ReplyCommand replyCmd = new ReplyCommand(this);
-        reg("r", replyCmd);
-        reg("reply", replyCmd);
-
-        reg("ignore", new IgnoreCommand(this));
-        reg("spy", new SocialSpyCommand(this));
+        // NetworkCore owns global /msg /r /ignore (MessagingCore). ApexCore used
+        // to keep plugin.yml copies of those labels, which stole /r after
+        // NetworkCore registered it — incoming PMs still arrived, but /r hit
+        // the empty local reply map: "You have no recent conversation".
+        if (!getServer().getPluginManager().isPluginEnabled("NetworkCore")) {
+            MsgCommand msgCmd = new MsgCommand(this);
+            reg("msg", msgCmd);
+            reg("tell", msgCmd);
+            reg("w", msgCmd);
+            ReplyCommand replyCmd = new ReplyCommand(this);
+            reg("r", replyCmd);
+            reg("reply", replyCmd);
+            reg("ignore", new IgnoreCommand(this));
+            reg("spy", new SocialSpyCommand(this));
+        }
         reg("pay", new PayCommand(this));
         reg("balance", new BalanceCommand(this));
         reg("back", new BackCommand(this));
@@ -1309,6 +1323,7 @@ public class ApexCore extends JavaPlugin {
     public gg.theapex.core.gui.SeasonFinaleGUI getSeasonFinaleGUI() { return seasonFinaleGUI; }
     public gg.theapex.core.gui.ApexManageGUI getApexManageGUI() { return apexManageGUI; }
     public gg.theapex.core.gui.ReclaimEditorGUI getReclaimEditorGUI() { return reclaimEditorGUI; }
+    public gg.theapex.core.gui.BattlePassEditorGUI getBattlePassEditorGUI() { return battlePassEditorGUI; }
     public RollbackGUI getRollbackGUI() { return rollbackGUI; }
     public JailGUI getJailGUI() { return jailGUI; }
     public WarpGUI getWarpGUI() { return warpGUI; }

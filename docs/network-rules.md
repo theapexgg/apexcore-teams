@@ -77,7 +77,7 @@ Keep chat appropriate for a competitive community.
 - Spam, flood, or chat advertising
 - Staff disrespect or trolling staff
 
-Our chat filter may auto-mute for spam or advertising. Repeat offences escalate through mute tiers (Toxicity, Spamming).
+Our chat filter may auto-mute for slurs, spam, or advertising. Repeat offences escalate through mute tiers (Toxicity, Spamming).
 
 - **Advertising other servers:** permanent ban
 
@@ -123,8 +123,8 @@ Staff may issue strikes when a clan or its members break network rules or harm t
 
 | Strike | Penalty |
 |--------|---------|
-| **1st** | −10% of current clan points |
-| **2nd** | −20% of current clan points |
+| **1st** | Standing −10% of all Team Points (board always shows 90% of earned) |
+| **2nd** | Standing −20% of all Team Points (board always shows 80% of earned) |
 | **3rd** | Clan force-disbanded |
 
 Strikes are visible on `/clan info`. All online members are notified when a strike is issued. A server-wide announcement is broadcast when a strike is issued.

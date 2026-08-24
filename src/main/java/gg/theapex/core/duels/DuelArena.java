@@ -15,11 +15,14 @@ import org.bukkit.Bukkit;
 import org.bukkit.GameMode;
 import org.bukkit.Location;
 import org.bukkit.Sound;
+import org.bukkit.World;
+import org.bukkit.entity.EnderPearl;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.Item;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.CraftingInventory;
 import org.bukkit.inventory.ItemStack;
+import org.bukkit.projectiles.ProjectileSource;
 import org.bukkit.scheduler.BukkitRunnable;
 import org.bukkit.scheduler.BukkitTask;
 
@@ -28,6 +31,8 @@ import java.util.concurrent.ConcurrentHashMap;
 
 public class DuelArena {
     private static final String PREFIX = "&6&lDUELS &8» &r";
+    /** In-duel pearls must land this close to a spawn pad (pre-pearls from spawn are thousands away). */
+    private static final double PEARL_ARENA_RANGE_SQ = 192.0 * 192.0;
 
     private final List<Player> spectators = new ArrayList<>();
     private final DuelBase firstBase;
@@ -94,6 +99,7 @@ public class DuelArena {
     }
 
     public void preparePlayer(Player player) {
+        removeThrownPearls(player);
         player.setGameMode(GameMode.SURVIVAL);
         player.setAllowFlight(false);
         player.setFlying(false);
@@ -108,6 +114,36 @@ public class DuelArena {
         if (core != null && core.getCooldownManager() != null) {
             core.getCooldownManager().clearGodAppleCooldown(player);
         }
+    }
+
+    /**
+     * Drops pearls thrown before the duel so they cannot land after kit apply and pull the
+     * player out of the arena still wearing the duel loadout.
+     */
+    private void removeThrownPearls(Player player) {
+        if (player == null) return;
+        UUID id = player.getUniqueId();
+        for (World world : Bukkit.getWorlds()) {
+            for (EnderPearl pearl : world.getEntitiesByClass(EnderPearl.class)) {
+                ProjectileSource shooter = pearl.getShooter();
+                if (!(shooter instanceof Player)) continue;
+                if (!id.equals(((Player) shooter).getUniqueId())) continue;
+                pearl.remove();
+            }
+        }
+    }
+
+    /** True when a pearl landing is still inside this arena (not a pre-throw from spawn). */
+    public boolean isPearlLandingAllowed(Location dest) {
+        if (dest == null || dest.getWorld() == null) return false;
+        return isNearSpawn(dest, firstBase.getSpawnLocation())
+                || isNearSpawn(dest, secondBase.getSpawnLocation());
+    }
+
+    private static boolean isNearSpawn(Location dest, Location spawn) {
+        if (spawn == null || spawn.getWorld() == null) return false;
+        if (!dest.getWorld().equals(spawn.getWorld())) return false;
+        return dest.distanceSquared(spawn) <= PEARL_ARENA_RANGE_SQ;
     }
 
     // ── Starting phase ────────────────────────────────────────────────────────

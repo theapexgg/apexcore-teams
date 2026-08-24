@@ -3,7 +3,6 @@ package gg.theapex.core.listeners;
 import gg.theapex.core.ApexCore;
 import gg.theapex.core.data.Clan;
 import gg.theapex.core.data.PlayerData;
-import gg.theapex.core.managers.ChatFilterManager;
 import gg.theapex.core.utils.ChatUtil;
 import net.md_5.bungee.api.chat.*;
 import org.bukkit.Bukkit;
@@ -31,8 +30,9 @@ import java.util.concurrent.atomic.AtomicLong;
  * Apex public chat formatting (tag, level, clan, rank, name) plus
  * {@code [item]} / {@code [inv]} / {@code [inventory]} showcase tokens.
  *
- * Runs at {@link EventPriority#HIGHEST} so NetworkCore can lock/slow/filter first
+ * Runs at {@link EventPriority#HIGHEST} so NetworkCore can lock/slow first
  * without sending the line. NetworkCore must not own public chat when ApexCore is loaded.
+ * The Apex blacklist always runs here (NetworkCore defers this realm's public chat).
  */
 public class ChatListener implements Listener, CommandExecutor {
 
@@ -82,23 +82,17 @@ public class ChatListener implements Listener, CommandExecutor {
         e.setCancelled(true);
 
         final String pendingMsg = originalMsg;
-        final boolean networkCoreChat = Bukkit.getPluginManager().isPluginEnabled("NetworkCore");
 
         Bukkit.getScheduler().runTask(plugin, () -> {
             if (!sender.isOnline()) return;
 
             String finalMsg = pendingMsg;
-            if (!networkCoreChat && plugin.getChatFilterManager() != null) {
-                ChatFilterManager.FilterResult filtered = plugin.getChatFilterManager().process(sender, pendingMsg);
-                if (filtered.isBlocked()) {
-                    if (filtered.getReason() != null) {
-                        sender.sendMessage(ChatColor.translateAlternateColorCodes('&', filtered.getReason()));
-                    }
-                    return;
-                }
-                if (filtered.getFilteredMessage() != null) {
-                    finalMsg = filtered.getFilteredMessage();
-                }
+            // Always run the Apex filter. NetworkCore defers public chat on this realm,
+            // so skipping here left slurs unfiltered whenever NetworkCore was loaded.
+            if (plugin.getChatFilterManager() != null) {
+                String filtered = plugin.getChatFilterManager().processOrDeny(sender, pendingMsg);
+                if (filtered == null) return;
+                finalMsg = filtered;
             }
 
             if (finalMsg.length() > 256 || finalMsg.isEmpty()) {
@@ -525,8 +519,20 @@ public class ChatListener implements Listener, CommandExecutor {
         String configured = plugin.getPlayerDataManager() != null
                 ? plugin.getPlayerDataManager().getChatColor(player.getUniqueId())
                 : "&f";
-        if (!hasPremiumChatColorAccess(player)) return "&f";
-        return configured == null || configured.isEmpty() ? "&f" : configured;
+        if (configured == null || configured.isEmpty()) return "&f";
+        if (isStaffOnlyChatColor(configured)) {
+            return isStaff(player) ? configured : "&f";
+        }
+        if (!hasPremiumChatColorAccess(player) && !isStaff(player)) return "&f";
+        return configured;
+    }
+
+    private static boolean isStaffOnlyChatColor(String legacyCode) {
+        return "&c".equalsIgnoreCase(legacyCode);
+    }
+
+    private static boolean isStaff(Player player) {
+        return player.hasPermission("apex.staff") || player.hasPermission("apex.admin");
     }
 
     private boolean hasPremiumChatColorAccess(Player player) {

@@ -6,6 +6,7 @@
 # Loaded from plugins/ApexCore/battlepass_rewards.yml on the server.
 # Regenerate: node scripts/generate_battlepass_yaml.mjs
 # Reload in-game: /pass reload
+# Edit live: /pass editor (apex.admin)
 # Use %player% in commands.
 
 levels:

@@ -612,6 +612,19 @@ public class GrindingMobManager implements Listener {
         return silverfishContest;
     }
 
+    public boolean isSilverfishContestActive() {
+        return silverfishContest != null && silverfishContest.isActive();
+    }
+
+    /** Seconds until the next scheduled contest, {@code 0} if live, or {@link Long#MAX_VALUE} if unscheduled. */
+    public long getSecondsUntilNextSilverfishContest() {
+        if (isSilverfishContestActive()) return 0L;
+        if (silverfishScheduler == null) return Long.MAX_VALUE;
+        long ms = silverfishScheduler.millisUntilNext();
+        if (ms == Long.MAX_VALUE) return Long.MAX_VALUE;
+        return Math.max(1L, (ms + 999L) / 1000L);
+    }
+
     @EventHandler
     public void onChunkUnload(ChunkUnloadEvent e) {
         // Keep entities alive across unloads; aggressive removal caused ghost-hit issues.

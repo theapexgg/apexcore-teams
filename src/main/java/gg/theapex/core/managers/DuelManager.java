@@ -926,8 +926,8 @@ public class DuelManager implements Listener {
     }
 
     /**
-     * Cancel ender pearl teleports for duel participants who are not yet FIGHTING,
-     * and during LOOTING (prevents warping out of the arena before cleanup).
+     * Cancel ender pearl teleports that would leave the arena: countdown / looting,
+     * and pre-thrown pearls that land after FIGHTING starts (kit still on, drops allowed).
      */
     @EventHandler(priority = EventPriority.HIGH)
     public void onTeleport(PlayerTeleportEvent e) {
@@ -935,7 +935,7 @@ public class DuelManager implements Listener {
         Player player = e.getPlayer();
         DuelArena arena = getPlayerArena(player);
         if (arena == null) return;
-        if (arena.getState() != DuelState.FIGHTING) {
+        if (arena.getState() != DuelState.FIGHTING || !arena.isPearlLandingAllowed(e.getTo())) {
             e.setCancelled(true);
         }
     }

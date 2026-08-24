@@ -5,8 +5,6 @@ import gg.theapex.core.data.Clan;
 import gg.theapex.core.util.WeekendRewardBoost;
 import gg.theapex.core.util.OnlinePopulation;
 import gg.theapex.core.utils.ApexTheme;
-import gg.theapex.core.utils.BroadcastUtil;
-import gg.theapex.core.utils.ChatUtil;
 import org.bukkit.Bukkit;
 import org.bukkit.Sound;
 import org.bukkit.entity.Player;
@@ -116,6 +114,21 @@ public class BloodbathManager implements Listener {
         return active;
     }
 
+    public boolean isBloodbathTurn() {
+        return bloodbathTurn;
+    }
+
+    /**
+     * Seconds until a warzone event (Target or Bloodbath) may start.
+     * {@code 0} if this event is live or the shared cooldown is over.
+     */
+    public long getSecondsUntilCanStart() {
+        if (active) return 0L;
+        if (lastWarzoneEventEndMs <= 0L) return 60L;
+        long remaining = sharedCooldownMs() - (System.currentTimeMillis() - lastWarzoneEventEndMs);
+        return remaining <= 0L ? 0L : remaining / 1000L;
+    }
+
     public int getSecondsRemaining() {
         return secondsRemaining;
     }
@@ -133,7 +146,7 @@ public class BloodbathManager implements Listener {
         }
         damageTotals.clear();
         nameCache.clear();
-        Bukkit.broadcastMessage(ChatUtil.color("&4&lBLOODBATH &8» &cCalled off — no payouts."));
+        ApexTheme.announceBloodbathCancelled();
         endTurn();
     }
 
@@ -160,12 +173,7 @@ public class BloodbathManager implements Listener {
         hover.append("&f#3 &8» &a$").append(moneyFormat.format(money.get(2))).append("\n");
         hover.append("\n&7Bonus: Team Points + Tokens.\n");
 
-        BroadcastUtil.centeredStackHover(
-                "&4&lBloodbath",
-                hover.toString(),
-                "&7Deal the most player damage in the warzone",
-                "&7" + durationMin + " minutes &8· &7Win Money, Team Points and Tokens"
-        );
+        ApexTheme.announceBloodbathStart(durationMin, hover.toString());
         for (Player p : Bukkit.getOnlinePlayers()) {
             p.playSound(p.getLocation(), Sound.WITHER_SPAWN, 0.6f, 1.4f);
         }
@@ -197,11 +205,11 @@ public class BloodbathManager implements Listener {
                 leader = e.getKey();
             }
         }
-        String line = leader == null
-                ? "&4&lBLOODBATH &8» &eOne minute left — nobody has drawn blood yet!"
-                : "&4&lBLOODBATH &8» &eOne minute left! &c" + nameOf(leader)
+        String body = leader == null
+                ? "&eOne minute left&7 — nobody has drawn blood yet."
+                : "&eOne minute left&7 — &c" + nameOf(leader)
                         + " &7leads with &c" + heartsFormat.format(best / 2.0) + " hearts&7.";
-        Bukkit.broadcastMessage(ChatUtil.color(line));
+        ApexTheme.announceBloodbathWarn(body);
     }
 
     private void finishEvent() {
@@ -221,6 +229,7 @@ public class BloodbathManager implements Listener {
         String[] medals = {"&6&l1st", "&7&l2nd", "&c&l3rd"};
 
         List<String> lines = new ArrayList<String>();
+        StringBuilder hover = new StringBuilder("&4&lBloodbath\n\n&7Payouts\n");
         int placed = 0;
         for (Map.Entry<UUID, Double> entry : podium) {
             if (placed >= 3) break;
@@ -249,18 +258,18 @@ public class BloodbathManager implements Listener {
                 }
             }
 
-            lines.add(medals[placed] + " &e" + name + " &8— &c"
-                    + heartsFormat.format(entry.getValue() / 2.0) + " hearts &8— &a$"
-                    + moneyFormat.format(cash) + " &7+ &6" + tp + " TP");
+            lines.add(medals[placed] + " &f" + name + " &8· &c"
+                    + heartsFormat.format(entry.getValue() / 2.0) + " hearts");
+            hover.append(medals[placed]).append(" &f").append(name)
+                    .append(" &8» &a$").append(moneyFormat.format(cash))
+                    .append(" &7+ &6").append(tp).append(" TP\n");
             placed++;
         }
 
         if (lines.isEmpty()) {
-            ApexTheme.announce("&4&lBLOODBATH",
-                    "&7Over — nobody spilled enough blood. &cNo payouts.");
+            ApexTheme.announceBloodbathEnd("&7Over — nobody spilled enough blood.");
         } else {
-            lines.add(0, "&7The blood has settled:");
-            ApexTheme.announce("&4&lBLOODBATH &7— results", lines.toArray(new String[0]));
+            ApexTheme.announceBloodbathResults(hover.toString(), lines.toArray(new String[0]));
         }
 
         damageTotals.clear();

@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 /**
  * Generates src/main/resources/battlepass_rewards.yml.
- * Run: node scripts/generate_battlepass_yaml.mjs
+ * Run from repo root: node scripts/generate_battlepass_yaml.mjs
+ * Or from this folder: node generate_battlepass_yaml.mjs
  * Logic lives in battlepass_reward_logic.mjs (keep in sync with BattlePassRewardTable.java).
  */
 
@@ -44,6 +45,7 @@ const header = `# ==========================================
 # Loaded from plugins/ApexCore/battlepass_rewards.yml on the server.
 # Regenerate: node scripts/generate_battlepass_yaml.mjs
 # Reload in-game: /pass reload
+# Edit live: /pass editor (apex.admin)
 # Use %player% in commands.
 
 levels:

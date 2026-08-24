@@ -2896,7 +2896,7 @@ public class TournamentManager {
 
     private void loadBlockedCommands() {
         blockedCommands.addAll(Arrays.asList(
-                "/spawn", "/home", "/tpa", "/tpaccept", "/tpdeny", "/clan", "/team", "/c", "/f", "/warp", "/koth",
+                "/spawn", "/home", "/clan", "/team", "/c", "/f", "/warp", "/koth",
                 "/w", "/ec", "/enderchest", "/pv", "/playervault", "/vault", "/fix", "/repair", "/outpost",
                 "/ah", "/auction", "/shop", "/trade", "/fly", "/feed", "/heal"
         ));

@@ -161,19 +161,6 @@ commands:
     aliases: [home]
     permission: apex.spawn
 
-  tpa:
-    description: Request teleport to another player (rank)
-    usage: /tpa <player>
-    permission: apex.tpa
-
-  tpaccept:
-    description: Accept a pending /tpa request
-    usage: /tpaccept
-
-  tpdeny:
-    description: Deny a pending /tpa request
-    usage: /tpdeny
-
   setspawn:
     description: Set spawn location (admin only)
     usage: /setspawn
@@ -249,7 +236,7 @@ commands:
     aliases: [duels, 1v1]
 
   sellfish:
-    description: NPC/console sell hook for fish
+    description: Fish Merchant NPC sell hook
     usage: /<command>
 
   giveflare:
@@ -319,11 +306,11 @@ commands:
     permission: apex.airdrop.admin
 
   starmerchant:
-    description: NPC/console sell hook for grind stars
+    description: Star Merchant NPC sell hook
     usage: /starmerchant
 
   emeraldmerchant:
-    description: NPC/console sell hook for grind emeralds
+    description: Emerald Merchant NPC sell hook
     usage: /emeraldmerchant
 
   event:
@@ -487,12 +474,12 @@ commands:
 
   enchants:
     description: View list of custom enchants
-    usage: /<command> [recycle]
+    usage: /<command>
     aliases: [ce, enchantlist, elist]
 
   ce:
-    description: Custom enchants help, recycle, or admin editor
-    usage: /<command> [editor|recycle|give|table]
+    description: Custom enchants help or admin editor
+    usage: /<command> [editor|give|table]
     aliases: [customenchant, apexenchant]
 
   ct:
@@ -588,24 +575,8 @@ commands:
     permission: apex.admin
     permission-message: "&cYou don't have permission to use /back."
 
-  msg:
-    description: Send a private message to a player
-    usage: /msg <player> <message>
-    aliases: [tell, pm, w, m]
-
-  r:
-    description: Reply to your last private message
-    usage: /r <message>
-    aliases: [reply]
-
-  ignore:
-    description: Toggle ignoring a player's messages
-    usage: /ignore <player>
-
-  spy:
-    description: Toggle social spy — see all private messages
-    usage: /spy
-    permission: apex.staff
+  # /msg /r /ignore /spy live on NetworkCore (global PM). Do not re-add here —
+  # plugin.yml labels are claimed at enable and steal /r from MessagingCore.
 
   ceadmin:
     description: Custom enchant admin GUI — give books, browse by tier

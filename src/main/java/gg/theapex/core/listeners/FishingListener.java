@@ -27,10 +27,7 @@ import org.bukkit.scheduler.BukkitRunnable;
 
 import java.lang.reflect.Field;
 import java.util.Collections;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
-import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
 
 public class FishingListener implements Listener {
@@ -45,7 +42,6 @@ public class FishingListener implements Listener {
     private static boolean hookWaitFieldWarned;
 
     private final ApexCore plugin;
-    private final Map<UUID, Long> lastBlockedMessage = new HashMap<UUID, Long>();
 
     public FishingListener(ApexCore plugin) {
         this.plugin = plugin;
@@ -70,7 +66,6 @@ public class FishingListener implements Listener {
         }
         if (isInBlockedFishingRegion(e.getPlayer())) {
             e.setCancelled(true);
-            tellFishingBlocked(e.getPlayer());
             return;
         }
         e.setCancelled(false);
@@ -93,7 +88,7 @@ public class FishingListener implements Listener {
         if (manager.isCaptchaActive(p)) {
             e.setCancelled(true);
             p.sendMessage(PREFIX + ChatUtil.color(
-                    "&cType the captcha code in chat before fishing!"));
+                    "&cClick the colour in the menu before fishing!"));
             return;
         }
 
@@ -101,10 +96,6 @@ public class FishingListener implements Listener {
 
         if (isInBlockedFishingRegion(p)) {
             e.setCancelled(true);
-            if (state == PlayerFishEvent.State.FISHING
-                    || state == PlayerFishEvent.State.CAUGHT_FISH) {
-                tellFishingBlocked(p);
-            }
             return;
         }
 
@@ -311,14 +302,6 @@ public class FishingListener implements Listener {
         } catch (NoClassDefFoundError | Exception ex) {
             return false;
         }
-    }
-
-    private void tellFishingBlocked(Player p) {
-        long now = System.currentTimeMillis();
-        Long last = lastBlockedMessage.get(p.getUniqueId());
-        if (last != null && now - last < 1500L) return;
-        lastBlockedMessage.put(p.getUniqueId(), now);
-        p.sendMessage(PREFIX + ChatUtil.color("&cYou can't fish here."));
     }
 
     /**

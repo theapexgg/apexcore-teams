@@ -34,11 +34,15 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ThreadLocalRandom;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicInteger;
 
 public class EnchantListener implements Listener {
 
     private final ApexCore plugin;
     private final Map<UUID, Long> enchanterClickCooldown = new ConcurrentHashMap<>();
+    /** Consecutive vanilla-table CE misses (session). Pity stamps the next valid roll. */
+    private final Map<UUID, Integer> tableMissStreak = new ConcurrentHashMap<>();
 
     public EnchantListener(ApexCore plugin) {
         this.plugin = plugin;
@@ -139,13 +143,13 @@ public class EnchantListener implements Listener {
         int slot = e.getSlot();
         EnchantSettings settings = plugin.getEnchantSettings();
         if (slot == 11) {
-            double price = settings != null ? settings.getEnchanterPrice(1) : 1200.0D;
+            double price = settings != null ? settings.getEnchanterPrice(1) : 450.0D;
             plugin.getEnchantManager().buyBookDirectly(p, 1, price);
         } else if (slot == 13) {
-            double price = settings != null ? settings.getEnchanterPrice(2) : 3500.0D;
+            double price = settings != null ? settings.getEnchanterPrice(2) : 1350.0D;
             plugin.getEnchantManager().buyBookDirectly(p, 2, price);
         } else if (slot == 15) {
-            double price = settings != null ? settings.getEnchanterPrice(3) : 10000.0D;
+            double price = settings != null ? settings.getEnchanterPrice(3) : 2700.0D;
             plugin.getEnchantManager().buyBookDirectly(p, 3, price);
         }
     }
@@ -156,11 +160,12 @@ public class EnchantListener implements Listener {
 
     /**
      * When a player enchants at a vanilla table, roll a chance for a Custom Enchant
-     * on gear or books. Chance scales with table cost (level-30 is the configured rate).
+     * on gear or books. Full rate starts at displayed cost 8 (1.8 spawn tables without
+     * 15 bookshelves never reach 30). Blank gear (not books) gets a first-CE bonus.
      * <p>
      * CarbonSpigot/1.8 applies vanilla AFTER this event and, for books, replaces the
-     * slot with a brand-new ENCHANTED_BOOK. So we stamp the CE on the next tick onto
-     * whatever ended up in the table (or the player's inv/cursor if they already took it).
+     * slot with a brand-new ENCHANTED_BOOK. Stamp retries across a few ticks onto
+     * the table slot, cursor, or inventory.
      */
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void onVanillaEnchant(org.bukkit.event.enchantment.EnchantItemEvent e) {
@@ -168,91 +173,155 @@ public class EnchantListener implements Listener {
         ItemStack item = e.getItem();
         if (item == null || !isValidEnchantTarget(item)) return;
 
-        double chance = plugin.getEnchantSettings() != null
-                ? plugin.getEnchantSettings().getCeOnVanillaChanceForCost(e.getExpLevelCost())
-                : (e.getExpLevelCost() >= 30 ? 0.35D : e.getExpLevelCost() >= 16 ? 0.24D : 0.14D);
-        if (ThreadLocalRandom.current().nextDouble() >= chance) return;
+        EnchantSettings settings = plugin.getEnchantSettings();
+        boolean emptyGear = !isBook(item)
+                && gg.theapex.core.utils.CustomEnchantUtil.countCustomEnchants(item) <= 0;
+        double chance;
+        int pityAfter = 2;
+        if (settings != null) {
+            chance = settings.getTableStampChance(e.getExpLevelCost(), emptyGear);
+            pityAfter = settings.getPityMisses();
+        } else {
+            chance = e.getExpLevelCost() >= 8 ? 0.55D : e.getExpLevelCost() >= 4 ? 0.48D : 0.38D;
+            if (emptyGear) chance = Math.min(1.0D, chance + 0.20D);
+        }
+
+        UUID uuid = p.getUniqueId();
+        int misses = tableMissStreak.getOrDefault(uuid, 0);
+        boolean pityHit = pityAfter > 0 && misses >= pityAfter;
+        if (!pityHit && ThreadLocalRandom.current().nextDouble() >= chance) {
+            tableMissStreak.put(uuid, misses + 1);
+            return;
+        }
+        tableMissStreak.remove(uuid);
 
         Map<Enchantment, Integer> vanillaToAdd = copyEnchantMap(e.getEnchantsToAdd());
         final ApexEnchant picked = pickWeightedEnchant(item, vanillaToAdd);
-        if (picked == null) return;
+        if (picked == null) {
+            tableMissStreak.put(uuid, misses + 1);
+            return;
+        }
 
         int level = rollCeLevel(e.getExpLevelCost(), picked.getMaxLevel());
 
         // Books hold a single CE from the table; gear still respects the 5-CE cap.
-        if (!isBook(item) && (!checkCap(picked, item) || hasEnchantLore(item, picked))) return;
-        if (isBook(item) && hasEnchantLore(item, picked)) return;
+        if (!isBook(item) && (!checkCap(picked, item) || hasEnchantLore(item, picked))) {
+            tableMissStreak.put(uuid, misses + 1);
+            return;
+        }
+        if (isBook(item) && hasEnchantLore(item, picked)) {
+            tableMissStreak.put(uuid, misses + 1);
+            return;
+        }
 
         final boolean bookTarget = isBook(item);
         final Material sourceType = item.getType();
-
-        // Next tick: server has finished writing vanilla. Stamp CE onto that result.
-        Bukkit.getScheduler().runTask(plugin, () -> {
-            if (!p.isOnline()) return;
-
-            ItemStack stamped = null;
-
-            // 1) Still sitting in the enchanting table
-            ItemStack slot = e.getInventory() != null ? e.getInventory().getItem(0) : null;
-            if (slot != null && slot.getType() != Material.AIR
-                    && matchesVanillaResult(slot, bookTarget, sourceType, vanillaToAdd)
-                    && gg.theapex.core.utils.CustomEnchantUtil.getLevel(slot, picked) <= 0) {
-                stamped = stampCeOntoResult(slot, picked, level, vanillaToAdd);
-                if (stamped != null) {
-                    e.getInventory().setItem(0, stamped);
-                }
-            }
-
-            // 2) Already taken — cursor first, then inventory
-            if (stamped == null) {
-                ItemStack cursor = p.getItemOnCursor();
-                if (cursor != null && cursor.getType() != Material.AIR
-                        && matchesVanillaResult(cursor, bookTarget, sourceType, vanillaToAdd)
-                        && gg.theapex.core.utils.CustomEnchantUtil.getLevel(cursor, picked) <= 0) {
-                    stamped = stampCeOntoResult(cursor, picked, level, vanillaToAdd);
-                    if (stamped != null) {
-                        p.setItemOnCursor(stamped);
-                    }
-                }
-            }
-            if (stamped == null) {
-                ItemStack[] contents = p.getInventory().getContents();
-                for (int i = 0; i < contents.length; i++) {
-                    ItemStack invItem = contents[i];
-                    if (invItem == null || invItem.getType() == Material.AIR) continue;
-                    if (!matchesVanillaResult(invItem, bookTarget, sourceType, vanillaToAdd)) continue;
-                    if (gg.theapex.core.utils.CustomEnchantUtil.getLevel(invItem, picked) > 0) continue;
-                    stamped = stampCeOntoResult(invItem, picked, level, vanillaToAdd);
-                    if (stamped != null) {
-                        p.getInventory().setItem(i, stamped);
-                        break;
-                    }
-                }
-            }
-
-            if (stamped == null) return;
-
-            p.sendMessage(ChatColor.GOLD + "" + ChatColor.BOLD + "ENCHANT " + ChatColor.DARK_GRAY + "» "
-                    + ChatColor.GRAY + "Your item was blessed with "
-                    + picked.getRarity().getColor() + picked.getDisplayName() + " " + toRoman(level)
-                    + ChatColor.GRAY + "!");
-            p.playSound(p.getLocation(), Sound.ANVIL_USE, 1f, 1.4f);
-            p.updateInventory();
-        });
+        final int priorMisses = misses;
+        scheduleStampAttempts(p, e, picked, level, bookTarget, sourceType, vanillaToAdd, uuid, priorMisses);
     }
 
     /**
-     * CE level follows table cost. Level-30 never rolls I when the CE can go to II+.
-     * Max-1 CEs (Blaze) stay I.
+     * 1.8 writes vanilla after this event (books replace the slot). Retry a few times
+     * so a won roll actually lands. Table slot 0 is trusted as the result.
+     */
+    private void scheduleStampAttempts(final Player p,
+                                       final org.bukkit.event.enchantment.EnchantItemEvent e,
+                                       final ApexEnchant picked, final int level,
+                                       final boolean bookTarget, final Material sourceType,
+                                       final Map<Enchantment, Integer> vanillaToAdd,
+                                       final UUID uuid, final int priorMisses) {
+        final AtomicBoolean done = new AtomicBoolean(false);
+        final AtomicInteger pending = new AtomicInteger(3);
+        int[] delays = {1, 3, 6};
+        for (int i = 0; i < delays.length; i++) {
+            Bukkit.getScheduler().runTaskLater(plugin, () -> {
+                if (done.get()) return;
+                if (!p.isOnline()) {
+                    if (pending.decrementAndGet() <= 0 && done.compareAndSet(false, true)) {
+                        tableMissStreak.put(uuid, priorMisses + 1);
+                    }
+                    return;
+                }
+                ItemStack stamped = findAndStamp(p, e, picked, level, bookTarget, sourceType, vanillaToAdd);
+                if (stamped != null && done.compareAndSet(false, true)) {
+                    p.sendMessage(ChatColor.GOLD + "" + ChatColor.BOLD + "ENCHANT " + ChatColor.DARK_GRAY + "» "
+                            + ChatColor.GRAY + "Your item was blessed with "
+                            + picked.getRarity().getColor() + picked.getDisplayName() + " " + toRoman(level)
+                            + ChatColor.GRAY + "!");
+                    p.playSound(p.getLocation(), Sound.ANVIL_USE, 1f, 1.4f);
+                    p.updateInventory();
+                    return;
+                }
+                if (pending.decrementAndGet() <= 0 && done.compareAndSet(false, true)) {
+                    tableMissStreak.put(uuid, priorMisses + 1);
+                }
+            }, delays[i]);
+        }
+    }
+
+    private ItemStack findAndStamp(Player p, org.bukkit.event.enchantment.EnchantItemEvent e,
+                                   ApexEnchant picked, int level, boolean bookTarget,
+                                   Material sourceType, Map<Enchantment, Integer> vanillaToAdd) {
+        // 1) Still in the table — this is the result. Do not require vanilla enchant match.
+        ItemStack slot = e.getInventory() != null ? e.getInventory().getItem(0) : null;
+        if (isPlausibleTableResult(slot, bookTarget, sourceType)
+                && gg.theapex.core.utils.CustomEnchantUtil.getLevel(slot, picked) <= 0) {
+            ItemStack stamped = stampCeOntoResult(slot, picked, level, vanillaToAdd);
+            if (stamped != null) {
+                e.getInventory().setItem(0, stamped);
+                return stamped;
+            }
+        }
+
+        // 2) Already taken — cursor first, then inventory (keep matching so we don't stamp a random sword)
+        ItemStack cursor = p.getItemOnCursor();
+        if (cursor != null && cursor.getType() != Material.AIR
+                && matchesVanillaResult(cursor, bookTarget, sourceType, vanillaToAdd)
+                && gg.theapex.core.utils.CustomEnchantUtil.getLevel(cursor, picked) <= 0) {
+            ItemStack stamped = stampCeOntoResult(cursor, picked, level, vanillaToAdd);
+            if (stamped != null) {
+                p.setItemOnCursor(stamped);
+                return stamped;
+            }
+        }
+
+        ItemStack[] contents = p.getInventory().getContents();
+        for (int i = 0; i < contents.length; i++) {
+            ItemStack invItem = contents[i];
+            if (invItem == null || invItem.getType() == Material.AIR) continue;
+            if (!matchesVanillaResult(invItem, bookTarget, sourceType, vanillaToAdd)) continue;
+            if (gg.theapex.core.utils.CustomEnchantUtil.getLevel(invItem, picked) > 0) continue;
+            ItemStack stamped = stampCeOntoResult(invItem, picked, level, vanillaToAdd);
+            if (stamped != null) {
+                p.getInventory().setItem(i, stamped);
+                return stamped;
+            }
+        }
+        return null;
+    }
+
+    /** Table slot 0 after the click — same item family, not an existing CE apply-book. */
+    private boolean isPlausibleTableResult(ItemStack stack, boolean bookTarget, Material sourceType) {
+        if (stack == null || stack.getType() == Material.AIR) return false;
+        if (bookTarget) {
+            if (stack.getType() != Material.ENCHANTED_BOOK) return false;
+            return !hasDragDropLore(stack);
+        }
+        return stack.getType() == sourceType;
+    }
+
+    /**
+     * CE level follows displayed table cost. Cost 8+ (spawn max without shelves) never
+     * rolls I when the CE can go to II+. Max-1 CEs (Blaze) stay I.
      */
     private int rollCeLevel(int expCost, int maxLevel) {
         if (maxLevel <= 1) return 1;
         ThreadLocalRandom r = ThreadLocalRandom.current();
-        if (expCost >= 30) {
+        if (expCost >= 8) {
             if (maxLevel == 2) return 2;
             return r.nextInt(100) < 60 ? 2 : Math.min(3, maxLevel);
         }
-        if (expCost >= 16) {
+        if (expCost >= 4) {
             if (maxLevel >= 3 && r.nextInt(100) < 15) return 3;
             return Math.min(2, maxLevel);
         }
@@ -732,6 +801,8 @@ public class EnchantListener implements Listener {
 
     @EventHandler
     public void onQuit(PlayerQuitEvent e) {
-        enchanterClickCooldown.remove(e.getPlayer().getUniqueId());
+        UUID id = e.getPlayer().getUniqueId();
+        enchanterClickCooldown.remove(id);
+        tableMissStreak.remove(id);
     }
 }

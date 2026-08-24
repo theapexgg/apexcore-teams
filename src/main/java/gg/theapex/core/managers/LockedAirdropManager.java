@@ -94,6 +94,15 @@ public class LockedAirdropManager implements Listener {
         return dropInProgress;
     }
 
+    /** Seconds until the next scheduled drop, {@code 0} if live, or {@link Long#MAX_VALUE} if unscheduled. */
+    public long getSecondsUntilNextDrop() {
+        if (dropInProgress) return 0L;
+        if (!isEnabled() || dailyScheduler == null) return Long.MAX_VALUE;
+        long ms = dailyScheduler.millisUntilNext();
+        if (ms == Long.MAX_VALUE) return Long.MAX_VALUE;
+        return Math.max(1L, (ms + 999L) / 1000L);
+    }
+
     /** True when this block is the live locked airdrop ender chest. */
     public boolean isAirdropBlock(Block block) {
         if (block == null || chestLocation == null) return false;

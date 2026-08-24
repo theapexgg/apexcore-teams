@@ -93,11 +93,19 @@ public final class EnchantEditorGUI implements Listener {
 
         inv.setItem(10, simple(Material.ENCHANTMENT_TABLE, "&b&lTable CE Chance",
                 "&7Chance a vanilla enchant stamps a CE.",
-                "&7This is the &flevel 30 &7rate.",
-                "&7Lower slots scale down.",
-                "&fLevel 30: &a" + PCT.format(s.getCeOnVanillaChanceForCost(30) * 100.0D) + "%",
-                "&f16-29: &a" + PCT.format(s.getCeOnVanillaChanceForCost(16) * 100.0D) + "%",
-                "&f1–15: &a" + PCT.format(s.getCeOnVanillaChanceForCost(1) * 100.0D) + "%",
+                "&7Full rate starts at displayed cost &f8",
+                "&7(1.8 spawn tables cap there).",
+                "&f8+: &a" + PCT.format(s.getCeOnVanillaChanceForCost(8) * 100.0D) + "%",
+                "&f4–7: &a" + PCT.format(s.getCeOnVanillaChanceForCost(4) * 100.0D) + "%",
+                "&f1–3: &a" + PCT.format(s.getCeOnVanillaChanceForCost(1) * 100.0D) + "%",
+                "&7Blank gear: &a" + PCT.format(s.getTableStampChance(8, true) * 100.0D) + "% &7@ 8+",
+                "",
+                "&eL/R &7±1%   &eShift &7±5%"));
+
+        inv.setItem(11, simple(Material.GOLDEN_APPLE, "&a&lBlank Gear Bonus",
+                "&7Added when armor/weapon has no CE yet.",
+                "&7Does not apply to books.",
+                "&fCurrent: &a+" + PCT.format(s.getEmptyGearBonus() * 100.0D) + "%",
                 "",
                 "&eL/R &7±1%   &eShift &7±5%"));
 
@@ -121,6 +129,13 @@ public final class EnchantEditorGUI implements Listener {
                 "&7Weapon/Bow CEs / this, only when the",
                 "&7pool also has utility CEs (books).",
                 "&fCurrent: &c" + s.getCombatTypeDivisor(),
+                "",
+                "&eL/R &7±1"));
+
+        inv.setItem(19, simple(Material.NETHER_STAR, "&d&lTable Pity",
+                "&7Guaranteed CE after this many misses.",
+                "&70 = off. Stock is 2 (3rd enchant).",
+                "&fCurrent: &d" + (s.getPityMisses() <= 0 ? "off" : s.getPityMisses() + " misses"),
                 "",
                 "&eL/R &7±1"));
 
@@ -336,6 +351,11 @@ public final class EnchantEditorGUI implements Listener {
                 openHub(p);
                 ping(p);
                 break;
+            case 11:
+                s.adjustEmptyGearBonus(sign * (shift ? 0.05D : 0.01D));
+                openHub(p);
+                ping(p);
+                break;
             case 12:
                 s.adjustRarityBias(1, sign * (shift ? 5 : 1));
                 openHub(p);
@@ -353,6 +373,11 @@ public final class EnchantEditorGUI implements Listener {
                 break;
             case 16:
                 s.adjustCombatTypeDivisor(sign);
+                openHub(p);
+                ping(p);
+                break;
+            case 19:
+                s.adjustPityMisses(sign);
                 openHub(p);
                 ping(p);
                 break;

@@ -1,6 +1,7 @@
 package gg.theapex.core.gui;
 
 import gg.theapex.core.lottery.LotteryManager;
+import gg.theapex.core.utils.GuiTitles;
 import org.bukkit.Bukkit;
 import org.bukkit.ChatColor;
 import org.bukkit.Material;
@@ -16,7 +17,7 @@ import java.util.List;
 
 public class LotteryGUI implements InventoryHolder {
 
-    public static final String TITLE = ChatColor.DARK_GRAY + "Lottery Manager";
+    public static final String TITLE = GuiTitles.action("LOTTERY");
 
     private final LotteryManager manager;
     private final Player viewer;
@@ -64,16 +65,15 @@ public class LotteryGUI implements InventoryHolder {
 
         // General Info / Status
         long secondsLeft = (manager.getNextDrawMillis() - System.currentTimeMillis()) / 1000;
-        inventory.setItem(22, createGuiItem(Material.BEACON, 0, "&6&lLottery",
-                "&7Current Pot: &a$" + df.format(manager.getPot()),
-                "&7Drawing in: &e" + formatTime(secondsLeft),
+        inventory.setItem(22, createGuiItem(Material.BEACON, 0, "&6&lLOTTERY",
+                "&a$" + df.format(manager.getPot()) + " &7draws in &e" + formatTime(secondsLeft),
+                "&f" + totalServerTickets + " &7" + (totalServerTickets == 1 ? "entry" : "entries"),
                 "",
-                "&7Total Entries: &f" + totalServerTickets,
-                "&7Your Entries: &f" + currentTickets + "/" + maxTickets,
-                "&7Your Win Chance: &e" + String.format("%.1f", currentChance) + "%",
+                "&7Your entries &f" + currentTickets + "/" + maxTickets
+                        + " &8· &e" + String.format("%.1f", currentChance) + "%",
                 "",
-                "&7Last Winner: &f" + manager.getLastWinnerName(),
-                "&7Last Pot: &a$" + df.format(manager.getLastWinnerAmount())
+                "&7Last winner &8· &f" + manager.getLastWinnerName()
+                        + " &8· &a$" + df.format(manager.getLastWinnerAmount())
         ));
 
         // Fill background with Black Stained Glass Panes (Durability 15 for black in 1.8.x)

@@ -99,6 +99,12 @@ public final class ApexManageGUI implements Listener {
                 "",
                 "&eClick to edit"));
 
+        inv.setItem(29, item(Material.NETHER_STAR, "&6&lBattle Pass",
+                "&7Edit live battlepass_rewards.yml",
+                "&7200 free + APEX+ tiers.",
+                "",
+                "&eClick to edit"));
+
         inv.setItem(31, item(Material.TNT, "&c&lSeason Finale",
                 "&7LMS → archive → wipe panel",
                 "",
@@ -252,6 +258,10 @@ public final class ApexManageGUI implements Listener {
             openEconomy(player);
         } else if (slot == 25) {
             openReclaim(player);
+        } else if (slot == 29) {
+            if (plugin.getBattlePassEditorGUI() != null) {
+                plugin.getBattlePassEditorGUI().openTrack(player, 1, true);
+            }
         } else if (slot == 31) {
             player.closeInventory();
             if (plugin.getSeasonFinaleGUI() != null) {

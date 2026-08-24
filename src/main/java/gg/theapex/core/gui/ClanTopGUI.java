@@ -1,5 +1,7 @@
 package gg.theapex.core.gui;
 
+import gg.theapex.core.ApexCore;
+import gg.theapex.core.managers.ClanManager;
 import gg.theapex.core.managers.ClanTopCache;
 import gg.theapex.core.utils.ApexTypography;
 import gg.theapex.core.utils.ChatUtil;
@@ -245,7 +247,12 @@ public class ClanTopGUI {
                 ? "&8[&6" + tag.toUpperCase(Locale.US) + "&8] "
                 : "";
 
-        double pts = mode == Mode.WEEKLY ? clan.getWeeklyPoints() : clan.getPoints();
+        ClanManager clans = ApexCore.getInstance() != null ? ApexCore.getInstance().getClanManager() : null;
+        double pts = clans == null
+                ? (mode == Mode.WEEKLY ? clan.getWeeklyPoints() : clan.getPoints())
+                : (mode == Mode.WEEKLY ? clans.getEffectiveWeeklyPoints(clan) : clans.getEffectivePoints(clan));
+        double seasonPts = clans == null ? clan.getPoints() : clans.getEffectivePoints(clan);
+        double weeklyPts = clans == null ? clan.getWeeklyPoints() : clans.getEffectiveWeeklyPoints(clan);
 
         List<String> lore = new ArrayList<>();
         lore.add("&8&m▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬");
@@ -255,10 +262,10 @@ public class ClanTopGUI {
         lore.add("");
         if (mode == Mode.WEEKLY) {
             lore.add("&bWeekly Points &8» &e" + DF_POINTS.format(pts));
-            lore.add("&6Season Points &8» &e" + DF_POINTS.format(clan.getPoints()));
+            lore.add("&6Season Points &8» &e" + DF_POINTS.format(seasonPts));
         } else {
             lore.add("&6Points &8» &e" + DF_POINTS.format(pts));
-            lore.add("&bWeekly &8» &e" + DF_POINTS.format(clan.getWeeklyPoints()));
+            lore.add("&bWeekly &8» &e" + DF_POINTS.format(weeklyPts));
         }
         lore.add("&aKills &8» &f" + clan.getKills());
         lore.add("&cDeaths &8» &f" + clan.getDeaths());

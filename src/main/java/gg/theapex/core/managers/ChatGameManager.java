@@ -898,14 +898,17 @@ public class ChatGameManager implements Listener {
         List<ClanTopCache.CachedClan> cached = ClanTopCache.getTopWeeklyClans();
         if (cached != null) {
             for (ClanTopCache.CachedClan c : cached) {
-                if (c != null && c.clan != null && c.clan.getWeeklyPoints() > 0) out.add(c.clan);
+                if (c != null && c.clan != null
+                        && plugin.getClanManager().getEffectiveWeeklyPoints(c.clan) > 0) out.add(c.clan);
             }
         }
         if (out.isEmpty() && plugin.getClanManager() != null) {
             List<Clan> sorted = new ArrayList<Clan>(plugin.getClanManager().getAllClans());
-            sorted.sort((a, b) -> Double.compare(b.getWeeklyPoints(), a.getWeeklyPoints()));
+            sorted.sort((a, b) -> Double.compare(
+                    plugin.getClanManager().getEffectiveWeeklyPoints(b),
+                    plugin.getClanManager().getEffectiveWeeklyPoints(a)));
             for (Clan c : sorted) {
-                if (c.getWeeklyPoints() > 0) out.add(c);
+                if (plugin.getClanManager().getEffectiveWeeklyPoints(c) > 0) out.add(c);
             }
         }
         return clipNamedClans(out, limit);

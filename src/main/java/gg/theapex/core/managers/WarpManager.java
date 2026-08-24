@@ -88,6 +88,13 @@ public class WarpManager {
             return;
         }
 
+        // Event block — event players never get combat-tagged, so warps would
+        // otherwise carry the event kit out of the arena.
+        if (isInMinigame(player)) {
+            player.sendMessage(ChatUtil.channel("WARP") + ChatUtil.color("&cYou cannot warp during a minigame &7— use &f/leave &7first."));
+            return;
+        }
+
         // Combat block
         if (plugin.getCombatManager().isTagged(player)) {
             player.sendMessage(ChatUtil.channel("WARP") + ChatUtil.color("&cYou cannot warp while in combat."));
@@ -132,6 +139,14 @@ public class WarpManager {
                     return;
                 }
 
+                // Joined a minigame mid-warmup — firing now would teleport the
+                // event kit out of the arena right after handout.
+                if (isInMinigame(player)) {
+                    cancelTeleport(uuid);
+                    player.sendMessage(ChatUtil.channel("WARP") + ChatUtil.color("&cWarp cancelled &7— you joined a minigame."));
+                    return;
+                }
+
                 remaining--;
 
                 if (remaining <= 0) {
@@ -158,6 +173,11 @@ public class WarpManager {
         BukkitTask task = pendingTeleports.remove(uuid);
         if (task != null) task.cancel();
         startLocations.remove(uuid);
+    }
+
+    private boolean isInMinigame(Player player) {
+        EventManager em = plugin.getEventManager();
+        return em != null && em.isPlayerInEvent(player);
     }
 
     // ── Accessors ────────────────────────────────────────────────────────────

@@ -9,8 +9,15 @@ import gg.theapex.core.data.Punishment;
 import gg.theapex.core.envoy.ApexEnvoy;
 import gg.theapex.core.events.KothEvent;
 import gg.theapex.core.hardpoint.HardpointEvent;
+import gg.theapex.core.managers.BloodbathEventManager;
+import gg.theapex.core.managers.BloodbathManager;
+import gg.theapex.core.managers.ClanManager;
 import gg.theapex.core.managers.EventManager;
+import gg.theapex.core.managers.FishingManager;
+import gg.theapex.core.managers.GrindingMobManager;
 import gg.theapex.core.managers.KothManager;
+import gg.theapex.core.managers.LockedAirdropManager;
+import gg.theapex.core.managers.TargetEventManager;
 import gg.theapex.core.managers.KothHill;
 import gg.theapex.core.managers.OutpostManager;
 import gg.theapex.core.managers.StatsManager;
@@ -192,10 +199,10 @@ public class ApexExpansion extends PlaceholderExpansion {
                 case "tag":         return clan.getDisplayTag();
                 case "chat":
                 case "chat_tag":    return clan.getChatPrefix();
-                case "points":      return df.format(clan.getPoints());
+                case "points":      return df.format(boardPoints(clan));
                 case "weekly":
                 case "weekly_points":
-                    return df.format(currentWeeklyPoints(clan));
+                    return df.format(boardWeeklyPoints(clan));
                 case "kills":       return String.valueOf(clan.getKills());
                 case "kdr":         return dfKdr.format(clan.getKDR());
                 case "members":     return String.valueOf(clan.getMembers().size());
@@ -720,9 +727,9 @@ public class ApexExpansion extends PlaceholderExpansion {
                             return String.valueOf(clan.getKothWins());
                         case "weekly_clan":
                         case "clan_weekly":
-                            return df.format(currentWeeklyPoints(clan));
+                            return df.format(boardWeeklyPoints(clan));
                         default:
-                            return df.format(clan.getPoints());
+                            return df.format(boardPoints(clan));
                     }
                 }
                 if (entry instanceof PlayerData) {
@@ -787,7 +794,7 @@ public class ApexExpansion extends PlaceholderExpansion {
                 case "clan_weekly":
                     if (plugin.getClanManager() == null) return Collections.emptyList();
                     return new ArrayList<>(plugin.getClanManager().getAllClans()).stream()
-                            .sorted(Comparator.comparingDouble(this::currentWeeklyPoints).reversed())
+                            .sorted(Comparator.comparingDouble(this::boardWeeklyPoints).reversed())
                             .limit(10)
                             .collect(java.util.stream.Collectors.toList());
                 case "clan_kills":
@@ -1021,6 +1028,18 @@ public class ApexExpansion extends PlaceholderExpansion {
         return sprint.currentWeeklyPoints(clan);
     }
 
+    private double boardPoints(Clan clan) {
+        if (clan == null) return 0D;
+        ClanManager cm = plugin.getClanManager();
+        return cm != null ? cm.getEffectivePoints(clan) : clan.getPoints();
+    }
+
+    private double boardWeeklyPoints(Clan clan) {
+        if (clan == null) return 0D;
+        ClanManager cm = plugin.getClanManager();
+        return cm != null ? cm.getEffectiveWeeklyPoints(clan) : currentWeeklyPoints(clan);
+    }
+
     private String formatSprintResetCountdown() {
         TeamSprintManager sprint = plugin.getTeamSprintManager();
         if (sprint == null) return "&7--";
@@ -1194,6 +1213,10 @@ public class ApexExpansion extends PlaceholderExpansion {
 
         if (km != null) {
             rows.add(new UpcomingEventRow(3, "Citadel", km.getSecondsUntilNext(KothEvent.KothType.CITADEL)));
+            long conquestSec = km.getSecondsUntilNext(KothEvent.KothType.CONQUEST);
+            if (conquestSec != Long.MAX_VALUE) {
+                rows.add(new UpcomingEventRow(9, "Conquest", conquestSec));
+            }
         }
 
         if (plugin.getBossManager() != null) {
@@ -1212,6 +1235,32 @@ public class ApexExpansion extends PlaceholderExpansion {
             rows.add(new UpcomingEventRow(5, em.getScheduledMinigameDisplayName(), sec));
         }
 
+        FishingManager fishing = plugin.getFishingManager();
+        if (fishing != null) {
+            long sec = fishing.getSecondsUntilNextContest();
+            if (fishing.isContestActive() || sec != Long.MAX_VALUE) {
+                rows.add(new UpcomingEventRow(6, "Fishing Contest", sec));
+            }
+        }
+
+        GrindingMobManager grinding = plugin.getGrindingMobManager();
+        if (grinding != null) {
+            long sec = grinding.getSecondsUntilNextSilverfishContest();
+            if (grinding.isSilverfishContestActive() || sec != Long.MAX_VALUE) {
+                rows.add(new UpcomingEventRow(7, "Silverfish Contest", sec));
+            }
+        }
+
+        addTargetBloodbathRow(rows);
+
+        LockedAirdropManager lockedDrop = plugin.getLockedAirdropManager();
+        if (lockedDrop != null) {
+            long sec = lockedDrop.getSecondsUntilNextDrop();
+            if (lockedDrop.isActive() || sec != Long.MAX_VALUE) {
+                rows.add(new UpcomingEventRow(10, "Locked Drop", sec));
+            }
+        }
+
         Collections.sort(rows);
 
         List<String> lines = new ArrayList<>(rows.size());
@@ -1227,6 +1276,43 @@ public class ApexExpansion extends PlaceholderExpansion {
             }
         }
         return lines;
+    }
+
+    /**
+     * Target and Bloodbath rotate on a shared cooldown, so they share one TAB row
+     * labeled as whichever is live or next.
+     */
+    private void addTargetBloodbathRow(List<UpcomingEventRow> rows) {
+        TargetEventManager target = plugin.getTargetEventManager();
+        BloodbathManager bloodbath = plugin.getBloodbathManager();
+        BloodbathEventManager bloodbathEvent = plugin.getBloodbathEventManager();
+
+        boolean targetLive = target != null && target.isActive();
+        boolean bloodbathLive = (bloodbath != null && bloodbath.isActive())
+                || (bloodbathEvent != null && bloodbathEvent.isActive());
+
+        if (targetLive) {
+            rows.add(new UpcomingEventRow(8, "Target", 0L));
+            return;
+        }
+        if (bloodbathLive) {
+            rows.add(new UpcomingEventRow(8, "Bloodbath", 0L));
+            return;
+        }
+
+        boolean bloodbathNext = plugin.isBloodbathTurn()
+                || (bloodbath != null && bloodbath.isEnabled() && bloodbath.isBloodbathTurn());
+        String label = bloodbathNext ? "Bloodbath" : "Target";
+
+        long sec = Long.MAX_VALUE;
+        if (target != null) sec = Math.min(sec, target.getSecondsUntilCanStart());
+        if (bloodbath != null && bloodbath.isEnabled()) {
+            sec = Math.min(sec, bloodbath.getSecondsUntilCanStart());
+        }
+        if (bloodbathEvent != null) sec = Math.min(sec, bloodbathEvent.getSecondsUntilCanStart());
+        if (sec == Long.MAX_VALUE) sec = 60L;
+        if (sec == 0L) sec = 1L;
+        rows.add(new UpcomingEventRow(8, label, sec));
     }
 
     private static final class UpcomingEventRow implements Comparable<UpcomingEventRow> {
