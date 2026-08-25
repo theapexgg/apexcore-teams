@@ -564,8 +564,7 @@ public class StaffListener implements Listener {
                 .build());
         if (staff.hasPermission("core.command.freeze")
                 || staff.hasPermission("apex.staff.freeze")) {
-            inv.setItem(8, new ItemBuilder(Material.PACKED_ICE)
-                    .setName("&bClick to freeze").build());
+            inv.setItem(8, createFreezeInspectorItem(target));
         }
 
         ItemStack[] contents = target.getInventory().getContents();
@@ -591,21 +590,41 @@ public class StaffListener implements Listener {
                         + " / " + displayNumber(maxHealth))
                 .build());
 
-        List<String> potions = new ArrayList<>();
-        for (PotionEffect effect : target.getActivePotionEffects()) {
-            potions.add(ChatUtil.color(potionColor(effect.getType())
-                    + friendlyPotionName(effect.getType())
-                    + " " + roman(effect.getAmplifier() + 1)
-                    + " - " + formatPotionDuration(
-                            effect.getDuration() / 20)));
-        }
-        if (potions.isEmpty()) {
-            potions.add(ChatUtil.color("&7No active effects."));
+        List<PotionEffect> activePotions = new ArrayList<>(target.getActivePotionEffects());
+        Collections.sort(activePotions, new Comparator<PotionEffect>() {
+            @Override
+            public int compare(PotionEffect first, PotionEffect second) {
+                return friendlyPotionName(first.getType()).compareToIgnoreCase(
+                        friendlyPotionName(second.getType()));
+            }
+        });
+
+        List<String> potionLore = new ArrayList<>();
+        potionLore.add(ChatUtil.color("&8Apex Player Inspector"));
+        potionLore.add("");
+        potionLore.add(ChatUtil.color("&7Player: &f" + target.getName()));
+        potionLore.add(ChatUtil.color("&7Active Effects: &f" + activePotions.size()));
+        potionLore.add("");
+
+        if (activePotions.isEmpty()) {
+            potionLore.add(ChatUtil.color("&8• &7No active potion effects."));
+        } else {
+            for (PotionEffect effect : activePotions) {
+                potionLore.add(ChatUtil.color("&8• " + potionColor(effect.getType())
+                        + "&l" + friendlyPotionName(effect.getType())));
+                potionLore.add(ChatUtil.color("  &7Level: &f"
+                        + roman(effect.getAmplifier() + 1)
+                        + " &8• &7Time: &f"
+                        + formatPotionDuration(effect.getDuration() / 20)));
+            }
         }
 
+        potionLore.add("");
+        potionLore.add(ChatUtil.color("&8Updates every second."));
+
         inv.setItem(50, new ItemBuilder(Material.BREWING_STAND_ITEM)
-                .setName("&aPlayer Potions")
-                .setLore(potions)
+                .setName("&a&lActive Effects &8(&f" + activePotions.size() + "&8)")
+                .setLore(potionLore)
                 .build());
     }
 
@@ -613,6 +632,67 @@ public class StaffListener implements Listener {
         return value % 1.0D == 0.0D
                 ? String.valueOf((int) value)
                 : String.format(Locale.ENGLISH, "%.1f", value);
+    }
+
+    private ItemStack createFreezeInspectorItem(Player target) {
+        UUID targetId = target.getUniqueId();
+        boolean currentlyFrozen = staffManager.isFrozen(target);
+        long lastFreezeTimestamp = staffManager.getLastFreezeTimestamp(targetId);
+
+        List<String> lore = new ArrayList<>();
+        lore.add(ChatUtil.color("&8Apex Staff Tool"));
+        lore.add("");
+        lore.add(ChatUtil.color("&7Player: &f" + target.getName()));
+
+        if (currentlyFrozen) {
+            lore.add(ChatUtil.color("&7Status: &cCurrently Frozen"));
+        } else {
+            lore.add(ChatUtil.color("&7Status: &aAvailable"));
+        }
+
+        if (lastFreezeTimestamp > 0L) {
+            lore.add("");
+            lore.add(ChatUtil.color("&7Last frozen: &f"
+                    + formatFreezeElapsed(lastFreezeTimestamp)));
+            lore.add(ChatUtil.color("&7Frozen by: &f"
+                    + staffManager.getLastFreezeStaff(targetId)));
+        } else {
+            lore.add("");
+            lore.add(ChatUtil.color("&7Last frozen: &8Never"));
+        }
+
+        lore.add("");
+        String name;
+        if (currentlyFrozen) {
+            name = "&a&lUnfreeze Player";
+            lore.add(ChatUtil.color("&eClick to unfreeze."));
+        } else {
+            name = "&b&lFreeze Player";
+            lore.add(ChatUtil.color("&eClick to freeze."));
+        }
+
+        return new ItemBuilder(Material.PACKED_ICE)
+                .setName(name)
+                .setLore(lore)
+                .build();
+    }
+
+    private String formatFreezeElapsed(long timestamp) {
+        long elapsed = Math.max(0L, System.currentTimeMillis() - timestamp);
+        return formatFreezeDuration(elapsed) + " ago";
+    }
+
+    private String formatFreezeDuration(long millis) {
+        long totalSeconds = Math.max(0L, millis / 1000L);
+        long days = totalSeconds / 86400L;
+        long hours = (totalSeconds % 86400L) / 3600L;
+        long minutes = (totalSeconds % 3600L) / 60L;
+        long seconds = totalSeconds % 60L;
+
+        if (days > 0L) return days + "d " + hours + "h";
+        if (hours > 0L) return hours + "h " + minutes + "m";
+        if (minutes > 0L) return minutes + "m " + seconds + "s";
+        return seconds + "s";
     }
 
     private String friendlyPotionName(PotionEffectType type) {

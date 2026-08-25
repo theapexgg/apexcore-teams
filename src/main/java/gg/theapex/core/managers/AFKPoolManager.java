@@ -6,6 +6,7 @@ import gg.theapex.core.ApexCore;
 import gg.theapex.core.crates.Crate;
 import gg.theapex.core.data.PlayerData;
 import gg.theapex.core.gui.AFKPoolRewardAdminGUI;
+import gg.theapex.core.gui.AFKPoolRewardsGUI;
 import gg.theapex.core.utils.ActionBar;
 import gg.theapex.core.utils.ChatUtil;
 import org.bukkit.Bukkit;
@@ -62,6 +63,8 @@ public final class AFKPoolManager implements Listener {
         loadRegions();
         Bukkit.getPluginManager().registerEvents(
                 new AFKPoolRewardAdminGUI(plugin), plugin);
+        Bukkit.getPluginManager().registerEvents(
+                new AFKPoolRewardsGUI(), plugin);
         startTicker();
     }
 

@@ -29,7 +29,7 @@ commands:
 
   staffmode:
     description: Toggle staff mode
-    aliases: [ sm ]
+    aliases: [ sm, mod, h ]
     permission: apex.staff.mode
   refund:
     description: Restore a saved death inventory
@@ -124,10 +124,9 @@ commands:
     aliases: [pool, afkzone]
 
   afkpool:
-    description: Configure WorldEdit AFK Pool regions and rewards
-    usage: /afkpool <claim|remove|list|edit|settimer|setspawn|reload>
+    description: Preview AFK Pool rewards or configure the pool
+    usage: /afkpool [loot|rewards|claim|remove|list|edit|settimer|setspawn|reload]
     aliases: [afkpooladmin]
-    permission: apex.afkpool.admin
 
   rewards:
     description: Opens rewards GUI
@@ -258,6 +257,16 @@ commands:
     description: Inspect ender chest
     usage: /endersee <player>
     permission: apex.admin.endersee
+
+  setinv:
+    description: Copy your inventory and armor to another player
+    usage: /setinv <player>
+    permission: apex.admin
+
+  copyinv:
+    description: Copy another player's inventory and armor to yourself
+    usage: /copyinv <player>
+    permission: apex.admin
 
   bounty:
     description: Manage player bounties
@@ -482,6 +491,12 @@ commands:
     usage: /<command> [editor|give|table]
     aliases: [customenchant, apexenchant]
 
+  combine:
+    description: Add an Apex custom-enchant book to a gear item
+    usage: /combine
+    aliases: [combiner]
+    permission: apex.enchant.combine
+
   ct:
     description: Show combat tag time.
   combattag:
@@ -699,6 +714,9 @@ commands:
     permission: apex.admin.clearlag
 
 permissions:
+  apex.enchant.combine:
+    description: Open the custom-enchant combiner
+    default: true
   apex.reclaim:
     description: Allows access to /reclaim through rank-specific permissions
     default: false

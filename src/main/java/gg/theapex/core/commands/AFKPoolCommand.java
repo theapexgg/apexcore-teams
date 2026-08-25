@@ -1,11 +1,9 @@
 package gg.theapex.core.commands;
 
 import gg.theapex.core.ApexCore;
-import gg.theapex.core.crates.Crate;
 import gg.theapex.core.gui.AFKPoolRewardAdminGUI;
+import gg.theapex.core.gui.AFKPoolRewardsGUI;
 import gg.theapex.core.managers.AFKPoolManager;
-import gg.theapex.core.managers.AFKPoolRewardTable;
-import gg.theapex.core.managers.CrateManager;
 import gg.theapex.core.utils.ChatUtil;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandExecutor;
@@ -29,23 +27,28 @@ public final class AFKPoolCommand implements CommandExecutor, TabCompleter {
     private static final Pattern DURATION_PART =
             Pattern.compile("(\\d+)([smhd])");
 
-    private final ApexCore plugin;
     private final AFKPoolManager manager;
 
     public AFKPoolCommand(ApexCore plugin) {
-        this.plugin = plugin;
         this.manager = plugin.getAfkPoolManager();
     }
 
     @Override
     public boolean onCommand(
             CommandSender sender, Command command, String label, String[] args) {
+        if (sender instanceof Player && (args.length == 0
+                || args[0].equalsIgnoreCase("loot")
+                || args[0].equalsIgnoreCase("rewards")
+                || args[0].equalsIgnoreCase("reward"))) {
+            AFKPoolRewardsGUI.open((Player) sender);
+            return true;
+        }
         if (!sender.hasPermission(PERMISSION)) {
             sender.sendMessage(color("&cYou do not have permission to use this command."));
             return true;
         }
 
-        if (args.length == 0) {
+        if (args.length == 0 || args[0].equalsIgnoreCase("help")) {
             help(sender, label);
             return true;
         }
@@ -156,6 +159,8 @@ public final class AFKPoolCommand implements CommandExecutor, TabCompleter {
         sender.sendMessage(color("&8&m--------------------------------"));
         sender.sendMessage(color("&b&lAFK Pool Setup"));
         sender.sendMessage(color("&f/" + label
+                + " loot &8- &7preview all player rewards"));
+        sender.sendMessage(color("&f/" + label
                 + " claim <name> &8- &7claim your WorldEdit selection"));
         sender.sendMessage(color("&f/" + label
                 + " remove <name> &8- &7remove a pool"));
@@ -175,13 +180,16 @@ public final class AFKPoolCommand implements CommandExecutor, TabCompleter {
     @Override
     public List<String> onTabComplete(
             CommandSender sender, Command command, String label, String[] args) {
-        if (!sender.hasPermission(PERMISSION)) return Collections.emptyList();
-
         if (args.length == 1) {
-            return filter(
-                    Arrays.asList("claim", "remove", "list", "edit", "settimer", "setspawn", "reload"),
-                    args[0]);
+            List<String> options = new ArrayList<String>(
+                    Arrays.asList("loot", "rewards"));
+            if (sender.hasPermission(PERMISSION)) {
+                options.addAll(Arrays.asList("help", "claim", "remove", "list",
+                        "edit", "settimer", "setspawn", "reload"));
+            }
+            return filter(options, args[0]);
         }
+        if (!sender.hasPermission(PERMISSION)) return Collections.emptyList();
         if (args.length == 2 && args[0].equalsIgnoreCase("remove")) {
             return filter(new ArrayList<String>(manager.getPoolNames()), args[1]);
         }

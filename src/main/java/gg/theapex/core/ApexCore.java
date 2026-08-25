@@ -224,6 +224,7 @@ public class ApexCore extends JavaPlugin {
     private AdminItemGUI adminItemGUI;
     private EnchantRemovalGUI enchantRemovalGUI;
     private EnchantRecycleGUI enchantRecycleGUI;
+    private EnchantCombineGUI enchantCombineGUI;
     private GiveItemCommand giveItemCommand;
     private SpawnListener spawnListener;
     private KillListener killListener;
@@ -517,6 +518,7 @@ public class ApexCore extends JavaPlugin {
         getServer().getPluginManager().registerEvents(this.adminItemGUI, this);
         this.enchantRemovalGUI = new EnchantRemovalGUI(this);
         this.enchantRecycleGUI = new EnchantRecycleGUI(this);
+        this.enchantCombineGUI = new EnchantCombineGUI(this);
         this.vaultHubGUI    = new VaultHubGUI(this);
         this.kothFlareScanner = new KothFlareScanner(this);
         this.kothGUI        = new KothGUI(this);
@@ -659,7 +661,6 @@ public class ApexCore extends JavaPlugin {
         this.questGUI = new QuestGUI(this);
         CooldownListener cooldownListener = new CooldownListener(this);
         this.consumablePacketListener = new ConsumablePacketListener(this, cooldownListener);
-        PearlSafetyListener pearlSafetyListener = new PearlSafetyListener(this, cooldownListener);
         registerEvents(
                 spawnListener,
                 adminInventoryListener,
@@ -686,7 +687,6 @@ public class ApexCore extends JavaPlugin {
                 new BlockListener(this),
                 cooldownListener,
                 consumablePacketListener,
-                pearlSafetyListener,
                 new CombatMechanicsListener(this),
                 new DeathRollbackListener(this),
                 new NightVisionListener(this),
@@ -826,6 +826,9 @@ public class ApexCore extends JavaPlugin {
         reg("quests", new QuestCommand(this));
         reg("invsee", new InventoryAdminCommand(this));
         reg("endersee", new InventoryAdminCommand(this));
+        InventoryTransferCommand inventoryTransferCommand = new InventoryTransferCommand();
+        reg("setinv", inventoryTransferCommand);
+        reg("copyinv", inventoryTransferCommand);
         reg("bounty", new BountyCommand(this));
         reg("coinflip", new CoinflipCommand(this));
         reg("envoy", envoyManager);
@@ -905,6 +908,7 @@ public class ApexCore extends JavaPlugin {
         // Tinker removed — Custom Enchants now roll on vanilla enchanting (EnchantListener).
 
         reg("ce", enchantListCommand);
+        reg("combine", new CombineCommand(this));
         EnchantAdminCommand enchantAdminCmd = new EnchantAdminCommand(this);
         reg("ceadmin", enchantAdminCmd);
         getServer().getPluginManager().registerEvents(enchantAdminCmd, this);
@@ -957,6 +961,8 @@ public class ApexCore extends JavaPlugin {
         StaffModeCommand staffCmd = new StaffModeCommand(this);
         getCommand("staffmode").setExecutor(staffCmd);
         getCommand("sm").setExecutor(staffCmd);
+        if (getCommand("mod") != null) getCommand("mod").setExecutor(staffCmd);
+        if (getCommand("h") != null) getCommand("h").setExecutor(staffCmd);
         getCommand("vanish").setExecutor(staffCmd);
         getCommand("freeze").setExecutor(staffCmd);
         getCommand("unfreeze").setExecutor(staffCmd);
@@ -1233,6 +1239,7 @@ public class ApexCore extends JavaPlugin {
     public ItemManager getItemManager() { return itemManager; }
     public EnchantRemovalGUI getEnchantRemovalGUI() { return enchantRemovalGUI; }
     public EnchantRecycleGUI getEnchantRecycleGUI() { return enchantRecycleGUI; }
+    public EnchantCombineGUI getEnchantCombineGUI() { return enchantCombineGUI; }
     public MoneyPouchManager getMoneyPouchManager() { return moneyPouchManager; }
     public gg.theapex.core.managers.TeamBundleManager getTeamBundleManager() { return teamBundleManager; }
     public gg.theapex.core.gui.TeamBundlesAdminGUI getTeamBundlesAdminGUI() { return teamBundlesAdminGUI; }

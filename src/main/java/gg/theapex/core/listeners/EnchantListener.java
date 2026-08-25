@@ -2,6 +2,7 @@ package gg.theapex.core.listeners;
 
 import gg.theapex.core.ApexCore;
 import gg.theapex.core.enums.ApexEnchant;
+import gg.theapex.core.gui.EnchantCombineGUI;
 import gg.theapex.core.managers.EnchantManager;
 import gg.theapex.core.managers.EnchantSettings;
 import gg.theapex.core.quests.QuestType;
@@ -575,6 +576,11 @@ public class EnchantListener implements Listener {
 
     @EventHandler(priority = EventPriority.HIGHEST)
     public void onApply(InventoryClickEvent e) {
+        // The combiner owns its input slots; the generic drag/drop handler must not consume its cursor book.
+        if (e.getView() != null && e.getView().getTopInventory() != null
+                && e.getView().getTopInventory().getHolder() instanceof EnchantCombineGUI.CombineHolder) {
+            return;
+        }
         ItemStack book = e.getCursor();
         ItemStack gear = e.getCurrentItem();
         if (book == null || gear == null) return;

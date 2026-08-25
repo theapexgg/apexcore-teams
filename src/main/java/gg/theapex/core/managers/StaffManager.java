@@ -23,6 +23,7 @@ import java.util.concurrent.ConcurrentHashMap;
 public class StaffManager {
 
     private final ApexCore plugin;
+    private final FreezeHistoryStore freezeHistory;
 
     private final Set<UUID>              staffMode        = Collections.newSetFromMap(new ConcurrentHashMap<>());
     private final Set<UUID>              vanished         = Collections.newSetFromMap(new ConcurrentHashMap<>());
@@ -33,6 +34,7 @@ public class StaffManager {
 
     public StaffManager(ApexCore plugin) {
         this.plugin = plugin;
+        this.freezeHistory = new FreezeHistoryStore(plugin);
 
         // Pool may still own the staff-mode state, but Apex owns the styled
         // hotbar. Re-apply only changed slots after Pool refreshes its items
@@ -51,8 +53,7 @@ public class StaffManager {
     }
 
     public boolean isPoolStaffModeOwner() {
-        Plugin pool = Bukkit.getPluginManager().getPlugin("Pool");
-        return pool != null && pool.isEnabled();
+        return false;
     }
 
     private Plugin getPoolPlugin() {
@@ -404,13 +405,15 @@ public class StaffManager {
     // ─────────────────────────────────────────────
 
     public void freezePlayer(Player target, Player staff) {
+        if (isFrozen(target)) {
+            staff.sendMessage(ChatUtil.color("&8[&b&lFREEZE&8] &c"
+                    + target.getName() + " is already frozen!"));
+            return;
+        }
+
         if (isPoolStaffModeOwner()) {
-            if (isFrozen(target)) {
-                staff.sendMessage(ChatUtil.color("&c" + target.getName()
-                        + " is already frozen."));
-                return;
-            }
             if (setPoolFrozen(target, true)) {
+                freezeHistory.recordFreeze(target, staff);
                 target.sendMessage(ChatUtil.color(
                         "&eYou are now &cfrozen&e. You may not continue playing!"));
                 staff.sendMessage(ChatUtil.color("&eYou have &cfrozen &e"
@@ -420,11 +423,8 @@ public class StaffManager {
             return;
         }
 
-        if (frozen.contains(target.getUniqueId())) {
-            staff.sendMessage(ChatUtil.color("&8[&b&lFREEZE&8] &c" + target.getName() + " is already frozen!"));
-            return;
-        }
         frozen.add(target.getUniqueId());
+        freezeHistory.recordFreeze(target, staff);
 
         LunarStaffHook.applyFreeze(target);
 
@@ -480,6 +480,17 @@ public class StaffManager {
                 ? getPoolFlag(u, "isFrozen")
                 : frozen.contains(u);
     }
+
+    public long getLastFreezeTimestamp(UUID uuid) {
+        FreezeHistoryStore.FreezeRecord record = freezeHistory.get(uuid);
+        return record == null ? 0L : record.getTimestamp();
+    }
+
+    public String getLastFreezeStaff(UUID uuid) {
+        FreezeHistoryStore.FreezeRecord record = freezeHistory.get(uuid);
+        return record == null ? "Unknown" : record.getStaffName();
+    }
+
 
     // ─────────────────────────────────────────────
     // APEX STAFF ITEMS LAYOUT
