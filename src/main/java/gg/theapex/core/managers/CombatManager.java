@@ -98,6 +98,8 @@ public class CombatManager implements Listener {
             long currentExpiry = combatTags.get(victim.getUniqueId());
             if (newExpiry <= currentExpiry) {
                 if (!isSelf) lastAttackerMap.put(victim.getUniqueId(), attacker.getUniqueId());
+                dismissFishingCaptcha(victim);
+                if (!isSelf) dismissFishingCaptcha(attacker);
                 return;
             }
         }
@@ -107,6 +109,7 @@ public class CombatManager implements Listener {
         }
         combatTags.put(victim.getUniqueId(), newExpiry);
         cancelPlayerTeleports(victim);
+        dismissFishingCaptcha(victim);
         if (!isSelf) cancelPlayerTeleports(attacker);
 
         if (!isSelf) {
@@ -115,7 +118,13 @@ public class CombatManager implements Listener {
             }
             combatTags.put(attacker.getUniqueId(), newExpiry);
             lastAttackerMap.put(victim.getUniqueId(), attacker.getUniqueId());
+            dismissFishingCaptcha(attacker);
         }
+    }
+
+    private void dismissFishingCaptcha(Player player) {
+        if (plugin.getFishingCaptchaListener() == null) return;
+        plugin.getFishingCaptchaListener().dismissForCombat(player);
     }
 
     /**

@@ -10,6 +10,16 @@ Player- and staff-facing notes for shipped changes. Newest first.
 
 ### Fixed
 - Fishing colour check no longer fishing-bans you for closing the menu in the first moments (reel click / panic ESC). Menu opens a beat after the catch; early close reopens. Leave after that still bans.
+- Getting combat tagged closes the colour menu immediately (no fishing ban) so you can fight.
+
+---
+
+## 2026-08-26 — Sword CE mix (less Poison)
+
+### Changed
+- Sword table / mystery rolls no longer dump Poison (~41% → ~16%). Wither and legendaries (Combo / Life Leech / Thunderstrike / Plasma) share the pool.
+- Table stamp rate eased **55% → 45%** at cost 8+ (blank gear still +20%). Live servers on stock values migrate via `enchanting.table-seed` 6; `/ce editor` custom weights stay.
+- Poison III combat slightly stronger (~13% proc, ~3s) so the Common feels like a real stamp when it lands.
 
 ---
 
@@ -17,6 +27,43 @@ Player- and staff-facing notes for shipped changes. Newest first.
 
 ### Changed
 - Enchant Removal Token still strips one CE or vanilla enchant from gear, and now gives you that enchant back as a book (same level). Full inventory drops it at your feet.
+
+---
+
+## 2026-08-26 — Outpost action bar
+
+### Changed
+- Outpost HUD is just the verb (`Capturing (45%)`). Lock is `Hold (12m 4s)` / `Locked (12m 4s)`. Alarm keeps the site in parens for teammates off the plate.
+
+---
+
+## 2026-08-26 — Random tag voucher
+
+### Added
+- `/giveitem tag_voucher_random` (alias `random_tag_voucher`) — name tag that unlocks a random chat tag on right-click. Skips tags you already own. Admin GUI » Vouchers.
+
+---
+
+## 2026-08-26 — Punish commands stay on Apex
+
+### Fixed
+- `/punish`, `/ban`, `/mute`, `/unmute`, `/unban`, `/kick`, `/warn`, `/blacklist`, `/history`, and `/punishments` are Apex on Teams. NetworkCore no longer steals the unprefixed labels.
+- `/unmute <player>` works again (NetworkCore had required a reason as a second argument, and Apex never registered `/unmute`).
+- `/punishments` (`/banlist`, `/activelist`) is the active list of every muted / blacklisted / jailed player, not a per-player history alias.
+
+---
+
+## 2026-08-26 — No word blacklist in chat
+
+### Removed
+- Public chat, `/cc`, and `/team chat` no longer auto-mute or block on a word list. Caps, spam, ads, lock, and slow stay.
+
+---
+
+## 2026-08-26 — End portal hologram
+
+### Changed
+- Spawn End portal sign matches the plaza boards (rails, `»` lines, End purple wave). Paste `docs/holograms/end-world-portal.yml`.
 
 ---
 
