@@ -47,6 +47,8 @@ public class NPCManager implements Listener {
     private final Map<UUID, Long> clickAntiSpam = new ConcurrentHashMap<>();
     /** Players currently inside an NPC click {@code performCommand} (same tick, main thread). */
     private final Set<UUID> npcPlayerDispatch = ConcurrentHashMap.newKeySet();
+    /** Last sent look bytes per viewer+npc — skip unchanged head packets. */
+    private final Map<String, Integer> lastLookBytes = new ConcurrentHashMap<>();
 
     private File file;
     private FileConfiguration config;
@@ -437,11 +439,14 @@ public class NPCManager implements Listener {
         new BukkitRunnable() {
             @Override
             public void run() {
+                if (npcViewers.isEmpty()) return;
                 for (Map.Entry<String, Set<UUID>> entry : npcViewers.entrySet()) {
+                    Set<UUID> viewers = entry.getValue();
+                    if (viewers == null || viewers.isEmpty()) continue;
                     CustomNPC npc = npcs.get(entry.getKey());
                     if (npc == null) continue;
                     Location npcLoc = npc.getLocation();
-                    for (UUID uid : entry.getValue()) {
+                    for (UUID uid : viewers) {
                         Player p = Bukkit.getPlayer(uid);
                         if (p == null || !p.isOnline()) continue;
                         if (!p.getWorld().equals(npcLoc.getWorld())) continue;
@@ -466,6 +471,14 @@ public class NPCManager implements Listener {
     private void sendHeadRotation(CustomNPC npc, Player p, float yaw, float pitch) {
         byte yawByte   = (byte) (yaw   * 256f / 360f);
         byte pitchByte = (byte) (pitch * 256f / 360f);
+        // Compare the packet bytes — float noise must not resend every tick.
+        int packed = ((yawByte & 0xFF) << 8) | (pitchByte & 0xFF);
+        String lookKey = npc.getId() + ":" + p.getUniqueId();
+        Integer previous = lastLookBytes.put(lookKey, packed);
+        if (previous != null && previous.intValue() == packed) {
+            return;
+        }
+
         PlayerConnection conn = ((CraftPlayer) p).getHandle().playerConnection;
 
         EntityPlayer cached = npc.getCachedFakeEntity();
@@ -618,7 +631,10 @@ public class NPCManager implements Listener {
         uninject(p);
         playerCooldowns.remove(p.getUniqueId());
         clickAntiSpam.remove(p.getUniqueId());
-        for (Set<UUID> viewers : npcViewers.values()) viewers.remove(p.getUniqueId());
+        UUID uuid = p.getUniqueId();
+        for (Set<UUID> viewers : npcViewers.values()) viewers.remove(uuid);
+        String suffix = ":" + uuid;
+        lastLookBytes.keySet().removeIf(key -> key.endsWith(suffix));
     }
 
     // -------------------------------------------------------------------------

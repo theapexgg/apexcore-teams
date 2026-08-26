@@ -6,7 +6,6 @@ import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
-import org.bukkit.event.player.AsyncPlayerPreLoginEvent;
 import org.bukkit.scheduler.BukkitRunnable;
 import org.bukkit.event.player.PlayerJoinEvent;
 import org.spigotmc.event.player.PlayerSpawnLocationEvent;
@@ -17,18 +16,6 @@ public class SpawnListener implements Listener {
 
     public SpawnListener(ApexCore plugin) {
         this.plugin = plugin;
-    }
-
-    @EventHandler(priority = EventPriority.MONITOR)
-    public void onAsyncLogin(AsyncPlayerPreLoginEvent e) {
-        if (e.getLoginResult() == AsyncPlayerPreLoginEvent.Result.ALLOWED) {
-            try {
-                // FIXED: Now passing both arguments to match PlayerDataManager
-                plugin.getPlayerDataManager().loadProfile(e.getUniqueId(), e.getName());
-            } catch (Exception ex) {
-                plugin.getLogger().severe("Async Profile Load failed for " + e.getName());
-            }
-        }
     }
 
     @EventHandler(priority = EventPriority.HIGHEST)

@@ -62,6 +62,8 @@ public class HardpointEvent implements Listener {
     // Clan holding state
     private String controllingClanId = null;  // null = no one, or contested
     private boolean contested = false;
+    private String lastSecuredAnnounceClanId = null;
+    private long lastSecuredAnnounceMs = 0L;
 
     private BukkitTask mainTask;
     private BukkitTask timeoutTask;
@@ -160,12 +162,10 @@ public class HardpointEvent implements Listener {
             String clanId = clansInZone.keySet().iterator().next();
             contested = false;
             if (!clanId.equals(controllingClanId)) {
-                // New clan captured
                 controllingClanId = clanId;
                 Clan clan = plugin.getClanManager().getClanById(clanId);
                 if (clan != null) {
-                    String zone = buildDisplayName(activeZoneName);
-                    ApexTheme.announceHardpointSecured(clan.getName(), zone);
+                    maybeAnnounceSecured(clan);
                 }
             }
         } else if (clansInZone.isEmpty() && !soloPlayersInZone.isEmpty()) {
@@ -259,6 +259,8 @@ public class HardpointEvent implements Listener {
         // Reset control state
         controllingClanId = null;
         contested = false;
+        lastSecuredAnnounceClanId = null;
+        lastSecuredAnnounceMs = 0L;
 
         String displayName = buildDisplayName(activeZoneName);
         ApexTheme.announceHardpointZoneActive(displayName, "Rotates in " + formatTime(zoneTimeRemaining));
@@ -634,6 +636,26 @@ public class HardpointEvent implements Listener {
     }
 
     private static String cc(String s) { return ChatUtil.color(s); }
+
+    /**
+     * First uncontested hold on a zone announces. Same clan hopping in and out
+     * of the region does not, and a second clan cannot flood chat on a short cooldown.
+     */
+    private void maybeAnnounceSecured(Clan clan) {
+        if (clan == null) return;
+        if (clan.getId().equals(lastSecuredAnnounceClanId)) {
+            return;
+        }
+        long now = System.currentTimeMillis();
+        long cooldown = manager.getSecuredBroadcastCooldownMs();
+        if (cooldown > 0L && now - lastSecuredAnnounceMs < cooldown) {
+            lastSecuredAnnounceClanId = clan.getId();
+            return;
+        }
+        lastSecuredAnnounceClanId = clan.getId();
+        lastSecuredAnnounceMs = now;
+        ApexTheme.announceHardpointSecured(clan.getName(), buildDisplayName(activeZoneName));
+    }
 
     private void broadcastStart() {
         manager.announceLive();

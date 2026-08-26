@@ -127,6 +127,7 @@ public class GUIListener implements Listener {
                 title.equals(EnchantRemovalGUI.TITLE) ||
                 title.contains("Player Statistics") ||
                 title.equals(ClanTopGUI.TITLE) ||
+                title.equals(ClanContributionsGUI.TITLE) ||
                 isClanAdminActionTitle(title) ||
                 title.equals(ChatColor.YELLOW + "Flipping...") ||
                 title.equals("Daily Quests & Missions") ||
@@ -148,7 +149,9 @@ public class GUIListener implements Listener {
                 title.contains("RPS") ||
                 title.contains("Quests") ||
                 title.contains("Daily Quests") ||
+                title.equals(RPSMenuGUI.TITLE) ||
                 title.contains("High Stakes RPS") ||
+                title.contains("Rock, Paper, Scissor") ||
                 title.contains("Choose your Move!") ||
                 title.equals(ChatColor.DARK_GRAY + "Enchantment List") ||
                 title.equals(RetentionGUI.DAILY_TITLE) ||
@@ -217,10 +220,13 @@ public class GUIListener implements Listener {
                 || topHolder instanceof KitLoadoutEditorGUI
                 || topHolder instanceof KitSettingsGUI
                 || topHolder instanceof DuelKitSelectorGUI.SelectorHolder
+                || topHolder instanceof gg.theapex.core.duels.DuelResultGUI
                 || ClanAdminGUI.isClanAdminInventory(event.getView().getTopInventory())
                 || TeamAdminHubGUI.isTeamAdminHubInventory(event.getView().getTopInventory())
                 || topHolder instanceof ClanPointHistoryGUI.HistoryHolder
-                || topHolder instanceof ClanPointHistoryGUI.BreakdownHolder;
+                || topHolder instanceof ClanPointHistoryGUI.BreakdownHolder
+                || topHolder instanceof ClanContributionsGUI.Holder
+                || topHolder instanceof RPSMenuGUI;
 
         if (!holderProtected && !isProtectedGuiTitle(title)) return;
 
@@ -279,7 +285,8 @@ public class GUIListener implements Listener {
         final boolean protectedGui = isProtectedGuiTitle(title)
                 || ClanAdminGUI.isClanAdminInventory(event.getView().getTopInventory())
                 || event.getView().getTopInventory().getHolder() instanceof ClanPointHistoryGUI.HistoryHolder
-                || event.getView().getTopInventory().getHolder() instanceof ClanPointHistoryGUI.BreakdownHolder;
+                || event.getView().getTopInventory().getHolder() instanceof ClanPointHistoryGUI.BreakdownHolder
+                || event.getView().getTopInventory().getHolder() instanceof ClanContributionsGUI.Holder;
 
         if (protectedGui && onCooldown(p)) {
             event.setCancelled(true);
@@ -497,7 +504,8 @@ public class GUIListener implements Listener {
                     || menuHolder instanceof KitManager.PreviewGUIHolder
                     || menuHolder instanceof KitEditorGUI
                     || menuHolder instanceof KitLoadoutEditorGUI
-                    || menuHolder instanceof KitSettingsGUI) {
+                    || menuHolder instanceof KitSettingsGUI
+                    || menuHolder instanceof gg.theapex.core.duels.DuelResultGUI) {
                 event.setCancelled(true);
                 return;
             }
@@ -620,7 +628,29 @@ public class GUIListener implements Listener {
             return;
         }
 
-// CLAN UPGRADE — route by slot index (Material routing does not scale to 9 nodes)
+        // TEAM CONTRIBUTIONS — leader-only Season / Weekly
+        if (title.equals(ClanContributionsGUI.TITLE)
+                || invHolder instanceof ClanContributionsGUI.Holder) {
+            if (!(invHolder instanceof ClanContributionsGUI.Holder)) return;
+            ClanContributionsGUI.Holder ch = (ClanContributionsGUI.Holder) invHolder;
+            if (event.getSlot() == ClanContributionsGUI.SLOT_FILTER) {
+                Clan clan = plugin.getClanManager() != null
+                        ? plugin.getClanManager().getClanById(ch.getClanId())
+                        : null;
+                if (clan == null || !clan.isLeader(p.getUniqueId())) {
+                    p.sendMessage(ChatUtil.color("&cX &7Leader only."));
+                    p.closeInventory();
+                    return;
+                }
+                final ClanContributionsGUI.Mode next = ClanContributionsGUI.toggleMode(ch.getMode());
+                final Clan openClan = clan;
+                p.playSound(p.getLocation(), Sound.CLICK, 1f, 1.2f);
+                openSafe(p, () -> ClanContributionsGUI.open(p, openClan, next));
+            }
+            return;
+        }
+
+        // CLAN UPGRADE — route by slot index (Material routing does not scale)
         if (title.equals(ClanUpgradeGUI.TITLE)) {
             Clan clan = plugin.getClanManager().getClanByPlayer(p);
             if (clan == null) {

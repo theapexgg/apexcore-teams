@@ -226,7 +226,7 @@ public final class MoneyPouchRevealUtil {
         if (tier.isBroadcastFramed()) {
             BroadcastUtil.frame("&6&lLarge Money Pouch", message);
         } else {
-            BroadcastUtil.inline(message);
+            BroadcastUtil.inlineChannel("MONEY POUCH", stripMoneyPouchChannelPrefix(message));
         }
     }
 
@@ -238,6 +238,17 @@ public final class MoneyPouchRevealUtil {
                 .replace("%player%", playerName)
                 .replace("%amount%", formattedAmount)
                 .replace("%tier%", ChatColor.stripColor(ChatUtil.color(tier.getDisplayName())));
+    }
+
+    /**
+     * Live configs may still start with {@code MONEY POUCH »}. Drop that so the
+     * channel tag from {@link BroadcastUtil#inlineChannel} is the only prefix.
+     */
+    private static String stripMoneyPouchChannelPrefix(String message) {
+        if (message == null) return "";
+        return message.trim().replaceFirst(
+                "(?i)^(?:&[0-9a-fk-or])*\\s*MONEY[ _]?POUCH\\s*(?:&[0-9a-fk-or])*\\s*»\\s*",
+                "");
     }
 
     private static String applyAmount(String template, double amount) {

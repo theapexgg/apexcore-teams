@@ -12,6 +12,7 @@ import gg.theapex.core.utils.TitleUtils;
 import org.bson.Document;
 import org.bukkit.Bukkit;
 import org.bukkit.ChatColor;
+import org.bukkit.GameMode;
 import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.Sound;
@@ -37,6 +38,7 @@ public class ParkourManager implements Listener, CommandExecutor {
 
     private static final int DEFAULT_DAILY_CLAIMS = 3;
     private static final int DEFAULT_WINDOW_HOURS = 24;
+    private static final int ARENA_COUNT = 3;
 
     private final ApexCore plugin;
     private final ConcurrentHashMap<String, List<Long>> ipClaimTimes = new ConcurrentHashMap<String, List<Long>>();
@@ -54,11 +56,25 @@ public class ParkourManager implements Listener, CommandExecutor {
 
         if (args.length > 0 && p.hasPermission("apex.admin")) {
             if (args[0].equalsIgnoreCase("setstart")) {
-                setConfigLoc("parkour.start", p.getLocation());
-                p.sendMessage(ChatColor.GREEN + "Parkour Start set!");
+                int arena = parseArenaArg(args, 1);
+                if (arena < 1) {
+                    p.sendMessage(ChatColor.RED + "Usage: /parkour setstart [1-3]");
+                    return true;
+                }
+                setConfigLoc(arenaStartPath(arena), p.getLocation());
+                // Keep legacy keys in sync for arena 1 (live servers still reading old paths).
+                if (arena == 1) {
+                    setConfigLoc("parkour.start", p.getLocation());
+                }
+                p.sendMessage(ChatColor.GREEN + "Parkour course " + arena + " start set!");
                 return true;
             }
             if (args[0].equalsIgnoreCase("setend")) {
+                int arena = parseArenaArg(args, 1);
+                if (arena < 1) {
+                    p.sendMessage(ChatColor.RED + "Usage: /parkour setend [1-3]");
+                    return true;
+                }
                 Block target = p.getTargetBlock((java.util.Set<Material>) null, 5);
 
                 if (target == null || target.getType() != Material.CHEST) {
@@ -66,9 +82,12 @@ public class ParkourManager implements Listener, CommandExecutor {
                     return true;
                 }
                 String locStr = locToString(target.getLocation());
-                plugin.getConfig().set("parkour.end-block", locStr);
+                plugin.getConfig().set(arenaEndPath(arena), locStr);
+                if (arena == 1) {
+                    plugin.getConfig().set("parkour.end-block", locStr);
+                }
                 plugin.saveConfig();
-                p.sendMessage(ChatColor.GREEN + "Parkour End Chest set!");
+                p.sendMessage(ChatColor.GREEN + "Parkour course " + arena + " end chest set!");
                 return true;
             }
         }
@@ -77,15 +96,27 @@ public class ParkourManager implements Listener, CommandExecutor {
             return true;
         }
 
-        Location start = getConfigLoc("parkour.start");
+        if (isSpectatingOrSpectatorMode(p)) {
+            p.sendMessage(ChatUtil.color("&cLeave spectate first. &7(/leave)"));
+            return true;
+        }
+
+        int course = nextCourseFor(p);
+        Location start = getArenaStart(course);
         if (start == null) {
-            p.sendMessage(ChatColor.RED + "Parkour location not set yet.");
+            if (course == 1) {
+                p.sendMessage(ChatColor.RED + "Parkour location not set yet.");
+            } else {
+                p.sendMessage(ChatUtil.color("&e&lPARKOUR &8» &7Course &f" + course
+                        + "&7 is not set yet. Ask staff to &e/parkour setstart " + course + "&7."));
+            }
             return true;
         }
 
         p.sendMessage(ChatColor.GRAY + "Teleporting to Parkour in " + ChatColor.GREEN + "3 seconds" + ChatColor.GRAY + "... Don't move!");
 
         final Location origin = p.getLocation();
+        final int warpCourse = course;
 
         plugin.getServer().getScheduler().runTaskLater(plugin, () -> {
             if (!p.isOnline()) return;
@@ -104,13 +135,31 @@ public class ParkourManager implements Listener, CommandExecutor {
                 return;
             }
 
+            if (isSpectatingOrSpectatorMode(p)) {
+                p.sendMessage(ChatUtil.color("&cTeleport cancelled. &7Leave spectate first. &8(/leave)"));
+                return;
+            }
+
             p.teleport(start);
             p.sendMessage(ChatColor.GREEN + "You have warped to the Parkour!");
-            p.sendMessage(ChatUtil.color("&e&lPARKOUR &8» " + remainingLine(p)));
+            p.sendMessage(ChatUtil.color("&e&lPARKOUR &8» &7Course &f" + warpCourse + "/" + arenaCount()
+                    + "&7. " + remainingLine(p)));
             p.playSound(p.getLocation(), Sound.ENDERMAN_TELEPORT, 1f, 1f);
         }, 60L);
 
         return true;
+    }
+
+    /** Duel / event / tournament spectate, or leftover SPECTATOR gamemode. */
+    private boolean isSpectatingOrSpectatorMode(Player p) {
+        if (p == null) return false;
+        if (p.getGameMode() == GameMode.SPECTATOR) return true;
+        DuelManager dm = plugin.getDuelManager();
+        if (dm != null && dm.isSpectating(p)) return true;
+        EventManager em = plugin.getEventManager();
+        if (em != null && (em.isSpectating(p) || em.isPassiveSpectator(p))) return true;
+        TournamentManager tm = plugin.getTournamentManager();
+        return tm != null && (tm.isSpectator(p) || tm.isMatchSpectator(p));
     }
 
     // --- 2. THE REWARD (Chest Click) ---
@@ -120,11 +169,8 @@ public class ParkourManager implements Listener, CommandExecutor {
         Block block = event.getClickedBlock();
         if (block == null || block.getType() != Material.CHEST) return;
 
-        String savedLoc = plugin.getConfig().getString("parkour.end-block");
-        if (savedLoc == null) return;
-
-        String clickedLoc = locToString(block.getLocation());
-        if (!clickedLoc.equals(savedLoc)) return;
+        int clickedArena = findArenaByEndBlock(block.getLocation());
+        if (clickedArena < 1) return;
 
         event.setCancelled(true);
         Player p = event.getPlayer();
@@ -153,6 +199,14 @@ public class ParkourManager implements Listener, CommandExecutor {
             return;
         }
 
+        int nextCourse = nextCourseFromUsed(Math.max(snap.playerUsed, snap.ipUsed));
+        if (clickedArena != nextCourse) {
+            p.sendMessage(ChatUtil.color("&e&lPARKOUR &8» &7That's course &f" + clickedArena
+                    + "&7. Your next key is course &f" + nextCourse + "&7. &e/parkour"));
+            p.playSound(p.getLocation(), Sound.VILLAGER_NO, 1f, 1f);
+            return;
+        }
+
         data.addParkourClaim(now);
         if (ip != null) {
             addIpClaim(ip, now);
@@ -164,9 +218,10 @@ public class ParkourManager implements Listener, CommandExecutor {
         Bukkit.dispatchCommand(Bukkit.getConsoleSender(), "crate key " + p.getName() + " parkour 1");
         BroadcastUtil.inlineChannel("&e&lPARKOUR",
                 "&f" + p.getName() + " &7has finished parkour (&a/parkour&7).");
-        p.sendMessage(ChatUtil.color("&e&lPARKOUR &8» &aCompleted! &7Reward: &eParkour Key &8(&f"
-                + used + "/" + maxClaims + "&7)"));
-        TitleUtils.sendTitle(p, "&a&lCOMPLETED!", "&7Parkour Key &8(&f" + used + "/" + maxClaims + "&7)", 10, 40, 10);
+        p.sendMessage(ChatUtil.color("&e&lPARKOUR &8» &aCompleted! &7Course &f" + clickedArena
+                + "/" + arenaCount() + " &7— &eParkour Key &8(&f" + used + "/" + maxClaims + "&7)"));
+        TitleUtils.sendTitle(p, "&a&lCOMPLETED!", "&7Course " + clickedArena + " &8| &7Key &f"
+                + used + "/" + maxClaims, 10, 40, 10);
         p.playSound(p.getLocation(), Sound.LEVEL_UP, 1f, 1f);
 
         if (plugin.getCombatManager() != null) {
@@ -209,6 +264,10 @@ public class ParkourManager implements Listener, CommandExecutor {
         return Math.max(1, plugin.getConfig().getInt("parkour.daily-claims", DEFAULT_DAILY_CLAIMS));
     }
 
+    private int arenaCount() {
+        return ARENA_COUNT;
+    }
+
     private long claimWindowMs() {
         int hours = Math.max(1, plugin.getConfig().getInt("parkour.claim-window-hours", DEFAULT_WINDOW_HOURS));
         return TimeUnit.HOURS.toMillis(hours);
@@ -216,6 +275,31 @@ public class ParkourManager implements Listener, CommandExecutor {
 
     private boolean ipLockEnabled() {
         return plugin.getConfig().getBoolean("parkour.ip-lock", true);
+    }
+
+    /**
+     * Next course for warp: claim index + 1 while keys remain; after cap, practice on course 1.
+     */
+    private int nextCourseFor(Player p) {
+        PlayerData data = plugin.getPlayerDataManager().getData(p.getUniqueId());
+        if (data == null) return 1;
+        long now = System.currentTimeMillis();
+        long windowMs = claimWindowMs();
+        String ip = ipLockEnabled() ? playerIp(p) : null;
+        if (ip != null) loadIpClaims(ip);
+        ClaimSnapshot snap = snapshot(data, ip, now, windowMs);
+        int used = Math.max(snap.playerUsed, snap.ipUsed);
+        int maxClaims = maxDailyClaims();
+        if (used >= maxClaims) return 1;
+        return nextCourseFromUsed(used);
+    }
+
+    private int nextCourseFromUsed(int used) {
+        int course = used + 1;
+        if (course < 1) return 1;
+        int max = Math.min(arenaCount(), maxDailyClaims());
+        if (course > max) return max;
+        return course;
     }
 
     private String remainingLine(Player p) {
@@ -331,6 +415,60 @@ public class ParkourManager implements Listener, CommandExecutor {
         return Math.max(1L, totalSec) + "s";
     }
 
+    // --- Arena config ---
+
+    private static String arenaStartPath(int arena) {
+        return "parkour.arenas." + arena + ".start";
+    }
+
+    private static String arenaEndPath(int arena) {
+        return "parkour.arenas." + arena + ".end-block";
+    }
+
+    /**
+     * Parse optional arena index after setstart/setend. Default 1.
+     * Returns -1 if present but invalid.
+     */
+    private int parseArenaArg(String[] args, int index) {
+        if (args.length <= index) return 1;
+        try {
+            int n = Integer.parseInt(args[index]);
+            if (n < 1 || n > arenaCount()) return -1;
+            return n;
+        } catch (NumberFormatException e) {
+            return -1;
+        }
+    }
+
+    private Location getArenaStart(int arena) {
+        Location loc = getConfigLoc(arenaStartPath(arena));
+        if (loc != null) return loc;
+        // Legacy fallback: only arena 1 used parkour.start
+        if (arena == 1) {
+            return getConfigLoc("parkour.start");
+        }
+        return null;
+    }
+
+    private String getArenaEndBlock(int arena) {
+        String end = plugin.getConfig().getString(arenaEndPath(arena));
+        if (end != null && !end.isEmpty()) return end;
+        if (arena == 1) {
+            return plugin.getConfig().getString("parkour.end-block");
+        }
+        return null;
+    }
+
+    /** @return arena id 1..N, or -1 if not a parkour finish chest */
+    private int findArenaByEndBlock(Location loc) {
+        String clicked = locToString(loc);
+        for (int i = 1; i <= arenaCount(); i++) {
+            String end = getArenaEndBlock(i);
+            if (end != null && end.equals(clicked)) return i;
+        }
+        return -1;
+    }
+
     // --- Utils ---
     private void setConfigLoc(String path, Location loc) {
         plugin.getConfig().set(path + ".world", loc.getWorld().getName());
@@ -343,9 +481,11 @@ public class ParkourManager implements Listener, CommandExecutor {
     }
 
     private Location getConfigLoc(String path) {
-        if (!plugin.getConfig().contains(path)) return null;
+        if (!plugin.getConfig().contains(path + ".world")) return null;
+        String worldName = plugin.getConfig().getString(path + ".world");
+        if (worldName == null || Bukkit.getWorld(worldName) == null) return null;
         return new Location(
-                Bukkit.getWorld(plugin.getConfig().getString(path + ".world")),
+                Bukkit.getWorld(worldName),
                 plugin.getConfig().getDouble(path + ".x"),
                 plugin.getConfig().getDouble(path + ".y"),
                 plugin.getConfig().getDouble(path + ".z"),

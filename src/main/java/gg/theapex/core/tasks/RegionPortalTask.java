@@ -20,6 +20,7 @@ import org.bukkit.event.Listener;
 import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerMoveEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
+import org.bukkit.event.player.PlayerTeleportEvent;
 import org.bukkit.scheduler.BukkitRunnable;
 import org.bukkit.util.Vector;
 
@@ -84,7 +85,7 @@ public class RegionPortalTask extends BukkitRunnable implements Listener {
         this.cooldownMs       = Math.max(500L, cfg.getLong("portals.cooldown-ms", 2000L));
         this.debug            = cfg.getBoolean("portals.debug", false);
         this.exitVelocity     = Math.max(0.0,  cfg.getDouble("portals.exit-velocity", 0.45));
-        this.pollIntervalTicks= Math.max(1,    cfg.getInt("portals.poll-interval-ticks", 5));
+        this.pollIntervalTicks= Math.max(1,    cfg.getInt("portals.poll-interval-ticks", 20));
 
         ConfigurationSection defs = cfg.getConfigurationSection("portals.definitions");
         if (defs == null) {
@@ -110,7 +111,7 @@ public class RegionPortalTask extends BukkitRunnable implements Listener {
 
     private void installDefaults() {
         FileConfiguration cfg = plugin.getConfig();
-        cfg.set("portals.poll-interval-ticks", 5);
+        cfg.set("portals.poll-interval-ticks", 20);
         cfg.set("portals.cooldown-ms", 2000);
         cfg.set("portals.debug", false);
         cfg.set("portals.exit-velocity", 0.45);
@@ -261,6 +262,20 @@ public class RegionPortalTask extends BukkitRunnable implements Listener {
                 && from.getBlockZ() == to.getBlockZ()) {
             return;
         }
+
+        Player p = e.getPlayer();
+        WorldGuardPlugin wg = (WorldGuardPlugin) Bukkit.getPluginManager().getPlugin("WorldGuard");
+        if (wg == null) return;
+
+        tryPortal(p, wg, System.currentTimeMillis());
+    }
+
+    /** Pearls / plugin teleports skip PlayerMoveEvent block-changes — catch them here. */
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onTeleport(PlayerTeleportEvent e) {
+        if (portals.isEmpty()) return;
+        Location to = e.getTo();
+        if (to == null) return;
 
         Player p = e.getPlayer();
         WorldGuardPlugin wg = (WorldGuardPlugin) Bukkit.getPluginManager().getPlugin("WorldGuard");

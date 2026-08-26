@@ -13,7 +13,8 @@ import java.util.Collections;
 import java.util.List;
 
 /**
- * Fires a callback once per configured HH:mm slot in a given timezone (e.g. EU peak hours).
+ * Fires a callback once per configured HH:mm slot in a given timezone
+ * (Europe/Berlin by default — EU peak plus overnight NA evening slots).
  */
 public final class ContestDailyScheduler {
 

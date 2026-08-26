@@ -1,0 +1,23 @@
+# DecentHolograms — In-world Forge Outpost capture point
+# Paste over the live hologram. Lock line is blank when unlocked (height 0.18).
+# Requires PlaceholderAPI + ApexCore (%apex_*%)
+location: world:3912.900:63.750:4717.700
+enabled: true
+display-range: 48
+update-range: 12
+update-interval: 250
+facing: 0.0
+down-origin: false
+pages:
+- lines:
+  - content: '<#ANIM:wave:&6&l,&e&l>FORGE OUTPOST</#ANIM>'
+    height: 0.3
+  - content: '&7Capture Point'
+    height: 0.45
+  - content: '&7Status &8» &f%apex_outpost_owner_forge%'
+    height: 0.25
+  - content: '%apex_outpost_lock_line_forge%'
+    height: 0.18
+  - content: '&7Capture &8» &6%apex_outpost_progress_forge%'
+    height: 0.35
+  actions: {}

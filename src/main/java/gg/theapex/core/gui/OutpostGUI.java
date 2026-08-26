@@ -1,6 +1,7 @@
 package gg.theapex.core.gui;
 
 import gg.theapex.core.ApexCore;
+import gg.theapex.core.clans.TeamUpgrade;
 import gg.theapex.core.data.Clan;
 import gg.theapex.core.data.Outpost;
 import gg.theapex.core.data.Outpost.BuffConfig;
@@ -97,15 +98,37 @@ public class OutpostGUI {
         }
 
         Map<OutpostRewardType, RewardConfig> rewards = op.getRewards();
-        if (!rewards.isEmpty()) {
+        boolean mintNeedsSynthetic = "mint".equalsIgnoreCase(op.getId())
+                && !rewards.containsKey(OutpostRewardType.MONEY_PERIODIC);
+        boolean showOutpostKeys = isYours && viewerClan.hasUpgrade(TeamUpgrade.OUTPOST_KEYS);
+        if (!rewards.isEmpty() || mintNeedsSynthetic || showOutpostKeys) {
             lore.add(c("&fRewards"));
             for (Map.Entry<OutpostRewardType, RewardConfig> e : rewards.entrySet()) {
-                lore.add(c(" &8» " + formatReward(op, e.getValue())));
+                lore.add(c(" &8» " + formatReward(op, e.getValue(), viewerClan)));
+                if (e.getKey() == OutpostRewardType.MONEY_PERIODIC
+                        && "mint".equalsIgnoreCase(op.getId())
+                        && (viewerClan == null || !viewerClan.hasUpgrade(TeamUpgrade.MINT_PRESS))) {
+                    lore.add(c("    &7Requires &fMint Press"));
+                }
                 if (secured) {
                     String timer = plugin.getOutpostManager().getNextRewardTime(op.getId(), e.getKey());
                     if (timer != null && !timer.isEmpty() && !timer.equals("N/A")) {
                         lore.add(c("    &7Next &8» &e" + timer));
                     }
+                }
+            }
+            if (mintNeedsSynthetic) {
+                int amount = plugin.getConfig().getInt("team-upgrades.mint-press.amount", 250);
+                int interval = plugin.getConfig().getInt("team-upgrades.mint-press.interval-seconds", 300);
+                int mins = Math.max(1, interval / 60);
+                lore.add(c(" &8» &a$" + String.format("%,d", amount) + " &7to team bank every &f" + mins + "m"));
+                lore.add(c("    &7Requires &fMint Press"));
+            }
+            if (showOutpostKeys) {
+                lore.add(c(" &8» &eVote key &7to leader while you hold"));
+                String keyTimer = plugin.getOutpostManager().getNextOutpostKeyTime(op.getId());
+                if (keyTimer != null && !keyTimer.isEmpty() && !keyTimer.equals("N/A")) {
+                    lore.add(c("    &7Next &8» &e" + keyTimer));
                 }
             }
             lore.add("");
@@ -254,7 +277,7 @@ public class OutpostGUI {
         return String.format(Locale.US, "%.1f", percent);
     }
 
-    private String formatReward(Outpost op, RewardConfig reward) {
+    private String formatReward(Outpost op, RewardConfig reward, Clan viewerClan) {
         String cadence = plugin.getOutpostManager().describeRewardCadence(reward);
         switch (reward.getType()) {
             case MONEY_PERIODIC:
@@ -263,13 +286,17 @@ public class OutpostGUI {
             case CRATE_KEYS:
                 if (reward.getBoolean("use-weighted-keys", false)) {
                     int bk = reward.getInt("base-keys", 1);
+                    if (viewerClan != null && viewerClan.hasUpgrade(TeamUpgrade.FORGE_SURPLUS)
+                            && "forge".equalsIgnoreCase(op.getId())) {
+                        bk += Math.max(0, plugin.getConfig().getInt("team-upgrades.forge-surplus.extra-keys", 1));
+                    }
                     double ch = reward.getDouble("bonus-third-chance", 0.0) * 100.0;
                     return c("&e" + bk + " weighted key" + (bk != 1 ? "s" : "")
-                            + " &8(+" + String.format("%.0f", ch) + "% bonus) &7to vault " + cadence);
+                            + " &8(+" + String.format("%.0f", ch) + "% bonus) &7to leader " + cadence);
                 }
                 return c("&e" + reward.getInt("amount", 1) + "x "
                         + reward.getString("crate", "vote").toUpperCase()
-                        + " key &7to vault " + cadence);
+                        + " key &7to leader " + cadence);
             case LOOT_DROP:
                 return c("&6Combat supply &7to vault " + cadence);
             case CLAN_POINTS_DRIP: {
@@ -304,7 +331,7 @@ public class OutpostGUI {
         lore.add("");
         lore.add(c("&7Held sites drop after &f1 hour"));
         lore.add(c("&7Drip drops after &f45 minutes"));
-        lore.add(c("&7Rewards go to the team vault or bank."));
+        lore.add(c("&7Loot to vault. Keys to the team leader."));
         lore.add(RULE);
 
         return new ItemBuilder(Material.BEACON)

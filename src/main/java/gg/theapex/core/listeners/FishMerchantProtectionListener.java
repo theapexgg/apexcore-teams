@@ -10,7 +10,6 @@ import org.bukkit.event.entity.EntityTargetEvent;
 import org.bukkit.event.player.PlayerInteractEntityEvent;
 import org.bukkit.potion.PotionEffect;
 import org.bukkit.potion.PotionEffectType;
-import org.bukkit.scheduler.BukkitRunnable;
 
 public class FishMerchantProtectionListener implements Listener {
     private final ApexCore plugin;
@@ -50,21 +49,8 @@ public class FishMerchantProtectionListener implements Listener {
     }
 
     public void freezeMerchant(Villager merchant) {
-        new BukkitRunnable() {
-            @Override
-            public void run() {
-                if (merchant == null || merchant.isDead() || !merchant.isValid()) {
-                    cancel();
-                    return;
-                }
-
-                merchant.addPotionEffect(new PotionEffect(PotionEffectType.SLOW, Integer.MAX_VALUE, 127, false, false), true);
-
-                try {
-
-                } catch (NoSuchMethodError ignored) {}
-            }
-        }.runTaskTimer(plugin, 0L, 100L);
+        if (merchant == null || merchant.isDead() || !merchant.isValid()) return;
+        merchant.addPotionEffect(new PotionEffect(PotionEffectType.SLOW, Integer.MAX_VALUE, 127, false, false), true);
     }
 
     private boolean isFishMerchant(Villager villager) {

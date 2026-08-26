@@ -9,11 +9,14 @@ Companion to `minecraft-1.8.9.mdc`. CarbonSpigot 1.8.9 / Java 8 only.
 
 ## Kit ladder invariants
 
-- **247 / first-login / daily:** Iron only
-- **Weekly (long CD):** diamond allowed, **max Protection II Unbreaking II**
+- **247 / daily / weekly:** full diamond (armor + sword) on every cadence, **max Protection II Unbreaking II**
+- **No iron gear in seeded kits** — armor and swords are diamond; Sharp scales by rank / cooldown
 - **No monthly kits** — do not re-add `*monthly` seed IDs
-- Prefer normal golden apples + cooked beef on free/rank kits; god apples stay sparse
-- P3+ diamond comes from grind / shop / anvil / crates — not `/kit`
+- Prefer normal golden apples + golden carrots on free/rank kits; god apples stay sparse (Serpent/APEX weekly+)
+- XP bottles + ender pearls scale on every cadence (247 / daily / weekly)
+- **P3+ not from `/kit`** — grind / shop / anvil / crates / events
+- World loot ceiling unchanged: **P4U3**, **P4U3 special sets**, **P5U5**, **P5U5 special sets**
+- 247 / default gear stays **Starter-tagged** (no anvil merge toward P4)
 - Live `kits.yml` migrates via `seed-version` in `KitManager` — bump when loadouts change
 
 ## Economy

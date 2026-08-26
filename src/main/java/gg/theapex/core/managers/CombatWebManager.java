@@ -5,8 +5,8 @@ import com.sk89q.worldguard.protection.ApplicableRegionSet;
 import com.sk89q.worldguard.protection.managers.RegionManager;
 import com.sk89q.worldguard.protection.regions.ProtectedRegion;
 import gg.theapex.core.ApexCore;
+import gg.theapex.core.utils.ChatUtil;
 import org.bukkit.Bukkit;
-import org.bukkit.ChatColor;
 import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.block.Block;
@@ -14,26 +14,32 @@ import org.bukkit.entity.Player;
 import org.bukkit.plugin.Plugin;
 import org.bukkit.scheduler.BukkitRunnable;
 
-import java.util.*;
+import java.text.DecimalFormat;
+import java.util.Arrays;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
 
 public class CombatWebManager {
 
+    public static final long NORMAL_COOLDOWN_MS = 2000L;
+    public static final long RARE_COOLDOWN_MS = 9000L;
+
+    private static final long DENY_MSG_THROTTLE_MS = 400L;
+    private static final DecimalFormat TIME_FORMAT = new DecimalFormat("0.0");
+
     private final ApexCore plugin;
-    private final Set<Location> activeWebs = new HashSet<>();
+    private final Set<Location> activeWebs = new HashSet<Location>();
     private WorldGuardPlugin worldGuard;
 
-    // Cooldown Data Structures
-    private final Map<UUID, Long> rareCooldowns = new HashMap<>();
+    private final Map<UUID, Long> placeCooldowns = new HashMap<UUID, Long>();
+    private final Map<UUID, Long> lastDenyMsgAt = new HashMap<UUID, Long>();
 
-    // Normal Web "Burst" Logic
-    private final Map<UUID, Long> normalPenaltyCooldowns = new HashMap<>();
-    private final Map<UUID, LinkedList<Long>> normalWebHistory = new HashMap<>();
-
-    // ✅ Allowed Regions (Lowercase)
-    private static final Set<String> ALLOWED_REGIONS = new HashSet<>(Arrays.asList(
+    private static final Set<String> ALLOWED_REGIONS = new HashSet<String>(Arrays.asList(
             "arena", "koth", "koth1", "end_area", "theforge", "thearsenal", "outpost_mint", "shrineoutpost"
     ));
-    // ✅ Denied Regions (Explicit Spawn)
     private static final String SPAWN_REGION = "spawn";
 
     public CombatWebManager(ApexCore plugin) {
@@ -52,62 +58,26 @@ public class CombatWebManager {
      * Places Combat Web(s) with cooldown logic and region checks.
      */
     public boolean spawnWeb(Player player, Location centerLocation, boolean isRare) {
-        // ✅ 1. Region Check First (Fastest fail)
         if (!canPlaceInRegion(centerLocation)) {
-            player.sendMessage(ChatColor.RED + "You cannot place webs here.");
+            deny(player, ChatUtil.color("&7You cannot place webs here."));
             return false;
         }
 
         UUID uuid = player.getUniqueId();
         long now = System.currentTimeMillis();
-
-        // --- Cooldown Logic ---
-        if (isRare) {
-            if (rareCooldowns.containsKey(uuid)) {
-                long expireTime = rareCooldowns.get(uuid);
-                if (now < expireTime) {
-                    double timeLeft = (expireTime - now) / 1000.0;
-                    player.sendMessage(ChatColor.RED + String.format("Web Field cooldown: %.1fs", timeLeft));
-                    return false;
-                }
-            }
-        } else {
-            // Check Normal Penalty
-            if (normalPenaltyCooldowns.containsKey(uuid)) {
-                long expireTime = normalPenaltyCooldowns.get(uuid);
-                if (now < expireTime) {
-                    double timeLeft = (expireTime - now) / 1000.0;
-                    player.sendMessage(ChatColor.RED + String.format("Web cooldown active: %.1fs", timeLeft));
-                    return false;
-                }
-            }
-
-            // Check Burst History (3 webs in < 10 seconds)
-            LinkedList<Long> history = normalWebHistory.getOrDefault(uuid, new LinkedList<>());
-
-            // Prune old history
-            while (!history.isEmpty() && (now - history.peekFirst() > 10000)) {
-                history.pollFirst();
-            }
-
-            // Check limit
-            if (history.size() >= 3) {
-                normalPenaltyCooldowns.put(uuid, now + 18000); // 18s penalty
-                normalWebHistory.remove(uuid);
-                player.sendMessage(ChatColor.RED + "Too many webs. Cooldown started.");
-                return false;
-            }
-
-            normalWebHistory.put(uuid, history);
+        Long expireTime = placeCooldowns.get(uuid);
+        if (expireTime != null && now < expireTime) {
+            double timeLeft = (expireTime - now) / 1000.0D;
+            deny(player, ChatUtil.color("&7Wait &c" + TIME_FORMAT.format(timeLeft) + "s&7."));
+            return false;
         }
 
-        // --- Placement Logic ---
         Block centerBlock = centerLocation.getBlock();
         if (centerBlock.getType() != Material.AIR && centerBlock.getType() != Material.LONG_GRASS) {
             return false;
         }
 
-        Set<Location> placedLocations = new HashSet<>();
+        Set<Location> placedLocations = new HashSet<Location>();
         boolean placedSuccessfully = false;
 
         if (isRare) {
@@ -115,20 +85,18 @@ public class CombatWebManager {
             if (!field.isEmpty()) {
                 placedLocations.addAll(field);
                 placedSuccessfully = true;
-                rareCooldowns.put(uuid, now + 9000); // 9s cooldown
             }
         } else {
-            // Single Logic
             centerBlock.setType(Material.WEB);
             activeWebs.add(centerLocation);
             placedLocations.add(centerLocation);
             placedSuccessfully = true;
-
-            // Add to history ONLY on success
-            normalWebHistory.get(uuid).add(now);
         }
 
-        // Schedule removal
+        if (placedSuccessfully) {
+            placeCooldowns.put(uuid, now + (isRare ? RARE_COOLDOWN_MS : NORMAL_COOLDOWN_MS));
+        }
+
         if (!placedLocations.isEmpty()) {
             new BukkitRunnable() {
                 @Override
@@ -137,7 +105,7 @@ public class CombatWebManager {
                         removeWeb(loc);
                     }
                 }
-            }.runTaskLater(plugin, 60L); // 3 seconds
+            }.runTaskLater(plugin, 60L);
         }
 
         return placedSuccessfully;
@@ -179,19 +147,19 @@ public class CombatWebManager {
     }
 
     private boolean canPlaceInRegion(Location loc) {
-        if (worldGuard == null) return true; // Fallback if WG missing
+        if (worldGuard == null) return true;
 
         RegionManager rm = worldGuard.getRegionManager(loc.getWorld());
         if (rm == null) return true;
 
         ApplicableRegionSet set = rm.getApplicableRegions(loc);
-        if (set.size() == 0) return false; // Wilderness = No placement usually? Or allow? Assuming DENY wilderness for safety.
+        if (set.size() == 0) return false;
 
         boolean allowed = false;
         for (ProtectedRegion r : set) {
             String id = r.getId().toLowerCase();
-            if (id.equals(SPAWN_REGION)) return false; // Hard deny spawn
-            if (ALLOWED_REGIONS.contains(id)) allowed = true; // Soft allow
+            if (id.equals(SPAWN_REGION)) return false;
+            if (ALLOWED_REGIONS.contains(id)) allowed = true;
         }
         return allowed;
     }
@@ -209,6 +177,12 @@ public class CombatWebManager {
         return activeWebs.contains(block.getLocation());
     }
 
+    public void clearPlayer(UUID uuid) {
+        if (uuid == null) return;
+        placeCooldowns.remove(uuid);
+        lastDenyMsgAt.remove(uuid);
+    }
+
     public void cleanup() {
         for (Location loc : activeWebs) {
             Block block = loc.getBlock();
@@ -217,8 +191,16 @@ public class CombatWebManager {
             }
         }
         activeWebs.clear();
-        rareCooldowns.clear();
-        normalPenaltyCooldowns.clear();
-        normalWebHistory.clear();
+        placeCooldowns.clear();
+        lastDenyMsgAt.clear();
+    }
+
+    private void deny(Player player, String coloredBody) {
+        UUID uuid = player.getUniqueId();
+        long now = System.currentTimeMillis();
+        Long last = lastDenyMsgAt.get(uuid);
+        if (last != null && now - last < DENY_MSG_THROTTLE_MS) return;
+        lastDenyMsgAt.put(uuid, now);
+        player.sendMessage(ChatUtil.channel("WEB") + coloredBody);
     }
 }

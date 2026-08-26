@@ -9,6 +9,7 @@ public enum Accolade {
     FIRST_OUTPOST("first-outpost", "First Outpost", "Captured an outpost for the first time."),
     OUTPOST_BRANCH("outpost-branch", "Outpost Specialists", "Finished the Outpost upgrade branch."),
     TEAM_BRANCH("team-branch", "Team Builders", "Finished the Team upgrade branch."),
+    YIELD_BRANCH("yield-branch", "Hold Masters", "Finished the Yield upgrade branch."),
     FULL_TREE("full-tree", "Fully Upgraded", "Purchased every node in the Team Upgrade tree."),
     CHALLENGE_CLAIMER("challenge-claimer", "Challenge Claimer", "Claimed a weekly Team Challenge."),
     TOKEN_SPENDER("token-spender", "Token Spender", "Spent Team Tokens on an upgrade."),

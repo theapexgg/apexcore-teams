@@ -1,75 +1,76 @@
 # Custom Enchant live settings — edited via /ce editor
 # Roll weights overlay enum defaults (0 = stop new rolls; retired CEs stay enum weight 0).
 # ce-on-vanilla-chance is the full stamp rate at displayed cost 8+ (1.8 spawn max
-# without 15 bookshelves). Blank gear (not books) gets empty-gear-bonus on top.
+# without 15 bookshelves). Blank gear gets empty-gear-bonus on top (stock = guaranteed).
 # Pity stamps after N consecutive misses.
 
 enchanting:
   table-seed: 5
   ce-on-vanilla-chance: 0.55
-  empty-gear-bonus: 0.20
+  empty-gear-bonus: 0.2
   pity-misses: 2
   slot-scale:
     mid: 0.88
-    cheap: 0.70
+    cheap: 0.7
   rarity-bias:
     common: 48
     rare: 36
-    legendary: 22
+    legendary: 23
   combat-type-divisor: 2
   enchanter-prices:
     common: 450
     rare: 1350
     legendary: 2700
   book-level-weights:
-    # Relative odds for mystery / enchanter book levels (max-level capped per CE).
-    level-1: 35
-    level-2: 50
-    level-3: 15
-
-# Per-enchant roll weight (defaults match ApexEnchant enum). Omit to use enum.
-weights: {}
-
-# Proc chances / cooldowns (base + per-level). Magnitude knobs stay in combat-balance.
+    level-1: 37
+    level-2: 42
+    level-3: 26
+weights:
+  autospeed: 40
 procs:
   life_leech:
     proc-chance-base: 0.025
     proc-chance-per-level: 0.01
     cooldown-ms: 4000
+    seeded-from-combat-balance: true
   plasma:
     proc-chance-base: 0.02
     proc-chance-per-level: 0.01
     cooldown-ms: 8000
+    seeded-from-combat-balance: true
   poison:
     proc-chance-base: 0.06
     proc-chance-per-level: 0.015
     cooldown-ms: 6000
+    seeded-from-combat-balance: true
   wither:
     proc-chance-base: 0.04
     proc-chance-per-level: 0.01
     cooldown-ms: 6000
+    seeded-from-combat-balance: true
   thunderstrike:
     proc-chance-base: 0.025
     proc-chance-per-level: 0.01
     cooldown-ms: 10000
+    seeded-from-combat-balance: true
   repulse:
     proc-chance-base: 0.06
     proc-chance-per-level: 0.015
     cooldown-ms: 10000
+    seeded-from-combat-balance: true
   cripple:
     proc-chance-base: 0.08
     proc-chance-per-level: 0.03
     cooldown-ms: 4000
   web:
     proc-chance-base: 0.05
-    proc-chance-per-level: 0.025
+    proc-chance-per-level: 0.012500000000000004
     cooldown-ms: 10000
   explosive:
     proc-chance-base: 0.06
     proc-chance-per-level: 0.02
     cooldown-ms: 3000
   multicatch:
-    # Multi-Catch: chance = base + level * per-level (was 0.12 + level * 0.05)
     proc-chance-base: 0.12
     proc-chance-per-level: 0.05
     cooldown-ms: 0

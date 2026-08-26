@@ -11,8 +11,9 @@ import java.util.Map;
 import java.util.concurrent.ThreadLocalRandom;
 
 /**
- * Editable locked-airdrop loot table ({@code locked-airdrop.loot} in config.yml).
- * Edited in-game via {@code /airdrop edit}. Empty table falls back to envoy jackpot fill.
+ * Live locked-airdrop loot ({@code locked-airdrop.loot} in config.yml).
+ * {@code /airdrop edit} writes this table; drops roll it first.
+ * Empty table falls back to envoy jackpot fill.
  */
 public final class LockedAirdropLootTable {
 

@@ -131,6 +131,12 @@ public class AdminItemGUI implements Listener {
         registerItem(AdminCategory.VOUCHERS, plugin.getItemManager().createTagVoucher("owner", "OWNER"), "tag_voucher_owner");
         registerItem(AdminCategory.VOUCHERS, plugin.getItemManager().createSpringSetBox(), "setbox_spring");
         registerItem(AdminCategory.VOUCHERS, plugin.getItemManager().createSpecialSetBox("Easter", 5, 5), "setbox_easter");
+        registerItem(AdminCategory.VOUCHERS,
+                plugin.getItemManager().createSeasonalSetPiece("Spring", Material.DIAMOND_CHESTPLATE, 5, 5),
+                "spring_piece");
+        registerItem(AdminCategory.VOUCHERS,
+                plugin.getItemManager().createSeasonalSetPiece("Easter", Material.DIAMOND_CHESTPLATE, 5, 5),
+                "easter_piece");
 
         if (plugin.getPetManager() != null) {
             for (PetType pet : PetType.values()) {
@@ -511,6 +517,10 @@ public class AdminItemGUI implements Listener {
         if (rolledSet != null) {
             return rolledSet;
         }
+        ItemStack seasonal = rollSeasonalPieceGiveItem(commandId);
+        if (seasonal != null) {
+            return seasonal;
+        }
         ItemStack dynamic = resolveDynamicItem(commandId);
         if (dynamic != null) {
             return stripAdminGuiLore(dynamic.clone());
@@ -553,6 +563,20 @@ public class AdminItemGUI implements Listener {
             return plugin.getItemManager().createSetPieceP4U3(set, piece);
         }
         return createSetPiece(set, piece);
+    }
+
+    private ItemStack rollSeasonalPieceGiveItem(String commandId) {
+        if (commandId == null || plugin.getItemManager() == null) {
+            return null;
+        }
+        String id = commandId.toLowerCase(Locale.ROOT).trim();
+        if ("spring_piece".equals(id)) {
+            return plugin.getItemManager().createRandomSeasonalSetPiece("Spring");
+        }
+        if ("easter_piece".equals(id)) {
+            return plugin.getItemManager().createRandomSeasonalSetPiece("Easter");
+        }
+        return null;
     }
 
     private ItemStack resolveDisplayItem(AdminItem adminItem) {

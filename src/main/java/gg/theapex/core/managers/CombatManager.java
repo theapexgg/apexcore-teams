@@ -303,6 +303,8 @@ public class CombatManager implements Listener {
     }
 
     private void updateCombatTags() {
+        if (combatTags.isEmpty()) return;
+
         long now = System.currentTimeMillis();
         Iterator<Map.Entry<UUID, Long>> it = combatTags.entrySet().iterator();
 

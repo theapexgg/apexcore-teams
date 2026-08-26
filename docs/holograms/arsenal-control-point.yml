@@ -1,29 +1,23 @@
 # DecentHolograms — In-world Arsenal Outpost control point
-# Copy to: plugins/DecentHolograms/holograms/<your-arsenal-holo-name>.yml
-# Set location to your WG capture region hologram position.
+# Paste over the live hologram. Lock line is blank when unlocked (height 0.18).
 # Requires PlaceholderAPI + ApexCore (%apex_*%)
-#
-# Lock line is a single space when unlocked (use height 0.18). Perks are static from config.yml outposts.arsenal.
-location: world:-999.500:50.000:-999.500
+location: world:4059.500:64.900:4657.500
 enabled: true
 display-range: 48
-update-range: 48
+update-range: 12
 update-interval: 250
 facing: 0.0
 down-origin: false
 pages:
 - lines:
   - content: '<#ANIM:wave:&4&l,&c&l>ARSENAL OUTPOST</#ANIM>'
-    height: 0.30
+    height: 0.3
   - content: '&7Control Point'
     height: 0.45
-
   - content: '&7Status &8» &f%apex_outpost_owner_arsenal%'
     height: 0.25
-  - content: '%apex_outpost_holo_lock_arsenal%'
+  - content: '%apex_outpost_lock_line_arsenal%'
     height: 0.18
   - content: '&7Capture &8» &c%apex_outpost_progress_arsenal%'
     height: 0.35
-  - content: '%apex_outpost_holo_perks_arsenal%'
-    height: 0.22
   actions: {}

@@ -104,8 +104,8 @@ public final class GuideGUI implements Listener {
                 "/koth", "/boss"),
         PROGRESSION("Kits", "&b", Material.ENCHANTMENT_TABLE,
                 new String[] {
-                        "&7Iron kits free.",
-                        "&7Diamond on weekly ranks."
+                        "&7Iron always-on kits.",
+                        "&7Diamond on daily & weekly."
                 },
                 new String[] {
                         "&e/kit",

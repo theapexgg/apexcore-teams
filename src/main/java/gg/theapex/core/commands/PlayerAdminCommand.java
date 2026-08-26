@@ -66,6 +66,9 @@ public class PlayerAdminCommand implements CommandExecutor, TabCompleter {
                         return handleSetKills(sender, resolved, args);
                     case "setdeaths":
                         return handleSetDeaths(sender, resolved, args);
+                    case "setkillstreak":
+                    case "setks":
+                        return handleSetKillstreak(sender, resolved, args);
                     case "resetstats":
                         return handleResetStats(sender, resolved);
                     default:
@@ -145,6 +148,9 @@ public class PlayerAdminCommand implements CommandExecutor, TabCompleter {
                 return handleSetKills(sender, new ResolvedTarget(target.getUniqueId(), target.getName()), args);
             case "setdeaths":
                 return handleSetDeaths(sender, new ResolvedTarget(target.getUniqueId(), target.getName()), args);
+            case "setkillstreak":
+            case "setks":
+                return handleSetKillstreak(sender, new ResolvedTarget(target.getUniqueId(), target.getName()), args);
             case "resetstats":
                 return handleResetStats(sender, new ResolvedTarget(target.getUniqueId(), target.getName()));
             case "info":
@@ -169,6 +175,7 @@ public class PlayerAdminCommand implements CommandExecutor, TabCompleter {
         sender.sendMessage(ChatUtil.color("&e/player <target> takemoney <amount> &7- Take money"));
         sender.sendMessage(ChatUtil.color("&e/player <target> setkills <amount> &7- Set kill count"));
         sender.sendMessage(ChatUtil.color("&e/player <target> setdeaths <amount> &7- Set death count"));
+        sender.sendMessage(ChatUtil.color("&e/player <target> setkillstreak <amount> &7- Set killstreak (setks)"));
         sender.sendMessage(ChatUtil.color("&e/player <target> resetstats &7- Reset PvP stats to 0"));
         sender.sendMessage(ChatUtil.color("&e/player <target> clearinv &7- Clear inventory"));
         sender.sendMessage(ChatUtil.color("&e/player <target> clearec &7- Clear ender chest"));
@@ -214,7 +221,9 @@ public class PlayerAdminCommand implements CommandExecutor, TabCompleter {
     }
 
     private static boolean isOfflineStatsAction(String action) {
-        return "setkills".equals(action) || "setdeaths".equals(action) || "resetstats".equals(action);
+        return "setkills".equals(action) || "setdeaths".equals(action)
+                || "setkillstreak".equals(action) || "setks".equals(action)
+                || "resetstats".equals(action);
     }
 
     private static final class ResolvedTarget {
@@ -694,6 +703,35 @@ public class PlayerAdminCommand implements CommandExecutor, TabCompleter {
         return true;
     }
 
+    private boolean handleSetKillstreak(CommandSender sender, ResolvedTarget target, String[] args) {
+        if (args.length < 3) {
+            sender.sendMessage(ChatUtil.color("&cUsage: /player <target> setkillstreak <amount>"));
+            return true;
+        }
+        try {
+            int amount = Math.max(0, Integer.parseInt(args[2]));
+            PlayerData data = plugin.getPlayerDataManager().getOrLoadData(target.uuid, target.name);
+            if (data == null) {
+                sender.sendMessage(ChatUtil.color("&cPlayerData not loaded for &f" + target.name));
+                return true;
+            }
+            data.setCurrentStreak(amount);
+            if (amount > data.getBestStreak()) {
+                data.setBestStreak(amount);
+            }
+            plugin.getPlayerDataManager().saveDataDirectly(data);
+
+            Player online = Bukkit.getPlayer(target.uuid);
+            sender.sendMessage(ChatUtil.color("&aSet &f" + target.name + "'s &akillstreak to &f" + amount));
+            if (online != null && online.isOnline()) {
+                online.sendMessage(ChatUtil.color("&8[&6ADMIN&8] &7Your killstreak was set to &f" + amount + "&7."));
+            }
+        } catch (NumberFormatException e) {
+            sender.sendMessage(ChatUtil.color("&cInvalid number."));
+        }
+        return true;
+    }
+
     private boolean handleResetStats(CommandSender sender, ResolvedTarget target) {
         PlayerData data = plugin.getPlayerDataManager().getOrLoadData(target.uuid, target.name);
         if (data == null) {
@@ -767,7 +805,7 @@ public class PlayerAdminCommand implements CommandExecutor, TabCompleter {
                     "setlevel", "level", "setbplevel", "bplevel", "setpasslevel", "passlevel",
                     "setxp", "xp", "setbalance", "balance", "setbal", "bal",
                     "addmoney", "give", "takemoney", "take",
-                    "setkills", "setdeaths", "resetstats",
+                    "setkills", "setdeaths", "setkillstreak", "setks", "resetstats",
                     "clearinv", "clearinventory", "clearenderchest", "clearec",
                     "heal", "feed", "kill",
                     "info", "stats",

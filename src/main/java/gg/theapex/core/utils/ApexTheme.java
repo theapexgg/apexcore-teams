@@ -153,6 +153,38 @@ public final class ApexTheme {
         );
     }
 
+    // ── Team strike broadcasts (centered stack, outpost style) ───────────────
+
+    /** Public strike — reason and standing tax on hover. */
+    public static void announceTeamStrike(String clanName, int strikes, int max,
+                                          String reason, int penaltyPercent) {
+        StringBuilder hover = new StringBuilder();
+        if (reason != null && !reason.trim().isEmpty()) {
+            hover.append(metaLine("Reason", reason.trim()));
+        }
+        if (penaltyPercent > 0) {
+            if (hover.length() > 0) hover.append('\n');
+            hover.append(metaLine("Standing", "&c-" + penaltyPercent + "% team points"));
+        }
+        BroadcastUtil.centeredStackHover(
+                "&c&lTEAM STRIKE",
+                hover.length() == 0 ? null : hover.toString(),
+                "&6" + clanName + " &7has received a &cteam strike &8· &c" + strikes + "/" + max + "&7."
+        );
+    }
+
+    /** Public force-disband after max strikes. */
+    public static void announceTeamDisbanded(String clanName, int max, String reason) {
+        String hover = (reason != null && !reason.trim().isEmpty())
+                ? metaLine("Reason", reason.trim())
+                : null;
+        BroadcastUtil.centeredStackHover(
+                "&c&lTEAM DISBANDED",
+                hover,
+                "&6" + clanName + " &7has been force-disbanded &8· &c" + max + " strikes&7."
+        );
+    }
+
     // ── Hardpoint chat broadcasts (centered stack, killstreak style) ─────────
 
     /** Zone rotate / first zone active. */
@@ -337,69 +369,87 @@ public final class ApexTheme {
                 + ApexTypography.SEP_META + "&7Rotates &e" + formatOgClock(rotateSeconds));
     }
 
-    // ── Boss chat broadcasts (indented announce + inline status) ─────────────
+    // ── Boss chat broadcasts (centered stack, killstreak / outpost style) ─────
 
     public static void announceBossIncoming(String displayName, String whenLabel) {
-        announce(
-                eventTitle("BOSS", statusStartingIn(whenLabel)),
-                "&f" + displayName,
-                metaLine("Location", "&f/boss"),
-                metaLine("Rewards", "Team Points + Tokens")
+        BroadcastUtil.centeredStackHover(
+                "&6&lBOSS",
+                bossFightHover("&7Stay active and deal real damage"),
+                "&f" + displayName + " &7arrives in &e" + whenLabel + "&7."
         );
     }
 
     public static void announceBossStart(String displayName) {
-        announce(
-                eventTitle("BOSS", statusNowLive()),
-                "&f" + displayName,
-                metaLine("Objective", "Stay active and deal real damage"),
-                metaLine("Location", "&f/boss"),
-                metaLine("Rewards", "Team Points + Tokens")
+        BroadcastUtil.centeredStackHover(
+                "&6&lBOSS",
+                bossFightHover("&7Stay active and deal real damage"),
+                "&f" + displayName + " &7is now live."
         );
     }
 
     public static void announceBossPhase(String displayName, String phaseLabel) {
-        announce(
-                eventTitle("BOSS", "&7" + phaseLabel),
-                "&f" + displayName,
-                "&7Phase shift — stay sharp."
+        BroadcastUtil.centeredStack(
+                "&6&lBOSS",
+                "&f" + displayName + " &7entered &e" + prettyBossPhase(phaseLabel) + "&7."
         );
     }
 
     public static void announceBossEnraged(String displayName) {
-        announce(
-                eventTitle("BOSS", "&cEnraged"),
-                "&f" + displayName,
-                "&7Hits harder. Finish the fight."
+        BroadcastUtil.centeredStack(
+                "&c&lBOSS ENRAGED",
+                "&f" + displayName + " &7hits harder. Finish the fight."
         );
     }
 
     public static void announceBossCritical(String displayName) {
-        announce(
-                eventTitle("BOSS", "&c10% HP"),
-                "&f" + displayName,
-                "&7Finish it — or get wiped."
+        BroadcastUtil.centeredStack(
+                "&c&lBOSS",
+                "&f" + displayName + " &7is at &c10% HP&7. Finish it."
         );
     }
 
     public static void announceBossEnded(String displayName, String reason) {
-        announce(
-                eventTitle("BOSS", "&cEnded"),
-                "&f" + displayName,
-                "&7" + reason,
+        String detail = (reason != null && !reason.isEmpty()) ? reason : "Ended by staff";
+        BroadcastUtil.centeredStack(
+                "&c&lBOSS ENDED",
+                "&f" + displayName + " &7ended &8· &f" + detail,
                 "&7No placement rewards."
         );
     }
 
     public static void announceBossDefeated(String displayName, String[] resultLines) {
-        List<String> body = new ArrayList<String>();
-        body.add("&f" + displayName);
-        if (resultLines != null) {
-            for (String line : resultLines) {
-                body.add(line);
+        List<String> hover = null;
+        if (resultLines != null && resultLines.length > 0) {
+            hover = new ArrayList<String>();
+            for (int i = 0; i < resultLines.length; i++) {
+                hover.add(resultLines[i]);
             }
         }
-        announce(eventTitle("BOSS", "&aDefeated"), body.toArray(new String[0]));
+        BroadcastUtil.centeredStackHover(
+                "&a&lBOSS DEFEATED",
+                joinHoverLines(hover),
+                "&f" + displayName + " &7has been slain."
+        );
+    }
+
+    private static String bossFightHover(String flavorAmpersand) {
+        StringBuilder hover = new StringBuilder();
+        if (flavorAmpersand != null && !flavorAmpersand.isEmpty()) {
+            hover.append(flavorAmpersand);
+        }
+        if (hover.length() > 0) hover.append('\n');
+        hover.append(metaLine("Location", "&f/boss"));
+        hover.append('\n').append(metaLine("Rewards", "Team Points + Tokens"));
+        return hover.toString();
+    }
+
+    private static String prettyBossPhase(String phaseLabel) {
+        if (phaseLabel == null || phaseLabel.isEmpty()) return "a new phase";
+        String u = phaseLabel.trim().toUpperCase(Locale.ROOT);
+        if ("ONE".equals(u) || "1".equals(u) || "P1".equals(u)) return "Phase 1";
+        if ("TWO".equals(u) || "2".equals(u) || "P2".equals(u)) return "Phase 2";
+        if ("THREE".equals(u) || "3".equals(u) || "P3".equals(u)) return "Phase 3";
+        return phaseLabel;
     }
 
     // ── KoTH chat broadcasts (centered stack, killstreak style) ──────────────

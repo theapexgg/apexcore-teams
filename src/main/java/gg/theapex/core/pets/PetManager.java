@@ -501,7 +501,7 @@ public class PetManager implements Listener {
                 }
 
                 // ── Priority 2: EnchantTask passives (AutoSpeed/JumpBoost) ─────────
-                // These are re-applied automatically every second by EnchantTask,
+                // These are re-applied on armor change + a slow EnchantTask fallback,
                 // so no explicit restore needed here — they'll kick back in within 1s.
             }
         }.runTaskLater(plugin, durationTicks + 2L);

@@ -1,0 +1,38 @@
+arsenal:
+  owner: 3e4567e2-b936-4693-ae94-7d3e07414abf
+  center:
+    world: world
+    x: 4059.5
+    y: 62.5
+    z: 4657.5
+  captured-at: 1787661683610
+forge:
+  owner: 3e4567e2-b936-4693-ae94-7d3e07414abf
+  center:
+    world: world
+    x: 3913.0
+    y: 61.0
+    z: 4718.0
+  captured-at: 1787661454609
+shrine:
+  owner: None
+  center:
+    world: world
+    x: 4078.0
+    y: 62.5
+    z: 4612.0
+mint:
+  owner: None
+  center:
+    world: world
+    x: 4118.5
+    y: 63.0
+    z: 4900.5
+drip:
+  owner: 3e4567e2-b936-4693-ae94-7d3e07414abf
+  center:
+    world: world
+    x: 3994.5
+    y: 63.5
+    z: 4653.5
+  captured-at: 1787660327609

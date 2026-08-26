@@ -24,7 +24,13 @@ import org.bukkit.event.Listener;
 import org.bukkit.event.entity.EntityDamageByEntityEvent;
 import org.bukkit.event.entity.EntityShootBowEvent;
 import org.bukkit.event.entity.ProjectileHitEvent;
+import org.bukkit.event.inventory.InventoryClickEvent;
+import org.bukkit.event.inventory.InventoryDragEvent;
+import org.bukkit.event.inventory.InventoryType;
+import org.bukkit.event.player.PlayerInteractEvent;
+import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
+import org.bukkit.event.player.PlayerRespawnEvent;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.metadata.FixedMetadataValue;
 import org.bukkit.potion.PotionEffect;
@@ -571,7 +577,7 @@ public class CombatEnchantListener implements Listener {
     }
 
     // ─────────────────────────────────────────────────────────────────────────
-    // PASSIVE UPDATER — called from EnchantTask (every 4 ticks / 0.2s)
+    // PASSIVE UPDATER — immediate on armor change; EnchantTask is a 2s fallback
     // ─────────────────────────────────────────────────────────────────────────
 
     private static final String META_SPEED = "apex_ce_passive_speed";
@@ -579,6 +585,7 @@ public class CombatEnchantListener implements Listener {
     private static final String META_FIRE = "apex_ce_passive_fire";
 
     public void updatePassives(Player p) {
+        if (p == null || !p.isOnline()) return;
 
         // ── AUTOSPEED ──────────────────────────────────────────────────────
         int speed = getBootsEnchant(p, ApexEnchant.AUTOSPEED);
@@ -604,6 +611,62 @@ public class CombatEnchantListener implements Listener {
             applyOwnedPermanentEffect(p, PotionEffectType.FIRE_RESISTANCE, 0, META_FIRE);
         } else {
             removeOwnedPermanentEffect(p, PotionEffectType.FIRE_RESISTANCE, META_FIRE);
+        }
+    }
+
+    /** Next-tick refresh after inventory mutates armor (click/drag/equip). */
+    private void schedulePassiveRefresh(final Player player) {
+        if (player == null) return;
+        Bukkit.getScheduler().runTask(plugin, new Runnable() {
+            @Override
+            public void run() {
+                if (player.isOnline()) updatePassives(player);
+            }
+        });
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR)
+    public void onJoinPassives(PlayerJoinEvent e) {
+        schedulePassiveRefresh(e.getPlayer());
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR)
+    public void onRespawnPassives(PlayerRespawnEvent e) {
+        schedulePassiveRefresh(e.getPlayer());
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onInventoryClickPassives(InventoryClickEvent e) {
+        if (!(e.getWhoClicked() instanceof Player)) return;
+        // Armor slot clicks, shift-equip into armor, or cursor onto armor.
+        if (e.getSlotType() == InventoryType.SlotType.ARMOR
+                || e.isShiftClick()
+                || (e.getRawSlot() >= 5 && e.getRawSlot() <= 8)) {
+            schedulePassiveRefresh((Player) e.getWhoClicked());
+        }
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onInventoryDragPassives(InventoryDragEvent e) {
+        if (!(e.getWhoClicked() instanceof Player)) return;
+        for (int slot : e.getRawSlots()) {
+            if (slot >= 5 && slot <= 8) {
+                schedulePassiveRefresh((Player) e.getWhoClicked());
+                return;
+            }
+        }
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR)
+    public void onInteractEquipPassives(PlayerInteractEvent e) {
+        // Right-click equip armor from hand — inventory events do not always fire.
+        ItemStack hand = e.getItem();
+        if (hand == null) return;
+        Material type = hand.getType();
+        String name = type.name();
+        if (name.endsWith("_HELMET") || name.endsWith("_CHESTPLATE")
+                || name.endsWith("_LEGGINGS") || name.endsWith("_BOOTS")) {
+            schedulePassiveRefresh(e.getPlayer());
         }
     }
 

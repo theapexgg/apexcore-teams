@@ -8,6 +8,7 @@ import gg.theapex.core.data.Clan;
 import gg.theapex.core.data.Outpost;
 import gg.theapex.core.data.PlayerData;
 import gg.theapex.core.gui.ClanAdminGUI;
+import gg.theapex.core.gui.ClanContributionsGUI;
 import gg.theapex.core.gui.ClanPointHistoryGUI;
 import gg.theapex.core.gui.ClanTopGUI;
 import gg.theapex.core.gui.ClanUpgradeGUI;
@@ -103,6 +104,11 @@ public class ClanCommand implements CommandExecutor, TabCompleter {
             case "challenges":
             case "challenge":
                 if (checkClan(p, clan)) new gg.theapex.core.gui.TeamChallengeGUI(plugin).open(p, clan);
+                break;
+            case "contributions":
+            case "contribution":
+            case "contrib":
+                handleContributions(p, clan);
                 break;
             case "accolades":
             case "accolade":
@@ -552,12 +558,20 @@ public class ClanCommand implements CommandExecutor, TabCompleter {
 
         sendInfoHeaderRail(p, clan, online, total, weeklyRank);
 
-        sendInfoLabeledMembers(p, "Leader: ", Collections.singletonList(clan.getLeader()), clan);
-        sendInfoLabeledMembers(p, "Captains: ", membersWithRole(clan, ClanRole.CAPTAIN), clan);
-        sendInfoLabeledMembers(p, "Members: ", membersWithRole(clan, ClanRole.MEMBER), clan);
+        boolean leaderViewingOwn = selfClan != null
+                && selfClan.getId().equals(clan.getId())
+                && clan.isLeader(p.getUniqueId());
+        ClanManager.MemberPointSummary contribSummary = null;
+        if (leaderViewingOwn) {
+            contribSummary = clanManager.summarizeMemberPointHistory(clan, 0L);
+        }
+
+        sendInfoLabeledMembers(p, "Leader: ", Collections.singletonList(clan.getLeader()), clan, contribSummary);
+        sendInfoLabeledMembers(p, "Captains: ", membersWithRole(clan, ClanRole.CAPTAIN), clan, contribSummary);
+        sendInfoLabeledMembers(p, "Members: ", membersWithRole(clan, ClanRole.MEMBER), clan, contribSummary);
 
         sendInfoBalanceLine(p, clan);
-        sendInfoPointsLine(p, clan, seasonRank);
+        sendInfoPointsLine(p, clan, seasonRank, leaderViewingOwn);
         sendInfoTokensLine(p, clan, selfClan);
         sendInfoOutpostsLine(p, heldOutposts);
         sendInfoStatsLine(p, clan, kdrStr);
@@ -665,7 +679,8 @@ public class ClanCommand implements CommandExecutor, TabCompleter {
         return hover.toString();
     }
 
-    private void sendInfoLabeledMembers(Player p, String label, List<UUID> ids, Clan clan) {
+    private void sendInfoLabeledMembers(Player p, String label, List<UUID> ids, Clan clan,
+                                        ClanManager.MemberPointSummary contribSummary) {
         TextComponent line = new TextComponent(ChatColor.YELLOW + label);
         if (ids == null || ids.isEmpty() || (ids.size() == 1 && ids.get(0) == null)) {
             line.addExtra(new TextComponent(TEXT + "None"));
@@ -690,7 +705,7 @@ public class ClanCommand implements CommandExecutor, TabCompleter {
                 line.addExtra(sep);
             }
             first = false;
-            line.addExtra(buildInfoMemberComponent(clan, id));
+            line.addExtra(buildInfoMemberComponent(clan, id, contribSummary));
         }
         if (first) {
             line.addExtra(new TextComponent(TEXT + "None"));
@@ -698,7 +713,8 @@ public class ClanCommand implements CommandExecutor, TabCompleter {
         p.spigot().sendMessage(line);
     }
 
-    private TextComponent buildInfoMemberComponent(Clan clan, UUID id) {
+    private TextComponent buildInfoMemberComponent(Clan clan, UUID id,
+                                                   ClanManager.MemberPointSummary contribSummary) {
         String name = getInfoMemberName(clan, id);
         Player online = Bukkit.getPlayer(id);
         boolean isOnline = online != null && online.isOnline();
@@ -706,28 +722,41 @@ public class ClanCommand implements CommandExecutor, TabCompleter {
         TextComponent comp = new TextComponent(name);
         comp.setColor(isOnline ? net.md_5.bungee.api.ChatColor.GREEN : net.md_5.bungee.api.ChatColor.GRAY);
         comp.setHoverEvent(new HoverEvent(HoverEvent.Action.SHOW_TEXT,
-                new ComponentBuilder(ChatUtil.color(buildMemberHover(id, isOnline, online))).create()));
+                new ComponentBuilder(ChatUtil.color(
+                        buildMemberHover(id, isOnline, online, contribSummary))).create()));
         return comp;
     }
 
-    private String buildMemberHover(UUID id, boolean isOnline, Player online) {
+    private String buildMemberHover(UUID id, boolean isOnline, Player online,
+                                    ClanManager.MemberPointSummary contribSummary) {
+        StringBuilder hover = new StringBuilder();
         if (isOnline) {
             if (plugin.getCombatManager() != null && plugin.getCombatManager().isTagged(online)) {
-                return "&aOnline &8· &cCombat tagged";
+                hover.append("&aOnline &8· &cCombat tagged");
+            } else {
+                hover.append("&aOnline");
             }
-            return "&aOnline";
+        } else {
+            long lastSeen = 0L;
+            if (plugin.getPlayerDataManager() != null) {
+                PlayerData data = plugin.getPlayerDataManager().getData(id);
+                if (data != null) lastSeen = data.getLastSeenAt();
+            }
+            if (lastSeen <= 0L) {
+                long played = Bukkit.getOfflinePlayer(id).getLastPlayed();
+                if (played > 0L) lastSeen = played;
+            }
+            if (lastSeen <= 0L) {
+                hover.append("&7Offline");
+            } else {
+                hover.append("&7Last seen &8· &f").append(formatRelativeAgo(lastSeen));
+            }
         }
-        long lastSeen = 0L;
-        if (plugin.getPlayerDataManager() != null) {
-            PlayerData data = plugin.getPlayerDataManager().getData(id);
-            if (data != null) lastSeen = data.getLastSeenAt();
+        if (contribSummary != null) {
+            hover.append("\n&6Points &8· &e")
+                    .append(ClanManager.formatClanPoints(contribSummary.getMember(id)));
         }
-        if (lastSeen <= 0L) {
-            long played = Bukkit.getOfflinePlayer(id).getLastPlayed();
-            if (played > 0L) lastSeen = played;
-        }
-        if (lastSeen <= 0L) return "&7Offline";
-        return "&7Last seen &8· &f" + formatRelativeAgo(lastSeen);
+        return hover.toString();
     }
 
     private String formatRelativeAgo(long epochMs) {
@@ -747,7 +776,7 @@ public class ClanCommand implements CommandExecutor, TabCompleter {
         sendLegacyInteractive(p, face, hover, null);
     }
 
-    private void sendInfoPointsLine(Player p, Clan clan, String seasonRank) {
+    private void sendInfoPointsLine(Player p, Clan clan, String seasonRank, boolean leaderViewingOwn) {
         StringBuilder face = new StringBuilder();
         face.append(ChatColor.YELLOW).append("Points: ")
                 .append(ChatColor.GOLD).append(clanManager.formatBoardPoints(clan))
@@ -774,9 +803,15 @@ public class ClanCommand implements CommandExecutor, TabCompleter {
         } else {
             hover.append("\n&7Strike tax &8· &aNone");
         }
-        hover.append("\n&8Click for /team top");
-        sendLegacyInteractive(p, face.toString(), hover.toString(),
-                new ClickEvent(ClickEvent.Action.RUN_COMMAND, "/team top"));
+        ClickEvent click;
+        if (leaderViewingOwn) {
+            hover.append("\n&8Click for /team contributions");
+            click = new ClickEvent(ClickEvent.Action.RUN_COMMAND, "/team contributions");
+        } else {
+            hover.append("\n&8Click for /team top");
+            click = new ClickEvent(ClickEvent.Action.RUN_COMMAND, "/team top");
+        }
+        sendLegacyInteractive(p, face.toString(), hover.toString(), click);
     }
 
     private void sendInfoTokensLine(Player p, Clan clan, Clan selfClan) {
@@ -1382,6 +1417,15 @@ public class ClanCommand implements CommandExecutor, TabCompleter {
         new TeamPermissionsGUI(plugin).open(p, clan);
     }
 
+    private void handleContributions(Player p, Clan clan) {
+        if (!checkClan(p, clan)) return;
+        if (!clan.isLeader(p.getUniqueId())) {
+            p.sendMessage(ERROR_PREFIX + "Leader only.");
+            return;
+        }
+        ClanContributionsGUI.open(p, clan, ClanContributionsGUI.Mode.SEASON);
+    }
+
     private void handleDeposit(Player p, Clan clan, String[] args) {
         if (!checkClan(p, clan)) return;
         if (!clan.hasTeamPermission(p.getUniqueId(), TeamPermission.BANK_DEPOSIT)) {
@@ -1478,6 +1522,7 @@ public class ClanCommand implements CommandExecutor, TabCompleter {
         sendHelpLine(p, "upgrades", "/team upgrades", "/team upgrades", "Spend Team Tokens.", true);
         sendHelpLine(p, "tokens", "/team tokens", "/team tokens", "View token balance.", true);
         sendHelpLine(p, "challenges", "/team challenges", "/team challenges", "Weekly goals for tokens and Team Points.", true);
+        sendHelpLine(p, "contributions", "/team contributions", "/team contributions", "See who brought in Team Points.", true);
         sendHelpLine(p, "accolades", "/team accolades", "/team accolades", "View accolades.", true);
         sendHelpLine(p, "perms", "/team perms", "/team perms", "Edit rank permissions.", true);
         sendHelpLine(p, "promote", "/team promote <player>", "/team promote ", "Promote a member.", false);
@@ -1658,7 +1703,8 @@ public class ClanCommand implements CommandExecutor, TabCompleter {
                     "bank", "deposit", "d", "withdraw", "w", "info", "who",
                     "vault", "v", "perms", "permissions", "vaultperms",
                     "upgrade", "upgrades", "tokens", "token",
-                    "challenges", "challenge", "accolades", "accolade",
+                    "challenges", "challenge", "contributions", "contribution", "contrib",
+                    "accolades", "accolade",
                     "ff", "friendlyfire", "promote", "demote",
                     "chat", "c", "top", "list", "show", "admin"));
             return filter(args[0], subs);

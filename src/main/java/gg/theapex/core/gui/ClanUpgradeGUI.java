@@ -20,15 +20,15 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Two-branch Team Upgrade tree. Click routing is by inventory slot index
- * (see {@link #SLOT_TO_UPGRADE}) — not by Material — so 9 nodes stay unambiguous.
+ * Three-branch Team Upgrade tree. Click routing is by inventory slot index
+ * (see {@link #SLOT_TO_UPGRADE}) — not by Material — so nodes stay unambiguous.
  */
 public class ClanUpgradeGUI {
 
     private final ApexCore plugin;
     public static final String TITLE = GuiTitles.action("TEAM UPGRADES");
 
-    /** Slot → upgrade. Outpost branch left, Team branch center/right. */
+    /** Slot → upgrade. Outpost left, Team center/right, Yield between vault and bank. */
     public static final Map<Integer, TeamUpgrade> SLOT_TO_UPGRADE;
 
     static {
@@ -48,6 +48,11 @@ public class ClanUpgradeGUI {
         map.put(23, TeamUpgrade.VAULT_EXPANSION_II);
         map.put(32, TeamUpgrade.VAULT_EXPANSION_III);
 
+        // Yield — hold payouts
+        map.put(15, TeamUpgrade.MINT_PRESS);
+        map.put(24, TeamUpgrade.FORGE_SURPLUS);
+        map.put(33, TeamUpgrade.OUTPOST_KEYS);
+
         // Team — bank storage column
         map.put(16, TeamUpgrade.BANK_STORAGE_I);
         map.put(25, TeamUpgrade.BANK_STORAGE_II);
@@ -59,6 +64,7 @@ public class ClanUpgradeGUI {
     private static final int NAMETAG_SLOT = 40;
     private static final int HELP_SLOT = 49;
     private static final int BRANCH_OUTPOST_SLOT = 1;
+    private static final int BRANCH_YIELD_SLOT = 5;
     private static final int BRANCH_TEAM_SLOT = 7;
     private static final int PROGRESS_SLOT = 45;
 
@@ -98,6 +104,15 @@ public class ClanUpgradeGUI {
                 "&8Coordination path",
                 "",
                 "&7Zone control & defense tools.",
+                "&7No damage, armour, or potion power.",
+                "",
+                "&eBuy top → bottom &7(each unlocks the next)."));
+
+        inv.setItem(BRANCH_YIELD_SLOT, labelItem(Material.EMERALD, "&e&lYield Branch",
+                "&8Hold payouts",
+                "",
+                "&7Mint cash, Forge keys, Vote keys",
+                "&7while you hold sites.",
                 "&7No damage, armour, or potion power.",
                 "",
                 "&eBuy top → bottom &7(each unlocks the next)."));
@@ -227,9 +242,9 @@ public class ClanUpgradeGUI {
                 };
             case ENTRENCHMENT:
                 return new String[]{
-                        "Enemies need a &f+2 body advantage",
-                        "&7(not +1) to push your control bar.",
-                        "1v1 holds — no combat stats."
+                        "Enemies drain your control bar at",
+                        "&fhalf speed&7 while you own the site.",
+                        "Solo can still peel — takes longer."
                 };
             case OUTPOST_RECOVERY:
                 return new String[]{
@@ -281,6 +296,35 @@ public class ClanUpgradeGUI {
                                 + " → $" + fmtCap(cm, TeamUpgrade.BANK_STORAGE_III) + "&7.",
                         "Map max bank storage."
                 };
+            case MINT_PRESS: {
+                int amt = plugin.getConfig().getInt("team-upgrades.mint-press.amount", 250);
+                int every = Math.max(1, plugin.getConfig().getInt("team-upgrades.mint-press.interval-seconds", 300) / 60);
+                int first = Math.max(1, plugin.getConfig().getInt("team-upgrades.mint-press.first-interval-seconds", 240) / 60);
+                return new String[]{
+                        "While you hold &fThe Mint&7,",
+                        "&a$" + String.format("%,d", amt) + " &7drops to the team bank",
+                        "every &f" + every + " minutes &7(first drop &f" + first + "m&7).",
+                        "Skipped if the bank is full."
+                };
+            }
+            case FORGE_SURPLUS: {
+                int extra = Math.max(1, plugin.getConfig().getInt("team-upgrades.forge-surplus.extra-keys", 1));
+                return new String[]{
+                        "While you hold &fThe Forge&7,",
+                        "each key tick grants &f+" + extra + " extra",
+                        "&7crate key" + (extra == 1 ? "" : "s") + " from the same pool."
+                };
+            }
+            case OUTPOST_KEYS: {
+                int first = Math.max(1, plugin.getConfig().getInt("team-upgrades.outpost-keys.first-interval-seconds", 1800) / 60);
+                int every = Math.max(1, plugin.getConfig().getInt("team-upgrades.outpost-keys.interval-seconds", 3600) / 60);
+                return new String[]{
+                        "Hold &fany site&7: a &eVote key",
+                        "&7goes to the team leader.",
+                        "First drop after &f" + first + "m&7, then",
+                        "every &f" + every + "m &7while you keep it."
+                };
+            }
             default:
                 return new String[]{upgrade.getDescription()};
         }
@@ -294,6 +338,9 @@ public class ClanUpgradeGUI {
     private String branchTag(TeamUpgrade upgrade) {
         if (upgrade.getBranch() == TeamUpgrade.Branch.OUTPOST) {
             return "&6Outpost Branch &8· &7zone control";
+        }
+        if (upgrade.getBranch() == TeamUpgrade.Branch.YIELD) {
+            return "&eYield Branch &8· &7hold payouts";
         }
         return "&bTeam Branch &8· &7roster & vault";
     }
@@ -336,10 +383,13 @@ public class ClanUpgradeGUI {
         lore.add(color("&61. &7Outpost path is &elinear&7 —"));
         lore.add(color("   &7each node unlocks the next."));
         lore.add(color(""));
-        lore.add(color("&b2. &7Team path has &etwo columns&7 —"));
-        lore.add(color("   &7Roster and Vault unlock apart."));
+        lore.add(color("&e2. &7Yield path is &elinear&7 —"));
+        lore.add(color("   &7Mint Press → Forge Surplus → Outpost Keys."));
         lore.add(color(""));
-        lore.add(color("&e3. &7Upgrades wipe with the &fmap&7."));
+        lore.add(color("&b3. &7Team path has &ecolumns&7 —"));
+        lore.add(color("   &7Roster, Vault, and Bank unlock apart."));
+        lore.add(color(""));
+        lore.add(color("&e4. &7Upgrades wipe with the &fmap&7."));
         lore.add(color(""));
         lore.add(color("&a+ &7Nothing here buffs PvP damage."));
         lore.add(color("&a+ &7Bank access + first vault page stay free."));

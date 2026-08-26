@@ -792,7 +792,17 @@ public class PlayerDataManager {
         };
 
         if (sync || !plugin.isEnabled()) saveTask.run();
-        else Bukkit.getScheduler().runTaskAsynchronously(plugin, saveTask);
+        else runMongoIo(saveTask);
+    }
+
+    /** Prefer the dedicated Mongo IO pool; fall back to Bukkit async if Mongo is down. */
+    private void runMongoIo(Runnable task) {
+        MongoManager mongo = plugin.getMongoManager();
+        if (mongo != null && mongo.isConnected()) {
+            mongo.executeIo(task);
+        } else {
+            Bukkit.getScheduler().runTaskAsynchronously(plugin, task);
+        }
     }
 
     /**
@@ -825,7 +835,7 @@ public class PlayerDataManager {
         };
 
         if (sync || !plugin.isEnabled()) unsetTask.run();
-        else Bukkit.getScheduler().runTaskAsynchronously(plugin, unsetTask);
+        else runMongoIo(unsetTask);
     }
 
     /**
@@ -834,7 +844,7 @@ public class PlayerDataManager {
     public void purgeStaleMongoJailBackups(Set<UUID> activelyJailed) {
         if (plugin.isMongoWritesSuspended()) return;
 
-        Bukkit.getScheduler().runTaskAsynchronously(plugin, () -> {
+        runMongoIo(() -> {
             try {
                 MongoCollection<Document> collection = getCollection();
                 if (collection == null) return;
@@ -881,7 +891,7 @@ public class PlayerDataManager {
                 kitCooldownsMap.getOrDefault(uuid, Collections.emptyMap()));
         if (snapshot.isEmpty()) return;
 
-        Bukkit.getScheduler().runTaskAsynchronously(plugin, () -> {
+        runMongoIo(() -> {
             try {
                 MongoCollection<Document> collection = getCollection();
                 if (collection == null) return;
@@ -899,13 +909,15 @@ public class PlayerDataManager {
     }
 
     // ─────────────────────────────────────────────────────────────────────────
-    // UNLOAD  (save sync — safer on quit than async which can be cut short)
+    // UNLOAD  (snapshot on main, Mongo write async — sync saves stall the tick)
     // ─────────────────────────────────────────────────────────────────────────
 
     public void unloadData(UUID uuid) {
         PlayerData data = playerDataMap.get(uuid);
-        // FIX: save synchronously on quit so data isn't lost if server restarts fast
-        if (data != null && !plugin.isMongoWritesSuspended()) saveDataDirectly(data, true);
+        // Snapshot+async upsert. saveDataDirectly copies fields on this thread
+        // before scheduling the write, so quit data is not lost. Force-sync only
+        // via saveAll() on disable.
+        if (data != null && !plugin.isMongoWritesSuspended()) saveDataDirectly(data, false);
 
         if (plugin.getCompetitiveQuestManager() != null) {
             plugin.getCompetitiveQuestManager().unloadPlayer(uuid);

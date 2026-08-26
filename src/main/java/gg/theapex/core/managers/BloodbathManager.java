@@ -27,6 +27,8 @@ import java.util.concurrent.ConcurrentHashMap;
 /**
  * BLOODBATH — 10-minute "most player damage in the warzone" race.
  *
+ * <p>Warzone is any WorldGuard region in {@code warzone.regions} (shared with Target).
+ *
  * <p>Rotates strictly with the Target event (never both at once): Target ends →
  * Bloodbath's turn, Bloodbath ends → Target's turn. If Bloodbath cannot start for
  * a while (not enough warzone players), it hands the turn back so Target is never
@@ -47,6 +49,7 @@ public class BloodbathManager implements Listener {
     // Rotation state (this manager owns the coin for both events).
     private boolean bloodbathTurn = false; // Target goes first after boot
     private long lastWarzoneEventEndMs = 0;
+    private final long createdAtMs;
     private int failedStartChecks = 0;
 
     // Live event state
@@ -58,6 +61,7 @@ public class BloodbathManager implements Listener {
 
     public BloodbathManager(ApexCore plugin) {
         this.plugin = plugin;
+        this.createdAtMs = System.currentTimeMillis();
         plugin.getServer().getPluginManager().registerEvents(this, plugin);
         startScheduler();
     }
@@ -101,6 +105,7 @@ public class BloodbathManager implements Listener {
                     // Not enough players for a while — give the turn back to Target.
                     bloodbathTurn = false;
                     failedStartChecks = 0;
+                    plugin.markBloodbathEventFinished();
                 }
             }
         }.runTaskTimer(plugin, 1200L, 1200L);
@@ -120,13 +125,16 @@ public class BloodbathManager implements Listener {
 
     /**
      * Seconds until a warzone event (Target or Bloodbath) may start.
-     * {@code 0} if this event is live or the shared cooldown is over.
+     * {@code 0} if this event is live or the shared cooldown/boot grace is over.
      */
     public long getSecondsUntilCanStart() {
         if (active) return 0L;
-        if (lastWarzoneEventEndMs <= 0L) return 60L;
-        long remaining = sharedCooldownMs() - (System.currentTimeMillis() - lastWarzoneEventEndMs);
-        return remaining <= 0L ? 0L : remaining / 1000L;
+        if (lastWarzoneEventEndMs > 0L) {
+            long remaining = sharedCooldownMs() - (System.currentTimeMillis() - lastWarzoneEventEndMs);
+            return remaining <= 0L ? 0L : remaining / 1000L;
+        }
+        long graceLeft = 60_000L - (System.currentTimeMillis() - createdAtMs);
+        return graceLeft <= 0L ? 0L : graceLeft / 1000L;
     }
 
     public int getSecondsRemaining() {
@@ -281,6 +289,7 @@ public class BloodbathManager implements Listener {
         lastWarzoneEventEndMs = System.currentTimeMillis();
         bloodbathTurn = false; // Target's turn next
         failedStartChecks = 0;
+        plugin.markBloodbathEventFinished();
     }
 
     // ─── Damage tracking ─────────────────────────────────────────────────────

@@ -23,7 +23,7 @@ public enum TeamUpgrade {
 
     ENTRENCHMENT(
             "entrenchment", Branch.OUTPOST, "Entrenchment",
-            "Enemies need a +2 body advantage (not +1) to push your control bar down.",
+            "Enemies drain your outpost control bar at half speed.",
             "garrison", Material.IRON_DOOR, 1),
 
     OUTPOST_RECOVERY(
@@ -69,11 +69,27 @@ public enum TeamUpgrade {
     BANK_STORAGE_III(
             "bank-storage-iii", Branch.TEAM, "Bank Storage III",
             "Max team bank capacity for the map.",
-            "bank-storage-ii", Material.GOLD_BLOCK, 1);
+            "bank-storage-ii", Material.GOLD_BLOCK, 1),
+
+    MINT_PRESS(
+            "mint-press", Branch.YIELD, "Mint Press",
+            "While you hold The Mint, cash drops to the team bank on a timer.",
+            null, Material.EMERALD, 1),
+
+    FORGE_SURPLUS(
+            "forge-surplus", Branch.YIELD, "Forge Surplus",
+            "While you hold The Forge, each key tick grants one extra crate key.",
+            "mint-press", Material.ANVIL, 1),
+
+    OUTPOST_KEYS(
+            "outpost-keys", Branch.YIELD, "Outpost Keys",
+            "Hold any site: a Vote key drops to the team leader on a timer.",
+            "forge-surplus", Material.TRIPWIRE_HOOK, 1);
 
     public enum Branch {
         OUTPOST,
-        TEAM
+        TEAM,
+        YIELD
     }
 
     private final String configKey;

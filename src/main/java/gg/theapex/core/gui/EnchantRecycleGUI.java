@@ -32,9 +32,9 @@ import java.util.Set;
 import java.util.UUID;
 
 /**
- * Dump leftover CE / mystery books for a scrap of XP. Salvage only — payout is
- * capped below table cost so enchanting books then recycling cannot print levels.
- * Gear is not accepted.
+ * Dump leftover CE / mystery books and CE gear for a scrap of XP. Salvage only —
+ * payout is capped below table cost so enchanting then recycling cannot print levels.
+ * Gear with custom enchants is destroyed (same per-CE rates as books).
  */
 public class EnchantRecycleGUI implements Listener {
 
@@ -145,7 +145,7 @@ public class EnchantRecycleGUI implements Listener {
         int raw = e.getRawSlot();
         int topSize = top.getSize();
 
-        // Bottom inventory: allow shift-click of valid books into empty input slots.
+        // Bottom inventory: allow shift-click of valid stacks into empty input slots.
         if (raw >= topSize) {
             if (e.isShiftClick()) {
                 ItemStack clicked = e.getCurrentItem();
@@ -203,7 +203,7 @@ public class EnchantRecycleGUI implements Listener {
         if (cursor != null && cursor.getType() != Material.AIR) {
             if (!isRecyclable(cursor)) {
                 player.sendMessage(ChatUtil.channel("ENCHANT")
-                        + ChatUtil.color("&cOnly custom enchant books and mystery books."));
+                        + ChatUtil.color("&cOnly CE books, mystery books, or items with custom enchants."));
                 return;
             }
             if (current != null && current.getType() != Material.AIR && !isRecyclable(current)) {
@@ -219,7 +219,7 @@ public class EnchantRecycleGUI implements Listener {
             return;
         }
 
-        // Pick up a deposited book onto the cursor
+        // Pick up a deposited stack onto the cursor
         if (current != null && current.getType() != Material.AIR && isRecyclable(current)) {
             e.setCancelled(true);
             player.setItemOnCursor(current.clone());
@@ -295,7 +295,7 @@ public class EnchantRecycleGUI implements Listener {
         refundBooks(player, inv);
         if (!holder.isSilentClose()) {
             player.sendMessage(ChatUtil.channel("ENCHANT")
-                    + ChatUtil.color("&7Recycle cancelled. Books returned."));
+                    + ChatUtil.color("&7Recycle cancelled. Items returned."));
         }
     }
 
@@ -313,7 +313,7 @@ public class EnchantRecycleGUI implements Listener {
 
     private void confirm(Player player, Inventory top, RecycleHolder holder) {
         int totalXp = 0;
-        int bookCount = 0;
+        int itemCount = 0;
 
         for (int s : INPUT_SLOTS) {
             ItemStack stack = top.getItem(s);
@@ -323,12 +323,12 @@ public class EnchantRecycleGUI implements Listener {
             if (per <= 0) continue;
             int amount = Math.max(1, stack.getAmount());
             totalXp += per * amount;
-            bookCount += amount;
+            itemCount += amount;
         }
 
-        if (bookCount == 0 || totalXp <= 0) {
+        if (itemCount == 0 || totalXp <= 0) {
             player.sendMessage(ChatUtil.channel("ENCHANT")
-                    + ChatUtil.color("&cPut custom enchant or mystery books in the slots first."));
+                    + ChatUtil.color("&cPut CE books, mystery books, or CE gear in the slots first."));
             player.playSound(player.getLocation(), Sound.VILLAGER_NO, 1f, 1f);
             return;
         }
@@ -342,7 +342,7 @@ public class EnchantRecycleGUI implements Listener {
         player.closeInventory();
         player.playSound(player.getLocation(), Sound.LEVEL_UP, 1f, 1.2f);
         player.sendMessage(ChatUtil.channel("ENCHANT") + ChatUtil.color(
-                "&aRecycled &f" + bookCount + " &abook" + (bookCount == 1 ? "" : "s")
+                "&aRecycled &f" + itemCount + " &aitem" + (itemCount == 1 ? "" : "s")
                         + " &7for &e+" + totalXp + " &7XP level" + (totalXp == 1 ? "" : "s")
                         + " &8(&f" + ExperienceManager.getAvailableLevels(player) + " &7total&8)."));
         Bukkit.getScheduler().runTask(plugin, player::updateInventory);
@@ -393,7 +393,7 @@ public class EnchantRecycleGUI implements Listener {
 
     private void refreshConfirm(Inventory inv) {
         int totalXp = 0;
-        int bookCount = 0;
+        int itemCount = 0;
         for (int s : INPUT_SLOTS) {
             ItemStack stack = inv.getItem(s);
             if (stack == null || stack.getType() == Material.AIR || !isRecyclable(stack)) continue;
@@ -401,9 +401,9 @@ public class EnchantRecycleGUI implements Listener {
             if (per <= 0) continue;
             int amount = Math.max(1, stack.getAmount());
             totalXp += per * amount;
-            bookCount += amount;
+            itemCount += amount;
         }
-        inv.setItem(SLOT_CONFIRM, buildConfirm(bookCount, totalXp));
+        inv.setItem(SLOT_CONFIRM, buildConfirm(itemCount, totalXp));
     }
 
     private void drawChrome(Inventory inv) {
@@ -430,17 +430,18 @@ public class EnchantRecycleGUI implements Listener {
 
     private ItemStack buildHeader() {
         List<String> lore = new ArrayList<String>();
-        lore.add(ChatUtil.color("&8Dump leftover CE books"));
+        lore.add(ChatUtil.color("&8Dump leftover CEs"));
         lore.add("");
-        lore.add(ChatUtil.color("&7Place named custom enchant books"));
-        lore.add(ChatUtil.color("&7or unopened mystery books below."));
+        lore.add(ChatUtil.color("&7Place named custom enchant books,"));
+        lore.add(ChatUtil.color("&7unopened mystery books, or gear"));
+        lore.add(ChatUtil.color("&7that already has CEs."));
         lore.add("");
         lore.add(ChatUtil.color("&7Pays a scrap of &eXP &7for leftovers."));
         lore.add(ChatUtil.color("&7Not a refund of the enchant table."));
-        lore.add(ChatUtil.color("&cGear is not accepted."));
+        lore.add(ChatUtil.color("&cThe item is destroyed."));
         lore.add("");
-        lore.add(ChatUtil.color("&8Hybrid table books &8» &7vanilla enchants on"));
-        lore.add(ChatUtil.color("&7the book are lost when recycled."));
+        lore.add(ChatUtil.color("&8Vanilla enchants on hybrid books"));
+        lore.add(ChatUtil.color("&7or gear are lost when recycled."));
         return new ItemBuilder(Material.ANVIL)
                 .setName("&6&lRecycle")
                 .setLore(lore)
@@ -454,19 +455,19 @@ public class EnchantRecycleGUI implements Listener {
                 .build();
     }
 
-    private ItemStack buildConfirm(int bookCount, int totalXp) {
+    private ItemStack buildConfirm(int itemCount, int totalXp) {
         List<String> lore = new ArrayList<String>();
-        lore.add(ChatUtil.color("&7Books &8» &f" + bookCount));
+        lore.add(ChatUtil.color("&7Items &8» &f" + itemCount));
         lore.add(ChatUtil.color("&7XP &8» &e+" + totalXp + " level" + (totalXp == 1 ? "" : "s")));
         lore.add("");
-        if (bookCount <= 0) {
-            lore.add(ChatUtil.color("&8Deposit books to recycle."));
+        if (itemCount <= 0) {
+            lore.add(ChatUtil.color("&8Deposit books or CE gear."));
         } else {
             lore.add(ChatUtil.color("&eClick to add levels now."));
-            lore.add(ChatUtil.color("&8Vanilla enchants on hybrid books are lost."));
+            lore.add(ChatUtil.color("&8The item is destroyed."));
         }
         return new ItemBuilder(Material.HOPPER)
-                .setName(bookCount > 0 ? "&a&lCONFIRM" : "&7&lCONFIRM")
+                .setName(itemCount > 0 ? "&a&lCONFIRM" : "&7&lCONFIRM")
                 .setLore(lore)
                 .build();
     }
@@ -482,9 +483,11 @@ public class EnchantRecycleGUI implements Listener {
         if (item.getType() == Material.BOOK) {
             return mysteryTier(item) > 0;
         }
-        if (item.getType() != Material.ENCHANTED_BOOK) return false;
-        if (resolveNamedBook(item) != null) return true;
-        return hasDragDropLore(item) && resolveFromDisplayName(item) != null;
+        if (item.getType() == Material.ENCHANTED_BOOK) {
+            if (resolveNamedBook(item) != null) return true;
+            return hasDragDropLore(item) && resolveFromDisplayName(item) != null;
+        }
+        return hasCustomEnchants(item);
     }
 
     public int xpFor(ItemStack item) {
@@ -494,14 +497,33 @@ public class EnchantRecycleGUI implements Listener {
             if (tier <= 0) return 0;
             return mysteryXp(tier);
         }
-        if (item.getType() != Material.ENCHANTED_BOOK) return 0;
-
-        NamedBook named = resolveNamedBook(item);
-        if (named == null && hasDragDropLore(item)) {
-            named = resolveFromDisplayName(item);
+        if (item.getType() == Material.ENCHANTED_BOOK) {
+            NamedBook named = resolveNamedBook(item);
+            if (named == null && hasDragDropLore(item)) {
+                named = resolveFromDisplayName(item);
+            }
+            if (named == null) return 0;
+            return namedXp(named.enchant.getRarityTier());
         }
-        if (named == null) return 0;
-        return namedXp(named.enchant.getRarityTier());
+        return gearXp(item);
+    }
+
+    /** Same per-CE scrap as books. Level does not multiply. */
+    private int gearXp(ItemStack item) {
+        int total = 0;
+        for (ApexEnchant ae : ApexEnchant.values()) {
+            if (CustomEnchantUtil.getLevel(item, ae) <= 0) continue;
+            total += namedXp(ae.getRarityTier());
+        }
+        return total;
+    }
+
+    private static boolean hasCustomEnchants(ItemStack item) {
+        if (item == null) return false;
+        for (ApexEnchant ae : ApexEnchant.values()) {
+            if (CustomEnchantUtil.getLevel(item, ae) > 0) return true;
+        }
+        return false;
     }
 
     private int namedXp(int tier) {

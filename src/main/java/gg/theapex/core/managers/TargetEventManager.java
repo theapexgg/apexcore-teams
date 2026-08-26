@@ -47,17 +47,30 @@ public class TargetEventManager implements Listener {
     private int timeRemainingSeconds;
     private BukkitTask eventTimer;
     private long lastEventEndTime = 0;
+    private final long createdAtMs;
 
-    // Configuration
-    private static final String END_WORLD_NAME = "world_the_end";
-    private static final Set<String> WARZONE_REGIONS = new HashSet<>(Arrays.asList(
+    // Configuration (IDs come from config.yml `warzone.*`; these are fallbacks)
+    private static final String DEFAULT_END_WORLD = "world_the_end";
+    private static final List<String> DEFAULT_WARZONE_REGIONS = Arrays.asList(
             "arena", "end_area", "silvermite_spawn",
             "portal_to_end", "end_portal", "silverfish_portal",
-            "koth1", "koth1_cap"
-    ));
-    private static final Set<String> PROTECTED_REGIONS = new HashSet<>(Arrays.asList(
+            "koth1", "koth1_cap",
+            "koth_colosseum", "koth_end_cap", "koth_dinosaur_cap",
+            "end_koth_zone", "conquest_zone",
+            "thearsenal", "thearsenal_cap", "theforge_cap",
+            "outpostshrine_cap", "outpost_mint", "outpost_drip",
+            "arena_envoy",
+            "hp_castle", "hp_mini_castle", "hp_big_tree", "hp_ice", "hp_grass", "hp_stones"
+    );
+    private static final List<String> DEFAULT_SAFE_REGIONS = Arrays.asList(
             "spawn", "safezone", "lobby", "shop", "koth", "warp"
-    ));
+    );
+    private static final List<String> DEFAULT_REGION_CONTAINS = Arrays.asList("silvermite");
+
+    private Set<String> warzoneRegions = new HashSet<String>();
+    private Set<String> protectedRegions = new HashSet<String>();
+    private List<String> warzoneContains = new ArrayList<String>();
+    private String endWorldName = DEFAULT_END_WORLD;
     private static final int EVENT_DURATION_SECONDS = 300; // 5 minutes
     private static final int MIN_PLAYERS = 3; // Minimum players required
     private static final long MIN_COOLDOWN_MS = 1_800_000L; // 30 mins
@@ -92,8 +105,54 @@ public class TargetEventManager implements Listener {
 
     public TargetEventManager(ApexCore plugin) {
         this.plugin = plugin;
+        this.createdAtMs = System.currentTimeMillis();
+        reloadWarzone();
         plugin.getServer().getPluginManager().registerEvents(this, plugin);
         startScheduler();
+    }
+
+    /**
+     * Reloads {@code warzone.regions} / {@code warzone.safe-regions} from config.
+     * Shared by Target and Bloodbath.
+     */
+    public void reloadWarzone() {
+        warzoneRegions = loadIdSet("warzone.regions", DEFAULT_WARZONE_REGIONS);
+        protectedRegions = loadIdSet("warzone.safe-regions", DEFAULT_SAFE_REGIONS);
+        warzoneContains = loadContains("warzone.region-contains", DEFAULT_REGION_CONTAINS);
+        String world = plugin.getConfig().getString("warzone.end-world", DEFAULT_END_WORLD);
+        endWorldName = world == null || world.trim().isEmpty() ? DEFAULT_END_WORLD : world.trim();
+        regionCache.clear();
+        regionCacheTime.clear();
+    }
+
+    private Set<String> loadIdSet(String path, List<String> fallback) {
+        List<String> raw = plugin.getConfig().isSet(path)
+                ? plugin.getConfig().getStringList(path)
+                : fallback;
+        Set<String> out = new HashSet<String>();
+        if (raw != null) {
+            for (String s : raw) {
+                if (s == null) continue;
+                String id = s.trim().toLowerCase(Locale.ROOT);
+                if (!id.isEmpty()) out.add(id);
+            }
+        }
+        return out;
+    }
+
+    private List<String> loadContains(String path, List<String> fallback) {
+        List<String> raw = plugin.getConfig().isSet(path)
+                ? plugin.getConfig().getStringList(path)
+                : fallback;
+        List<String> out = new ArrayList<String>();
+        if (raw != null) {
+            for (String s : raw) {
+                if (s == null) continue;
+                String needle = s.trim().toLowerCase(Locale.ROOT);
+                if (!needle.isEmpty()) out.add(needle);
+            }
+        }
+        return out;
     }
 
     private void startScheduler() {
@@ -119,26 +178,29 @@ public class TargetEventManager implements Listener {
     /**
      * Attempts to start the event.
      * @param force If true, ignores cooldowns.
+     * @return true if a Target was marked
      */
-    private void attemptStart(boolean force) {
-        if (isActive()) return;
+    private boolean attemptStart(boolean force) {
+        if (isActive()) return false;
 
         if (!force && System.currentTimeMillis() - lastEventEndTime < MIN_COOLDOWN_MS) {
-            return;
+            return false;
         }
 
         // Strict alternation with Bloodbath — never both at once, take turns.
         if (!force && plugin.getBloodbathManager() != null
                 && !plugin.getBloodbathManager().mayTargetStart()) {
-            return;
+            return false;
         }
 
-        if (!force && !OnlinePopulation.allow(plugin, "TARGET")) return;
+        if (!force && !OnlinePopulation.allow(plugin, "TARGET")) return false;
 
         List<Player> eligible = getCachedWarzonePlayers();
         if (eligible.size() >= MIN_PLAYERS) {
             startEvent(eligible);
+            return true;
         }
+        return false;
     }
 
     public boolean isActive() {
@@ -146,14 +208,18 @@ public class TargetEventManager implements Listener {
     }
 
     /**
-     * Seconds until Target may start. {@code 0} if live or cooldown is over.
-     * Returns 60s before the first run so the TAB row is not marked LIVE at boot.
+     * Seconds until Target may start. {@code 0} if live or cooldown/boot grace is over.
+     * Boot grace counts down from enable so TAB is not LIVE immediately, then 0 (Soon)
+     * until a real start — never a fake 60s that never moves.
      */
     public long getSecondsUntilCanStart() {
         if (isActive()) return 0L;
-        if (lastEventEndTime <= 0L) return 60L;
-        long remaining = MIN_COOLDOWN_MS - (System.currentTimeMillis() - lastEventEndTime);
-        return remaining <= 0L ? 0L : remaining / 1000L;
+        if (lastEventEndTime > 0L) {
+            long remaining = MIN_COOLDOWN_MS - (System.currentTimeMillis() - lastEventEndTime);
+            return remaining <= 0L ? 0L : remaining / 1000L;
+        }
+        long graceLeft = 60_000L - (System.currentTimeMillis() - createdAtMs);
+        return graceLeft <= 0L ? 0L : graceLeft / 1000L;
     }
 
     public UUID getCurrentTarget() {
@@ -172,9 +238,9 @@ public class TargetEventManager implements Listener {
         return timeRemainingSeconds;
     }
 
-    // Manual start command (bypasses cooldown)
-    public void forceStart() {
-        attemptStart(true);
+    // Manual start command (bypasses cooldown / population; still needs 3 in warzone)
+    public boolean forceStart() {
+        return attemptStart(true);
     }
 
     // Manual stop
@@ -318,11 +384,11 @@ public class TargetEventManager implements Listener {
             ApplicableRegionSet set = rm.getApplicableRegions(loc);
             boolean isSafe = false;
             boolean isWarzone = false;
-            boolean endWorld = END_WORLD_NAME.equalsIgnoreCase(loc.getWorld().getName());
+            boolean endWorld = endWorldName.equalsIgnoreCase(loc.getWorld().getName());
 
             for (ProtectedRegion r : set) {
                 String id = r.getId().toLowerCase(Locale.ROOT);
-                if (PROTECTED_REGIONS.contains(id)) {
+                if (protectedRegions.contains(id)) {
                     isSafe = true;
                     break;
                 }
@@ -337,8 +403,11 @@ public class TargetEventManager implements Listener {
     }
 
     private boolean isWarzoneRegion(String id) {
-        if (WARZONE_REGIONS.contains(id)) return true;
-        return id.contains("silvermite");
+        if (warzoneRegions.contains(id)) return true;
+        for (int i = 0; i < warzoneContains.size(); i++) {
+            if (id.contains(warzoneContains.get(i))) return true;
+        }
+        return false;
     }
 
     private List<Player> getCachedWarzonePlayers() {

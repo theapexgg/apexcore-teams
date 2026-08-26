@@ -36,7 +36,7 @@ public class OITCEvent extends GameEvent implements Listener {
 
     private boolean gracePeriod = true;
     private BukkitTask actionbarTask;
-    private final List<BukkitTask> pendingRespawnTasks = new ArrayList<>();
+    private final Map<UUID, List<BukkitTask>> pendingRespawnTasks = new HashMap<>();
 
     private final int targetKills;
 
@@ -172,10 +172,26 @@ public class OITCEvent extends GameEvent implements Listener {
     }
 
     private void cancelPendingRespawns() {
-        for (BukkitTask task : pendingRespawnTasks) {
+        for (UUID uuid : new ArrayList<UUID>(pendingRespawnTasks.keySet())) {
+            cancelPendingRespawns(uuid);
+        }
+    }
+
+    private void cancelPendingRespawns(UUID uuid) {
+        List<BukkitTask> list = pendingRespawnTasks.remove(uuid);
+        if (list == null) return;
+        for (BukkitTask task : list) {
             if (task != null) task.cancel();
         }
-        pendingRespawnTasks.clear();
+    }
+
+    private void trackRespawnTask(UUID uuid, BukkitTask task) {
+        List<BukkitTask> list = pendingRespawnTasks.get(uuid);
+        if (list == null) {
+            list = new ArrayList<BukkitTask>();
+            pendingRespawnTasks.put(uuid, list);
+        }
+        list.add(task);
     }
 
     // ────────────────────────────────────────────────────────────────────────
@@ -198,9 +214,11 @@ public class OITCEvent extends GameEvent implements Listener {
      * the global EventListener / EventManager.endEvent.
      */
     private void removePlayer(Player p) {
-        if (!alivePlayers.contains(p.getUniqueId())) return;
-        alivePlayers.remove(p.getUniqueId());
-        kills.remove(p.getUniqueId());
+        UUID uuid = p.getUniqueId();
+        cancelPendingRespawns(uuid);
+        if (!alivePlayers.contains(uuid)) return;
+        alivePlayers.remove(uuid);
+        kills.remove(uuid);
         checkWin();
     }
 
@@ -253,6 +271,7 @@ public class OITCEvent extends GameEvent implements Listener {
         if (!alivePlayers.contains(victim.getUniqueId())) return;
 
         e.setDeathMessage(null);
+        e.setKeepInventory(true);
         e.getDrops().clear();
         e.setDroppedExp(0);
 
@@ -295,16 +314,17 @@ public class OITCEvent extends GameEvent implements Listener {
                         if (ended || !manager.isEventRunning()) return;
                         Player p2 = Bukkit.getPlayer(victimId);
                         if (p2 == null || !alivePlayers.contains(victimId)) return;
+                        if (!manager.isPlayerInEvent(p2)) return;
                         p2.setGameMode(GameMode.SURVIVAL);
                         p2.teleport(spawnPoints.get(ThreadLocalRandom.current().nextInt(spawnPoints.size())));
                         giveKit(p2);
                         clearRespawnProtection(p2);
                     }
                 }, 2L);
-                pendingRespawnTasks.add(inner);
+                trackRespawnTask(victimId, inner);
             }
         }, (long) DeathRespawnUtil.getOitcAutoRespawnDelayTicks(plugin));
-        pendingRespawnTasks.add(outer);
+        trackRespawnTask(victimId, outer);
     }
 
     @EventHandler
@@ -376,7 +396,9 @@ public class OITCEvent extends GameEvent implements Listener {
             }
         }
 
-        Bukkit.getScheduler().runTask(plugin, () -> manager.endEvent(reason));
+        // Same 3-tick settle as FFA: death-screen respawns and the 1-tick spawn-kit
+        // task must not race leaveEvent restoring the PvP stash.
+        Bukkit.getScheduler().runTaskLater(plugin, () -> manager.endEvent(reason), 3L);
     }
 
     // ────────────────────────────────────────────────────────────────────────
@@ -384,6 +406,8 @@ public class OITCEvent extends GameEvent implements Listener {
     // ────────────────────────────────────────────────────────────────────────
 
     private void giveKit(Player p) {
+        if (p == null || !p.isOnline()) return;
+        if (ended || !manager.isPlayerInEvent(p)) return;
         p.getInventory().clear();
         p.getInventory().setArmorContents(null);
         p.getInventory().setItem(0, new ItemStack(Material.IRON_SWORD));

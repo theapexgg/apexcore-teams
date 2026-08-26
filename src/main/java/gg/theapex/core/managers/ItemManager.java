@@ -15,6 +15,7 @@ import org.bukkit.enchantments.Enchantment;
 import org.bukkit.Material;
 import org.bukkit.Sound;
 import org.bukkit.entity.Player;
+import org.bukkit.event.Event;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
@@ -22,6 +23,7 @@ import org.bukkit.event.block.Action;
 import org.bukkit.event.entity.PlayerDeathEvent;
 import org.bukkit.event.inventory.InventoryClickEvent;
 import org.bukkit.event.player.AsyncPlayerChatEvent;
+import org.bukkit.event.player.PlayerInteractEntityEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.event.player.PlayerItemBreakEvent;
 import org.bukkit.event.player.PlayerItemConsumeEvent;
@@ -62,6 +64,9 @@ public class ItemManager implements Listener {
         VOUCHER_KIT_MAP.put("apex_weekly", "apexweekly");
         VOUCHER_KIT_MAP.put("special_kit", "specialkit");
     }
+
+    /** 1.8 double-fires interact, and spawn holograms also fire entity-interact. */
+    private final Set<UUID> voucherRedeemedThisTick = ConcurrentHashMap.newKeySet();
 
     // --- SET BONUS CACHE ---
     private final Map<UUID, SetBonus> activeSetCache = new ConcurrentHashMap<>();
@@ -116,6 +121,7 @@ public class ItemManager implements Listener {
     public void onPlayerQuit(PlayerQuitEvent e) {
         invalidateCache(e.getPlayer().getUniqueId());
         renameSessions.remove(e.getPlayer().getUniqueId());
+        voucherRedeemedThisTick.remove(e.getPlayer().getUniqueId());
         specialPotionCooldowns.remove(e.getPlayer().getUniqueId());
         stimulantBaselines.remove(e.getPlayer().getUniqueId());
         activeStimEffects.remove(e.getPlayer().getUniqueId());
@@ -1375,7 +1381,7 @@ public class ItemManager implements Listener {
         meta.setDisplayName(ChatColor.RED + "Web");
         List<String> lore = new ArrayList<>();
         lore.add(ChatColor.GRAY + "Right-click to place.");
-        lore.add(ChatColor.GRAY + "Lasts 3s.");
+        lore.add(ChatColor.GRAY + "2s delay. Lasts 3s.");
         meta.setLore(lore);
         item.setItemMeta(meta);
         return item;
@@ -1387,7 +1393,7 @@ public class ItemManager implements Listener {
         meta.setDisplayName(ChatColor.translateAlternateColorCodes('&', "&c&lWeb Field"));
         List<String> lore = new ArrayList<>();
         lore.add(ChatColor.GRAY + "Places a 3x3.");
-        lore.add(ChatColor.GRAY + "Lasts 3s.");
+        lore.add(ChatColor.GRAY + "9s delay. Lasts 3s.");
         meta.setLore(lore);
         item.setItemMeta(meta);
         return item;
@@ -1677,6 +1683,36 @@ public class ItemManager implements Listener {
         stripVanillaDrinkEffects(p, potionType);
     }
 
+    /**
+     * Loadout vouchers are armor stands. Spawn {@code use}/{@code build} deny
+     * cancels the click for players (staff bypass WorldGuard), and aiming at
+     * NPCs/holograms fires entity-interact instead. Redeem through both.
+     */
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = false)
+    public void onLoadoutVoucherInteract(PlayerInteractEvent e) {
+        if (e.getAction() != Action.RIGHT_CLICK_AIR && e.getAction() != Action.RIGHT_CLICK_BLOCK) return;
+
+        Player p = e.getPlayer();
+        ItemStack hand = e.getItem();
+        if (hand == null || hand.getType() == Material.AIR) {
+            hand = p.getItemInHand();
+        }
+        if (!tryRedeemLoadoutVoucher(p, hand)) return;
+
+        e.setCancelled(true);
+        e.setUseItemInHand(Event.Result.DENY);
+        if (e.getAction() == Action.RIGHT_CLICK_BLOCK) {
+            e.setUseInteractedBlock(Event.Result.DENY);
+        }
+    }
+
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = false)
+    public void onLoadoutVoucherEntity(PlayerInteractEntityEvent e) {
+        Player p = e.getPlayer();
+        if (!tryRedeemLoadoutVoucher(p, p.getItemInHand())) return;
+        e.setCancelled(true);
+    }
+
     @EventHandler
     public void onInteract(PlayerInteractEvent e) {
         if (e.getAction() != Action.RIGHT_CLICK_AIR && e.getAction() != Action.RIGHT_CLICK_BLOCK) return;
@@ -1861,88 +1897,6 @@ public class ItemManager implements Listener {
                     long left = (cooldownUntil - System.currentTimeMillis() + 999L) / 1000L;
                     p.sendMessage(ChatColor.RED + "Special potions are on cooldown for " + left + "s.");
                 }
-                return;
-            }
-        }
-
-        // Loadout vouchers (ARMOR_STAND item)
-        if (hand.getType() == Material.ARMOR_STAND) {
-            boolean isVoucher = false;
-            String voucherId = null;
-            String mappedKit = null;
-
-            try {
-                NBTItem nbtCheck = new NBTItem(hand);
-                if ("loadout_voucher".equalsIgnoreCase(nbtCheck.getString("apex_item_type"))) {
-                    isVoucher = true;
-                    voucherId = nbtCheck.getString("apex_voucher_id");
-                    mappedKit = VOUCHER_KIT_MAP.getOrDefault(
-                            voucherId != null ? voucherId.toLowerCase() : "",
-                            nbtCheck.getString("apex_voucher_kit"));
-                }
-            } catch (Exception ignored) {}
-
-            // Legacy lore fallback for any ARMOR_STAND items without NBT
-            if (!isVoucher && meta.hasLore()) {
-                for (String line : meta.getLore()) {
-                    String stripped = ChatColor.stripColor(line);
-                    if (stripped.startsWith("LoadoutVoucher:")) {
-                        isVoucher = true;
-                        voucherId = stripped.substring("LoadoutVoucher:".length()).trim().toLowerCase();
-                        mappedKit = VOUCHER_KIT_MAP.get(voucherId);
-                        break;
-                    }
-                }
-            }
-
-            if (isVoucher) {
-                e.setCancelled(true);
-                if (voucherId == null || !voucherId.matches("^[a-z0-9_]+$")) {
-                    p.sendMessage(ChatColor.RED + "Invalid voucher data.");
-                    return;
-                }
-                if (mappedKit == null) {
-                    p.sendMessage(ChatColor.RED + "This voucher is no longer valid.");
-                    return;
-                }
-                final String finalKit = mappedKit;
-                final String finalVoucherId = voucherId;
-                final String displayName = ChatColor.stripColor(meta.hasDisplayName() ? meta.getDisplayName() : name);
-
-                // Voucher vouchers are rare "gear packages" — they bypass
-                // the normal rank/level/cooldown ladder. We only need to
-                // verify the kit id actually resolves before consuming.
-                if (!plugin.getKitManager().canRedeemVoucherKit(p, finalKit)) {
-                    p.sendMessage(ChatColor.RED + "This voucher references an unknown kit. Contact staff for a refund.");
-                    return;
-                }
-
-                consumeItem(p, hand);
-                playVoucherAnimation(p);
-                Bukkit.getScheduler().runTaskLater(plugin, () -> {
-                    if (!p.isOnline()) return;
-                    boolean redeemed = plugin.getKitManager().claimVoucherKit(p, finalKit);
-                    if (!redeemed) {
-                        // Rare race: cooldown applied between pre-check and claim.
-                        // Refund the voucher so the player isn't out of pocket.
-                        try {
-                            String refundName = displayName.replace(" Loadout Voucher", "");
-                            ItemStack refund = createLoadoutVoucher(refundName, finalVoucherId);
-                            if (refund != null) {
-                                Map<Integer, ItemStack> leftover = p.getInventory().addItem(refund);
-                                for (ItemStack left : leftover.values()) {
-                                    p.getWorld().dropItemNaturally(p.getLocation(), left);
-                                }
-                            }
-                        } catch (Exception ignored) {}
-                        p.sendMessage(ChatColor.RED + "Could not redeem voucher right now — your voucher has been refunded.");
-                        return;
-                    }
-                    p.sendMessage(ChatColor.translateAlternateColorCodes('&',
-                            "&8» &6&l" + displayName + " &7has been &eopened&7!"));
-                    Bukkit.broadcastMessage(ChatColor.translateAlternateColorCodes('&',
-                            "&6" + p.getName() + " &7claimed a &6&l" + displayName + "&7!"));
-                }, 15L);
                 return;
             }
         }
@@ -2505,6 +2459,92 @@ public class ItemManager implements Listener {
             }
         } catch (Exception ignored) {}
         return VOUCHER_KIT_MAP.get(loreVoucherId.toLowerCase());
+    }
+
+    /**
+     * @return true if this is a loadout voucher (caller should cancel the click)
+     */
+    private boolean tryRedeemLoadoutVoucher(Player p, ItemStack hand) {
+        if (p == null || hand == null || hand.getType() != Material.ARMOR_STAND) return false;
+
+        boolean isVoucher = false;
+        String voucherId = null;
+        String mappedKit = null;
+
+        try {
+            NBTItem nbtCheck = new NBTItem(hand);
+            if ("loadout_voucher".equalsIgnoreCase(nbtCheck.getString("apex_item_type"))) {
+                isVoucher = true;
+                voucherId = nbtCheck.getString("apex_voucher_id");
+                mappedKit = VOUCHER_KIT_MAP.getOrDefault(
+                        voucherId != null ? voucherId.toLowerCase() : "",
+                        nbtCheck.getString("apex_voucher_kit"));
+            }
+        } catch (Exception ignored) {}
+
+        ItemMeta meta = hand.hasItemMeta() ? hand.getItemMeta() : null;
+        if (!isVoucher && meta != null && meta.hasLore()) {
+            for (String line : meta.getLore()) {
+                String stripped = ChatColor.stripColor(line);
+                if (stripped.startsWith("LoadoutVoucher:")) {
+                    isVoucher = true;
+                    voucherId = stripped.substring("LoadoutVoucher:".length()).trim().toLowerCase();
+                    mappedKit = VOUCHER_KIT_MAP.get(voucherId);
+                    break;
+                }
+            }
+        }
+
+        if (!isVoucher) return false;
+
+        UUID uuid = p.getUniqueId();
+        if (!voucherRedeemedThisTick.add(uuid)) return true;
+        Bukkit.getScheduler().runTaskLater(plugin, () -> voucherRedeemedThisTick.remove(uuid), 2L);
+
+        if (voucherId == null || !voucherId.matches("^[a-z0-9_]+$")) {
+            p.sendMessage(ChatColor.RED + "Invalid voucher data.");
+            return true;
+        }
+        if (mappedKit == null) {
+            p.sendMessage(ChatColor.RED + "This voucher is no longer valid.");
+            return true;
+        }
+
+        final String finalKit = mappedKit;
+        final String finalVoucherId = voucherId;
+        String rawName = (meta != null && meta.hasDisplayName()) ? meta.getDisplayName() : "Loadout Voucher";
+        final String displayName = ChatColor.stripColor(rawName);
+
+        if (!plugin.getKitManager().canRedeemVoucherKit(p, finalKit)) {
+            p.sendMessage(ChatColor.RED + "This voucher references an unknown kit. Contact staff for a refund.");
+            return true;
+        }
+
+        consumeItem(p, hand);
+        playVoucherAnimation(p);
+        Bukkit.getScheduler().runTaskLater(plugin, () -> {
+            if (!p.isOnline()) return;
+            boolean redeemed = plugin.getKitManager().claimVoucherKit(p, finalKit);
+            if (!redeemed) {
+                try {
+                    String refundName = displayName.replace(" Loadout Voucher", "");
+                    ItemStack refund = createLoadoutVoucher(refundName, finalVoucherId);
+                    if (refund != null) {
+                        Map<Integer, ItemStack> leftover = p.getInventory().addItem(refund);
+                        for (ItemStack left : leftover.values()) {
+                            p.getWorld().dropItemNaturally(p.getLocation(), left);
+                        }
+                    }
+                } catch (Exception ignored) {}
+                p.sendMessage(ChatColor.RED + "Could not redeem voucher right now — your voucher has been refunded.");
+                return;
+            }
+            p.sendMessage(ChatColor.translateAlternateColorCodes('&',
+                    "&8» &6&l" + displayName + " &7has been &eopened&7!"));
+            Bukkit.broadcastMessage(ChatColor.translateAlternateColorCodes('&',
+                    "&6" + p.getName() + " &7claimed a &6&l" + displayName + "&7!"));
+        }, 15L);
+        return true;
     }
 
     /**

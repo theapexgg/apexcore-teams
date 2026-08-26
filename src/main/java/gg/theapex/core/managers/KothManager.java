@@ -3,6 +3,7 @@ package gg.theapex.core.managers;
 import gg.theapex.core.ApexCore;
 import gg.theapex.core.events.GameEvent;
 import gg.theapex.core.events.KothEvent;
+import gg.theapex.core.util.ContestDailyScheduler;
 import gg.theapex.core.util.OnlinePopulation;
 import gg.theapex.core.utils.ChatUtil;
 import gg.theapex.core.utils.KothRegionUtil;
@@ -18,12 +19,14 @@ import java.time.temporal.ChronoUnit;
 import java.time.temporal.TemporalAdjusters;
 import java.util.*;
 import java.util.concurrent.ThreadLocalRandom;
+import java.util.logging.Level;
 import java.util.stream.Collectors;
 
 public class KothManager {
 
     private final ApexCore plugin;
     private final List<KothSchedule> schedules = new ArrayList<>();
+    private ZoneId scheduleZone = ZoneId.of("Europe/Berlin");
 
     private KothEvent activeKoth = null;
     private BukkitTask kothTask = null;
@@ -465,7 +468,15 @@ public class KothManager {
     }
 
     public void startEvent(KothEvent.KothType type, KothHill hill) {
-        if (isRunning()) stopKoth();
+        if (isRunning()) {
+            stopKoth();
+        } else {
+            if (kothTask != null) {
+                kothTask.cancel();
+                kothTask = null;
+            }
+            activeKoth = null;
+        }
 
         int time;
         if (type == KothEvent.KothType.CONQUEST) {
@@ -508,7 +519,11 @@ public class KothManager {
 
     public void stopKoth() {
         if (activeKoth != null) {
-            activeKoth.onStop();
+            try {
+                activeKoth.onStop();
+            } catch (Exception e) {
+                plugin.getLogger().log(Level.SEVERE, "[KoTH] onStop failed", e);
+            }
             activeKoth = null;
         }
         if (kothTask != null) {
@@ -590,7 +605,7 @@ public class KothManager {
     private long secondsUntilNearestOccurrence(KothEvent.KothType type, KothHill hillFilter) {
         if (schedules.isEmpty()) return Long.MAX_VALUE;
 
-        LocalDateTime now = LocalDateTime.now();
+        LocalDateTime now = LocalDateTime.now(scheduleZone);
         LocalDateTime nearest = null;
 
         for (KothSchedule schedule : schedules) {
@@ -634,6 +649,7 @@ public class KothManager {
         this.citadelWinSeconds = section.getInt("citadel-win-seconds", 720);
         this.citadelBleedGraceSeconds = section.getInt("citadel-bleed-grace-seconds", 90);
         this.citadelEventMaxMinutes = section.getInt("citadel-event-max-minutes", 90);
+        this.scheduleZone = ContestDailyScheduler.parseZone(section.getString("timezone", "Europe/Berlin"));
         citadelMilestones.clear();
         List<Integer> milestoneList = section.getIntegerList("citadel-milestones");
         if (milestoneList != null && !milestoneList.isEmpty()) {
@@ -865,8 +881,9 @@ public class KothManager {
             @Override
             public void run() {
                 if (isRunning()) return;
-                LocalTime now = LocalTime.now().truncatedTo(ChronoUnit.MINUTES);
-                DayOfWeek today = LocalDate.now().getDayOfWeek();
+                ZonedDateTime zoned = ZonedDateTime.now(scheduleZone);
+                LocalTime now = zoned.toLocalTime().truncatedTo(ChronoUnit.MINUTES);
+                DayOfWeek today = zoned.getDayOfWeek();
 
                 for (KothSchedule schedule : schedules) {
                     if (schedule.shouldStart(now, today)) {
@@ -972,6 +989,9 @@ public class KothManager {
         plugin.saveConfig();
     }
     public List<KothSchedule> getSchedules() { return schedules; }
+
+    /** Wall-clock zone for schedule matching (default Europe/Berlin). */
+    public ZoneId getScheduleZone() { return scheduleZone; }
     public int getCaptureTimeSeconds() { return captureTime; }
 
     /** Editor: persists {@code koth.capture-time} (consecutive-hold seconds to win). */

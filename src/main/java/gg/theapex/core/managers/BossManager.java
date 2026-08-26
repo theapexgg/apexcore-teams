@@ -5,6 +5,7 @@ import gg.theapex.core.boss.BossDefinition;
 import gg.theapex.core.boss.BossEvent;
 import gg.theapex.core.boss.BossRarity;
 import gg.theapex.core.boss.BossRewardService;
+import gg.theapex.core.util.ContestDailyScheduler;
 import gg.theapex.core.util.OnlinePopulation;
 import gg.theapex.core.utils.ApexTheme;
 import gg.theapex.core.utils.ApexTypography;
@@ -18,6 +19,9 @@ import org.bukkit.entity.EntityType;
 import org.bukkit.scheduler.BukkitRunnable;
 import org.bukkit.scheduler.BukkitTask;
 
+import java.time.LocalTime;
+import java.time.ZoneId;
+import java.time.ZonedDateTime;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.LinkedHashMap;
@@ -364,7 +368,7 @@ public class BossManager {
         scheduleTask = new BukkitRunnable() {
             private String lastMinute = "";
             @Override public void run() {
-                java.time.LocalTime now = java.time.LocalTime.now();
+                LocalTime now = ZonedDateTime.now(scheduleZone()).toLocalTime();
                 String hhmm = String.format("%02d:%02d", now.getHour(), now.getMinute());
                 if (hhmm.equals(lastMinute)) return;
                 lastMinute = hhmm;
@@ -378,7 +382,7 @@ public class BossManager {
                     }
                     int warnSecs = def.getAnnounceWarningSeconds();
                     if (warnSecs > 0) {
-                        java.time.LocalTime warnTime = now.plusSeconds(warnSecs);
+                        LocalTime warnTime = now.plusSeconds(warnSecs);
                         String warnHhmm = String.format("%02d:%02d", warnTime.getHour(), warnTime.getMinute());
                         if (def.getSchedule().contains(warnHhmm) && OnlinePopulation.enough(plugin)) {
                             broadcastPreAnnounce(def, warnSecs / 60);
@@ -533,7 +537,7 @@ public class BossManager {
 
     /** Seconds until the next scheduled enabled boss across all modules. */
     public long getNextScheduleSeconds() {
-        java.time.LocalTime now = java.time.LocalTime.now();
+        LocalTime now = ZonedDateTime.now(scheduleZone()).toLocalTime();
         int nowSec = now.toSecondOfDay();
         int best = Integer.MAX_VALUE;
         for (BossDefinition def : definitions.values()) {
@@ -547,6 +551,11 @@ public class BossManager {
             }
         }
         return best == Integer.MAX_VALUE ? -1 : best;
+    }
+
+    private ZoneId scheduleZone() {
+        return ContestDailyScheduler.parseZone(
+                plugin.getConfig().getString("team-sprints.timezone", "Europe/Berlin"));
     }
 
     public String getNextBossSummary() {

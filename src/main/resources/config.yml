@@ -49,8 +49,11 @@ events:
   fishingcontest:
     enabled: true
     duration: 300
+    # Clock: Europe/Berlin. 03:00 / 07:00 = NA evening (ET/PT).
     timezone: Europe/Berlin
     daily-times:
+    - '03:00'
+    - '07:00'
     - '14:00'
     - '20:00'
     placement-rewards:
@@ -68,8 +71,11 @@ events:
   silverfishcontest:
     enabled: true
     duration: 600
+    # Clock: Europe/Berlin. 01:00 / 05:00 = NA evening (ET/PT).
     timezone: Europe/Berlin
     daily-times:
+    - '01:00'
+    - '05:00'
     - '11:00'
     - '19:00'
     placement-rewards:
@@ -97,7 +103,8 @@ events:
     schedule:
       daily-min: 8
       daily-max: 12
-      hour-start: 9
+      # 0–24 so NA evening (Berlin overnight) can roll hills too.
+      hour-start: 0
       hour-end: 24
   koth:
     duration: 300
@@ -141,63 +148,25 @@ boosters:
   team-tokens:
     multiplier: 2.0
     minutes: 15
-bloodbath:
-  enabled: true
-  duration-seconds: 600
-  min-players: 3
-  min-damage-to-place: 40
-  rewards:
-    money:
-    - 2500
-    - 1500
-    - 800
-    clan-points:
-    - 100
-    - 60
-    - 35
-locked-airdrop:
-  enabled: true
-  timezone: Europe/Berlin
-  times:
-  - '20:15'
-  - '22:45'
-  warn-seconds: 90
-  lock-seconds: 45
-  despawn-seconds: 600
-  unlock-clan-points: 75
-  loot:
-    rolls: 5
-    entries: []
 clans:
   strikes:
     max: 3
     disband-at: 3
-    # Standing board tax by strike count (not a one-time cut). 1st = 10% off earned
-    # Team Points at all times, 2nd = 20%. Removing a strike restores that slice.
     penalties:
     - 10
     - 20
     announce:
       enabled: true
-      strike:
-      - '&6%clan% &7has received a &c&lteam strike &7(&e%strikes%/%max%&7).'
-      - '&8(&7%reason%&7)'
-      - '&7Standing -%penalty_percent%% Team Points on the board.'
-      disband:
-      - '&6%clan% &7has been &4&lforce-disbanded &7for reaching &c%max% strikes&7.'
 clan-points:
   history-limit: 5000
   minigame-win: 200
   target-event-win: 150
-  fishing-catch: 0.1
-  # Safe PvE — keep rare+ TP small so the pit/fishing AFK cannot pad Top Team.
-  fishing-rare: 1
-  fishing-super-rare: 3
-  fishing-legendary: 8
-  # KitPvP kills/deaths do not award Team Points (farmable with alts).
+  fishing-catch: 0
+  fishing-rare: 5
+  fishing-super-rare: 6
+  fishing-legendary: 7
   pvp-kill: 0
   pvp-death: 0
-  # Baseline silvermite kills: 0 (safe PvE must not pad Top Team). Contest placements still pay.
   silvermite-kill: 0
   kotl-win: 200
   chat-game-win: 50
@@ -205,16 +174,15 @@ clan-points:
   quest-easy: 25
   quest-normal: 100
   quest-hard: 300
-  quest-weekly: 2000
+  quest-weekly: 400
 clan-points-chance:
-  fishing-catch: 0.15
+  fishing-catch: 0.25
   silvermite-kill: 0
 team-tokens:
   enabled: true
   notify-on-earn: true
   history-limit: 200
   rewards:
-    # Standard KoTH pays top 3 on every hill (Snow / End / Dino).
     koth-win: 40
     koth-second: 15
     koth-third: 10
@@ -273,7 +241,7 @@ team-upgrades:
   garrison:
     idle-neutralize-ms: 10800000
   entrenchment:
-    body-advantage: 2
+    drain-divisor: 2
   outpost-recovery:
     target-percent: 50
 team-challenges:
@@ -380,13 +348,11 @@ kill-anti-farm:
   enabled: true
   same-victim-cooldown-seconds: 150
   max-kills-per-victim: 3
-  victim-window-minutes: 1
+  victim-window-minutes: 5
   block-same-ip: true
   block-same-clan: true
   notify-killer: false
 filter:
-  # Matching ignores spaces, punctuation, color codes, and repeated letters.
-  # Short terms (kys) do not match inside words like skyscraper.
   blacklist:
   - hitler
   - suicide
@@ -423,21 +389,34 @@ messages:
   first-join-broadcast-enabled: true
   first-join-broadcast: '&7%player% &7has joined &6APEX &7for the first time! &8(#%number%)'
   first-join-counter-offset: 0
+  join-broadcast: '&8[&a+&8] &a%player%'
+  quit-broadcast: '&8[&c-&8] &c%player%'
+  welcome:
+  - '&8&m                                                '
+  - '         &6&lTHE APEX &7// &e&lSEASON 3'
+  - ''
+  - '      &6» &7Discord &8- &ftheapex.gg/discord'
+  - '      &6» &7Website &8- &ftheapex.gg'
+  - '      &6» &7Vote    &8- &ftheapex.gg/vote'
+  - ''
+  - '         &7&oMake your way to the top'
+  - '&8&m                                                '
 onboarding:
   enabled: true
   auto-open: true
   auto-open-delay-ticks: 100
   prompt-returning: false
   suppress-kit-chat: true
-  warzone-direction-hint: '&7Walk forward from spawn and &cdrop in&7.'
+  warzone-direction-hint: Walk straight ahead from spawn and &cdrop down &7into the
+    warzone
   warzone-try-command: ''
   complete-reward-enabled: true
   complete-reward-money: 250.0
   skip-reward-enabled: true
   skip-reward-money: 100.0
   complete-open-hub: false
-  complete-message: '&7Done. &e/guide &7if you need it.'
-  go-fight-message: '&7Walk forward from spawn and &cdrop in&7.'
+  complete-message: '&7Tour complete! Use &e/guide &7when you need more.'
+  go-fight-message: '&aYour turn &8· &7walk ahead from spawn and &cdrop into the warzone&7.'
   join-broadcast: '&8[&a+&8] &a%player%'
   quit-broadcast: '&8[&c-&8] &c%player%'
   welcome:
@@ -505,7 +484,6 @@ kits:
     check-interval-seconds: 60
 afk-pool:
   enabled: true
-  # 59 minutes. 60s was a leftover from the old per-minute miss-roll table.
   reward-seconds: 3540
   daily-key-caps:
     vote: 2
@@ -516,41 +494,33 @@ afk-pool:
   messages:
     enter: true
     leave: true
-  # Total weight 200. Filler dominates; books / keys / signals are the rare hits.
-  # ~24 rolls per 24h of AFK. Vote/Kill keys still respect daily-key-caps above.
   reward-table:
     entries:
-    - weight: 42
+    - weight: 50
       item: ENDER_PEARL 4
-    - weight: 28
-      item: EXP_BOTTLE 16
-    - weight: 24
+    - weight: 40
       item: NETHER_STAR 1 name:&6&lNether_Star lore:&7You_can_sell_this_valuable_star|&7at_the_&eStar_Merchant&7!
+    - weight: 15
+      item: NETHER_STAR 2 name:&6&lNether_Star lore:&7You_can_sell_this_valuable_star|&7at_the_&eStar_Merchant&7!
+    - weight: 25
+      item: EXP_BOTTLE 16
     - weight: 20
       item: WEB 2 name:&cCombat_Web lore:&7Place_anywhere_to_temporarily|&7trap_enemies.
-    - weight: 16
-      item: EXP_BOTTLE 32
     - weight: 12
-      item: POTION:8201 1 name:&6&lTitan_Stimulant lore:&8▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬|&e|_&6Strength_&61|&e|_&7Duration:_&f3-5_seconds|&8▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬|&7Drink_to_consume
-    - weight: 12
-      item: ENDER_CHEST 1 name:&a&lSmall_Money_Pouch lore:&8&m─────────────────|__&7A_sealed_&5ender_pouch_&7holding|__&7mystery_currency._Open_it_to|__&7reveal_your_balance_reward.|&a|_&7Small_tier_&8-_&aquick_cash_drops||__&7Possible_payout:|__&a&l$250_&8»_&a&l$1,000||__&7Result_&emay_broadcast_&7to_chat.|&8&m─────────────────|__&eRight-click_&7to_open
-        DURABILITY:1
-    - weight: 10
       item: BOOK 1 name:&f&lCommon_Enchantment_Book lore:&7Right-Click_to_reveal_a_random|&7Common_tier_enchantment.
     - weight: 8
-      item: NETHER_STAR 2 name:&6&lNether_Star lore:&7You_can_sell_this_valuable_star|&7at_the_&eStar_Merchant&7!
+      item: PAPER 1 name:&b&lRename_Token lore:&7Right-click_to_rename_your_held_item.|&7Supports_color_codes_(&e,_&a,_etc).
+    - weight: 8
+      item: ENDER_CHEST 1 name:&a&lSmall_Money_Pouch lore:&8&m─────────────────|__&7A_sealed_&5ender_pouch_&7holding|__&7mystery_currency._Open_it_to|__&7reveal_your_balance_reward.|&a|_&7Small_tier_&8-_&aquick_cash_drops||__&7Possible_payout:|__&a&l$250_&8»_&a&l$1,000||__&7Result_&emay_broadcast_&7to_chat.|&8&m─────────────────|__&eRight-click_&7to_open|
+        DURABILITY:1
     - weight: 8
       crate-key: vote
       amount: 1
     - weight: 6
-      item: BOOK 1 name:&b&lRare_Enchantment_Book lore:&7Right-Click_to_reveal_a_random|&7Rare_tier_enchantment.
-    - weight: 4
-      item: PAPER 1 name:&b&lRename_Token lore:&7Right-click_to_rename_your_held_item.|&7Supports_color_codes_(&e,_&a,_etc).
-    - weight: 4
       item: REDSTONE_TORCH_ON 1 name:&6&lSupply_Signal lore:&7Place_on_open_ground_in_the_warzone.|&7Calls_a_supply_cache_—_you_get_7s_first_claim.
-    - weight: 3
-      item: NETHER_STAR 3 name:&6&lNether_Star lore:&7You_can_sell_this_valuable_star|&7at_the_&eStar_Merchant&7!
-    - weight: 2
+    - weight: 6
+      item: BOOK 1 name:&b&lRare_Enchantment_Book lore:&7Right-Click_to_reveal_a_random|&7Rare_tier_enchantment.
+    - weight: 5
       crate-key: kill
       amount: 1
     - weight: 1
@@ -665,14 +635,12 @@ economy:
   kill-message: '&6&l» &7You killed &e%victim% &7and received &a$%amount%&7'
   nether-star-sell-price: 12
   head-sell-price: 50
-  # 1.0 = current S3 sell table (common $20–42 … legendary $330–720).
-  fishing-sell-multiplier: 1.0
+  fishing-sell-multiplier: 1.32
   auction-listing-fee-percent: 7.0
   gambling-house-percent: 3.0
   koth-win-payout: 2500.0
   lottery-ticket-price: 500.0
   emerald-sell-price: 50
-  # Death tax OFF (0) — players keep money. KitPvP kills/deaths do not change Team Points.
   death-tax-percent: 0
   death-tax-max: 2500.0
   death-tax-killer-share: 0.5
@@ -701,10 +669,6 @@ xp-withdraw:
   max-levels-per-command: 50000
   block-in-combat: true
 combat-balance:
-  # Competitive KitPvP: gear % stays small; Prot/potting matter more than set stacking.
-  # 1.00 = vanilla 1.8 melee (no global Apex bump). >1.00 multiplies every PvP melee hit.
-  pvp-melee-damage-multiplier: 1.00
-  strength-2-damage-multiplier: 1.18
   max-combined-offense-percent: 6
   weapon-damage-cap-percent: 5
   offense-set-insulation-effectiveness: 0.5
@@ -765,26 +729,25 @@ combat-balance:
   insulation:
     max-percent: 4.0
     full-set-multiplier: 1.1
-  pvp-melee-damage-multiplier: 1.28
-  strength-2-damage-multiplier: 1.18
+  pvp-melee-damage-multiplier: 1.0
+  strength-2-damage-multiplier: 1.0
 enchanting:
-  # Full table stamp rate at displayed cost 8+ (EnchantSettings / enchants.yml).
-  # 1.8 spawn tables without 15 shelves never reach 30.
   ce-on-vanilla-chance: 0.55
   recycle:
-    # Salvage only. Must stay below table cost (8+ at spawn, 30 with shelves)
-    # so enchanting books then recycling cannot print levels. CE level does not multiply.
-    # Hard-capped at 2 in code even if these numbers are raised.
     xp-per-book:
       common: 1
       rare: 1
       legendary: 2
     max-xp-per-book: 2
-    # Flat XP levels for unopened mystery / Enchantment Books.
     mystery-xp:
-      common: 1
-      rare: 1
-      legendary: 1
+      common: 3
+      rare: 6
+      legendary: 10
+    xp-per-level:
+      common: 4
+      rare: 8
+      legendary: 14
+    max-levels-per-bottle: 64
 exp-bottles:
   right-click-redeem: true
   xp-min-per-bottle: 3
@@ -818,16 +781,14 @@ money-pouches:
       min: 250
       max: 1000
       broadcast: true
-      broadcast-message: '&a&lMONEY POUCH &8» &f%player% &7received &a$%amount% &7from
-        a &aSmall Money Pouch&7!'
+      broadcast-message: '&f%player% &7received &a$%amount% &7from a &aSmall Money Pouch&7!'
     medium:
       display-name: '&e&lMedium Money Pouch'
       material: ENDER_CHEST
       min: 1000
       max: 5000
       broadcast: true
-      broadcast-message: '&e&lMONEY POUCH &8» &f%player% &7received &a$%amount% &7from
-        a &eMedium Money Pouch&7!'
+      broadcast-message: '&f%player% &7received &a$%amount% &7from a &eMedium Money Pouch&7!'
     large:
       display-name: '&6&lLarge Money Pouch'
       material: ENDER_CHEST
@@ -858,29 +819,21 @@ team-bundles:
       - message &dSeason 3 Team Bundle &7claimed — check the vault!
 silvermite:
   nether-star-drop-chance-percent: 15.0
-  # Each living silverfish is a stack (nametag xN). Caps are entity counts, not logical mites.
   stack-size-min: 5
   stack-size-max: 10
   min-entities: 4
   max-entities: 8
 fishing:
   region: arena
-  # Applied in-plugin to EntityFishingHook.aw (not vanilla Lure math).
-  # Lure V / Luck V stay on the rod. 4–10s bites; Lure/QuickBite still help.
   time-range:
-    min-ticks: 80
-    max-ticks: 200
+    min-ticks: 40
+    max-ticks: 160
   vanilla-xp:
     enabled: true
     min: 1
     max: 10
-  # Consumables only (heals, str, apples, food, sparse keys). Not diamond gear.
   special-loot:
     chance-percent: 4.0
-  # Jackpot gear at weekly-kit power (Prot II / Sharp II, usually worn).
-  rare-loot:
-    seed-version: 3
-    chance-percent: 0.8
   quickbite:
     nms-wait-override-enabled: false
   lure:
@@ -889,25 +842,24 @@ fishing:
     enabled: false
   rare-loot:
     entries:
-    - weight: 20
-      item: DIAMOND_CHESTPLATE:290 1 PROTECTION_ENVIRONMENTAL:2
-    - weight: 10
-      item: DIAMOND_LEGGINGS:272 1 PROTECTION_ENVIRONMENTAL:3
-    - weight: 12
-      item: DIAMOND_BOOTS:215 1 DEPTH_STRIDER:3
-    - weight: 15
-      item: DIAMOND_SWORD:937 1 DAMAGE_ALL:4
-    - weight: 6
-      item: DIAMOND_SWORD 1 DAMAGE_ALL:4
-    - weight: 15
-      item: BOW:192 1 ARROW_KNOCKBACK:2
-    - weight: 25
+    - weight: 22
       item: DIAMOND 3
+    - weight: 16
+      item: GOLDEN_APPLE 4
+    - weight: 16
+      item: DIAMOND_CHESTPLATE:290 1 PROTECTION_ENVIRONMENTAL:2
     - weight: 12
-      item: DIAMOND_AXE 1 DAMAGE_ALL:4
-    - weight: 5
-      item: DIAMOND_AXE 1 DAMAGE_ALL:5
-    chance-percent: 1.5
+      item: DIAMOND_LEGGINGS:272 1 PROTECTION_ENVIRONMENTAL:2
+    - weight: 10
+      item: DIAMOND_SWORD:859 1 DAMAGE_ALL:2
+    - weight: 8
+      item: DIAMOND_AXE:781 1 DAMAGE_ALL:2
+    - weight: 8
+      item: BOW:192 1 ARROW_KNOCKBACK:1
+    - weight: 8
+      item: DIAMOND_BOOTS:215 1 DEPTH_STRIDER:2
+    chance-percent: 0.8
+    seed-version: 3
 spawn:
   world: world
   x: -1026.5
@@ -916,6 +868,7 @@ spawn:
   yaw: -180.08205
   pitch: -0.8999666
 parkour:
+  # Legacy single-course keys kept as arena-1 fallback until /parkour setstart|setend 1 rewrites arenas.1
   start:
     world: world
     x: -847.4082712019211
@@ -927,7 +880,22 @@ parkour:
   daily-claims: 3
   claim-window-hours: 24
   ip-lock: true
+  # Claim 1 → course 1, claim 2 → course 2, claim 3 → course 3. Set with /parkour setstart|setend [1-3]
+  arenas:
+    '1':
+      start:
+        world: world
+        x: -847.4082712019211
+        y: 212.0
+        z: 1784.8623035144456
+        yaw: -51.745235
+        pitch: 6.271097
+      end-block: world,-833,229,1817
+    '2': {}
+    '3': {}
 koth:
+  # Clock: Europe/Berlin. Overnight 00:00–08:00 = NA evening (ET/PT).
+  timezone: Europe/Berlin
   auto-cancel-minutes: 55
   region: koth_colosseum
   display-name: Colosseum KoTH
@@ -939,17 +907,27 @@ koth:
   conquest-display-name: Conquest
   conquest-region: end_koth_zone
   start-announce:
-    title: "&6&lKOTH &8» &aNow Live"
-    subtitle: "&f{name} &8· &7Coordinates &8· &f{x}, {y}, {z}"
+    title: '&6&lKOTH HAS BEGUN'
+    subtitle: '&f{name} &8| &7{x}, {y}, {z}'
     chat-coords: true
     coords-line: ''
-  conquest-duration-minutes: 30
+  conquest-duration-minutes: 25
   conquest-win-points: 250
   conquest-capture-seconds: 30
   conquest-death-penalty: 5
   conquest-idle-grace-minutes: 5
   conquest-idle-deduct-per-minute: 1
-  conquest-spawn-points: []
+  conquest-spawn-points:
+  - world:792.5:33.0:2177.5:90.0:0.0
+  - world:613.5:33.0:2357.5:-180.0:0.0
+  - world:434.5:33.0:2176.5:-94.0:0.0
+  - world:613.5:33.0:1997.5:-180.0:0.0
+  - world:432.56696803637385:55.0:1998.0613694310705:-90.158844:-1.7999504
+  - world:613.816260765783:55.0:2181.3565846951105:180.74117:0.7500316
+  - world:790.9794857870404:55.0:2023.259707312592:93.291504:-1.7999768
+  - world:794.650020637449:55.0:1999.3184044485058:90.59137:8.850024
+  - world:638.8805542528332:55.0:1820.1304910425333:0.7406616:5.40001
+  - world:433.783587175789:55.0:1997.9839069416687:-90.308685:-3.44996
   citadel-display-name: Citadel
   citadel-region: conquest_zone
   citadel-win-seconds: 720
@@ -960,6 +938,8 @@ koth:
   citadel-event-max-minutes: 90
   citadel-spawn-points: []
   capture-time: 300
+  # Seconds a team can step off cap before the consecutive streak resets (pearl/jump/WG flicker).
+  empty-grace-seconds: 3
   actionbar-nearby-blocks: 48
   reward-key-scaling:
     enabled: true
@@ -986,22 +966,22 @@ koth:
         key-type: koth
     end:
       first:
-        money: 2500
-        min-keys: 1
-        max-keys: 2
-        clan-points: 400
+        money: 3000.0
+        min-keys: 4
+        max-keys: 4
+        clan-points: 400.0
         key-type: koth
       second:
-        money: 1200
+        money: 2000.0
         min-keys: 1
         max-keys: 1
-        clan-points: 150
+        clan-points: 150.0
         key-type: koth
       third:
-        money: 600
+        money: 600.0
         min-keys: 0
         max-keys: 1
-        clan-points: 75
+        clan-points: 75.0
         key-type: koth
     dinosaur:
       first:
@@ -1024,22 +1004,22 @@ koth:
         key-type: koth
     conquest:
       first:
-        money: 8000
-        min-keys: 3
-        max-keys: 4
-        clan-points: 2000
+        money: 8500.0
+        min-keys: 4
+        max-keys: 6
+        clan-points: 2000.0
         key-type: conquest
       second:
-        money: 4000
+        money: 4000.0
         min-keys: 2
         max-keys: 2
-        clan-points: 800
+        clan-points: 800.0
         key-type: conquest
       third:
-        money: 2000
+        money: 2000.0
         min-keys: 1
         max-keys: 1
-        clan-points: 400
+        clan-points: 400.0
         key-type: conquest
     citadel:
       first:
@@ -1079,45 +1059,140 @@ koth:
         max-keys: 1
         clan-points: 75
         key-type: koth
+  # Clock: Europe/Berlin. 00:30–08:00 = NA evening; 11:00–23:30 = EU peak.
   schedules:
-  - time: '11:00'
-    hill: colosseum
+  - time: '00:30'
     days:
+    - MONDAY
+    - TUESDAY
+    - WEDNESDAY
+    - THURSDAY
+    - FRIDAY
     - SATURDAY
-  - time: '14:00'
+    - SUNDAY
+  - time: '02:00'
+    days:
+    - MONDAY
+    - TUESDAY
+    - WEDNESDAY
+    - THURSDAY
+    - FRIDAY
+    - SATURDAY
+    - SUNDAY
     hill: end
+  - time: '02:30'
     days:
-    - SATURDAY
-  - time: '17:00'
-    hill: colosseum
-    days:
-    - SATURDAY
-  - time: '18:00'
+    - TUESDAY
     hill: dinosaur
+  - time: '03:30'
     days:
-    - SATURDAY
-  - time: '19:30'
-    hill: end
-    days:
-    - SATURDAY
-  - time: '22:00'
-    hill: colosseum
-    days:
-    - SATURDAY
-  - time: '23:30'
-    hill: end
-    days:
-    - SATURDAY
-  - time: '21:00'
+    - SUNDAY
     type: CITADEL
+  - time: '04:00'
+    days:
+    - MONDAY
+    - TUESDAY
+    - WEDNESDAY
+    - THURSDAY
+    - FRIDAY
+    - SATURDAY
+    - SUNDAY
+  - time: '06:00'
+    days:
+    - MONDAY
+    - TUESDAY
+    - WEDNESDAY
+    - THURSDAY
+    - FRIDAY
+    - SATURDAY
+    - SUNDAY
+    hill: end
+  - time: '08:00'
+    days:
+    - MONDAY
+    - TUESDAY
+    - WEDNESDAY
+    - THURSDAY
+    - FRIDAY
+    - SATURDAY
+    - SUNDAY
+  - time: '11:00'
+    days:
+    - MONDAY
+    - TUESDAY
+    - WEDNESDAY
+    - THURSDAY
+    - FRIDAY
+    - SATURDAY
+    - SUNDAY
+  - time: '14:00'
+    days:
+    - MONDAY
+    - TUESDAY
+    - WEDNESDAY
+    - THURSDAY
+    - FRIDAY
+    - SATURDAY
+    - SUNDAY
+    hill: end
+  - time: '17:00'
+    days:
+    - MONDAY
+    - TUESDAY
+    - WEDNESDAY
+    - THURSDAY
+    - FRIDAY
+    - SATURDAY
+    - SUNDAY
+  - time: '18:00'
+    days:
+    - MONDAY
+    hill: dinosaur
+  - time: '19:30'
+    days:
+    - MONDAY
+    - TUESDAY
+    - WEDNESDAY
+    - THURSDAY
+    - FRIDAY
+    - SATURDAY
+    - SUNDAY
+    hill: end
+  - time: '21:00'
     days:
     - SATURDAY
+    type: CITADEL
+  - time: '22:00'
+    days:
+    - MONDAY
+    - TUESDAY
+    - WEDNESDAY
+    - THURSDAY
+    - FRIDAY
+    - SATURDAY
+    - SUNDAY
+  - time: '23:30'
+    days:
+    - MONDAY
+    - TUESDAY
+    - WEDNESDAY
+    - THURSDAY
+    - FRIDAY
+    - SATURDAY
+    - SUNDAY
+    hill: end
   conquest-caps:
   - conquest_zone
   auto-start: false
   auto-interval-minutes: 45
 hardpoint:
+  # Clock: Europe/Berlin. 01:00–07:00 = NA evening; rest = EU peak.
+  timezone: Europe/Berlin
   schedule:
+  - '01:00'
+  - '03:00'
+  - '05:00'
+  - '07:00'
   - '13:00'
   - '14:30'
   - '15:30'
@@ -1127,21 +1202,24 @@ hardpoint:
   - '23:59'
   zones:
   - hp_castle
+  - hp_mini_castle
   zone-display-names:
     hp_big_tree: Big Tree
     hp_ice: Ice
     hp_grass: Grass
     hp_stones: Stones
     hp_castle: Castle
+    hp_mini_castle: Mini Castle
   event-duration-seconds: 330
   zone-duration-seconds: 60
   points-per-second: 1
   max-points-per-zone: 60
-  warning-seconds: 180
+  warning-seconds: 150
+  secured-broadcast-cooldown-ms: 15000
   rewards:
     first:
       clan-points: 400
-      money: 2500
+      money: 2400
       key: event
       key-count: 2
       tokens: 40
@@ -1203,9 +1281,9 @@ outposts:
     capture-time: 45
     max-hold-minutes: 60
     coords:
-      x: -1000
-      y: 50
-      z: -1000
+      x: 4059
+      y: 62
+      z: 4657
     hidden: false
     post-capture-lock-mode: reward-aware
     owner: None
@@ -1217,10 +1295,9 @@ outposts:
         interval: 300
         picks: 3
         items:
-        - COMMON:GOLDEN_APPLE:1:2
-        - COMMON:ENDER_PEARL:2:4
+        - LEGENDARY:GOLDEN_APPLE:8:12
+        - RARE:ENDER_PEARL:4:8
         - COMMON:EXP_BOTTLE:8:16
-        - RARE:POTION:1:2
         interval-min-seconds: 1200
         interval-max-seconds: 1800
         first-interval: 600
@@ -1230,11 +1307,11 @@ outposts:
     capture-time: 45
     max-hold-minutes: 60
     coords:
-      x: 2097
-      y: 11
-      z: 1867
+      x: 3913
+      y: 61
+      z: 4718
     hidden: false
-    post-capture-lock-mode: none
+    post-capture-lock-mode: reward-aware
     owner: 5bcbd397-697d-4f1c-ac1a-ab228e761ad5
     buffs:
       points_boost:
@@ -1267,9 +1344,9 @@ outposts:
     capture-time: 45
     max-hold-minutes: 60
     coords:
-      x: 1898
-      y: 9
-      z: 1826
+      x: 4078
+      y: 62
+      z: 4612
     hidden: false
     lock-duration-ms: 600000
     post-capture-lock-mode: none
@@ -1286,9 +1363,9 @@ outposts:
     capture-time: 45
     max-hold-minutes: 60
     coords:
-      x: 2178
-      y: 13
-      z: 2101
+      x: 4118
+      y: 63
+      z: 4900
     hidden: false
     post-capture-lock-mode: reward-aware
     owner: e287ef81-a188-4f2a-8a15-20fed58c3268
@@ -1304,15 +1381,15 @@ outposts:
   drip:
     name: The Drip
     max-hold-minutes: 45
-    capture-team-points: 0
+    capture-team-points: 8
     periodic-team-points: 8
-    capture-points: 0
+    capture-points: 75
     region: outpost_drip
     capture-time: 45
     coords:
-      x: 1883
-      y: 20
-      z: 1961
+      x: 3994
+      y: 63
+      z: 4653
     hidden: false
     post-capture-lock-mode: none
     owner: None
@@ -1516,7 +1593,7 @@ lottery:
   payout-percent: 80.0
   max-pot: 1500000.0
   messages:
-    prefix: '&6&lLOTTERY &8» &r'
+    prefix: '&e&lLottery &8» &r'
 vote:
   enabled: true
   rewards:
@@ -1526,35 +1603,28 @@ vote:
     mobcoins-max: 6
 autobroadcast:
   enabled: true
-  interval: 180
+  interval: 500
   messages:
-  - '&6&lVOTE REWARDS &8» &7Each vote pays &a$125 &7and a &dVote Key&7. Top 3
-    monthly voters win &a$10 store credit&7. &e/vote'
-  - '&6&lAPEX PASS &8» &7Clear daily quests for Pass XP, then claim keys and
-    cash. &e/pass &7or &e/quests'
-  - '&6&lPLAYER REPORTS &8» &7Seeing a rule-breaker? File a report. &e/report
-    &7or &b/discord'
-  - '&9&lDISCORD &8» &7Giveaways, changelogs, and tickets. &bdiscord.gg/theapex'
-  - '&a&lNAMEMC &8» &7Like us on NameMC for &a$500 &7and a &dVote&7, &4Kill&7,
-    or &6Event Key&7. &e/namemc'
-  - '&d&lGAMBLING &8» &7Wager cash or items against other players. &d/cf &7or
-    &d/rps'
-  - '&e&lAUCTION HOUSE &8» &7Buy cheap gear or list rare loot. Shift-click to
-    sell. &e/ah'
-  - '&f&lSILVERFISH &8» &7XP farm and quests in &fSilverfish Arena&7. Watch for
-    &econtests &7for real payouts.'
-  - '&b&lDAILY PARKOUR &8» &7Finish the daily course for a &eParkour Key&7.
-    &e/parkour'
-  - '&6&lMOB SHOP &8» &7Earn &6MobCoins &7from &fPvP kills&7, &fplaytime&7, and
-    &fevents&7. Spend them on gear and keys. &e/mobshop'
-  - '&6&lLEADERBOARDS &8» &7Use &e/stats top &7or check the website:
-    &etheapex.gg/leaderboards'
-  - '&6&lTEAMS &8» &7Join a roster, earn Team Points, and climb the season
-    ladder. &e/team &7or &e/team top'
-  - '&c&lOUTPOSTS &8» &7Capture outposts with your team for buffs and payouts.
-    &e/outpost'
-  - '&a&lNEW HERE &8» &7Take the tour for kits, teams, and the warzone.
-    &e/guide'
+  - '&6&lVOTE REWARDS &8» &7Support the server and get paid! Receive &a$125 &7plus
+    a &aVote Key &7for every link clicked. &e/vote'
+  - '&6&lAPEX PASS &8» &7Unlock exclusive cosmetics and currency by completing daily
+    challenges. &7View your progress: &e/pass &7or &e/quests'
+  - '&6&lPLAYER REPORTS &8» &7Witnessing rule-breakers? File a report. &e/report &7or
+    &b/discord'
+  - '&9&lDISCORD &8» &7Join other members for giveaways, changelogs, and support tickets.
+    &bdiscord.gg/theapex'
+  - '&a&lNAMEMC &8» &7Like us on NameMC to receive an instant &a$500 &7bonus! You
+    might also win a &fVote&7, &6Event&7, or &eSpring Key&7! &e/namemc'
+  - '&d&lGAMBLING &8» &7Feeling lucky? Wager your balance against others in high-stakes
+    duels. &d/cf &7or &d/rps'
+  - '&e&lAUCTION HOUSE &8» &7Looking for cheap gear or selling rare loot? Browse the
+    player market today. &e/ah'
+  - '&f&lSILVERFISH &8» &7XP farm + quests in &fSilverfish Arena&7. Light star drops
+    — watch for &econtests&7 for real payouts.'
+  - '&b&lDAILY PARKOUR &8» &7Test your skills in the daily parkour! Complete it for
+    a chance to win a &bPARKOUR&7, &beSpring&7, or &6&lAPEX Key&7! &e/parkour'
+  - '&6&lMOB SHOP &8» &7Earn &6MobCoins &7from &fPvP kills&7, &fplaytime&7, and &fevents&7.
+    Spend them on gear and keys. &e/mobshop'
 motd:
   enabled: true
   header: '&r               &6&lTHE APEX &8» &6&lSEASON 3 &7[1.8]'
@@ -1593,7 +1663,6 @@ reclaim:
   enabled: true
   map-id: map-3
   permissions:
-  - apex.rank.warrior
   - apex.rank.vanguard
   - apex.rank.serpent
   - apex.rank.apex
@@ -1642,7 +1711,7 @@ reclaim:
         amount: 1
   messages:
     disabled: '&cReclaim is currently disabled.'
-    no-permission: '&cOnly &fWARRIOR&c, &fVANGUARD&c, &fSERPENT&c and &fAPEX&c ranks can use /reclaim.'
+    no-permission: '&cOnly &fVANGUARD&c, &fSERPENT&c and &fAPEX&c ranks can use /reclaim.'
     already-claimed: '&cYou already claimed your reclaim for this map.'
     claimed-header: '&6&lRECLAIM &8» &aYou claimed your Starter Keys Pack!'
     claimed-footer: '&7This reclaim is now locked for the current map.'
@@ -1716,15 +1785,16 @@ boss:
       plain-name: Colosseum Warlord
       rarity: standard
       entity-type: ZOMBIE
-      health: 12000
-      zone-radius: 45
+      health: 12000.0
+      zone-radius: 45.0
       timeout-seconds: 1500
       announce-warning-seconds: 0
       enabled: true
+      # Clock: Europe/Berlin. 00:00 = NA evening; 13:00 / 17:00 = EU peak.
       schedule:
+      - '00:00'
       - '13:00'
       - '17:00'
-      - '21:00'
       spawn-rotation-index: 0
       abilities:
         slam: true
@@ -1737,7 +1807,15 @@ boss:
         enrage: false
         hazard: false
       use-global-rewards: true
-      spawns: {}
+      spawns:
+        '0':
+          world: world
+          x: 10027.481305286754
+          y: 56.0
+          z: 2616.9458788163606
+          yaw: -184.65380859375
+          pitch: 23.099870681762695
+      koth-cooldown-minutes: 0
     pantheon-sentinel:
       display-name: '&5&lPantheon Sentinel'
       plain-name: Pantheon Sentinel
@@ -1748,7 +1826,9 @@ boss:
       timeout-seconds: 1500
       announce-warning-seconds: 300
       enabled: true
+      # Clock: Europe/Berlin. 04:30 = NA evening; 12:00 / 20:00 = EU peak.
       schedule:
+      - '04:30'
       - '12:00'
       - '20:00'
       spawn-rotation-index: 0
@@ -1775,7 +1855,9 @@ boss:
       announce-warning-seconds: 300
       koth-cooldown-minutes: 30
       enabled: true
+      # Clock: Europe/Berlin. 07:30 = NA evening (~1:30 AM ET); 21:00 = EU peak.
       schedule:
+      - '07:30'
       - '21:00'
       spawn-rotation-index: 0
       abilities:
@@ -1825,13 +1907,9 @@ portals:
         pitch: 6.738236427307129
   debug: true
 combat:
-  # Enchanted golden apple eat cooldown (read live from this key).
   god-apple-cooldown-seconds: 105
   no-bow-boost-regions:
-  - koth_mesa_cap
-  - mesa_special
   - citadel_nobowboost
-  # Punch / KB velocity zeroed on live cap zones (merged with bow-boost check).
   no-knockback-regions:
   - koth1_cap
   - koth_end_cap
@@ -1842,7 +1920,6 @@ combat:
   - outpost_mint
   - outpost_drip
   - conquest_zone
-  # Instant god apple in cage pet traps (no eat animation — hits cannot cancel).
   cage-instant-god-apple: true
 kill-money-booster:
   item-seconds: 600
@@ -1850,13 +1927,85 @@ locked-airdrop:
   enabled: true
   interval-seconds: 3600
   announce-seconds: 90
-  lock-seconds: 300
+  lock-seconds: 45
   despawn-seconds: 600
   radius: 1200
   worlds:
   - world
-  # Loot tables: supply.yml → airdrop.presets (loot-1 Combat, loot-2 Plate, loot-3 Brews, loot-4 Cache, loot-5 Apex)
+  timezone: Europe/Berlin
+  # Clock: Europe/Berlin. 01:45 / 05:15 = NA evening; 20:15 / 22:45 = EU peak.
+  times:
+  - '01:45'
+  - '05:15'
+  - '20:15'
+  - '22:45'
+  warn-seconds: 90
+  unlock-clan-points: 75
+  loot:
+    rolls: 5
+    entries:
+    - weight: 10
+      item: 'DIAMOND_BOOTS 1 name:&bDiamond_Boots lore: PROTECTION_ENVIRONMENTAL:4
+        DURABILITY:3'
+    - weight: 10
+      item: 'DIAMOND_CHESTPLATE 1 name:&bDiamond_Chestplate lore: PROTECTION_ENVIRONMENTAL:4
+        DURABILITY:3'
+    - weight: 10
+      item: WEB 8 name:&cCombat_Web lore:&7Place_anywhere_to_temporarily|&7trap_enemies.|
+    - weight: 10
+      item: REDSTONE_TORCH_ON 1 name:&6&lSupply_Signal lore:&7Place_on_open_ground_in_the_warzone.|&7Calls_a_supply_cache_—_you_get_7s_first_claim.|
+    - weight: 10
+      item: ENDER_CHEST 1 name:&a&lSmall_Money_Pouch lore:&8&m─────────────────|__&7A_sealed_&5ender_pouch_&7holding|__&7mystery_currency._Open_it_to|__&7reveal_your_balance_reward.|&a|_&7Small_tier_&8-_&aquick_cash_drops||__&7Possible_payout:|__&a&l$250_&8»_&a&l$1,000||__&7Result_&emay_broadcast_&7to_chat.|&8&m─────────────────|__&eRight-click_&7to_open|
+        DURABILITY:1
+    - weight: 10
+      item: EMERALD 1 name:&b&lTeam_Point_Booster lore:&8&m─────────────────|__&7Your_whole_team_earns|__&6+25%_team_points_&7for_&e15m|__&7Pop_it_before_a_Hardpoint_or_KoTH.|__&8One_active_per_team_at_a_time.|&8&m─────────────────|__&eRight-click_to_activate|
+        DURABILITY:1
+    - weight: 10
+      item: QUARTZ 1 name:&b&lTeam_Token_Booster lore:&8&m─────────────────|__&7Your_whole_team_earns|__&b2x_team_tokens_&7for_&e15m|__&7Pop_it_before_a_token_event.|__&8One_active_per_team_at_a_time.|&8&m─────────────────|__&eRight-click_to_activate|
+        DURABILITY:1
+# Shared by Target + Bloodbath. Standing in ANY listed WorldGuard region counts.
+# Safe regions always win (spawn never counts). End world is warzone unless safe.
+# Reload with /apexcore reload after editing.
+warzone:
+  end-world: world_the_end
+  regions:
+  - arena
+  - end_area
+  - silvermite_spawn
+  - portal_to_end
+  - end_portal
+  - silverfish_portal
+  - koth1
+  - koth1_cap
+  - koth_colosseum
+  - koth_end_cap
+  - koth_dinosaur_cap
+  - end_koth_zone
+  - conquest_zone
+  - thearsenal
+  - thearsenal_cap
+  - theforge_cap
+  - outpostshrine_cap
+  - outpost_mint
+  - outpost_drip
+  - arena_envoy
+  - hp_castle
+  - hp_mini_castle
+  - hp_big_tree
+  - hp_ice
+  - hp_grass
+  - hp_stones
+  safe-regions:
+  - spawn
+  - safezone
+  - lobby
+  - shop
+  - koth
+  - warp
+  region-contains:
+  - silvermite
 bloodbath:
+  # Fight zones: warzone.regions above (same list as Target).
   rewards:
     first:
       money: 1500
@@ -1870,6 +2019,18 @@ bloodbath:
       money: 400
       clan-points: 40
       tokens: 10
+    money:
+    - 2500
+    - 1500
+    - 800
+    clan-points:
+    - 100
+    - 60
+    - 35
+  enabled: true
+  duration-seconds: 600
+  min-players: 3
+  min-damage-to-place: 40
 rollback:
   auto-rollback: false
   prevent-drops: false

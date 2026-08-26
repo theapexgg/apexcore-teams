@@ -2,6 +2,7 @@ package gg.theapex.core.managers;
 
 import gg.theapex.core.ApexCore;
 import gg.theapex.core.hardpoint.HardpointEvent;
+import gg.theapex.core.util.ContestDailyScheduler;
 import gg.theapex.core.util.OnlinePopulation;
 import gg.theapex.core.util.WeekendRewardBoost;
 import gg.theapex.core.utils.ApexTheme;
@@ -11,6 +12,9 @@ import org.bukkit.command.CommandSender;
 import org.bukkit.scheduler.BukkitRunnable;
 import org.bukkit.scheduler.BukkitTask;
 
+import java.time.LocalTime;
+import java.time.ZoneId;
+import java.time.ZonedDateTime;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -28,7 +32,7 @@ import java.util.Locale;
  *     - "16:00"
  *     - "19:00"
  *     - "22:00"
- * Times are in server-local HH:mm (24-hour).
+ * Times are HH:mm in {@code hardpoint.timezone} (default Europe/Berlin).
  *
  * Zone pool defined as:
  *   hardpoint.zones:
@@ -50,11 +54,13 @@ public class HardpointManager {
     // Config-driven settings (cached on load)
     private List<String> zonePool = new ArrayList<String>();
     private List<String> scheduledTimes = new ArrayList<String>();
+    private ZoneId scheduleZone = ZoneId.of("Europe/Berlin");
     private int eventDuration;
     private int zoneDuration;
     private int pointsPerSecond;
     private int maxPointsPerZone;
     private int warningSeconds;
+    private long securedBroadcastCooldownMs;
 
     public HardpointManager(ApexCore plugin) {
         this.plugin = plugin;
@@ -68,11 +74,15 @@ public class HardpointManager {
         plugin.reloadConfig();
         zonePool        = plugin.getConfig().getStringList(CFG + "zones");
         scheduledTimes  = plugin.getConfig().getStringList(CFG + "schedule");
+        scheduleZone    = ContestDailyScheduler.parseZone(
+                plugin.getConfig().getString(CFG + "timezone", "Europe/Berlin"));
         eventDuration   = plugin.getConfig().getInt(CFG + "event-duration-seconds", 300);
         zoneDuration    = plugin.getConfig().getInt(CFG + "zone-duration-seconds", 45);
         pointsPerSecond = plugin.getConfig().getInt(CFG + "points-per-second", 1);
         maxPointsPerZone= plugin.getConfig().getInt(CFG + "max-points-per-zone", 60);
         warningSeconds  = plugin.getConfig().getInt(CFG + "warning-seconds", 180);
+        securedBroadcastCooldownMs = Math.max(0L,
+                plugin.getConfig().getLong(CFG + "secured-broadcast-cooldown-ms", 15_000L));
     }
 
     // ── Scheduler ─────────────────────────────────────────────────────────────
@@ -84,7 +94,7 @@ public class HardpointManager {
         scheduleTask = new BukkitRunnable() {
             private String lastMinute = "";
             @Override public void run() {
-                java.time.LocalTime now = java.time.LocalTime.now();
+                LocalTime now = ZonedDateTime.now(scheduleZone).toLocalTime();
                 String hhmm = String.format("%02d:%02d", now.getHour(), now.getMinute());
                 if (!hhmm.equals(lastMinute) && scheduledTimes.contains(hhmm)) {
                     lastMinute = hhmm;
@@ -181,6 +191,7 @@ public class HardpointManager {
     public int getPointsPerSecond()         { return pointsPerSecond; }
     public int getMaxPointsPerZone()        { return maxPointsPerZone; }
     public int getWarningSeconds()          { return warningSeconds; }
+    public long getSecuredBroadcastCooldownMs() { return securedBroadcastCooldownMs; }
     public ApexCore getPlugin()             { return plugin; }
 
     // ── In-game editor writes ─────────────────────────────────────────────────

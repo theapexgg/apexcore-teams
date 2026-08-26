@@ -45,6 +45,10 @@ public class RespawnListener implements Listener {
             player.removePotionEffect(effect.getType());
         }
 
+        // Capture at respawn time: the match can end before this task runs, and the
+        // delayed spawn kit would wipe the restored PvP stash (OITC death-screen end).
+        final boolean respawnedInMinigame = eventManager.isPlayerInEvent(player);
+
         // Double-check one tick later to fix visual fire bug in 1.8 clients, then auto-equip kit
         new BukkitRunnable() {
             @Override
@@ -52,7 +56,11 @@ public class RespawnListener implements Listener {
                 if (!player.isOnline()) return;
                 player.setFireTicks(0);
                 plugin.getPlayerDataManager().applyPrestigeAttributes(player);
-                boolean skipAutoKit = eventManager.consumeSkipNextRespawnKit(player.getUniqueId());
+                java.util.UUID uuid = player.getUniqueId();
+                boolean skipAutoKit = eventManager.consumeSkipNextRespawnKit(uuid)
+                        || respawnedInMinigame
+                        || eventManager.hasStashedInventory(uuid)
+                        || eventManager.shouldSuppressRespawnKit(uuid);
                 // Auto-equip best available kit on respawn (not in events)
                 if (!eventManager.isPlayerInEvent(player) && !skipAutoKit) {
                     plugin.getKitManager().autoEquipRespawnKit(player);

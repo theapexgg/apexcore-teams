@@ -360,9 +360,9 @@ public class EnchantListCommand implements CommandExecutor, Listener, TabComplet
         ItemMeta meta = item.getItemMeta();
         meta.setDisplayName(ChatUtil.color("&6&lRecycle"));
         meta.setLore(Arrays.asList(
-                ChatUtil.color("&8Dump leftover CE books"),
+                ChatUtil.color("&8Dump leftover CEs"),
                 "",
-                ChatUtil.color("&7Scrap unused books for a bit of &eXP&7."),
+                ChatUtil.color("&7Scrap unused books or CE gear for a bit of &eXP&7."),
                 "",
                 ChatUtil.color("&eClick to open.")
         ));

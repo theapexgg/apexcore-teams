@@ -5,771 +5,1167 @@ chat-tags:
     icon: NAME_TAG
     costDollars: 50000
     free: false
+    tag: '&6&lOG'
+    purchaseable: false
+    voucherRequired: true
   beta:
     display: '&b&lBETA'
     description: '&7Early Supporter'
     icon: NAME_TAG
     costDollars: 25000
     free: false
+    tag: '&b&lBETA'
+    purchaseable: false
+    voucherRequired: true
   apex:
     display: '&e&lAPEX'
     description: '&7Top 1% of Players'
     icon: NAME_TAG
     costDollars: 100000
     free: false
+    tag: '&e&lAPEX'
+    purchaseable: false
+    voucherRequired: true
   legend:
     display: '&d&lLEGEND'
     description: '&7A living myth'
     icon: NAME_TAG
     costDollars: 75000
     free: false
+    tag: '&d&lLEGEND'
+    purchaseable: false
+    voucherRequired: true
   god:
     display: '&c&lGOD'
     description: '&7Ascended'
     icon: NAME_TAG
     costDollars: 200000
     free: false
+    tag: '&c&lGOD'
+    purchaseable: false
+    voucherRequired: true
   bestww:
     display: '&4&lBestWW'
     description: '&7Best WW'
     icon: NAME_TAG
     costDollars: 10000
     free: false
+    tag: '&4&lBestWW'
+    purchaseable: false
+    voucherRequired: true
   eugene:
     display: '&c&lEUGENE'
     description: '&7Iykyk'
     icon: NAME_TAG
     costDollars: 5000
     free: false
+    tag: '&c&lEUGENE'
+    purchaseable: false
+    voucherRequired: true
   npc:
     display: '&7&lNPC'
     description: '&7Just a bot'
     icon: NAME_TAG
     costDollars: 1000
     free: false
+    tag: '&7&lNPC'
+    purchaseable: false
+    voucherRequired: true
   random:
     display: '&f&lRANDOM'
     description: '&7Who are you?'
     icon: NAME_TAG
     costDollars: 2000
     free: false
+    tag: '&f&lRANDOM'
+    purchaseable: false
+    voucherRequired: true
   washed:
     display: '&b&lWASHED'
     description: '&7Past your prime'
     icon: NAME_TAG
     costDollars: 3000
     free: false
+    tag: '&b&lWASHED'
+    purchaseable: false
+    voucherRequired: true
   ez:
     display: '&a&lEZ'
     description: '&7Too easy'
     icon: NAME_TAG
     costDollars: 5000
     free: false
+    tag: '&a&lEZ'
+    purchaseable: false
+    voucherRequired: true
   l:
     display: '&c&lL'
     description: '&7Take the L'
     icon: NAME_TAG
     costDollars: 1000
     free: false
+    tag: '&c&lL'
+    purchaseable: false
+    voucherRequired: true
   boxed:
     display: '&e&lBOXED'
     description: '&7Like a fish'
     icon: NAME_TAG
     costDollars: 5000
     free: false
+    tag: '&e&lBOXED'
+    purchaseable: false
+    voucherRequired: true
   clipped:
     display: '&d&lCLIPPED'
     description: '&7Check YouTube'
     icon: NAME_TAG
     costDollars: 5000
     free: false
+    tag: '&d&lCLIPPED'
+    purchaseable: false
+    voucherRequired: true
   cheater:
     display: '&4&lCHEATER'
     description: '&7Definitely legit'
     icon: NAME_TAG
     costDollars: 20000
     free: false
+    tag: '&4&lCHEATER'
+    purchaseable: false
+    voucherRequired: true
   reach:
     display: '&c&lREACH'
     description: '&73.1 blocks'
     icon: NAME_TAG
     costDollars: 15000
     free: false
+    tag: '&c&lREACH'
+    purchaseable: false
+    voucherRequired: true
   ping:
     display: '&a&lPING'
     description: '&70ms Warrior'
     icon: NAME_TAG
     costDollars: 5000
     free: false
+    tag: '&a&lPING'
+    purchaseable: false
+    voucherRequired: true
   kb:
     display: '&b&lKB'
     description: '&7Taking none'
     icon: NAME_TAG
     costDollars: 10000
     free: false
+    tag: '&b&lKB'
+    purchaseable: false
+    voucherRequired: true
   vape:
     display: '&a&lVAPE'
     description: '&7Injecting...'
     icon: NAME_TAG
     costDollars: 10000
     free: false
+    tag: '&a&lVAPE'
+    purchaseable: false
+    voucherRequired: true
   drip:
     display: '&d&lDRIP'
     description: '&7Drip Lite user'
     icon: NAME_TAG
     costDollars: 10000
     free: false
+    tag: '&d&lDRIP'
+    purchaseable: false
+    voucherRequired: true
   lunar:
     display: '&f&lLUNAR'
     description: '&7Clean client'
     icon: NAME_TAG
     costDollars: 2000
     free: false
+    tag: '&f&lLUNAR'
+    purchaseable: false
+    voucherRequired: true
   badlion:
     display: '&6&lBADLION'
     description: '&7PedoLion'
     icon: NAME_TAG
     costDollars: 2000
     free: false
+    tag: '&6&lBADLION'
+    purchaseable: false
+    voucherRequired: true
   manthe:
     display: '&2&lMANTHE'
     description: '&7Clicker God'
     icon: NAME_TAG
     costDollars: 5000
     free: false
+    tag: '&2&lMANTHE'
+    purchaseable: false
+    voucherRequired: true
   rich:
     display: '&a&lRICH'
     description: '&7Money talks'
     icon: NAME_TAG
     costDollars: 100000
     free: false
+    tag: '&a&lRICH'
+    purchaseable: false
+    voucherRequired: true
   broke:
     display: '&8&lBROKE'
     description: '&7Spare change?'
     icon: NAME_TAG
     costDollars: 100
     free: false
+    tag: '&8&lBROKE'
+    purchaseable: false
+    voucherRequired: true
   btc:
     display: '&6&lBTC'
     description: '&7Bitcoin Hodler'
     icon: NAME_TAG
     costDollars: 25000
     free: false
+    tag: '&6&lBTC'
+    purchaseable: false
+    voucherRequired: true
   eth:
     display: '&3&lETH'
     description: '&7Ethereum'
     icon: NAME_TAG
     costDollars: 15000
     free: false
+    tag: '&3&lETH'
+    purchaseable: false
+    voucherRequired: true
   paypal:
     display: '&9&lPAYPAL'
     description: '&7F&F only'
     icon: NAME_TAG
     costDollars: 10000
     free: false
+    tag: '&9&lPAYPAL'
+    purchaseable: false
+    voucherRequired: true
   cashapp:
     display: '&a&lCASHAPP'
     description: '&7Send money'
     icon: NAME_TAG
     costDollars: 10000
     free: false
+    tag: '&a&lCASHAPP'
+    purchaseable: false
+    voucherRequired: true
   grinch:
     display: '&2G&aR&2I&aN&2C&aH'
     description: '&7Stealing Christmas'
     icon: NAME_TAG
     costDollars: 1000
     free: false
+    tag: '&2G&aR&2I&aN&2C&aH'
+    purchaseable: false
+    voucherRequired: true
   santa:
     display: '&cS&fA&cN&fT&cA'
     description: '&7Ho Ho Ho!'
     icon: NAME_TAG
     costDollars: 1500
     free: false
+    tag: '&cS&fA&cN&fT&cA'
+    purchaseable: false
+    voucherRequired: true
   elf:
     display: '&aELF'
     description: '&7Making toys'
     icon: NAME_TAG
     costDollars: 800
     free: false
+    tag: '&aELF'
+    purchaseable: false
+    voucherRequired: true
   snowman:
     display: '&f&lSNOWMAN'
     description: '&7Frosty'
     icon: NAME_TAG
     costDollars: 500
     free: false
+    tag: '&f&lSNOWMAN'
+    purchaseable: false
+    voucherRequired: true
   krampus:
     display: '&4&lKRAMPUS'
     description: '&7You were naughty'
     icon: NAME_TAG
     costDollars: 6666
     free: false
+    tag: '&4&lKRAMPUS'
+    purchaseable: false
+    voucherRequired: true
   ice:
     display: '&b&lICE'
     description: '&7Frozen'
     icon: NAME_TAG
     costDollars: 2000
     free: false
+    tag: '&b&lICE'
+    purchaseable: false
+    voucherRequired: true
   egirl:
     display: '&d&lEGIRL'
     description: '&7Buying nitro'
     icon: NAME_TAG
     costDollars: 5000
     free: false
+    tag: '&d&lEGIRL'
+    purchaseable: false
+    voucherRequired: true
   simp:
     display: '&d&lSIMP'
     description: '&7Tier 3 Sub'
     icon: NAME_TAG
     costDollars: 1000
     free: false
+    tag: '&d&lSIMP'
+    purchaseable: false
+    voucherRequired: true
   daddy:
     display: '&c&lDADDY'
     description: '&7...'
     icon: NAME_TAG
     costDollars: 10000
     free: false
+    tag: '&c&lDADDY'
+    purchaseable: false
+    voucherRequired: true
   mommy:
     display: '&d&lMOMMY'
     description: '&7...'
     icon: NAME_TAG
     costDollars: 10000
     free: false
+    tag: '&d&lMOMMY'
+    purchaseable: false
+    voucherRequired: true
   uwu:
     display: '&d&luwu'
     description: '&7owo'
     icon: NAME_TAG
     costDollars: 2000
     free: false
+    tag: '&d&luwu'
+    purchaseable: false
+    voucherRequired: true
   ratio:
     display: '&c&lRATIO'
     description: '&7Twitter moment'
     icon: NAME_TAG
     costDollars: 3000
     free: false
+    tag: '&c&lRATIO'
+    purchaseable: false
+    voucherRequired: true
   bozo:
     display: '&4&lBOZO'
     description: '&7Rest in piss'
     icon: NAME_TAG
     costDollars: 2500
     free: false
+    tag: '&4&lBOZO'
+    purchaseable: false
+    voucherRequired: true
   sigma:
     display: '&8&lSIGMA'
     description: '&7Grindset'
     icon: NAME_TAG
     costDollars: 5000
     free: false
+    tag: '&8&lSIGMA'
+    purchaseable: false
+    voucherRequired: true
   gigachad:
     display: '&8&lGIGACHAD'
     description: '&7Average enjoyer'
     icon: NAME_TAG
     costDollars: 5000
     free: false
+    tag: '&8&lGIGACHAD'
+    purchaseable: false
+    voucherRequired: true
   ruby:
     display: '&4&lRUBY'
     description: '&7Gemstone'
     icon: NAME_TAG
     costDollars: 5000
     free: false
+    tag: '&4&lRUBY'
+    purchaseable: false
+    voucherRequired: true
   sapphire:
     display: '&9&lSAPPHIRE'
     description: '&7Gemstone'
     icon: NAME_TAG
     costDollars: 5000
     free: false
+    tag: '&9&lSAPPHIRE'
+    purchaseable: false
+    voucherRequired: true
   emerald:
     display: '&a&lEMERALD'
     description: '&7Gemstone'
     icon: NAME_TAG
     costDollars: 5000
     free: false
+    tag: '&a&lEMERALD'
+    purchaseable: false
+    voucherRequired: true
   void:
     display: '&0&lVOID'
     description: '&7Darkness'
     icon: NAME_TAG
     costDollars: 10000
     free: false
+    tag: '&0&lVOID'
+    purchaseable: false
+    voucherRequired: true
   light:
     display: '&f&lLIGHT'
     description: '&7Brightness'
     icon: NAME_TAG
     costDollars: 5000
     free: false
+    tag: '&f&lLIGHT'
+    purchaseable: false
+    voucherRequired: true
   toxic:
     display: '&2&lTOXIC'
     description: '&7Radioactive'
     icon: NAME_TAG
     costDollars: 5000
     free: false
+    tag: '&2&lTOXIC'
+    purchaseable: false
+    voucherRequired: true
   demon:
     display: '&4&lDEMON'
     description: '&7Evil'
     icon: NAME_TAG
     costDollars: 6666
     free: false
+    tag: '&4&lDEMON'
+    purchaseable: false
+    voucherRequired: true
   angel:
     display: '&f&lANGEL'
     description: '&7Pure'
     icon: NAME_TAG
     costDollars: 7777
     free: false
+    tag: '&f&lANGEL'
+    purchaseable: false
+    voucherRequired: true
   master:
     display: '&6&lMASTER'
     description: '&7Ranked Master'
     icon: NAME_TAG
     costDollars: 20000
     free: false
+    tag: '&6&lMASTER'
+    purchaseable: false
+    voucherRequired: true
   diamond:
     display: '&b&lDIAMOND'
     description: '&7Ranked Diamond'
     icon: NAME_TAG
     costDollars: 10000
     free: false
+    tag: '&b&lDIAMOND'
+    purchaseable: false
+    voucherRequired: true
   gold:
     display: '&e&lGOLD'
     description: '&7Ranked Gold'
     icon: NAME_TAG
     costDollars: 5000
     free: false
+    tag: '&e&lGOLD'
+    purchaseable: false
+    voucherRequired: true
   rookie:
     display: '&7&lROOKIE'
     description: '&7Just started'
     icon: NAME_TAG
     costDollars: 100
     free: false
+    tag: '&7&lROOKIE'
+    purchaseable: false
+    voucherRequired: true
   sweat:
     display: '&b&lSWEAT'
     description: '&7Tryhard'
     icon: NAME_TAG
     costDollars: 8000
     free: false
+    tag: '&b&lSWEAT'
+    purchaseable: false
+    voucherRequired: true
   king:
     display: '&e&lKING'
     description: '&7Ruler'
     icon: NAME_TAG
     costDollars: 30000
     free: false
+    tag: '&e&lKING'
+    purchaseable: false
+    voucherRequired: true
   prince:
     display: '&e&lPRINCE'
     description: '&7Heir'
     icon: NAME_TAG
     costDollars: 15000
     free: false
+    tag: '&e&lPRINCE'
+    purchaseable: false
+    voucherRequired: true
   muted:
     display: '&8&lMUTED'
     description: '&7Shhh'
     icon: NAME_TAG
     costDollars: 500
     free: false
+    tag: '&8&lMUTED'
+    purchaseable: false
+    voucherRequired: true
   banned:
     display: '&4&lBANNED'
     description: '&7See ya'
     icon: NAME_TAG
     costDollars: 666
     free: false
+    tag: '&4&lBANNED'
+    purchaseable: false
+    voucherRequired: true
   op:
     display: '&4&lOP'
     description: '&7Not actually OP'
     icon: NAME_TAG
     costDollars: 100000
     free: false
+    tag: '&4&lOP'
+    purchaseable: false
+    voucherRequired: true
   dev:
     display: '&b&lDEV'
     description: '&7Coding...'
     icon: NAME_TAG
     costDollars: 99999
     free: false
+    tag: '&b&lDEV'
+    purchaseable: false
+    voucherRequired: true
   owner:
     display: '&4&lOWNER'
     description: '&7Not actually Owner'
     icon: NAME_TAG
     costDollars: 100000
     free: false
+    tag: '&4&lOWNER'
+    purchaseable: false
+    voucherRequired: true
   senpai:
     display: '&d&lSENPAI'
     description: '&7Notice me'
     icon: NAME_TAG
     costDollars: 5000
     free: false
+    tag: '&d&lSENPAI'
+    purchaseable: false
+    voucherRequired: true
   weeb:
     display: '&f&lWEEB'
     description: '&7Ara ara~'
     icon: NAME_TAG
     costDollars: 2000
     free: false
+    tag: '&f&lWEEB'
+    purchaseable: false
+    voucherRequired: true
   otaku:
     display: '&b&lOTAKU'
     description: '&7Anime > sleep'
     icon: NAME_TAG
     costDollars: 3000
     free: false
+    tag: '&b&lOTAKU'
+    purchaseable: false
+    voucherRequired: true
   kawaii:
     display: '&d&lKAWAII'
     description: '&7Desu ne'
     icon: NAME_TAG
     costDollars: 1500
     free: false
+    tag: '&d&lKAWAII'
+    purchaseable: false
+    voucherRequired: true
   waifu:
     display: '&d&lWAIFU'
     description: '&72D > 3D'
     icon: NAME_TAG
     costDollars: 4000
     free: false
+    tag: '&d&lWAIFU'
+    purchaseable: false
+    voucherRequired: true
   husbando:
     display: '&3&lHUSBANDO'
     description: '&7Best boy'
     icon: NAME_TAG
     costDollars: 4000
     free: false
+    tag: '&3&lHUSBANDO'
+    purchaseable: false
+    voucherRequired: true
   chuuni:
     display: '&5&lCHUUNI'
     description: '&7Chuuni intensifies'
     icon: NAME_TAG
     costDollars: 2500
     free: false
+    tag: '&5&lCHUUNI'
+    purchaseable: false
+    voucherRequired: true
   degen:
     display: '&c&lDEGEN'
     description: '&7Gacha gambling'
     icon: NAME_TAG
     costDollars: 1000
     free: false
+    tag: '&c&lDEGEN'
+    purchaseable: false
+    voucherRequired: true
   murica:
     display: '&f&lMURICA'
     description: '&7Freedom'
     icon: NAME_TAG
     costDollars: 5000
     free: false
+    tag: '&f&lMURICA'
+    purchaseable: false
+    voucherRequired: true
   canada:
     display: '&c&lCA&f&lNA&c&lDA'
     description: '&7Sorry eh'
     icon: NAME_TAG
     costDollars: 2000
     free: false
+    tag: '&c&lCA&f&lNA&c&lDA'
+    purchaseable: false
+    voucherRequired: true
   brazil:
     display: '&2&lBrazil'
     description: '&7Lag king'
     icon: NAME_TAG
     costDollars: 1000
     free: false
+    tag: '&2&lBrazil'
+    purchaseable: false
+    voucherRequired: true
   eu:
     display: '&b&lEU'
     description: '&7Eastern ping'
     icon: NAME_TAG
     costDollars: 3000
     free: false
+    tag: '&b&lEU'
+    purchaseable: false
+    voucherRequired: true
   aussie:
     display: '&6&lAUSSIE'
     description: '&7300ms warrior'
     icon: NAME_TAG
     costDollars: 2500
     free: false
+    tag: '&6&lAUSSIE'
+    purchaseable: false
+    voucherRequired: true
   russia:
     display: '&9&lRU&f&lSS&c&lIA'
     description: '&7Cyka'
     icon: NAME_TAG
     costDollars: 4000
     free: false
+    tag: '&9&lRU&f&lSS&c&lIA'
+    purchaseable: false
+    voucherRequired: true
   mexico:
     display: '&2&lME&f&lXI&c&lCO'
     description: '&7Si señor'
     icon: NAME_TAG
     costDollars: 1500
     free: false
+    tag: '&2&lME&f&lXI&c&lCO'
+    purchaseable: false
+    voucherRequired: true
   china:
     display: '&4&lCHINA'
     description: '&7Copy paste'
     icon: NAME_TAG
     costDollars: 1000
     free: false
+    tag: '&4&lCHINA'
+    purchaseable: false
+    voucherRequired: true
   goat:
     display: '&6&lGOAT'
     description: '&7Greatest ever'
     icon: NAME_TAG
     costDollars: 10000
     free: false
+    tag: '&6&lGOAT'
+    purchaseable: false
+    voucherRequired: true
   mvp:
     display: '&3&lMVP'
     description: '&7Most valuable'
     icon: NAME_TAG
     costDollars: 15000
     free: false
+    tag: '&3&lMVP'
+    purchaseable: false
+    voucherRequired: true
   noob:
     display: '&7&lNOOB'
     description: '&7L2P'
     icon: NAME_TAG
     costDollars: 100
     free: false
+    tag: '&7&lNOOB'
+    purchaseable: false
+    voucherRequired: true
   pro:
     display: '&b&lPRO'
     description: '&7Not actually'
     icon: NAME_TAG
     costDollars: 10000
     free: false
+    tag: '&b&lPRO'
+    purchaseable: false
+    voucherRequired: true
   tryhard:
     display: '&4&lTRYHARD'
     description: '&7W key warrior'
     icon: NAME_TAG
     costDollars: 8000
     free: false
+    tag: '&4&lTRYHARD'
+    purchaseable: false
+    voucherRequired: true
   camper:
     display: '&8&lCAMPER'
     description: '&7Tunnel meta'
     icon: NAME_TAG
     costDollars: 2000
     free: false
+    tag: '&8&lCAMPER'
+    purchaseable: false
+    voucherRequired: true
   rusher:
     display: '&c&lRUSHER'
     description: '&7Double jump'
     icon: NAME_TAG
     costDollars: 5000
     free: false
+    tag: '&c&lRUSHER'
+    purchaseable: false
+    voucherRequired: true
   strafer:
     display: '&a&lSTRAFER'
     description: '&7W tapped'
     icon: NAME_TAG
     costDollars: 7000
     free: false
+    tag: '&a&lSTRAFER'
+    purchaseable: false
+    voucherRequired: true
   poki:
     display: '&d&lPOKI'
     description: '&7Amouranth who?'
     icon: NAME_TAG
     costDollars: 10000
     free: false
+    tag: '&d&lPOKI'
+    purchaseable: false
+    voucherRequired: true
   fastpots:
     display: '&c&lFastPots'
     description: '&7Partner'
     icon: NAME_TAG
     costDollars: 5000
     free: false
+    tag: '&c&lFastPots'
+    purchaseable: false
+    voucherRequired: true
   dream:
     display: '&a&lDREAM'
     description: '&7Speedrunner'
     icon: NAME_TAG
     costDollars: 15000
     free: false
+    tag: '&a&lDREAM'
+    purchaseable: false
+    voucherRequired: true
   technoblade:
     display: '&c&lTECHNO'
     description: '&7Never die'
     icon: NAME_TAG
     costDollars: 25000
     free: false
+    tag: '&c&lTECHNO'
+    purchaseable: false
+    voucherRequired: true
   tommy:
     display: '&e&lTOMMY'
     description: '&7Big man'
     icon: NAME_TAG
     costDollars: 5000
     free: false
+    tag: '&e&lTOMMY'
+    purchaseable: false
+    voucherRequired: true
   ranboo:
     display: '&0&lRANBOO'
     description: '&7Memory loss'
     icon: NAME_TAG
     costDollars: 3000
     free: false
+    tag: '&0&lRANBOO'
+    purchaseable: false
+    voucherRequired: true
   quackity:
     display: '&b&lQUACKITY'
     description: '&7Big Q'
     icon: NAME_TAG
     costDollars: 4000
     free: false
+    tag: '&b&lQUACKITY'
+    purchaseable: false
+    voucherRequired: true
   duelist:
     display: '&c&lDUELIST'
     description: '&7Entry fragger'
     icon: NAME_TAG
     costDollars: 10000
     free: false
+    tag: '&c&lDUELIST'
+    purchaseable: false
+    voucherRequired: true
   igl:
     display: '&6&lIGL'
     description: '&7In game leader'
     icon: NAME_TAG
     costDollars: 15000
     free: false
+    tag: '&6&lIGL'
+    purchaseable: false
+    voucherRequired: true
   entry:
     display: '&4&lENTRY'
     description: '&7First blood'
     icon: NAME_TAG
     costDollars: 8000
     free: false
+    tag: '&4&lENTRY'
+    purchaseable: false
+    voucherRequired: true
   lurk:
     display: '&8&lLURK'
     description: '&7Site bounce'
     icon: NAME_TAG
     costDollars: 5000
     free: false
+    tag: '&8&lLURK'
+    purchaseable: false
+    voucherRequired: true
   anchor:
     display: '&b&lANCHOR'
     description: '&7Site hold'
     icon: NAME_TAG
     costDollars: 7000
     free: false
+    tag: '&b&lANCHOR'
+    purchaseable: false
+    voucherRequired: true
   smoker:
     display: '&9&lSMOKER'
     description: '&7Utility god'
     icon: NAME_TAG
     costDollars: 6000
     free: false
+    tag: '&9&lSMOKER'
+    purchaseable: false
+    voucherRequired: true
   radiant:
     display: '&e&lRADIANT'
     description: '&7Rank 1'
     icon: NAME_TAG
     costDollars: 50000
     free: false
+    tag: '&e&lRADIANT'
+    purchaseable: false
+    voucherRequired: true
   iron:
     display: '&7&lIRON'
     description: '&7Elo hell'
     icon: NAME_TAG
     costDollars: 500
     free: false
+    tag: '&7&lIRON'
+    purchaseable: false
+    voucherRequired: true
   nitro:
     display: '&d&lNITRO'
     description: '&7Boosted'
     icon: NAME_TAG
     costDollars: 10000
     free: false
+    tag: '&d&lNITRO'
+    purchaseable: false
+    voucherRequired: true
   hypesquad:
     display: '&d&lHYPESQUAD'
     description: '&7House Bravo'
     icon: NAME_TAG
     costDollars: 5000
     free: false
+    tag: '&d&lHYPESQUAD'
+    purchaseable: false
+    voucherRequired: true
   serverbooster:
     display: '&d&lBOOSTER'
     description: '&7Server patreon'
     icon: NAME_TAG
     costDollars: 25000
     free: false
+    tag: '&d&lBOOSTER'
+    purchaseable: false
+    voucherRequired: true
   mod:
     display: '&a&lDISCORD MOD'
     description: '&7(not) Staff'
     icon: NAME_TAG
     costDollars: 20000
     free: false
+    tag: '&a&lDISCORD MOD'
+    purchaseable: false
+    voucherRequired: true
   helper:
     display: '&e&lHELPER'
     description: '&7Ticket slave'
     icon: NAME_TAG
     costDollars: 10000
     free: false
+    tag: '&e&lHELPER'
+    purchaseable: false
+    voucherRequired: true
   vbucks:
     display: '&a&lVBUCKS'
     description: '&7Spending'
     icon: NAME_TAG
     costDollars: 5000
     free: false
+    tag: '&a&lVBUCKS'
+    purchaseable: false
+    voucherRequired: true
   defaultskin:
     display: '&7&lDEFAULT'
     description: '&7Jonesy'
     icon: NAME_TAG
     costDollars: 1000
     free: false
+    tag: '&7&lDEFAULT'
+    purchaseable: false
+    voucherRequired: true
   battlepass:
     display: '&6&lBATTLEPASS'
     description: '&7Tier 100'
     icon: NAME_TAG
     costDollars: 8000
     free: false
+    tag: '&6&lBATTLEPASS'
+    purchaseable: false
+    voucherRequired: true
   victory:
     display: '&e&lVICTORY'
     description: '&7Royale'
     icon: NAME_TAG
     costDollars: 15000
     free: false
+    tag: '&e&lVICTORY'
+    purchaseable: false
+    voucherRequired: true
   adoptme:
     display: '&f&lADOPTED'
     description: '&7Pet collector'
     icon: NAME_TAG
     costDollars: 2000
     free: false
+    tag: '&f&lADOPTED'
+    purchaseable: false
+    voucherRequired: true
   bloxfruit:
     display: '&b&lBLOXFRUIT'
     description: '&7Fruit hunter'
     icon: NAME_TAG
     costDollars: 3000
     free: false
+    tag: '&b&lBLOXFRUIT'
+    purchaseable: false
+    voucherRequired: true
   noobmaster:
     display: '&7&lNOOBMASTER69'
     description: '&7Roblox OG'
     icon: NAME_TAG
     costDollars: 1000
     free: false
+    tag: '&7&lNOOBMASTER69'
+    purchaseable: false
+    voucherRequired: true
   gtx:
     display: '&a&lGTX'
     description: '&75090'
     icon: NAME_TAG
     costDollars: 10000
     free: false
+    tag: '&a&lGTX'
+    purchaseable: false
+    voucherRequired: true
   rtx:
     display: '&b&lRTX'
     description: '&74090'
     icon: NAME_TAG
     costDollars: 10000
     free: false
+    tag: '&b&lRTX'
+    purchaseable: false
+    voucherRequired: true
   i9:
     display: '&e&lI9'
     description: '&75900K'
     icon: NAME_TAG
     costDollars: 15000
     free: false
+    tag: '&e&lI9'
+    purchaseable: false
+    voucherRequired: true
   ddr5:
     display: '&9&lDDR5'
     description: '&76400mhz'
     icon: NAME_TAG
     costDollars: 8000
     free: false
+    tag: '&9&lDDR5'
+    purchaseable: false
+    voucherRequired: true
   mechanical:
     display: '&6&lMECHKB'
     description: '&7Clicky switches'
     icon: NAME_TAG
     costDollars: 5000
     free: false
+    tag: '&6&lMECHKB'
+    purchaseable: false
+    voucherRequired: true
   wtap:
     display: '&4&lWTAP'
     description: '&7Perfect timing'
     icon: NAME_TAG
     costDollars: 12000
     free: false
+    tag: '&4&lWTAP'
+    purchaseable: false
+    voucherRequired: true
   disabler:
     display: '&8&lDISABLER'
     description: '&7CB enabled'
     icon: NAME_TAG
     costDollars: 10000
     free: false
+    tag: '&8&lDISABLER'
+    purchaseable: false
+    voucherRequired: true
   autoclick:
     display: '&c&lAUTOCLICK'
     description: '&725cps'
     icon: NAME_TAG
     costDollars: 7000
     free: false
+    tag: '&c&lAUTOCLICK'
+    purchaseable: false
+    voucherRequired: true
   butterfly:
     display: '&b&lBUTTERFLY'
     description: '&7Mouse grip'
     icon: NAME_TAG
     costDollars: 8000
     free: false
+    tag: '&b&lBUTTERFLY'
+    purchaseable: false
+    voucherRequired: true
   claw:
     display: '&6&lCLAW'
     description: '&7Grip god'
     icon: NAME_TAG
     costDollars: 6000
     free: false
+    tag: '&6&lCLAW'
+    purchaseable: false
+    voucherRequired: true
   palm:
     display: '&8&lPALM'
     description: '&7Casual grip'
     icon: NAME_TAG
     costDollars: 2000
     free: false
+    tag: '&8&lPALM'
+    purchaseable: false
+    voucherRequired: true
   developer:
     display: '&4&lDEVELOPER'
     description: '&7Code god'
     icon: NAME_TAG
     costDollars: 999999
     free: false
+    tag: '&4&lDEVELOPER'
+    purchaseable: false
+    voucherRequired: true
   ceo:
     display: '&6&lCEO'
     description: '&7Big boss'
     icon: NAME_TAG
     costDollars: 10000
     free: false
+    tag: '&6&lCEO'
+    purchaseable: false
+    voucherRequired: true
   trillionaire:
     display: '&a&lTRILLIONAIRE'
     description: '&7Elon who?'
     icon: NAME_TAG
     costDollars: 10000
     free: false
+    tag: '&a&lTRILLIONAIRE'
+    purchaseable: false
+    voucherRequired: true
+  italy:
+    display: '&b&lITALY'
+    tag: '&b&lITALY'
+    description: '&7New tag'
+    costDollars: 0
+    free: false
+    purchaseable: false
+    voucherRequired: true
+    icon: NAME_TAG

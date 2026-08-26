@@ -29,7 +29,7 @@ commands:
 
   staffmode:
     description: Toggle staff mode
-    aliases: [ sm, mod, h ]
+    aliases: [ sm ]
     permission: apex.staff.mode
   refund:
     description: Restore a saved death inventory
@@ -124,9 +124,10 @@ commands:
     aliases: [pool, afkzone]
 
   afkpool:
-    description: Preview AFK Pool rewards or configure the pool
-    usage: /afkpool [loot|rewards|claim|remove|list|edit|settimer|setspawn|reload]
+    description: Configure WorldEdit AFK Pool regions and rewards
+    usage: /afkpool <claim|remove|list|edit|settimer|setspawn|reload>
     aliases: [afkpooladmin]
+    permission: apex.afkpool.admin
 
   rewards:
     description: Opens rewards GUI

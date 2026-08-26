@@ -4,6 +4,7 @@ import gg.theapex.core.ApexCore;
 import gg.theapex.core.utils.ChatUtil;
 import gg.theapex.core.utils.TitleUtils;
 import org.bukkit.Bukkit;
+import org.bukkit.GameMode;
 import org.bukkit.Location;
 import org.bukkit.Sound;
 import org.bukkit.World;
@@ -95,6 +96,11 @@ public class WarpManager {
             return;
         }
 
+        if (isSpectatingOrSpectatorMode(player)) {
+            player.sendMessage(ChatUtil.channel("WARP") + ChatUtil.color("&cLeave spectate first. &7(/leave)"));
+            return;
+        }
+
         // Combat block
         if (plugin.getCombatManager().isTagged(player)) {
             player.sendMessage(ChatUtil.channel("WARP") + ChatUtil.color("&cYou cannot warp while in combat."));
@@ -147,6 +153,12 @@ public class WarpManager {
                     return;
                 }
 
+                if (isSpectatingOrSpectatorMode(player)) {
+                    cancelTeleport(uuid);
+                    player.sendMessage(ChatUtil.channel("WARP") + ChatUtil.color("&cWarp cancelled &7— leave spectate first. &8(/leave)"));
+                    return;
+                }
+
                 remaining--;
 
                 if (remaining <= 0) {
@@ -178,6 +190,17 @@ public class WarpManager {
     private boolean isInMinigame(Player player) {
         EventManager em = plugin.getEventManager();
         return em != null && em.isPlayerInEvent(player);
+    }
+
+    private boolean isSpectatingOrSpectatorMode(Player player) {
+        if (player == null) return false;
+        if (player.getGameMode() == GameMode.SPECTATOR) return true;
+        DuelManager dm = plugin.getDuelManager();
+        if (dm != null && dm.isSpectating(player)) return true;
+        EventManager em = plugin.getEventManager();
+        if (em != null && (em.isSpectating(player) || em.isPassiveSpectator(player))) return true;
+        TournamentManager tm = plugin.getTournamentManager();
+        return tm != null && (tm.isSpectator(player) || tm.isMatchSpectator(player));
     }
 
     // ── Accessors ────────────────────────────────────────────────────────────
