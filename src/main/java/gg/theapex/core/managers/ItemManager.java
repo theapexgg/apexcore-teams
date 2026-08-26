@@ -632,6 +632,7 @@ public class ItemManager implements Listener {
         List<String> lore = new ArrayList<>();
         lore.add(ChatColor.GRAY + "Strip one CE or vanilla enchant");
         lore.add(ChatColor.GRAY + "from a piece of gear.");
+        lore.add(ChatColor.GRAY + "You get that enchant back as a book.");
         lore.add("");
         lore.add(ChatColor.YELLOW + "Drag & Drop onto an enchanted item.");
         meta.setLore(lore);

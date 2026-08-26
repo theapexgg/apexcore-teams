@@ -6,6 +6,13 @@ Player- and staff-facing notes for shipped changes. Newest first.
 
 ---
 
+## 2026-08-26 — Enchant Removal returns a book
+
+### Changed
+- Enchant Removal Token still strips one CE or vanilla enchant from gear, and now gives you that enchant back as a book (same level). Full inventory drops it at your feet.
+
+---
+
 ## 2026-08-26 — Co-dev: anvil combiner, AFK rewards, punish inspect
 
 Kept our kits/shop/config/scoreboard YAML. Brought in his Java on top of today's Season 3 work.

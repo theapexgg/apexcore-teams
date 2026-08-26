@@ -225,6 +225,21 @@ public class EnchantManager {
         }
     }
 
+    /**
+     * Vanilla enchanted book with a single stored enchant at the given level.
+     * Uses ignoreRestrictions so over-vanilla levels (Prot V, Unb V) survive.
+     */
+    public ItemStack createVanillaStoredBook(Enchantment enchant, int level) {
+        if (enchant == null) return null;
+        level = Math.max(1, level);
+        ItemStack book = new ItemStack(Material.ENCHANTED_BOOK);
+        EnchantmentStorageMeta meta = (EnchantmentStorageMeta) book.getItemMeta();
+        if (meta == null) return book;
+        meta.addStoredEnchant(enchant, level, true);
+        book.setItemMeta(meta);
+        return book;
+    }
+
     private int getWeightedLevel(int max) {
         EnchantSettings settings = plugin.getEnchantSettings();
         if (settings != null) {

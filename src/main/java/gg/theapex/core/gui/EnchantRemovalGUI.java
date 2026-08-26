@@ -291,12 +291,13 @@ public class EnchantRemovalGUI implements Listener {
         }
 
         player.getInventory().setItem(holder.getInventorySlot(), updated);
+        giveStrippedBook(player, option);
         holder.setConfirmed(true);
         holder.setRefundPending(false);
         player.closeInventory();
         player.playSound(player.getLocation(), Sound.ANVIL_USE, 1f, 2f);
         player.sendMessage(ChatUtil.channel("ENCHANT") + ChatUtil.color(
-                "&aRemoved &f" + option.getPlainName() + " &7from your item."));
+                "&aStripped &f" + option.getPlainName() + " &7onto a book."));
         Bukkit.getScheduler().runTask(plugin, player::updateInventory);
     }
 
@@ -343,8 +344,27 @@ public class EnchantRemovalGUI implements Listener {
     }
 
     private void refundToken(Player player) {
-        ItemStack token = plugin.getItemManager().createEnchantRemovalToken();
-        Map<Integer, ItemStack> leftover = player.getInventory().addItem(token);
+        giveOrDrop(player, plugin.getItemManager().createEnchantRemovalToken());
+    }
+
+    private void giveStrippedBook(Player player, RemovableEnchant option) {
+        if (player == null || option == null) return;
+        ItemStack book = null;
+        if (option.isCustom()) {
+            if (plugin.getEnchantManager() != null) {
+                book = plugin.getEnchantManager().createSecureBook(option.getCustom(), option.getLevel());
+            }
+        } else if (plugin.getEnchantManager() != null) {
+            book = plugin.getEnchantManager().createVanillaStoredBook(option.getVanilla(), option.getLevel());
+        }
+        if (book != null) {
+            giveOrDrop(player, book);
+        }
+    }
+
+    private void giveOrDrop(Player player, ItemStack stack) {
+        if (player == null || stack == null) return;
+        Map<Integer, ItemStack> leftover = player.getInventory().addItem(stack);
         for (ItemStack drop : leftover.values()) {
             player.getWorld().dropItemNaturally(player.getLocation(), drop);
         }
@@ -367,11 +387,11 @@ public class EnchantRemovalGUI implements Listener {
             if (option.isCustom()) {
                 lore.addAll(CustomEnchantUtil.descriptionBulletLines(option.getCustom()));
                 lore.add("");
-                lore.add(ChatUtil.color("&eClick to remove this CE."));
+                lore.add(ChatUtil.color("&eClick to strip onto a book."));
             } else {
                 lore.add(ChatUtil.color("&7Vanilla enchant"));
                 lore.add("");
-                lore.add(ChatUtil.color("&eClick to remove this enchant."));
+                lore.add(ChatUtil.color("&eClick to strip onto a book."));
             }
             meta.setLore(lore);
             book.setItemMeta(meta);
