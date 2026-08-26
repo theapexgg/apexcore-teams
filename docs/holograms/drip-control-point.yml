@@ -1,0 +1,23 @@
+# DecentHolograms — In-world Drip Outpost control point
+# Same layout as Arsenal. Drip has no post-capture lock, so the lock line stays blank.
+# Requires PlaceholderAPI + ApexCore (%apex_*%)
+location: world:3994.500:65.500:4653.500
+enabled: true
+display-range: 48
+update-range: 12
+update-interval: 250
+facing: 0.0
+down-origin: false
+pages:
+- lines:
+  - content: '<#ANIM:wave:&d&l,&5&l>THE DRIP</#ANIM>'
+    height: 0.3
+  - content: '&7Control Point'
+    height: 0.45
+  - content: '&7Status &8» &f%apex_outpost_owner_drip%'
+    height: 0.25
+  - content: '%apex_outpost_lock_line_drip%'
+    height: 0.18
+  - content: '&7Capture &8» &c%apex_outpost_progress_drip%'
+    height: 0.35
+  actions: {}

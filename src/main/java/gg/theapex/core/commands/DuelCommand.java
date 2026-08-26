@@ -255,6 +255,15 @@ public class DuelCommand implements CommandExecutor, TabCompleter {
                 return true;
             }
 
+            case "view": {
+                if (args.length < 2) {
+                    player.sendMessage(cc("&cUsage: /duel view <player>"));
+                    return true;
+                }
+                plugin.getDuelManager().openResultSnapshot(player, args[1]);
+                return true;
+            }
+
             case "inv":
             case "invite": {
                 if (args.length < 2) { sendHelpMenu(player); return true; }
@@ -350,6 +359,7 @@ public class DuelCommand implements CommandExecutor, TabCompleter {
         sendHelp(player, "/duel accept",                 "Accept a duel request");
         sendHelp(player, "/duel deny",                   "Deny / cancel a request");
         sendHelp(player, "/duel rematch",                "Request or accept a rematch");
+        sendHelp(player, "/duel view <player>",          "View a recent duel inventory");
         sendHelp(player, "/duel kits",                   "List available kits");
         sendHelp(player, "/duel spectate <player>",      "Spectate a duel");
         sendHelp(player, "/duel spectate",               "Leave spectator mode");
@@ -390,7 +400,7 @@ public class DuelCommand implements CommandExecutor, TabCompleter {
     public List<String> onTabComplete(CommandSender sender, Command command, String alias, String[] args) {
         if (args.length == 1) {
             List<String> subs = new ArrayList<String>(Arrays.asList(
-                    "accept", "deny", "spectate", "invite", "inv", "rematch", "kits"));
+                    "accept", "deny", "spectate", "invite", "inv", "rematch", "view", "kits"));
             if (sender.hasPermission("apex.admin")) {
                 subs.addAll(Arrays.asList(
                         "createarena", "setspawn", "deletearena", "renamearena",
@@ -403,6 +413,10 @@ public class DuelCommand implements CommandExecutor, TabCompleter {
             if (sub.equals("invite") || sub.equals("inv") || sub.equals("spectate")
                     || sub.equals("forcestop") || sub.equals("tp") || sub.equals("teleport")) {
                 return matchPlayers(args[1]);
+            }
+            if (sub.equals("view")) {
+                List<String> names = new ArrayList<String>(plugin.getDuelManager().getResultSnapshotNames());
+                return filter(args[1], names);
             }
         }
         if (args.length == 3 && args[0].equalsIgnoreCase("setspawn")) {

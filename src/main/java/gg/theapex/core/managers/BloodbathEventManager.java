@@ -1,8 +1,5 @@
 package gg.theapex.core.managers;
 
-import com.sk89q.worldguard.bukkit.WGBukkit;
-import com.sk89q.worldguard.protection.managers.RegionManager;
-import com.sk89q.worldguard.protection.regions.ProtectedRegion;
 import gg.theapex.core.ApexCore;
 import gg.theapex.core.data.Clan;
 import gg.theapex.core.util.WeekendRewardBoost;
@@ -36,20 +33,16 @@ public class BloodbathEventManager implements Listener {
     private int timeRemainingSeconds;
     private BukkitTask eventTimer;
     private long lastEventEndTime;
+    private final long createdAtMs;
 
     private static final int EVENT_DURATION_SECONDS = 600;
     private static final int MIN_PLAYERS = 3;
     private static final long MIN_COOLDOWN_MS = 1_800_000L;
     private static final long RETRY_DELAY_TICKS = 200L;
 
-    private static final Set<String> WARZONE_REGIONS = new HashSet<String>(Arrays.asList(
-            "arena", "end_area", "silvermite_spawn",
-            "portal_to_end", "end_portal", "silverfish_portal",
-            "koth1", "koth1_cap"
-    ));
-
     public BloodbathEventManager(ApexCore plugin) {
         this.plugin = plugin;
+        this.createdAtMs = System.currentTimeMillis();
         plugin.getServer().getPluginManager().registerEvents(this, plugin);
         startScheduler();
     }
@@ -63,6 +56,8 @@ public class BloodbathEventManager implements Listener {
                     return;
                 }
                 if (active) return;
+                // BloodbathManager is the live event — do not run a second Bloodbath.
+                if (plugin.getBloodbathManager() != null && plugin.getBloodbathManager().isEnabled()) return;
                 if (plugin.getTargetEventManager() != null && plugin.getTargetEventManager().isActive()) return;
                 if (!plugin.isBloodbathTurn()) return;
                 if (System.currentTimeMillis() - lastEventEndTime < MIN_COOLDOWN_MS) return;
@@ -77,9 +72,12 @@ public class BloodbathEventManager implements Listener {
 
     public long getSecondsUntilCanStart() {
         if (active) return 0L;
-        if (lastEventEndTime <= 0L) return 60L;
-        long remaining = MIN_COOLDOWN_MS - (System.currentTimeMillis() - lastEventEndTime);
-        return remaining <= 0L ? 0L : remaining / 1000L;
+        if (lastEventEndTime > 0L) {
+            long remaining = MIN_COOLDOWN_MS - (System.currentTimeMillis() - lastEventEndTime);
+            return remaining <= 0L ? 0L : remaining / 1000L;
+        }
+        long graceLeft = 60_000L - (System.currentTimeMillis() - createdAtMs);
+        return graceLeft <= 0L ? 0L : graceLeft / 1000L;
     }
 
     public void forceStart() {
@@ -296,16 +294,7 @@ public class BloodbathEventManager implements Listener {
     }
 
     private boolean isInWarzone(Player player) {
-        try {
-            RegionManager rm = WGBukkit.getRegionManager(player.getWorld());
-            if (rm == null) return false;
-            for (ProtectedRegion region : rm.getApplicableRegions(player.getLocation())) {
-                if (WARZONE_REGIONS.contains(region.getId().toLowerCase(Locale.ROOT))) {
-                    return true;
-                }
-            }
-        } catch (Throwable ignored) {
-        }
-        return false;
+        TargetEventManager tem = plugin.getTargetEventManager();
+        return tem != null && tem.isInWarzone(player);
     }
 }

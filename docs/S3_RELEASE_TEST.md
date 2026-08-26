@@ -30,7 +30,7 @@ Use on **staging Teams realm** before production. Tick boxes in order; note fail
 
 ## 2. KoTH (Snow / End / Dino)
 
-- [ ] **Sat-only** schedule — hills do not auto-start Mon–Fri
+- [ ] **Daily + NA overnight** schedule — hills auto-start through EU peak and Berlin overnight (NA evening); live `config.yml` merged and restarted
 - [ ] Start announce: centered `KOTH` / `{hill} is now live.` Capture time, coordinates, rewards on hover
 - [ ] Title subtitle shows coordinates when enabled
 - [ ] Capture pays **#1** rewards; **#2 / #3** get configured payouts + tokens
@@ -83,9 +83,10 @@ Use on **staging Teams realm** before production. Tick boxes in order; note fail
 - [ ] 3m / 1m warns; end announce when caches remain
 - [ ] Supply signal: **Coordinates** + “Drops in X seconds” on call-in; landed message full coords
 - [ ] Locked airdrop: **90s** announce with coords before drop
-- [ ] Announce names the loot preset (Combat / Plate / Brews / Cache / Apex)
-- [ ] Two drops in a row use different presets
-- [ ] **5m** global lock after land; holograms show preset name
+- [ ] Loot comes from `/airdrop edit` (config `locked-airdrop.loot`), not supply.yml presets
+- [ ] `/airdrop schedule` lists/edits daily times; next drop matches timezone
+- [ ] Empty editor table falls back to envoy jackpot
+- [ ] Seal after land uses `lock-seconds` (default 45s); hologram says Locked Drop
 - [ ] Despawn after configured lifetime
 
 ---
@@ -149,7 +150,7 @@ Spot-check one message each — should use `»` channel, `·` metadata, full wor
 
 ## 13. Regression (quick)
 
-- [ ] `/kit` iron on first-login / daily; diamond only on weekly (max P2U2)
+- [ ] First-login: diamond P2 U1 (one-time, Starter-tagged); `/kit` 247 iron; daily/weekly diamond (weekly/special max P3U2); P4+ not from kits
 - [ ] Combat tag + combat-log death still works
 - [ ] Duels / tournament lobby command blocks still work
 - [ ] Boss events: contested eligibility, placements, no pay on `/boss stop`

@@ -14,7 +14,11 @@ import java.io.File;
 import java.io.IOException;
 import java.text.SimpleDateFormat;
 import java.util.Date;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.ThreadFactory;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.logging.Level;
 
 public class MongoManager {
@@ -35,10 +39,42 @@ public class MongoManager {
     private MongoCollection<Document> killDeathHistoryCollection;
     private MongoCollection<Document> seasonArchivesCollection;
 
+    /**
+     * Dedicated pool for join/quit profile I/O and async upserts.
+     * Keeps Mongo off the Bukkit scheduler and off the main thread.
+     */
+    private final ExecutorService ioExecutor;
+
     public MongoManager(ApexCore plugin) {
         this.plugin = plugin;
+        this.ioExecutor = Executors.newFixedThreadPool(4, new ThreadFactory() {
+            private final AtomicInteger n = new AtomicInteger();
+            @Override
+            public Thread newThread(Runnable r) {
+                Thread t = new Thread(r, "Apex-Mongo-IO-" + n.incrementAndGet());
+                t.setDaemon(true);
+                return t;
+            }
+        });
         connect();
         startBackupTask();
+    }
+
+    /**
+     * Run blocking Mongo work off the server thread.
+     * If the pool is shutting down, runs inline so disable flushes still complete.
+     */
+    public void executeIo(Runnable task) {
+        if (task == null) return;
+        if (ioExecutor.isShutdown()) {
+            try {
+                task.run();
+            } catch (Exception e) {
+                plugin.getLogger().log(Level.SEVERE, "[Mongo] IO task failed during shutdown", e);
+            }
+            return;
+        }
+        ioExecutor.execute(task);
     }
 
     private void connect() {
@@ -74,6 +110,17 @@ public class MongoManager {
     }
 
     public void shutdown() {
+        ioExecutor.shutdown();
+        try {
+            if (!ioExecutor.awaitTermination(20L, TimeUnit.SECONDS)) {
+                plugin.getLogger().warning("[Mongo] IO executor did not finish in 20s — forcing shutdown.");
+                ioExecutor.shutdownNow();
+                ioExecutor.awaitTermination(5L, TimeUnit.SECONDS);
+            }
+        } catch (InterruptedException e) {
+            ioExecutor.shutdownNow();
+            Thread.currentThread().interrupt();
+        }
         if (mongoClient != null) {
             mongoClient.close();
             mongoClient = null;

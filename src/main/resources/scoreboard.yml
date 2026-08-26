@@ -46,7 +46,14 @@ duel:
   spectating-vs: "{detail}&e{p1} &8vs &e{p2}"
 
 koth:
-  # {title} is the event display name (KoTH / Citadel / Conquest)
+  # Standard hills: Status / Capper / Capture / At HUD ({status} is colored in Java)
+  status: "{detail}&7Status: {status}"
+  capper: "{detail}&7Capper: &6{name}"
+  capper-empty: "{detail}&7Capper: &8---"
+  capture: "{detail}&7Capture: &f{time}"
+  capture-empty: "{detail}&7Capture: &8---"
+  at: "{detail}&7At: &f{x}&7, &f{y}&7, &f{z}"
+  # Citadel / Conquest: Time + top 3
   time: "{detail}&7Time: &f{time}"
   entry: "{detail}&e#{rank}: &6{name} &7({value})"
   empty: "{detail}&7#{rank}: &8--- &7({value})"
@@ -54,6 +61,7 @@ koth:
 hardpoint:
   header: "&6&lHARDPOINT"
   zone: "{detail}&7Zone: &f{zone}"
+  at: "{detail}&7At: &f{x}&7, &f{y}&7, &f{z}"
   rotate: "{detail}&7Rotate: &e{time}"
   ends: "{detail}&7Ends: &e{time}"
 

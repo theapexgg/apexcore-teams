@@ -1,0 +1,11 @@
+pools:
+  afkpool:
+    world: world
+    min:
+      x: 4027
+      y: 175
+      z: 4759
+    max:
+      x: 4032
+      y: 175
+      z: 4765

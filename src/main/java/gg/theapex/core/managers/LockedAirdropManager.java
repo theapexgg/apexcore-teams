@@ -38,6 +38,7 @@ import org.bukkit.scheduler.BukkitTask;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Locale;
 import java.util.Random;
 
 /**
@@ -58,8 +59,6 @@ public class LockedAirdropManager implements Listener {
     private final List<BukkitTask> liveTasks = new ArrayList<BukkitTask>();
     private final LockedAirdropLootTable lootTable;
     private ContestDailyScheduler dailyScheduler;
-    private String lastPresetId;
-    private SupplyCacheManager.AirdropPreset pendingPreset;
 
     // Live drop state (one airdrop at a time)
     private Location chestLocation;
@@ -75,6 +74,7 @@ public class LockedAirdropManager implements Listener {
         plugin.getServer().getPluginManager().registerEvents(this, plugin);
         plugin.getServer().getPluginManager().registerEvents(
                 new LockedAirdropLootAdminGUI(plugin), plugin);
+        migrateScheduleKeys();
         if (isEnabled()) scheduleDrops();
     }
 
@@ -83,7 +83,14 @@ public class LockedAirdropManager implements Listener {
     }
 
     public void reloadLoot() {
+        plugin.reloadConfig();
+        migrateScheduleKeys();
         lootTable.load();
+        if (isEnabled()) {
+            scheduleDrops();
+        } else if (dailyScheduler != null) {
+            dailyScheduler.stop();
+        }
     }
 
     public boolean isEnabled() {
@@ -121,12 +128,37 @@ public class LockedAirdropManager implements Listener {
 
     // ─── Scheduling (real-world HH:mm, same timezone as contests) ────────────
 
+    private void migrateScheduleKeys() {
+        boolean changed = false;
+        List<String> times = plugin.getConfig().getStringList("locked-airdrop.times");
+        if (times.isEmpty()) {
+            times = plugin.getConfig().getStringList("locked-airdrop.schedule");
+            if (!times.isEmpty()) {
+                plugin.getConfig().set("locked-airdrop.times", times);
+                plugin.getConfig().set("locked-airdrop.schedule", null);
+                changed = true;
+            } else if (plugin.getConfig().isSet("locked-airdrop.interval-seconds")) {
+                times = new ArrayList<String>();
+                times.add("20:15");
+                times.add("22:45");
+                plugin.getConfig().set("locked-airdrop.times", times);
+                changed = true;
+            }
+        }
+        if (!plugin.getConfig().isSet("locked-airdrop.warn-seconds")
+                && plugin.getConfig().isSet("locked-airdrop.announce-seconds")) {
+            plugin.getConfig().set("locked-airdrop.warn-seconds",
+                    plugin.getConfig().getInt("locked-airdrop.announce-seconds", 90));
+            changed = true;
+        }
+        if (changed) plugin.saveConfig();
+    }
+
     private void scheduleDrops() {
         if (dailyScheduler != null) dailyScheduler.stop();
-        java.time.ZoneId zone = ContestDailyScheduler.parseZone(
-                plugin.getConfig().getString("locked-airdrop.timezone", "Europe/Berlin"));
+        java.time.ZoneId zone = ContestDailyScheduler.parseZone(getTimezone());
         dailyScheduler = new ContestDailyScheduler(plugin, zone,
-                ContestDailyScheduler.parseTimes(plugin.getConfig().getStringList("locked-airdrop.times")),
+                ContestDailyScheduler.parseTimes(getTimes()),
                 new Runnable() {
                     @Override
                     public void run() {
@@ -134,6 +166,96 @@ public class LockedAirdropManager implements Listener {
                     }
                 });
         dailyScheduler.start();
+    }
+
+    public String getTimezone() {
+        return plugin.getConfig().getString("locked-airdrop.timezone", "Europe/Berlin");
+    }
+
+    public List<String> getTimes() {
+        List<String> times = new ArrayList<String>(plugin.getConfig().getStringList("locked-airdrop.times"));
+        if (times.isEmpty()) {
+            times.addAll(plugin.getConfig().getStringList("locked-airdrop.schedule"));
+        }
+        Collections.sort(times);
+        return times;
+    }
+
+    public boolean addTime(String raw) {
+        String time = normalizeTime(raw);
+        if (time == null) return false;
+        List<String> times = getTimes();
+        if (times.contains(time)) return false;
+        times.add(time);
+        persistTimes(times);
+        return true;
+    }
+
+    public boolean removeTime(String raw) {
+        String time = normalizeTime(raw);
+        if (time == null) return false;
+        List<String> times = getTimes();
+        if (!times.remove(time)) return false;
+        persistTimes(times);
+        return true;
+    }
+
+    private void persistTimes(List<String> times) {
+        Collections.sort(times);
+        plugin.getConfig().set("locked-airdrop.times", times);
+        plugin.saveConfig();
+        if (isEnabled()) scheduleDrops();
+    }
+
+    public static String normalizeTime(String raw) {
+        if (raw == null) return null;
+        String t = raw.trim();
+        if (!t.matches("\\d{1,2}:\\d{2}")) return null;
+        String[] parts = t.split(":");
+        int hour;
+        int min;
+        try {
+            hour = Integer.parseInt(parts[0]);
+            min = Integer.parseInt(parts[1]);
+        } catch (NumberFormatException ex) {
+            return null;
+        }
+        if (hour < 0 || hour > 23 || min < 0 || min > 59) return null;
+        return String.format(Locale.US, "%02d:%02d", hour, min);
+    }
+
+    public int getWarnSeconds() {
+        int warn = plugin.getConfig().getInt("locked-airdrop.warn-seconds", -1);
+        if (warn < 0) {
+            warn = plugin.getConfig().getInt("locked-airdrop.announce-seconds", 90);
+        }
+        return Math.max(5, warn);
+    }
+
+    public void setWarnSeconds(int seconds) {
+        plugin.getConfig().set("locked-airdrop.warn-seconds", Math.max(5, Math.min(600, seconds)));
+        plugin.saveConfig();
+    }
+
+    public int getLockSeconds() {
+        return lockSeconds();
+    }
+
+    public void setLockSeconds(int seconds) {
+        plugin.getConfig().set("locked-airdrop.lock-seconds", Math.max(5, Math.min(600, seconds)));
+        plugin.saveConfig();
+    }
+
+    public int getDespawnSeconds() {
+        return Math.max(60, plugin.getConfig().getInt("locked-airdrop.despawn-seconds", 600));
+    }
+
+    public String formatNextDrop() {
+        if (isActive()) return "live now";
+        long sec = getSecondsUntilNextDrop();
+        if (sec == Long.MAX_VALUE) return "not scheduled";
+        if (sec > Integer.MAX_VALUE) return "not scheduled";
+        return formatSeconds((int) sec);
     }
 
     /** Admin force — skips straight to the warning phase. */
@@ -155,9 +277,8 @@ public class LockedAirdropManager implements Listener {
             return;
         }
         dropInProgress = true;
-        pendingPreset = pickLootPreset();
 
-        int warnSeconds = Math.max(5, plugin.getConfig().getInt("locked-airdrop.warn-seconds", 90));
+        int warnSeconds = getWarnSeconds();
         String coords = target.getBlockX() + ", " + target.getBlockZ();
 
         ApexTheme.announceLockedDropInbound(
@@ -283,31 +404,11 @@ public class LockedAirdropManager implements Listener {
         startSiteParticles();
     }
 
-    private SupplyCacheManager.AirdropPreset pickLootPreset() {
-        SupplyCacheManager cache = plugin.getSupplyCacheManager();
-        if (cache == null) return null;
-        SupplyCacheManager.AirdropPreset preset = cache.pickAirdropPreset(random, lastPresetId);
-        if (preset != null) {
-            lastPresetId = preset.getId();
-        }
-        return preset;
-    }
-
     private String currentLootName() {
-        return pendingPreset != null ? pendingPreset.getDisplay() : "Locked Drop";
+        return "Locked Drop";
     }
 
     private List<ItemStack> buildLoot() {
-        SupplyCacheManager cache = plugin.getSupplyCacheManager();
-        if (cache != null && pendingPreset != null) {
-            Inventory inv = Bukkit.createInventory(null, 27);
-            cache.fillAirdropChest(inv, random, pendingPreset);
-            List<ItemStack> loot = new ArrayList<ItemStack>();
-            for (ItemStack item : inv.getContents()) {
-                if (item != null && item.getType() != Material.AIR) loot.add(item.clone());
-            }
-            if (!loot.isEmpty()) return loot;
-        }
         if (lootTable.hasEntries()) {
             return lootTable.rollLoot();
         }

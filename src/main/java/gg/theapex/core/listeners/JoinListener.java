@@ -50,16 +50,22 @@ public class JoinListener implements Listener {
     }
 
     // ==========================================
-    // JOIN — main thread, data already loaded.
+    // JOIN — main thread, data already loaded on pre-login.
+    // Never call loadProfile here — that blocks the tick on Mongo.
     // ==========================================
     @EventHandler
     public void onJoin(PlayerJoinEvent e) {
         Player p = e.getPlayer();
         UUID uuid = p.getUniqueId();
 
-        // Fallback: covers offline-mode servers or rare pre-login miss
+        // Pre-login miss (offline-mode race, reload mid-login). Kick instead of
+        // hanging the server thread on a sync find — they rejoin and load async.
         if (plugin.getPlayerDataManager().getData(uuid) == null) {
-            plugin.getPlayerDataManager().loadPlayer(p);
+            plugin.getLogger().warning("[Join] Profile missing for " + p.getName()
+                    + " — kicking (no main-thread Mongo load).");
+            p.kickPlayer(ChatUtil.color(
+                    "&cProfile still loading&7. Rejoin in a moment."));
+            return;
         }
 
         if (plugin.getCrateManager() != null
@@ -241,7 +247,7 @@ public class JoinListener implements Listener {
     }
 
     // ==========================================
-    // QUIT — async save + memory unload.
+    // QUIT — inventory snapshot on main, Mongo write async via unloadData.
     // ==========================================
     @EventHandler
     public void onQuit(PlayerQuitEvent e) {

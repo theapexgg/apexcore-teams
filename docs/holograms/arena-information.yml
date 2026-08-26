@@ -3,6 +3,8 @@
 # Requires PlaceholderAPI + ApexCore (%apex_*%)
 #
 # Layout per outpost: Title → Status → Lock (when active) → Perks → Reward line(s) → Divider
+# Lock line: %apex_outpost_holo_lock_<id>% → Locked » timer, else Drops in, else space.
+# Split: %apex_outpost_locked_<id>% / %apex_outpost_lock_time_<id>%
 location: world:1996.500:98.550:2018.500
 enabled: true
 display-range: 48

@@ -11,8 +11,10 @@ import gg.theapex.core.events.KothEvent;
 import gg.theapex.core.events.LMSEvent;
 import gg.theapex.core.events.OITCEvent;
 import gg.theapex.core.managers.DuelManager;
+import gg.theapex.core.utils.KothRegionUtil;
 import org.bukkit.Bukkit;
 import org.bukkit.ChatColor;
+import org.bukkit.Location;
 import org.bukkit.entity.Player;
 import org.bukkit.scheduler.BukkitRunnable;
 import org.bukkit.scoreboard.Criterias;
@@ -394,9 +396,18 @@ public class BoardTask extends BukkitRunnable {
                     }
                 }
 
-                team.setPrefix(prefix);
-                team.setSuffix(suffix);
-                obj.getScore(entry).setScore(score);
+                // Skip unchanged packets — rewriting the same prefix/suffix every
+                // tick floods 1.8 clients even when the sidebar line did not move.
+                if (!prefix.equals(team.getPrefix())) {
+                    team.setPrefix(prefix);
+                }
+                if (!suffix.equals(team.getSuffix())) {
+                    team.setSuffix(suffix);
+                }
+                org.bukkit.scoreboard.Score boardScore = obj.getScore(entry);
+                if (boardScore.getScore() != score) {
+                    boardScore.setScore(score);
+                }
             } else {
                 // Instantly clear scores that fall outside the active line count
                 board.resetScores(entry);
@@ -558,7 +569,9 @@ public class BoardTask extends BukkitRunnable {
     }
 
     /**
-     * KoTH / Conquest — event display name + top 3 (timer before name so 1.8 does not clip it).
+     * KoTH / Citadel / Conquest sidebar.
+     * Standard: capture HUD (Status / Capper / Capture).
+     * Citadel & Conquest: Time + top 3 (timer before name so 1.8 does not clip it).
      */
     private void addKothScoreboardLeaderboard(List<String> lines, KothEvent koth) {
         String titleColor;
@@ -573,25 +586,26 @@ public class BoardTask extends BukkitRunnable {
         }
         lines.add(titleColor + title);
 
+        if (koth.getType() == KothEvent.KothType.STANDARD) {
+            addStandardKothCaptureHud(lines, koth);
+            return;
+        }
+
         if (koth.getType() == KothEvent.KothType.CONQUEST) {
             lines.add(layout.format("koth.time", "time", kothMmSs(koth.getConquestTimeRemaining())));
-        } else if (koth.getType() == KothEvent.KothType.CITADEL) {
+        } else {
             lines.add(layout.format("koth.time", "time", kothMmSs(koth.getCitadelTimeRemaining())));
         }
 
         Map<String, Integer> held;
         Map<String, String> names;
         boolean conquest = koth.getType() == KothEvent.KothType.CONQUEST;
-        boolean citadel = koth.getType() == KothEvent.KothType.CITADEL;
         if (conquest) {
             held = koth.getConquestTimeHeld();
             names = koth.getConquestClanNames();
-        } else if (citadel) {
+        } else {
             held = koth.getCitadelProgress();
             names = koth.getCitadelFactionNames();
-        } else {
-            held = koth.getKothTimeHeld();
-            names = koth.getKothClanNames();
         }
 
         List<Map.Entry<String, Integer>> sorted = sortedEntries(held);
@@ -621,6 +635,56 @@ public class BoardTask extends BukkitRunnable {
                 }
             }
         }
+    }
+
+    /** Standard hill: Status / Capper / Capture / At — no hold leaderboard. */
+    private void addStandardKothCaptureHud(List<String> lines, KothEvent koth) {
+        KothEvent.KothStatus status = koth.getKothStatus();
+        lines.add(layout.format("koth.status", "status", standardKothStatusLabel(status)));
+
+        String capper = koth.getCapperName();
+        boolean hasCapper = capper != null && !capper.isEmpty() && !"None".equalsIgnoreCase(capper)
+                && status != KothEvent.KothStatus.IDLE;
+
+        if (!hasCapper) {
+            lines.add(layout.format("koth.capper-empty"));
+            lines.add(layout.format("koth.capture-empty"));
+        } else {
+            lines.add(shrinkKothCapperLine(capper));
+            lines.add(layout.format("koth.capture", "time", kothMmSs(koth.getTimer())));
+        }
+
+        addScoreboardCoords(lines, "koth.at", KothRegionUtil.centerOf(koth.getRegionName()));
+    }
+
+    private static String standardKothStatusLabel(KothEvent.KothStatus status) {
+        if (status == null) return "&7Open";
+        switch (status) {
+            case ACTIVE:
+                return "&aCapping";
+            case CONTESTED:
+                return "&cContested";
+            case GRACE:
+                return "&eGrace";
+            case IDLE:
+            default:
+                return "&7Open";
+        }
+    }
+
+    /** Shrink capper name so 1.8's 16+16 limit keeps Capper: visible. */
+    private String shrinkKothCapperLine(String name) {
+        String rawName = ChatColor.stripColor(name != null ? name : "???");
+        if (rawName.isEmpty()) rawName = "???";
+
+        for (int nameLen = rawName.length(); nameLen >= 1; nameLen--) {
+            String shown = rawName.substring(0, nameLen);
+            String configured = layout.format("koth.capper", "name", shown);
+            if (scoreboardLineFits(cc(configured))) {
+                return configured;
+            }
+        }
+        return layout.format("koth.capper-empty");
     }
 
     /**
@@ -668,8 +732,18 @@ public class BoardTask extends BukkitRunnable {
     private void addHardpointScoreboardLeaderboard(List<String> lines, gg.theapex.core.hardpoint.HardpointEvent hp) {
         lines.add(layout.format("hardpoint.header"));
         lines.add(layout.format("hardpoint.zone", "zone", hp.getActiveZoneDisplayName()));
+        addScoreboardCoords(lines, "hardpoint.at", KothRegionUtil.centerOf(hp.getActiveZoneId()));
         lines.add(layout.format("hardpoint.rotate", "time", kothMmSs(hp.getZoneTimeRemainingSeconds())));
         lines.add(layout.format("hardpoint.ends", "time", kothMmSs(hp.getEventTimeRemainingSeconds())));
+    }
+
+    /** Append At: x, y, z when the region center resolves. */
+    private void addScoreboardCoords(List<String> lines, String layoutKey, Location center) {
+        if (center == null) return;
+        lines.add(layout.format(layoutKey,
+                "x", String.valueOf(center.getBlockX()),
+                "y", String.valueOf(center.getBlockY()),
+                "z", String.valueOf(center.getBlockZ())));
     }
 
     private void addKotlSidebar(List<String> lines, Player player) {

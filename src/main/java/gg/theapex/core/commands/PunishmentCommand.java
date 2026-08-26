@@ -113,7 +113,7 @@ public class PunishmentCommand implements CommandExecutor {
     }
 
     private boolean handleHistory(CommandSender sender, String[] args, boolean staffView) {
-        if (!sender.hasPermission("apex.punish.history")) {
+        if (!sender.hasPermission("apex.punish.history") && !sender.hasPermission("apex.staff")) {
             sender.sendMessage(ChatUtil.color("&cNo permission."));
             return true;
         }
@@ -189,7 +189,7 @@ public class PunishmentCommand implements CommandExecutor {
     }
 
     private boolean handleBlacklist(CommandSender sender, String[] args) {
-        if (!sender.hasPermission("apex.punish.use")) {
+        if (!sender.hasPermission("apex.punish.use") && !sender.hasPermission("apex.staff")) {
             sender.sendMessage(ChatUtil.color("&cNo permission."));
             return true;
         }
@@ -212,7 +212,9 @@ public class PunishmentCommand implements CommandExecutor {
     }
 
     private boolean handleUnblacklist(CommandSender sender, String[] args) {
-        if (!sender.hasPermission("apex.punish.revoke")) {
+        if (!sender.hasPermission("apex.punish.revoke")
+                && !sender.hasPermission("apex.staff")
+                && !sender.hasPermission("networkcore.punishment.unblacklist")) {
             sender.sendMessage(ChatUtil.color("&cNo permission."));
             return true;
         }
@@ -231,7 +233,7 @@ public class PunishmentCommand implements CommandExecutor {
     }
 
     private boolean handleBan(CommandSender sender, String[] args) {
-        if (!sender.hasPermission("apex.punish.use")) {
+        if (!sender.hasPermission("apex.punish.use") && !sender.hasPermission("apex.staff")) {
             sender.sendMessage(ChatUtil.color("&cNo permission."));
             return true;
         }
@@ -248,7 +250,7 @@ public class PunishmentCommand implements CommandExecutor {
     }
 
     private boolean handleMute(CommandSender sender, String[] args) {
-        if (!sender.hasPermission("apex.punish.use")) {
+        if (!sender.hasPermission("apex.punish.use") && !sender.hasPermission("apex.staff")) {
             sender.sendMessage(ChatUtil.color("&cNo permission."));
             return true;
         }
@@ -265,7 +267,9 @@ public class PunishmentCommand implements CommandExecutor {
     }
 
     private boolean handleKick(CommandSender sender, String[] args) {
-        if (!sender.hasPermission("apex.punish.kick")) {
+        if (!sender.hasPermission("apex.punish.kick")
+                && !sender.hasPermission("apex.punish.use")
+                && !sender.hasPermission("apex.staff")) {
             sender.sendMessage(ChatUtil.color("&cNo permission."));
             return true;
         }
@@ -287,7 +291,7 @@ public class PunishmentCommand implements CommandExecutor {
     }
 
     private boolean handleWarn(CommandSender sender, String[] args) {
-        if (!sender.hasPermission("apex.punish.warn")) {
+        if (!sender.hasPermission("apex.punish.warn") && !sender.hasPermission("apex.staff")) {
             sender.sendMessage(ChatUtil.color("&cNo permission."));
             return true;
         }
@@ -309,7 +313,9 @@ public class PunishmentCommand implements CommandExecutor {
     }
 
     private boolean handleUnban(CommandSender sender, String[] args) {
-        if (!sender.hasPermission("apex.punish.revoke")) {
+        if (!sender.hasPermission("apex.punish.revoke")
+                && !sender.hasPermission("apex.staff")
+                && !sender.hasPermission("networkcore.punishment.unban")) {
             sender.sendMessage(ChatUtil.color("&cNo permission."));
             return true;
         }
@@ -328,7 +334,9 @@ public class PunishmentCommand implements CommandExecutor {
     }
 
     private boolean handleUnmute(CommandSender sender, String[] args) {
-        if (!sender.hasPermission("apex.punish.revoke")) {
+        if (!sender.hasPermission("apex.punish.revoke")
+                && !sender.hasPermission("apex.staff")
+                && !sender.hasPermission("networkcore.punishment.unmute")) {
             sender.sendMessage(ChatUtil.color("&cNo permission."));
             return true;
         }

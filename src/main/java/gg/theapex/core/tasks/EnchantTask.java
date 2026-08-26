@@ -7,13 +7,14 @@ import org.bukkit.entity.Player;
 import org.bukkit.scheduler.BukkitRunnable;
 
 /**
- * Runs every 4 ticks (0.2s) to update passive enchant effects.
+ * Slow safety net for passive enchant effects (AutoSpeed / Jump / Blaze).
  *
- * Registration in your plugin main class:
- *   new EnchantTask(this, combatEnchantListener).runTaskTimer(this, 0L, 4L);
+ * Armor changes are handled immediately from {@link CombatEnchantListener}
+ * (join, inventory, interact). This timer only catches kit/crate/death paths
+ * that skip those events — every 2s, not every 4 ticks.
  *
- * Running every tick would hammer potion effect checks for all online players.
- * 4 ticks is imperceptible to players and reduces CPU load by 75%.
+ * Registration:
+ *   new EnchantTask(this, combatEnchantListener).runTaskTimer(this, 40L, 40L);
  */
 public class EnchantTask extends BukkitRunnable {
 

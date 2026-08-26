@@ -26,9 +26,6 @@ public class ChatTagManager {
 
     private final ApexCore plugin;
 
-    // UUID -> active tag id
-    private final Map<UUID, String> activeTags = new HashMap<>();
-
     // tagId (lowercase) -> tag data
     private final Map<String, ChatTag> availableTags = new LinkedHashMap<>();
 
@@ -155,12 +152,31 @@ public class ChatTagManager {
             return;
         }
 
-        activeTags.put(player.getUniqueId(), tagId);
+        PlayerData data = plugin.getPlayerDataManager().getData(player.getUniqueId());
+        if (data == null) {
+            player.sendMessage(ChatColor.translateAlternateColorCodes('&',
+                    "&6&lAPEX &8» &cData not loaded."));
+            return;
+        }
+
+        if (!tagId.equalsIgnoreCase(data.getActiveTag())) {
+            data.setActiveTag(tagId);
+            plugin.getPlayerDataManager().savePlayer(player.getUniqueId());
+        }
         player.sendMessage(ChatColor.GREEN + "Active tag set to " + ChatColor.stripColor(getDisplayName(tagId)));
     }
 
     public String getActiveTagId(Player player) {
-        return activeTags.getOrDefault(player.getUniqueId(), "default").toLowerCase();
+        if (player == null) return "default";
+        PlayerData data = plugin.getPlayerDataManager().getData(player.getUniqueId());
+        if (data == null) return "default";
+
+        String id = data.getActiveTag();
+        if (id == null || id.isEmpty()) return "default";
+        id = id.toLowerCase();
+        if (!availableTags.containsKey(id)) return "default";
+        if (!getOwnedTags(player).contains(id)) return "default";
+        return id;
     }
 
     public String getActiveTagDisplay(Player player) {

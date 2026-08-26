@@ -43,6 +43,8 @@ public class RetentionManager {
     public static final int MAX_PLAYTIME_SECONDS = 2592000;
 
     private static final String FILE_NAME = "retention.yml";
+    /** Bump when built-in daily/playtime tables change so live retention.yml migrates. */
+    private static final int RETENTION_SEED_VERSION = 2;
     private static final Pattern TIME_TOKEN = Pattern.compile("(\\d+)\\s*([dhm])", Pattern.CASE_INSENSITIVE);
 
     /**
@@ -144,6 +146,7 @@ public class RetentionManager {
     public void saveRetention() {
         YamlConfiguration yaml = new YamlConfiguration();
         yaml.options().header("Daily and playtime rewards. Edit in-game with /retention editor.");
+        yaml.set("seed-version", RETENTION_SEED_VERSION);
         yaml.set("daily", serializeDaily());
         yaml.set("playtime", serializePlaytime());
         try {
@@ -155,6 +158,15 @@ public class RetentionManager {
 
     public void reloadRetention() {
         if (!file.exists()) {
+            applyBuiltinDefaults();
+            saveRetention();
+            return;
+        }
+        YamlConfiguration yaml = YamlConfiguration.loadConfiguration(file);
+        int seed = yaml.getInt("seed-version", 0);
+        if (seed < RETENTION_SEED_VERSION) {
+            plugin.getLogger().info("[Retention] Migrating seed-version " + seed
+                    + " -> " + RETENTION_SEED_VERSION);
             applyBuiltinDefaults();
             saveRetention();
             return;
@@ -354,6 +366,15 @@ public class RetentionManager {
 
     private void loadOrSeed() {
         if (!file.exists()) {
+            saveRetention();
+            return;
+        }
+        YamlConfiguration yaml = YamlConfiguration.loadConfiguration(file);
+        int seed = yaml.getInt("seed-version", 0);
+        if (seed < RETENTION_SEED_VERSION) {
+            plugin.getLogger().info("[Retention] Migrating seed-version " + seed
+                    + " -> " + RETENTION_SEED_VERSION);
+            applyBuiltinDefaults();
             saveRetention();
             return;
         }
@@ -615,45 +636,21 @@ public class RetentionManager {
         dailyTiers.add(daily(1500, keys(key("kill", 1)),
                 grants(new ItemGrant(items.getMysteryBook("Rare"), 1, "Mystery Book (Rare)"))));
 
-        playtimeTiers.add(playtime(3600, 250, keys(),
-                grants(new ItemGrant(new ItemStack(Material.ENDER_PEARL, 4), 1, "Ender Pearl x4"))));
-        playtimeTiers.add(playtime(7200, 200, keys(),
-                grants(new ItemGrant(speedIIPotion(2), 1, "Speed II x2"))));
-        playtimeTiers.add(playtime(10800, 500, keys(),
-                grants(new ItemGrant(items.createInstantHealthSplash(1), 8, "Instant Health II x8"))));
-        playtimeTiers.add(playtime(14400, 250, keys(),
-                grants(new ItemGrant(StackableItemUtil.createGoldenApple(4), 1, "Golden Apple x4"))));
-        playtimeTiers.add(playtime(21600, 800, keys(),
-                grants(new ItemGrant(StackableItemUtil.createGoldenApple(8), 1, "Golden Apple x8"))));
-        playtimeTiers.add(playtime(28800, 350, keys(),
-                grants(new ItemGrant(new ItemStack(Material.ENDER_PEARL, 8), 1, "Ender Pearl x8"))));
-        playtimeTiers.add(playtime(43200, 1100, keys(key("vote", 1)),
-                grants(new ItemGrant(new ItemStack(Material.EXP_BOTTLE, 32), 1, "XP Bottle x32"))));
-        playtimeTiers.add(playtime(64800, 450, keys(),
-                grants(new ItemGrant(items.createInstantHealthSplash(1), 8, "Instant Health II x8"))));
+        // Cash + keys + chase only (stim / Rare book / god apples). No pots, pearls, speed, gaps, webs.
+        // 11 milestones — Aug 22 filler times (2h/4h/8h/18h/4d/6d/12d) removed.
+        playtimeTiers.add(playtime(3600, 250, keys(), grants()));
+        playtimeTiers.add(playtime(10800, 500, keys(), grants()));
+        playtimeTiers.add(playtime(21600, 800, keys(), grants()));
+        playtimeTiers.add(playtime(43200, 1100, keys(key("vote", 1)), grants()));
         playtimeTiers.add(playtime(86400, 1500, keys(),
                 grants(new ItemGrant(items.createTitanStimulant(), 1, "Titan Stimulant x1"))));
-        playtimeTiers.add(playtime(172800, 2000, keys(key("vote", 1)),
-                grants(
-                        new ItemGrant(new ItemStack(Material.ENDER_PEARL, 4), 1, "Ender Pearl x4"),
-                        new ItemGrant(StackableItemUtil.createGoldenApple(8), 1, "Golden Apple x8"))));
-        playtimeTiers.add(playtime(259200, 2400, keys(key("vote", 1)),
-                grants(new ItemGrant(items.createInstantHealthSplash(1), 16, "Instant Health II x16"))));
-        playtimeTiers.add(playtime(345600, 600, keys(),
-                grants(new ItemGrant(items.getCombatWeb(2), 1, "Web x2"))));
+        playtimeTiers.add(playtime(172800, 2000, keys(key("vote", 1)), grants()));
+        playtimeTiers.add(playtime(259200, 2400, keys(key("vote", 1)), grants()));
         playtimeTiers.add(playtime(432000, 2800, keys(key("kill", 1)),
                 grants(new ItemGrant(items.getMysteryBook("Rare"), 1, "Mystery Book (Rare)"))));
-        playtimeTiers.add(playtime(518400, 700, keys(),
-                grants(new ItemGrant(items.createStrengthIPotion3Min(), 2, "Strength I (3:00) x2"))));
-        playtimeTiers.add(playtime(604800, 3300, keys(key("spring", 1)),
-                grants(new ItemGrant(items.getRareCombatWeb(1), 2, "Web Field x2"))));
-        playtimeTiers.add(playtime(864000, 4200, keys(key("kill", 1)),
-                grants()));
-        playtimeTiers.add(playtime(1036800, 900, keys(),
-                grants(
-                        new ItemGrant(new ItemStack(Material.ENDER_PEARL, 8), 1, "Ender Pearl x8"),
-                        new ItemGrant(items.createInstantHealthSplash(1), 16, "Instant Health II x16"))));
-        playtimeTiers.add(playtime(1209600, 5500, keys(key("event", 1)),
+        playtimeTiers.add(playtime(604800, 3300, keys(key("spring", 1)), grants()));
+        playtimeTiers.add(playtime(864000, 4200, keys(key("kill", 1)), grants()));
+        playtimeTiers.add(playtime(1209600, 5500, keys(key("apex", 1)),
                 grants(new ItemGrant(StackableItemUtil.createApprovedGoldenApple(2, (short) 1, "playtime"), 1, "Ench. Gapple x2"))));
     }
 
@@ -693,19 +690,6 @@ public class RetentionManager {
             }
         }
         return list;
-    }
-
-    @SuppressWarnings("deprecation")
-    private static ItemStack speedIIPotion(int amount) {
-        org.bukkit.potion.Potion potion = new org.bukkit.potion.Potion(
-                org.bukkit.potion.PotionType.SPEED, 2, false, false);
-        ItemStack stack = potion.toItemStack(Math.max(1, amount));
-        ItemMeta meta = stack.getItemMeta();
-        if (meta != null) {
-            meta.setDisplayName(ChatColor.translateAlternateColorCodes('&', "&b&lSpeed II Potion"));
-            stack.setItemMeta(meta);
-        }
-        return stack;
     }
 
     public String playtimeClaimId(int tierIndex) {

@@ -502,12 +502,18 @@ public class CrateManager {
 
     private void startAmbientParticles() {
         stopAmbientParticles();
+        if (!hasAmbientParticleCrates()) return;
+
         ambientParticleTask = new BukkitRunnable() {
             double angle = 0;
 
             @Override
             public void run() {
-                if (crateLocations.isEmpty()) return;
+                if (!hasAmbientParticleCrates()) {
+                    cancel();
+                    ambientParticleTask = null;
+                    return;
+                }
 
                 for (Map.Entry<Location, String> entry : crateLocations.entrySet()) {
                     String crateId = entry.getValue();
@@ -520,6 +526,7 @@ public class CrateManager {
                     World world = center.getWorld();
 
                     // Twin white sparks orbit the block — quiet, no green.
+                    // playEffect radius 28 already culls distant players.
                     for (int i = 0; i < 2; i++) {
                         double a = angle + i * Math.PI;
                         Location ring = center.clone().add(Math.cos(a) * 0.85, 0.1, Math.sin(a) * 0.85);
@@ -530,6 +537,14 @@ public class CrateManager {
                 angle += Math.PI / 10;
             }
         }.runTaskTimer(plugin, 40L, 5L);
+    }
+
+    private boolean hasAmbientParticleCrates() {
+        if (crateLocations.isEmpty()) return false;
+        for (String crateId : crateLocations.values()) {
+            if (crateId == null || !crateId.equalsIgnoreCase("apex")) return true;
+        }
+        return false;
     }
 
     private void stopAmbientParticles() {
@@ -549,12 +564,14 @@ public class CrateManager {
         crateLocations.put(normalizeLocation(loc), crateId);
         saveLocations();
         spawnHologram(loc, getCrate(crateId));
+        if (ambientParticleTask == null) startAmbientParticles();
     }
 
     public void removeLocation(Location loc) {
         crateLocations.remove(normalizeLocation(loc));
         saveLocations();
         despawnHologram(loc);
+        if (!hasAmbientParticleCrates()) stopAmbientParticles();
     }
 
     public Crate getCrateAt(Location loc) {
@@ -800,6 +817,23 @@ public class CrateManager {
 
     public void giveKey(Player p, String crateId, int amount) {
         giveKey(p, crateId, amount, false);
+    }
+
+    /**
+     * Credits keys to a UUID. Online players take the normal {@link #giveKey(Player, String, int, boolean)}
+     * path; offline players get virtual keys in Mongo (no physical items).
+     */
+    public void giveKey(UUID uuid, String crateId, int amount, boolean silent) {
+        if (uuid == null) return;
+        Player online = Bukkit.getPlayer(uuid);
+        if (online != null && online.isOnline()) {
+            giveKey(online, crateId, amount, silent);
+            return;
+        }
+        if (!useVirtualKeys() || plugin.getPlayerDataManager() == null) return;
+        Crate crate = getCrate(crateId);
+        if (crate == null) return;
+        plugin.getPlayerDataManager().addVirtualCrateKeys(uuid, crate.getId(), Math.max(1, amount));
     }
 
     /**
@@ -1500,6 +1534,7 @@ public class CrateManager {
         if (item == null || item.getType() != Material.TRIPWIRE_HOOK
                 || !item.hasItemMeta() || !item.getItemMeta().hasDisplayName()) return null;
         for (Crate crate : crates.values()) {
+            if (crate.getKeyItem() == null || crate.getKeyItem().getItemMeta() == null) continue;
             if (item.getItemMeta().getDisplayName().equals(crate.getKeyItem().getItemMeta().getDisplayName()))
                 return crate;
         }

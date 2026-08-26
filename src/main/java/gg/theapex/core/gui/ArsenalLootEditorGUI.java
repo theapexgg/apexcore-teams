@@ -198,6 +198,10 @@ public class ArsenalLootEditorGUI implements Listener {
             player.sendMessage(ChatColor.RED + "Hold an item first.");
             return;
         }
+        if (plugin.getCrateManager() != null && plugin.getCrateManager().getCrateByKey(hand) != null) {
+            player.sendMessage(ChatColor.RED + "Crate keys are not loot items. They go to the team leader as virtual keys.");
+            return;
+        }
         LootEntry entry = new LootEntry();
         entry.rarity = "COMMON";
         entry.material = hand.getType();

@@ -5,7 +5,9 @@ import com.sk89q.worldguard.bukkit.WGBukkit;
 import com.sk89q.worldguard.protection.ApplicableRegionSet;
 import com.sk89q.worldguard.protection.managers.RegionManager;
 import com.sk89q.worldguard.protection.regions.ProtectedRegion;
+import org.bukkit.Bukkit;
 import org.bukkit.Location;
+import org.bukkit.World;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -57,5 +59,34 @@ public final class KothRegionUtil {
             out.add(r.getId());
         }
         return out;
+    }
+
+    /**
+     * Center of a named WorldGuard region in the given world, or null if missing.
+     */
+    public static Location centerOf(World world, String regionId) {
+        if (world == null || regionId == null || regionId.isEmpty()) return null;
+        RegionManager rm = WGBukkit.getRegionManager(world);
+        if (rm == null) return null;
+        ProtectedRegion region = rm.getRegion(regionId);
+        if (region == null) return null;
+        Vector min = region.getMinimumPoint();
+        Vector max = region.getMaximumPoint();
+        return new Location(world,
+                (min.getX() + max.getX()) / 2.0,
+                (min.getY() + max.getY()) / 2.0,
+                (min.getZ() + max.getZ()) / 2.0);
+    }
+
+    /**
+     * First loaded world that has this region ID, then its center. Player-safe (no WG ID leak).
+     */
+    public static Location centerOf(String regionId) {
+        if (regionId == null || regionId.isEmpty()) return null;
+        for (World world : Bukkit.getWorlds()) {
+            Location c = centerOf(world, regionId);
+            if (c != null) return c;
+        }
+        return null;
     }
 }

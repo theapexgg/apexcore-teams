@@ -2,6 +2,7 @@ package gg.theapex.core.managers;
 
 import com.sk89q.worldguard.bukkit.WorldGuardPlugin;
 import gg.theapex.core.ApexCore;
+import gg.theapex.core.util.ContestDailyScheduler;
 import gg.theapex.core.util.OnlinePopulation;
 import gg.theapex.core.util.WorldGuardLocationUtil;
 import gg.theapex.core.utils.ApexTheme;
@@ -25,6 +26,8 @@ import org.bukkit.scheduler.BukkitTask;
 
 import java.time.LocalDate;
 import java.time.LocalTime;
+import java.time.ZoneId;
+import java.time.ZonedDateTime;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
@@ -457,12 +460,15 @@ public class KingOfTheLadderManager implements Listener {
         // Every second: cheap checks; avoids missing a slot when interval was 30s.
         schedulerTask = Bukkit.getScheduler().runTaskTimer(plugin, () -> {
             if (active) return;
-            if (scheduledForDay == null || !scheduledForDay.equals(LocalDate.now())) {
+            ZoneId zone = scheduleZone();
+            ZonedDateTime zoned = ZonedDateTime.now(zone);
+            LocalDate today = zoned.toLocalDate();
+            if (scheduledForDay == null || !scheduledForDay.equals(today)) {
                 rebuildDailySchedule();
             }
-            LocalTime now = LocalTime.now().withSecond(0).withNano(0);
+            LocalTime now = zoned.toLocalTime().withSecond(0).withNano(0);
             if (!dailySchedule.contains(now)) return;
-            int doy = LocalDate.now().getDayOfYear();
+            int doy = today.getDayOfYear();
             if (lastAutoStartSlot != null && lastAutoStartSlot.equals(now) && lastAutoStartDayOfYear == doy) {
                 return;
             }
@@ -473,14 +479,15 @@ public class KingOfTheLadderManager implements Listener {
     }
 
     private void rebuildDailySchedule() {
-        scheduledForDay = LocalDate.now();
+        ZoneId zone = scheduleZone();
+        scheduledForDay = ZonedDateTime.now(zone).toLocalDate();
         lastAutoStartSlot = null;
         lastAutoStartDayOfYear = -1;
         dailySchedule.clear();
 
         int dailyMin = Math.max(1, plugin.getConfig().getInt("events.kotl.schedule.daily-min", 8));
         int dailyMax = Math.max(dailyMin, plugin.getConfig().getInt("events.kotl.schedule.daily-max", 12));
-        int hourStart = plugin.getConfig().getInt("events.kotl.schedule.hour-start", 9);
+        int hourStart = plugin.getConfig().getInt("events.kotl.schedule.hour-start", 0);
         int hourEnd = plugin.getConfig().getInt("events.kotl.schedule.hour-end", 24);
         hourStart = Math.max(0, Math.min(23, hourStart));
         hourEnd = Math.max(hourStart + 1, Math.min(24, hourEnd));
@@ -492,5 +499,11 @@ public class KingOfTheLadderManager implements Listener {
             dailySchedule.add(LocalTime.of(hour, minute).withSecond(0).withNano(0));
         }
         Collections.sort(dailySchedule);
+    }
+
+    private ZoneId scheduleZone() {
+        return ContestDailyScheduler.parseZone(
+                plugin.getConfig().getString("events.kotl.schedule.timezone",
+                        plugin.getConfig().getString("team-sprints.timezone", "Europe/Berlin")));
     }
 }

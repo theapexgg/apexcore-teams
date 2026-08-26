@@ -86,6 +86,11 @@ public class EventManager {
      */
     private final Set<String> eventTokenAwardedClans = new HashSet<>();
     private final Set<UUID> skipNextRespawnKit = new HashSet<>();
+    /**
+     * After restoring a minigame stash, ignore the delayed spawn-kit apply
+     * so a death-screen respawn cannot wipe PvP gear with a 247/default kit.
+     */
+    private final Map<UUID, Long> suppressRespawnKitUntilMs = new HashMap<>();
     private final Map<UUID, BukkitTask> spectatorExitHints = new HashMap<>();
 
     private long lastBroadcast = 0;
@@ -1191,8 +1196,15 @@ public class EventManager {
                 }
                 p.getInventory().setArmorContents(restoreArmor);
             }
+            // RespawnListener auto-kits 1 tick after PlayerRespawnEvent. If the match
+            // ended on the death screen (or a client respawn packet raced endEvent),
+            // that kit would clear this restore and leave a starter/247 loadout.
+            suppressRespawnKit(p.getUniqueId(), 10);
         }
         p.updateInventory();
+        if (plugin.getPlayerDataManager() != null) {
+            plugin.getPlayerDataManager().saveInventoryToData(p);
+        }
     }
 
     public boolean hasStashedInventory(UUID uuid) {
@@ -1542,4 +1554,27 @@ public class EventManager {
     public boolean consumeSkipNextRespawnKit(UUID uuid) { return skipNextRespawnKit.remove(uuid); }
 
     public void markSkipNextRespawnKit(UUID uuid) { skipNextRespawnKit.add(uuid); }
+
+    /**
+     * Block {@code autoEquipRespawnKit} for {@code ticks} (50ms each).
+     * Used after stash restore so a queued respawn kit cannot wipe PvP gear.
+     */
+    public void suppressRespawnKit(UUID uuid, int ticks) {
+        if (uuid == null) return;
+        long until = System.currentTimeMillis() + (long) Math.max(1, ticks) * 50L;
+        Long existing = suppressRespawnKitUntilMs.get(uuid);
+        if (existing != null && existing > until) return;
+        suppressRespawnKitUntilMs.put(uuid, until);
+    }
+
+    public boolean shouldSuppressRespawnKit(UUID uuid) {
+        if (uuid == null) return false;
+        Long until = suppressRespawnKitUntilMs.get(uuid);
+        if (until == null) return false;
+        if (System.currentTimeMillis() >= until) {
+            suppressRespawnKitUntilMs.remove(uuid);
+            return false;
+        }
+        return true;
+    }
 }

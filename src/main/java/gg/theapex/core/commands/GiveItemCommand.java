@@ -260,7 +260,7 @@ public class GiveItemCommand implements CommandExecutor, TabCompleter {
             return moneyPouch;
         }
 
-        // Random set pieces before GUI clone — AdminItemGUI registers _random as a chestplate icon.
+        // Random set / seasonal pieces before GUI clone — catalog icons are a single chestplate.
         if (type.startsWith("setp4u3_")) {
             ItemStack randomP4 = resolveSetP4U3RandomItem(type);
             if (randomP4 != null) {
@@ -271,6 +271,10 @@ public class GiveItemCommand implements CommandExecutor, TabCompleter {
             if (randomItem != null) {
                 return randomItem;
             }
+        }
+        ItemStack seasonalPiece = resolveSeasonalSpecialPiece(type);
+        if (seasonalPiece != null) {
+            return seasonalPiece;
         }
 
         // ─── Priority 1: GUI Items ───────────────────────────────────────────
@@ -438,6 +442,10 @@ public class GiveItemCommand implements CommandExecutor, TabCompleter {
                 return plugin.getItemManager().createTagVoucher("owner", "OWNER");
 
             // ── Set Boxes ─────────────────────────────────────────────────
+            case "spring_piece":
+                return plugin.getItemManager().createRandomSeasonalSetPiece("Spring");
+            case "easter_piece":
+                return plugin.getItemManager().createRandomSeasonalSetPiece("Easter");
             case "setbox_spring":
                 return plugin.getItemManager().createSpringSetBox();
             case "setbox_easter":
@@ -523,6 +531,17 @@ public class GiveItemCommand implements CommandExecutor, TabCompleter {
             return null;
         }
         return createRandomSetPiece(match.set, false);
+    }
+
+    private ItemStack resolveSeasonalSpecialPiece(String type) {
+        if (plugin.getItemManager() == null) return null;
+        if ("spring_piece".equals(type)) {
+            return plugin.getItemManager().createRandomSeasonalSetPiece("Spring");
+        }
+        if ("easter_piece".equals(type)) {
+            return plugin.getItemManager().createRandomSeasonalSetPiece("Easter");
+        }
+        return null;
     }
 
     private ItemStack createNamedSetPiece(SetBonus set, String materialPart, boolean p4u3) {

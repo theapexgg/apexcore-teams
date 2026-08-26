@@ -42,7 +42,16 @@ public class StaffManager {
         Bukkit.getScheduler().runTaskTimer(plugin, new Runnable() {
             @Override
             public void run() {
-                if (!isPoolStaffModeOwner()) return;
+                if (!isPoolStaffModeOwner()) {
+                    if (staffMode.isEmpty()) return;
+                    for (UUID uuid : staffMode) {
+                        Player online = Bukkit.getPlayer(uuid);
+                        if (online != null && online.isOnline()) {
+                            syncPoolStaffHotbar(online);
+                        }
+                    }
+                    return;
+                }
                 for (Player online : Bukkit.getOnlinePlayers()) {
                     if (isInStaffMode(online)) {
                         syncPoolStaffHotbar(online);

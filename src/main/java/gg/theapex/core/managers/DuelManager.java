@@ -3,12 +3,19 @@ package gg.theapex.core.managers;
 import gg.theapex.core.ApexCore;
 import gg.theapex.core.duels.DuelArena;
 import gg.theapex.core.duels.DuelBase;
-import gg.theapex.core.managers.DuelKitManager;
+import gg.theapex.core.duels.DuelResultGUI;
+import gg.theapex.core.duels.DuelResultSnapshot;
 import gg.theapex.core.duels.DuelState;
 import gg.theapex.core.utils.ChatUtil;
 import gg.theapex.core.utils.MapUtils;
 import gg.theapex.core.utils.Pair;
 import gg.theapex.core.utils.PlayerVisibilityUtil;
+
+import net.md_5.bungee.api.chat.BaseComponent;
+import net.md_5.bungee.api.chat.ClickEvent;
+import net.md_5.bungee.api.chat.ComponentBuilder;
+import net.md_5.bungee.api.chat.HoverEvent;
+import net.md_5.bungee.api.chat.TextComponent;
 
 import org.bukkit.Bukkit;
 import org.bukkit.ChatColor;
@@ -67,8 +74,18 @@ public class DuelManager implements Listener {
      */
     private final Set<UUID> sandboxedDuelDeaths = ConcurrentHashMap.newKeySet();
 
+    /** Post-duel frozen inventories — keyed by player UUID, 60s TTL. */
+    private static final long RESULT_SNAPSHOT_TTL_MS = 60_000L;
+    private final Map<UUID, DuelResultSnapshot> resultSnapshots = new ConcurrentHashMap<>();
+    private final Map<String, UUID> resultSnapshotByName = new ConcurrentHashMap<>();
+
     private static final List<String> ALLOWED_COMMANDS = Arrays.asList(
             "/msg", "/tell", "/r", "/reply", "/w", "/report"
+    );
+
+    /** Exit commands allowed while watching a duel as an external spectator. */
+    private static final List<String> SPECTATOR_EXIT_COMMANDS = Arrays.asList(
+            "/leave", "/unspec", "/unspectate", "/spawn", "/home", "/hub"
     );
 
     public DuelManager(ApexCore plugin) {
@@ -475,6 +492,10 @@ public class DuelManager implements Listener {
                     && arena.isSpectator(player) && !arena.isParticipant(player);
             DuelBase participantBase = arena != null ? arena.getParticipant(player) : null;
 
+            if (externalSpectator) {
+                arena.broadcastSpectatorLine(player, false);
+            }
+
             if (arena != null) {
                 arena.unbindPlayer(player);
             }
@@ -613,6 +634,106 @@ public class DuelManager implements Listener {
         if (wager > 0) { rematchWagers.put(p1, wager); rematchWagers.put(p2, wager); }
     }
 
+    // ── Post-duel inventory snapshots ─────────────────────────────────────────
+
+    public void storeResultSnapshots(DuelResultSnapshot winnerSnap, DuelResultSnapshot loserSnap) {
+        if (winnerSnap != null) putResultSnapshot(winnerSnap);
+        if (loserSnap != null) putResultSnapshot(loserSnap);
+    }
+
+    private void putResultSnapshot(DuelResultSnapshot snap) {
+        resultSnapshots.put(snap.getUuid(), snap);
+        resultSnapshotByName.put(snap.getName().toLowerCase(Locale.ROOT), snap.getUuid());
+        final UUID uuid = snap.getUuid();
+        final long created = snap.getCreatedAtMs();
+        Bukkit.getScheduler().runTaskLater(plugin, () -> {
+            DuelResultSnapshot current = resultSnapshots.get(uuid);
+            if (current != null && current.getCreatedAtMs() == created) {
+                resultSnapshots.remove(uuid, current);
+                resultSnapshotByName.remove(current.getName().toLowerCase(Locale.ROOT), uuid);
+            }
+        }, 20L * 60L); // 60 seconds
+    }
+
+    public DuelResultSnapshot getResultSnapshot(String name) {
+        if (name == null || name.isEmpty()) return null;
+        UUID uuid = resultSnapshotByName.get(name.toLowerCase(Locale.ROOT));
+        if (uuid == null) return null;
+        DuelResultSnapshot snap = resultSnapshots.get(uuid);
+        if (snap == null) return null;
+        if (System.currentTimeMillis() - snap.getCreatedAtMs() > RESULT_SNAPSHOT_TTL_MS) {
+            resultSnapshots.remove(uuid, snap);
+            resultSnapshotByName.remove(name.toLowerCase(Locale.ROOT), uuid);
+            return null;
+        }
+        return snap;
+    }
+
+    public void openResultSnapshot(Player viewer, String name) {
+        DuelResultSnapshot snap = getResultSnapshot(name);
+        if (snap == null) {
+            viewer.sendMessage(ChatUtil.color("&cThat duel inventory expired."));
+            return;
+        }
+        DuelResultGUI.open(viewer, snap);
+    }
+
+    public Set<String> getResultSnapshotNames() {
+        purgeExpiredSnapshots();
+        Set<String> names = new HashSet<String>();
+        for (DuelResultSnapshot snap : resultSnapshots.values()) {
+            names.add(snap.getName());
+        }
+        return names;
+    }
+
+    private void purgeExpiredSnapshots() {
+        long now = System.currentTimeMillis();
+        for (Map.Entry<UUID, DuelResultSnapshot> entry : new ArrayList<>(resultSnapshots.entrySet())) {
+            DuelResultSnapshot snap = entry.getValue();
+            if (snap == null || now - snap.getCreatedAtMs() > RESULT_SNAPSHOT_TTL_MS) {
+                resultSnapshots.remove(entry.getKey());
+                if (snap != null) {
+                    resultSnapshotByName.remove(snap.getName().toLowerCase(Locale.ROOT), entry.getKey());
+                }
+            }
+        }
+    }
+
+    /**
+     * Public result line with clickable names → {@code /duel view <name>}.
+     */
+    public void broadcastClickableResult(String winnerName, String loserName, String wagerSuffix) {
+        TextComponent root = new TextComponent("");
+        for (BaseComponent part : TextComponent.fromLegacyText(
+                ChatUtil.color("&6&lDUELS &8» &r"))) {
+            root.addExtra(part);
+        }
+        root.addExtra(clickableName(winnerName));
+        for (BaseComponent part : TextComponent.fromLegacyText(ChatUtil.color(" &7defeated "))) {
+            root.addExtra(part);
+        }
+        root.addExtra(clickableName(loserName));
+        for (BaseComponent part : TextComponent.fromLegacyText(
+                ChatUtil.color(" &7in a duel" + (wagerSuffix == null ? "" : wagerSuffix)))) {
+            root.addExtra(part);
+        }
+
+        for (Player online : Bukkit.getOnlinePlayers()) {
+            online.spigot().sendMessage(root);
+        }
+        Bukkit.getConsoleSender().sendMessage(root.toLegacyText());
+    }
+
+    private static TextComponent clickableName(String name) {
+        TextComponent tc = new TextComponent(name);
+        tc.setColor(net.md_5.bungee.api.ChatColor.WHITE);
+        tc.setHoverEvent(new HoverEvent(HoverEvent.Action.SHOW_TEXT,
+                new ComponentBuilder(ChatUtil.color("&eClick to view &f" + name + "&e's duel inventory")).create()));
+        tc.setClickEvent(new ClickEvent(ClickEvent.Action.RUN_COMMAND, "/duel view " + name));
+        return tc;
+    }
+
     /**
      * Send or accept a rematch request.
      * @return true if a rematch was initiated or requested
@@ -743,12 +864,44 @@ public class DuelManager implements Listener {
 
     @EventHandler(priority = EventPriority.HIGHEST)
     public void onCommand(PlayerCommandPreprocessEvent e) {
-        if (!isInDuel(e.getPlayer())) return;
-        String cmd = e.getMessage().toLowerCase().split(" ")[0];
+        Player player = e.getPlayer();
+        String message = e.getMessage().toLowerCase();
+        String cmd = message.split(" ")[0];
         if (cmd.contains(":")) cmd = "/" + cmd.split(":")[1];
+
+        // Fighting participants — tight allowlist only (+ post-duel inv view)
+        if (isInDuel(player)) {
+            for (String allowed : ALLOWED_COMMANDS) if (cmd.startsWith(allowed)) return;
+            if (isDuelViewCommand(message, cmd)) return;
+            e.setCancelled(true);
+            player.sendMessage(ChatColor.RED + "✖ Commands disabled during duels!");
+            return;
+        }
+
+        // External spectators — chat + leave spectate only
+        if (!isSpectating(player)) return;
         for (String allowed : ALLOWED_COMMANDS) if (cmd.startsWith(allowed)) return;
+        for (String allowed : SPECTATOR_EXIT_COMMANDS) if (cmd.startsWith(allowed)) return;
+        if (isSpectatorLeaveDuelCommand(message, cmd)) return;
+        if (isDuelViewCommand(message, cmd)) return;
+
         e.setCancelled(true);
-        e.getPlayer().sendMessage(ChatColor.RED + "✖ Commands disabled during duels!");
+        player.sendMessage(ChatUtil.color("&cLeave spectate first. &7(/leave)"));
+    }
+
+    /** `/duel spectate` (no target) and aliases leave spectate; other /duel subs stay blocked. */
+    private static boolean isSpectatorLeaveDuelCommand(String messageLower, String root) {
+        if (!root.equals("/duel") && !root.equals("/duels") && !root.equals("/1v1")) return false;
+        String[] parts = messageLower.trim().split("\\s+");
+        if (parts.length < 2) return false;
+        return parts[1].equals("spectate") || parts[1].equals("spec");
+    }
+
+    /** Practice-style post-duel inventory — safe to open while spectating. */
+    private static boolean isDuelViewCommand(String messageLower, String root) {
+        if (!root.equals("/duel") && !root.equals("/duels") && !root.equals("/1v1")) return false;
+        String[] parts = messageLower.trim().split("\\s+");
+        return parts.length >= 2 && parts[1].equals("view");
     }
 
     @EventHandler

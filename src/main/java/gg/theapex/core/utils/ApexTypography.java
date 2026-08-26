@@ -44,7 +44,7 @@ public final class ApexTypography {
         if (name == null || name.trim().isEmpty()) {
             return ChatUtil.color("&6&lAPEX " + SEP_CHANNEL + MUTED);
         }
-        String tag = name.trim().toUpperCase(Locale.ROOT).replace(' ', '_');
+        String tag = name.trim().toUpperCase(Locale.ROOT);
         return ChatUtil.color("&6&l" + tag + " " + SEP_CHANNEL + MUTED);
     }
 

@@ -50,7 +50,8 @@ public final class LunarNametagHook {
     public static void start(ApexCore plugin) {
         if (plugin == null) return;
         stop();
-        // Keep relation, clan, staff, and freeze lines synchronized.
+        // Slow fallback only — clan/staff/join paths push tags immediately via
+        // updateTeamTag. A 2s full O(n²) refresh floods Lunar clients.
         refreshTask = Bukkit.getScheduler().runTaskTimer(plugin, new Runnable() {
             @Override
             public void run() {
@@ -64,7 +65,7 @@ public final class LunarNametagHook {
                 // visibility are applied last so they override regular tags.
                 LunarStaffHook.refreshAll();
             }
-        }, 20L, 40L);
+        }, 100L, 100L);
     }
 
     public static void stop() {

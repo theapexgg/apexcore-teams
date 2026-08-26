@@ -105,6 +105,8 @@ public class JailManager {
         new BukkitRunnable() {
             @Override
             public void run() {
+                if (jailedPlayers.isEmpty()) return;
+
                 for (UUID uuid : new HashSet<>(jailedPlayers)) {
                     Player p = Bukkit.getPlayer(uuid);
                     if (p == null || !p.isOnline()) continue;
@@ -798,7 +800,7 @@ public class JailManager {
 
     private void clearMongoJailBackup(UUID u) {
         if (!hasMongoJailBackup(u)) return;
-        plugin.getPlayerDataManager().unsetJailBackups(u, true);
+        plugin.getPlayerDataManager().unsetJailBackups(u, false);
     }
 
     public boolean hasPendingInventoryRestore(UUID u) {

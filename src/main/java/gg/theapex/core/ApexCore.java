@@ -598,7 +598,7 @@ public class ApexCore extends JavaPlugin {
 
         clanTopCache.runTaskTimerAsynchronously(this, 0L, 600L);
 
-        new EnchantTask(this, combatEnchantListener).runTaskTimer(this, 0L, 4L);
+        new EnchantTask(this, combatEnchantListener).runTaskTimer(this, 40L, 40L);
 
         this.autoBroadcastManager = new AutoBroadcastManager(this);
 
@@ -639,15 +639,21 @@ public class ApexCore extends JavaPlugin {
         for (Player p : onlinePlayers) {
             UUID uuid = p.getUniqueId();
 
-            Bukkit.getScheduler().runTaskAsynchronously(this, () -> { // ← 'this' not 'plugin'
+            MongoManager mongo = this.mongoManager;
+            Runnable load = () -> {
                 playerDataManager.loadProfile(uuid, p.getName());
 
-                Bukkit.getScheduler().runTask(this, () -> { // ← 'this' not 'plugin'
-                    if (p.isOnline()) {
+                Bukkit.getScheduler().runTask(this, () -> {
+                    if (p.isOnline() && npcManager != null) {
                         npcManager.inject(p);
                     }
                 });
-            });
+            };
+            if (mongo != null && mongo.isConnected()) {
+                mongo.executeIo(load);
+            } else {
+                Bukkit.getScheduler().runTaskAsynchronously(this, load);
+            }
 
             if (jailManager.isJailed(p)) {
                 p.kickPlayer(ChatUtil.color("&c&lJAIL SYSTEM &8» &7Server reloaded. Please rejoin to continue your labor."));
@@ -950,7 +956,19 @@ public class ApexCore extends JavaPlugin {
         reg("acban", new gg.theapex.core.commands.AcBanCommand(this));
         reg("migratepunishments", new gg.theapex.core.commands.MigratePunishmentsCommand(this));
         this.punishmentCommand = new gg.theapex.core.commands.PunishmentCommand(this);
-        reg("punishments", this.punishmentCommand);
+        // Claim unprefixed labels so NetworkCore cannot keep /punish /unmute /punishments.
+        String[] punishLabels = {
+            "punish", "ban", "mute", "unmute", "unban", "kick", "warn",
+            "blacklist", "unblacklist", "history", "staffhistory", "punishments"
+        };
+        for (int i = 0; i < punishLabels.length; i++) {
+            regClaim(punishLabels[i], this.punishmentCommand);
+        }
+        PluginCommand punishmentsCommand = getCommand("punishments");
+        if (punishmentsCommand != null) {
+            claimCommandLabel("banlist", punishmentsCommand);
+            claimCommandLabel("activelist", punishmentsCommand);
+        }
 
         gg.theapex.core.commands.JailCreditsCommand jailCreditsCmd = new gg.theapex.core.commands.JailCreditsCommand(this);
         reg("jailcredits", jailCreditsCmd);
@@ -1275,7 +1293,15 @@ public class ApexCore extends JavaPlugin {
         bloodbathTurn = false;
     }
 
+    /**
+     * Whose slot it is in the Target/Bloodbath rotation.
+     * When {@link BloodbathManager} is enabled it owns the coin — the local flag
+     * is only a fallback for the unused duplicate {@link BloodbathEventManager}.
+     */
     public boolean isBloodbathTurn() {
+        if (bloodbathManager != null && bloodbathManager.isEnabled()) {
+            return bloodbathManager.isBloodbathTurn();
+        }
         return bloodbathTurn;
     }
 
@@ -1480,6 +1506,9 @@ public class ApexCore extends JavaPlugin {
         }
         if (bossManager != null) {
             bossManager.reload();
+        }
+        if (targetEventManager != null) {
+            targetEventManager.reloadWarzone();
         }
     }
 

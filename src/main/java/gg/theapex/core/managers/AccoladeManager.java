@@ -36,15 +36,18 @@ public class AccoladeManager {
 
         boolean outpostDone = true;
         boolean teamDone = true;
+        boolean yieldDone = true;
         for (TeamUpgrade u : TeamUpgrade.values()) {
             if (!clan.hasUpgrade(u)) {
                 if (u.getBranch() == TeamUpgrade.Branch.OUTPOST) outpostDone = false;
                 if (u.getBranch() == TeamUpgrade.Branch.TEAM) teamDone = false;
+                if (u.getBranch() == TeamUpgrade.Branch.YIELD) yieldDone = false;
             }
         }
         if (outpostDone) award(clan, Accolade.OUTPOST_BRANCH);
         if (teamDone) award(clan, Accolade.TEAM_BRANCH);
-        if (outpostDone && teamDone) award(clan, Accolade.FULL_TREE);
+        if (yieldDone) award(clan, Accolade.YIELD_BRANCH);
+        if (outpostDone && teamDone && yieldDone) award(clan, Accolade.FULL_TREE);
     }
 
     public void onOutpostCaptured(Clan clan) {

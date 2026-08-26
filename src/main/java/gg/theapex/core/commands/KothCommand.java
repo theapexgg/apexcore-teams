@@ -360,7 +360,7 @@ public class KothCommand implements CommandExecutor {
         sender.sendMessage(c("&6&l\u2756 APEX KOTH &8\u00BB &eOverview"));
         sender.sendMessage(c(""));
 
-        GameEvent event = plugin.getEventManager().getCurrentEvent();
+        GameEvent event = plugin.getKothManager().getActiveKoth();
         if (event instanceof KothEvent) {
             KothEvent koth = (KothEvent) event;
             String status = "&a&lACTIVE";
@@ -488,7 +488,7 @@ public class KothCommand implements CommandExecutor {
         List<KothManager.KothSchedule> schedules = plugin.getKothManager().getSchedules();
         if (schedules.isEmpty()) return "No schedules";
 
-        LocalTime now = LocalTime.now();
+        LocalTime now = LocalTime.now(plugin.getKothManager().getScheduleZone());
         LocalTime nextTime = schedules.stream()
                 .map(KothManager.KothSchedule::getTime)
                 .filter(time -> time.isAfter(now))

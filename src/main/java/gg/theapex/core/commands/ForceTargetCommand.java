@@ -52,8 +52,10 @@ public class ForceTargetCommand implements CommandExecutor {
             }
         }
 
-        // Force start event
-        plugin.getTargetEventManager().forceStart();
+        if (!plugin.getTargetEventManager().forceStart()) {
+            sender.sendMessage(ChatColor.RED + "Need 3 players in warzone to pick a Target.");
+            return true;
+        }
         sender.sendMessage(ChatColor.GREEN + "Target event force started!");
         return true;
     }

@@ -106,12 +106,19 @@ public final class ScoreboardConfig {
         put("duel.spectating", "&7Spectating");
         put("duel.spectating-vs", "{detail}&e{p1} &8vs &e{p2}");
 
+        put("koth.status", "{detail}&7Status: {status}");
+        put("koth.capper", "{detail}&7Capper: &6{name}");
+        put("koth.capper-empty", "{detail}&7Capper: &8---");
+        put("koth.capture", "{detail}&7Capture: &f{time}");
+        put("koth.capture-empty", "{detail}&7Capture: &8---");
+        put("koth.at", "{detail}&7At: &f{x}&7, &f{y}&7, &f{z}");
         put("koth.time", "{detail}&7Time: &f{time}");
         put("koth.entry", "{detail}&e#{rank}: &6{name} &7({value})");
         put("koth.empty", "{detail}&7#{rank}: &8--- &7({value})");
 
         put("hardpoint.header", "&6&lHARDPOINT");
         put("hardpoint.zone", "{detail}&7Zone: &f{zone}");
+        put("hardpoint.at", "{detail}&7At: &f{x}&7, &f{y}&7, &f{z}");
         put("hardpoint.rotate", "{detail}&7Rotate: &e{time}");
         put("hardpoint.ends", "{detail}&7Ends: &e{time}");
 

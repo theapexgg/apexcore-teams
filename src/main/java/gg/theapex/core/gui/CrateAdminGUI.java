@@ -103,6 +103,17 @@ public class CrateAdminGUI implements Listener {
             37, 38, 39, 40, 41, 42, 43
     };
 
+    /** Reward editor loot grid — no glass; bottom row stays chrome. */
+    private static final int[] REWARD_EDITOR_SLOTS = lootSlots(45);
+
+    private static int[] lootSlots(int count) {
+        int[] slots = new int[count];
+        for (int i = 0; i < count; i++) {
+            slots[i] = i;
+        }
+        return slots;
+    }
+
     public static void openMainMenu(Player player) {
         openMainMenu(player, 1);
     }
@@ -231,25 +242,23 @@ public class CrateAdminGUI implements Listener {
         if (crate == null) return;
         Map<Integer, Integer> slotMap = new HashMap<Integer, Integer>();
         List<CrateReward> rewards = crate.getRewards();
-        int totalPages = Math.max(1, (int) Math.ceil(rewards.size() / (double) CENTER_SLOTS.length));
+        int totalPages = Math.max(1, (int) Math.ceil(rewards.size() / (double) REWARD_EDITOR_SLOTS.length));
         if (page < 1) page = 1;
         if (page > totalPages) page = totalPages;
 
         Inventory inv = Bukkit.createInventory(new RewardsHolder(crate.getId(), page, slotMap), 54,
                 EDIT_PREFIX + ChatColor.stripColor(color(crate.getDisplayName())) + color(" &7p") + page);
 
-        fillFrame(inv);
-
-        int start = (page - 1) * CENTER_SLOTS.length;
-        int end = Math.min(start + CENTER_SLOTS.length, rewards.size());
+        int start = (page - 1) * REWARD_EDITOR_SLOTS.length;
+        int end = Math.min(start + REWARD_EDITOR_SLOTS.length, rewards.size());
         for (int i = start; i < end; i++) {
-            int slot = CENTER_SLOTS[i - start];
+            int slot = REWARD_EDITOR_SLOTS[i - start];
             slotMap.put(slot, i);
             inv.setItem(slot, buildRewardIcon(crate, rewards.get(i)));
         }
 
-        // Help / instruction panel
-        inv.setItem(4, simpleItem(Material.BOOK, "&b&lReward Editor",
+        // Help / instruction panel — bottom row so it does not steal a loot cell
+        inv.setItem(46, simpleItem(Material.BOOK, "&b&lReward Editor",
                 "",
                 "&e• &7Left-click &fa reward: &a+0.1",
                 "&e• &7Shift+Left &f: &a+1",
@@ -451,6 +460,7 @@ public class CrateAdminGUI implements Listener {
         int slot = event.getSlot();
 
         if (slot == 45) { openCrateSettings(player, crate); return; }
+        if (slot == 46) return;
         if (slot == 48 && h.getPage() > 1) { openRewardEditor(player, crate, h.getPage() - 1); return; }
         if (slot == 50) { openRewardEditor(player, crate, h.getPage() + 1); return; }
         if (slot == 49) {

@@ -33,19 +33,20 @@ public class CratePreviewGUI {
 
     public static final String PREVIEW_TITLE_PREFIX = ChatColor.translateAlternateColorCodes('&', "&f&lPREVIEW &8» ");
 
-    private static final short GLASS_BLACK = 15;
-    private static final short GLASS_GRAY = 7;
     /** 1.8 inventory titles truncate around this many characters (approx). */
     private static final int MAX_TITLE_PLAIN_LENGTH = 28;
     private static final Pattern ECO_AMOUNT = Pattern.compile("(?:eco\\s+give\\s+\\S+|money\\s+give\\s+\\S+)\\s+([0-9]+(?:\\.[0-9]+)?)");
-    private static final Pattern KEY_ID = Pattern.compile("(?:crate\\s+key(?:all)?|keyall)\\s+(\\S+)");
 
-    private static final int[] REWARD_SLOTS = {
-            10,11,12,13,14,15,16,
-            19,20,21,22,23,24,25,
-            28,29,30,31,32,33,34,
-            37,38,39,40,41,42,43
-    };
+    /** Slots 0-44 for loot; bottom row 45-53 is nav. */
+    private static final int[] REWARD_SLOTS = lootSlots(45);
+
+    private static int[] lootSlots(int count) {
+        int[] slots = new int[count];
+        for (int i = 0; i < count; i++) {
+            slots[i] = i;
+        }
+        return slots;
+    }
 
     public static void open(Player p, Crate crate) {
         open(p, crate, 1);
@@ -64,21 +65,6 @@ public class CratePreviewGUI {
         PreviewHolder holder = new PreviewHolder(crate.getId(), page);
         Inventory inv = Bukkit.createInventory(holder, size, title);
         holder.bind(inv);
-
-        short theme = (short) Math.max(0, Math.min(15, crate.getGlassColor()));
-        short accent = theme;
-        short fill = (theme == GLASS_BLACK) ? GLASS_GRAY : GLASS_BLACK;
-
-        for (int i = 0; i < size; i++) {
-            inv.setItem(i, createGlass((i % 2 == 0) ? accent : fill));
-        }
-
-        ItemStack border = createGlass(accent);
-        int[] borderSlots = {0,1,2,3,4,5,6,7,8, 45,46,47,48,49,50,51,52,53, 9,18,27,36, 17,26,35,44};
-        for (int slot : borderSlots) inv.setItem(slot, border);
-
-        // Center highlight strip
-        inv.setItem(4, createGlass(theme));
 
         int start = (page - 1) * REWARD_SLOTS.length;
         int end = Math.min(start + REWARD_SLOTS.length, rewards.size());
@@ -185,6 +171,8 @@ public class CratePreviewGUI {
         // Random set grants a helm/chest/legs/boots — never label the preview as "Chestplate".
         if (randomSetPiece && randomSet != null) {
             displayName = color(randomSet.getPrimaryColor() + "&l" + randomSet.getShortName() + " Piece");
+        } else if (isSeasonalSpecialPieceReward(reward) && reward.getName() != null) {
+            displayName = reward.getName();
         }
 
         List<String> lore = new ArrayList<>();
@@ -364,12 +352,20 @@ public class CratePreviewGUI {
                 continue;
             }
             if (lower.contains("keyall") || lower.contains("crate key")) {
-                Matcher key = KEY_ID.matcher(lower);
-                String keyName = key.find() ? key.group(1) : "crate";
+                ParsedKeyGrant key = parseCrateKeyCommand(cmd);
                 if (!addedHeader && !lore.isEmpty()) lore.add("");
                 addedHeader = true;
                 lore.add(color("&b&lCRATE KEY"));
-                lore.add(color("&7Grants a &f" + keyName + " &7key."));
+                if (key != null) {
+                    String label = crateKeyLabel(key.crateId);
+                    if (key.amount > 1) {
+                        lore.add(color("&7Grants &f" + key.amount + "x " + label + "&7."));
+                    } else {
+                        lore.add(color("&7Grants a &f" + label + "&7."));
+                    }
+                } else {
+                    lore.add(color("&7Grants a crate key."));
+                }
                 continue;
             }
             if (lower.contains("mobcoin")) {
@@ -512,16 +508,6 @@ public class CratePreviewGUI {
         item.setItemMeta(meta);
     }
 
-    private static ItemStack createGlass(short data) {
-        ItemStack item = new ItemStack(Material.STAINED_GLASS_PANE, 1, data);
-        ItemMeta meta = item.getItemMeta();
-        if (meta != null) {
-            meta.setDisplayName(" ");
-            item.setItemMeta(meta);
-        }
-        return item;
-    }
-
     private static ItemStack simpleItem(Material mat, String displayName, String... lore) {
         ItemStack it = new ItemStack(mat);
         ItemMeta meta = it.getItemMeta();
@@ -538,6 +524,77 @@ public class CratePreviewGUI {
 
     private static boolean isRandomSetPieceReward(CrateReward reward) {
         return resolveRandomSetBonus(reward) != null;
+    }
+
+    private static boolean isSeasonalSpecialPieceReward(CrateReward reward) {
+        if (reward == null || reward.getCommands() == null) return false;
+        for (String cmd : reward.getCommands()) {
+            if (cmd == null) continue;
+            String lower = cmd.toLowerCase(Locale.ROOT);
+            if (lower.contains("giveitem spring_piece") || lower.contains("giveitem easter_piece")) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static ParsedKeyGrant parseCrateKeyCommand(String cmd) {
+        if (cmd == null) return null;
+        String[] parts = cmd.trim().split("\\s+");
+        if (parts.length < 2) return null;
+        String crateId = null;
+        int amount = 1;
+        String a0 = parts[0].toLowerCase(Locale.ROOT);
+        if ("keyall".equals(a0)) {
+            crateId = parts[1];
+            if (parts.length >= 3) amount = parseIntSafe(parts[2], 1);
+        } else if ("crate".equals(a0) && parts.length >= 3) {
+            String a1 = parts[1].toLowerCase(Locale.ROOT);
+            if ("keyall".equals(a1)) {
+                crateId = parts[2];
+                if (parts.length >= 4) amount = parseIntSafe(parts[3], 1);
+            } else if ("key".equals(a1) && parts.length >= 4) {
+                crateId = parts[3];
+                if (parts.length >= 5) amount = parseIntSafe(parts[4], 1);
+            }
+        }
+        if (crateId == null || crateId.isEmpty() || "%player%".equalsIgnoreCase(crateId)) {
+            return null;
+        }
+        return new ParsedKeyGrant(crateId, Math.max(1, amount));
+    }
+
+    private static int parseIntSafe(String raw, int fallback) {
+        try {
+            return Integer.parseInt(raw);
+        } catch (NumberFormatException ignored) {
+            return fallback;
+        }
+    }
+
+    private static String crateKeyLabel(String crateId) {
+        CrateManager cm = ApexCore.getInstance().getCrateManager();
+        if (cm != null) {
+            Crate crate = cm.getCrate(crateId);
+            if (crate != null && crate.getKeyItem() != null && crate.getKeyItem().hasItemMeta()
+                    && crate.getKeyItem().getItemMeta().hasDisplayName()) {
+                return ChatColor.stripColor(crate.getKeyItem().getItemMeta().getDisplayName());
+            }
+            if (crate != null && crate.getDisplayName() != null) {
+                return ChatColor.stripColor(crate.getDisplayName()) + " Key";
+            }
+        }
+        return crateId;
+    }
+
+    private static final class ParsedKeyGrant {
+        private final String crateId;
+        private final int amount;
+
+        private ParsedKeyGrant(String crateId, int amount) {
+            this.crateId = crateId;
+            this.amount = amount;
+        }
     }
 
     private static SetBonus resolveRandomSetBonus(CrateReward reward) {

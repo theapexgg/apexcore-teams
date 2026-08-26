@@ -6,6 +6,328 @@ Player- and staff-facing notes for shipped changes. Newest first.
 
 ---
 
+## 2026-08-26 — Fishing captcha accidental close
+
+### Fixed
+- Fishing colour check no longer fishing-bans you for closing the menu in the first moments (reel click / panic ESC). Menu opens a beat after the catch; early close reopens. Leave after that still bans.
+- Getting combat tagged closes the colour menu immediately (no fishing ban) so you can fight.
+
+---
+
+## 2026-08-26 — Enchant Removal returns a book
+
+### Changed
+- Enchant Removal Token still strips one CE or vanilla enchant from gear, and now gives you that enchant back as a book (same level). Full inventory drops it at your feet.
+
+---
+
+## 2026-08-26 — Co-dev: anvil combiner, AFK rewards, punish inspect
+
+Kept our kits/shop/config/scoreboard YAML. Brought in his Java on top of today's Season 3 work.
+
+### Added
+- `/combine` (and right-click anvil) opens the custom-enchant combiner. Shift-right-click anvil still runs `/fix` with the float-and-spark repair animation.
+- `/afk rewards` opens the AFK Pool loot preview. `/setinv` / `/copyinv` for admin inventory copy.
+- Staff inspect can open punish / warn confirm from the player menu. Freeze history is stored for that inspect view.
+
+### Changed
+- Capture-point knockback strips Punch / Knockback extra only — vanilla hit knockback stays. Combat tag tick skips when nobody is tagged.
+
+---
+
+## 2026-08-26 — NA evening event schedule
+
+### Added
+- Overnight **Europe/Berlin** slots so NA evening gets KoTH, Hardpoint, silverfish, fishing, locked airdrops, and bosses (clock stays Berlin — EU peak times unchanged). Examples while DST lines up: KoTH **00:30** ≈ 6:30 PM ET / 3:30 PM PT; Hardpoint **01:00**; silverfish **01:00** / **05:00**; fishing **03:00** / **07:00**; airdrop **01:45** / **05:15**.
+- Tuesday **02:30** Dinosaur (Monday NA evening) and Sunday **03:30** Citadel (Saturday NA evening). Boss NA windows: Warlord **00:00**, Pantheon **04:30**, Titan **07:30**.
+
+### Changed
+- KoTH / Hardpoint / Boss / KOTL schedulers now use **Europe/Berlin** explicitly (same as contests and airdrop), not host JVM local time.
+- KOTL random window starts at hour **0** so overnight hills can roll.
+- Live server: merge these times into `plugins/ApexCore/config.yml` and **restart** (KoTH schedule is not hot-reloaded).
+
+---
+
+## 2026-08-26 — Outpost lock holograms
+
+### Added
+- Outpost boards show **Locked** plus remaining time while a site is sealed (`%apex_outpost_holo_lock_<id>%` on spawn, `%apex_outpost_lock_line_<id>%` on in-world plates). Split: `%apex_outpost_locked_<id>%` / `%apex_outpost_lock_time_<id>%`.
+- In-world control-point hologram templates for Mint, Forge, Drip, and Shrine (same lock line as Arsenal).
+
+### Fixed
+- Post-capture lock now survives restart (`lock-until` in `outposts_state.yml`).
+
+---
+
+## 2026-08-26 — Playtime track cleanup
+
+### Changed
+- `/playtime` is back to **11** steps (Aug 22 fillers at 2h / 4h / 8h / 18h / 4d / 6d / 12d removed).
+- Fight staples are off the track (pots, pearls, speed, gaps, webs, Strength, XP bottles). Claims are **cash + keys + chase** only: Titan Stim (1d), Rare book (5d), **1 Apex key + 2 god apples (14d)**.
+- Track cash stays **~$24.4k** over 14d. Vote / Kill / Spring keys unchanged; 14d Event key → Apex.
+- Live `retention.yml` migrates on `seed-version` **2** (restart or `/retention reset`).
+
+## 2026-08-26 — KoTH capture sidebar
+
+### Changed
+- Standard KoTH scoreboard is now Status / Capper / Capture / At (no more Time + #1/#2/#3 hold race). Open hills show `---` instead of a fake 05:00.
+- Hardpoint scoreboard shows **At:** coordinates for the live zone.
+- Citadel and Conquest keep Time + top 3. Hold placements for #2/#3 stay on `/koth`.
+
+## 2026-08-26 — Entrenchment: slow drain
+
+### Changed
+- **Entrenchment** no longer needs a +2 body advantage to peel your outposts. Enemies still need the normal +1 edge, but drain runs at **half speed** (45s sites → ~90s). A solo can take an empty Entrenched site again.
+
+## 2026-08-26 — Parkour 3 courses
+
+### Changed
+- Daily `/parkour` sends you to a different course per key: **1st claim → course 1**, **2nd → course 2**, **3rd → course 3**. After 3 keys, practice warps to course 1.
+- Only the finish chest for your **next** course pays a key (skipping ahead does nothing).
+- Staff: `/parkour setstart [1-3]` and `/parkour setend [1-3]` (default 1). Set courses 2 and 3 in-world after deploy.
+
+---
+
+## 2026-08-26 — Crate P5U5 seasonal pieces + denser preview
+
+### Added
+- APEX and Spring crates can roll named **Spring** / **Easter** P5U5 pieces (`giveitem spring_piece` / `easter_piece`). Event crate has a rare Spring piece. Legendary set grants stay P4U3.
+
+### Changed
+- Crate preview and the reward editor drop the glass border so **45** rewards fit on one page (nav stays on the bottom row).
+- Key rewards in crate preview no longer print `%player%` as the key name (`crate key %player% spring 1` shows Spring Key).
+
+---
+
+## 2026-08-26 — Diamond kit floor (iron armor wall removed)
+
+### Changed
+- Every seeded `/kit` loadout is **full diamond** (armor + sword) on 247 / daily / weekly / special. No iron gear on respawn.
+- Kit enchant ceiling stays **P2U2**. World loot still owns **P4U3 / P4U3 sets / P5U5 / P5U5 sets**.
+- 247 / default gear stays **Starter-tagged** (cannot anvil-merge toward P4).
+- Food is **golden carrots**. All cadences get **XP + pearls**; Speed II stacks climb on daily/weekly.
+- **Paid weeklies** clearly beat their daily: Warrior → Dia P2U1 + 1 god; Vanguard → P2U2 + 2 gods; Serpent → P2U2 + 4 gods; APEX → P2U2 + 8 gods + mystery book. All dump pearls / Speed II / XP. Seed-version **10**.
+- First-join matches the diamond floor. Hub copy updated. `kits.yml` seed-version **10**.
+
+---
+
+## 2026-08-26 — Team leader contributions
+
+### Added
+- Team leaders can open **`/team contributions`** to see which members brought in the most Team Points (season or weekly). Outpost ticks and staff edits stay under Team awards, not on a player. Own-team `/team info` hover shows each member's points; click the Points line to open the board.
+
+---
+
+## 2026-08-26 — Team strike chat typography
+
+### Changed
+- Team strike / force-disband now use the same centered stack as outposts (ALL-CAPS header + one sentence). Reason and standing tax sit on hover.
+
+---
+
+## 2026-08-26 — /koth hub cleanup
+
+### Changed
+- `/koth` now has separate tiles for **Colosseum**, **End**, **Dinosaur**, and **Citadel** (no more one mixed KoTH button).
+- **Dinosaur** and **Citadel** teleport only while that event is live (5s warmup). Colosseum / End stay walk-in Warzone hills with coordinates when live.
+- Header shows now-live / next from the real schedule (no hardcoded slot times).
+
+---
+
+## 2026-08-26 — AFK Pool reward rebalance
+
+### Changed
+- AFK Pool interval is **59 minutes** again (`reward-seconds: 3540`). The table had drifted to 10 minutes.
+- Weights are filler-heavy: pearls x4 / grind stars / XP bottles / Combat Web x2 are the common hits. Rename, Small Money Pouch, Supply Signal, Rare books, and keys are uncommon. Legendary books are ~0.5%.
+- Vote Key (daily cap 2) and Kill Key (daily cap 1) are back on the table. Extra key rolls still convert to filler.
+- Removed Serpent / APEX weekly loadout vouchers from AFK (paid kits stay on crates / `/kit`). Dropped Combat Web x4 and the star x3 row.
+
+---
+
+## 2026-08-26 — Team booster chat notify
+
+### Added
+- Using a Team Point or Team Token Booster now broadcasts `TEAM BOOSTER »` to the server (same channel style as money pouches), including the player, team, bonus, and duration.
+
+---
+
+## 2026-08-25 — Bloodbath / Target warzone regions
+
+### Changed
+- Bloodbath and Target now share `warzone.regions` in `config.yml` (any listed WorldGuard region counts). Defaults include Colosseum / End / Dino KoTH, outposts, and Hardpoint zones — not only `arena` + `koth1`. Add IDs and `/apexcore reload`.
+
+---
+
+## 2026-08-26 — Daily / weekly kit bump
+
+### Changed
+- Superseded by **Diamond kit floor** (same day): full diamond on 247/daily/weekly at **P2U2** max, not P3U2.
+
+---
+
+## 2026-08-25 — First-login starter bump
+
+### Changed
+- First-join loadout is now **diamond Prot II Unb I**, iron Sharp II, Power II, plus a few extra gapples/heals. Still one-time, Starter-tagged. Respawn kits are diamond as of the diamond kit floor.
+
+---
+
+## 2026-08-25 — Hardpoint secure chat cooldown
+
+### Changed
+- Stepping on and off a Hardpoint no longer spam-broadcasts "secured". Same clan on the same zone is silent after the first line; any secure announce is also on a 15s cooldown.
+
+---
+
+## 2026-08-25 — Hardpoint zone hologram status
+
+### Changed
+- `%apex_hardpoint_zone_status_<zone>%` is just `&a&lActive` or `&7Inactive` (no zone name in the line).
+
+---
+
+## 2026-08-25 — Money pouch chat channel
+
+### Changed
+- Pouch payouts now broadcast as `MONEY POUCH »` instead of stacking `APEX » MONEY POUCH »`.
+
+---
+
+## 2026-08-25 — /player setkillstreak
+
+### Added
+- `/player <target> setkillstreak <amount>` (`setks`) sets current killstreak. Offline OK. Best streak updates if the new value is higher.
+
+---
+
+## 2026-08-25 — Web place delay
+
+### Changed
+- **Web** has a **2s** delay between places (was instant until 3 dumps, then 18s). Lasts 3s.
+- **Web Field** stays **9s** between places.
+- Plain cobwebs from loot now use the same trap (2s delay, 3s, then gone) instead of sitting as real blocks.
+
+---
+
+## 2026-08-25 — KoTH cap no longer resets at 5:00
+
+### Fixed
+- Standard KoTH (End / Colosseum / Dino) no longer wipes a full consecutive hold if someone leaves the zone for a tick (tight End pillar, pearl, WorldGuard miss). Streak pauses for **3s** off-cap, then resets. Same team walking back on keeps their time.
+- Hill holograms follow the **consecutive** capture streak, not total time held. Scoreboard now shows time left to capture (not only #1/#2/#3 totals).
+
+---
+
+## 2026-08-25 — Boss announce typography
+
+### Changed
+- Boss incoming, live, phase, enrage, critical, ended, and defeated broadcasts use the same centered stack as outposts (ALL-CAPS header + one sentence; `/boss` and standings on hover).
+
+---
+
+## 2026-08-25 — Fewer client packets + async quit save
+
+### Fixed
+- Quit no longer blocks the server thread on a full Mongo profile upsert. Inventory is snapshotted on quit; the write goes on a dedicated **Apex-Mongo-IO** executor (disable still force-flushes, then drains the pool).
+- Join never runs `loadProfile` on the main thread. Pre-login loads async; if the profile is still missing at join, the player is kicked to rejoin instead of hanging the tick.
+- Removed a duplicate pre-login Mongo load from SpawnListener.
+- Jail backup clear on unjail is async too.
+
+### Changed
+- Sidebar only rewrites scoreboard team lines when the text actually changed.
+- Lunar nametag full refresh slowed to 5s (clan/staff/join still push immediately).
+- Enchant passives update on armor change; slow 2s fallback instead of every 0.2s.
+- NPC look packets skip when yaw/pitch bytes are unchanged.
+- Portal WG poll default 20 ticks; pearl/teleport also triggers portals.
+- Crate ambient sparks task stops when there are no particle crates.
+- Staff hotbar / jail labor bar / merchant freeze / empty outpost buff walks do less idle work.
+
+---
+
+## 2026-08-25 — Yield team upgrades
+
+### Added
+- **Yield branch** on `/team upgrades`: **Mint Press** (400), **Forge Surplus** (450), **Outpost Keys** (650). Linear, hold-gated, no combat stats.
+- **Mint Press** — while you hold The Mint, **$250** drops to the team bank every **5 minutes** (first drop at 4m). Skipped if the bank is full.
+- **Forge Surplus** — while you hold The Forge, each key tick grants **+1 extra** crate key from the same pool.
+- **Outpost Keys** — hold any site: a **Vote key** goes to the team leader after **30m**, then every **60m** while you keep it. (30m first drop so Drip's 45m max hold still pays.)
+
+### Changed
+- Accolade **Hold Masters** for finishing Yield. Fully Upgraded now requires all three branches.
+
+## 2026-08-25 — RPS lobby refresh
+
+### Changed
+- `/rps` lobby is now **Rock, Paper, Scissor** with coinflip-style glass, in-place refresh, and Apex wager lore.
+- Host from the menu: preset chips ($100–$100k) plus Custom (type amount in chat). `/rps <amount>` still works.
+- Tab-complete for `cancel`. Open wagers refresh for everyone looking at the menu.
+
+---
+
+## 2026-08-25 — Duel spectate lock + post-duel inventories
+
+### Fixed
+- **Duel spectators** can no longer `/parkour`, `/warp`, or other commands while watching. Leave with `/leave`, `/spawn`, or `/duel spectate`.
+
+### Changed
+- Spectating a duel tells the fighters: `&6Name &7is spectating...` / `&6Name &7stopped spectating.`
+- After a duel ends, click a name in the result line (or `/duel view <player>`) to open a frozen practice-style inventory for 60s — pots, armor, health, duration.
+
+---
+
+## 2026-08-25 — Outpost / Citadel keys go to the team leader
+
+### Changed
+- Outpost crate keys (Arsenal loot keys, Forge weighted keys, etc.) are **virtual keys on the team leader**, not physical hooks in the team vault. Offline leaders still get them on login. Combat supplies still go to the vault.
+- Citadel keys follow the same rule. Solo holders still get keys on the player.
+
+---
+
+## 2026-08-25 — Recycle accepts CE gear
+
+### Changed
+- Recycle on `/ce` now takes **gear that already has custom enchants**, not just leftover books. Same scrap rates (1 common/rare, 2 legendary per CE). The item is destroyed; Enchant Removal Token still strips one CE and keeps the piece.
+
+---
+
+## 2026-08-25 — Loadout vouchers claim at spawn
+
+### Fixed
+- Right-clicking a loadout voucher at spawn works for players, not just staff. WorldGuard `use`/`build` deny was eating the click, and aiming at NPCs/holograms never hit the redeem handler.
+
+---
+
+## 2026-08-24 — Target TAB no longer stuck at under 1 minute
+
+### Fixed
+- Events TAB showed Target/Bloodbath as `1m` / `<1m` forever: it took the shortest clock of three managers, and the unused Bloodbath copy always reported 60s. The row now uses the next event's real cooldown, then **Soon** until it actually starts (LIVE only when marked).
+- After Bloodbath, Target could stay blocked because two rotation flags drifted. BloodbathManager owns the turn; handing it back unblocks Target.
+
+---
+
+## 2026-08-24 — Equipped tags survive restart
+
+### Fixed
+- Equipped `/tags` selection was only held in memory, so a reboot (or relog after restart) reset everyone to default. Active tag now saves with the player profile.
+
+---
+
+## 2026-08-24 — OITC no longer replaces your gear with a spawn kit
+
+### Fixed
+- Ending One in the Chamber (or leaving on the death screen) could apply the normal respawn kit one tick later and wipe the loadout we just restored. That kit is skipped for minigame respawns; your stashed PvP gear is kept.
+
+---
+
+## 2026-08-24 — Locked airdrop uses `/airdrop edit`
+
+### Changed
+- Locked airdrop loot comes from **`/airdrop edit`** (`locked-airdrop.loot`). Supply.yml Combat/Plate presets no longer fill the crate. Empty editor table still falls back to envoy jackpot.
+- **`/airdrop schedule`** edits daily clock times (GUI in-game, `add`/`remove`/`list` from console). Warn and seal lengths sit on that GUI.
+- **`/airdrop info`** shows next drop, times, timezone, and loot count. **`/airdrop reload`** reloads loot and reschedules.
+- Duplicate `locked-airdrop` key in `config.yml` is gone so `times` / `timezone` / loot are not wiped on load.
+
+---
+
 ## 2026-08-24 — `/team show` Apex card
 
 ### Changed

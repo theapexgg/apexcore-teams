@@ -7,6 +7,7 @@ import gg.theapex.core.clans.ClanRole;
 import gg.theapex.core.clans.TeamUpgrade;
 import gg.theapex.core.data.Clan;
 import gg.theapex.core.hooks.NametagHook;
+import gg.theapex.core.utils.ApexTheme;
 import gg.theapex.core.utils.BukkitSerialization;
 import gg.theapex.core.utils.ChatUtil;
 import gg.theapex.core.utils.LogUtil;
@@ -39,8 +40,6 @@ public class ClanManager {
     private long lastLeaderboardUpdate = 0;
 
     private boolean strikeAnnounceEnabled = true;
-    private final List<String> strikeAnnounceLines = new ArrayList<>();
-    private final List<String> strikeDisbandAnnounceLines = new ArrayList<>();
 
     /** Base roster cap for new teams. Expanded via Team Token roster nodes. */
     public static final int MAX_MEMBERS = 8;
@@ -56,28 +55,9 @@ public class ClanManager {
         loadClans();
     }
 
-    /** Reload strike announce templates from config.yml (e.g. after /reload). */
+    /** Reload strike announce switch from config.yml (e.g. after /reload). */
     public void loadStrikeAnnounceConfig() {
         strikeAnnounceEnabled = plugin.getConfig().getBoolean("clans.strikes.announce.enabled", true);
-        strikeAnnounceLines.clear();
-        strikeDisbandAnnounceLines.clear();
-
-        List<String> strike = plugin.getConfig().getStringList("clans.strikes.announce.strike");
-        List<String> disband = plugin.getConfig().getStringList("clans.strikes.announce.disband");
-
-        if (strike != null && !strike.isEmpty()) {
-            strikeAnnounceLines.addAll(strike);
-        } else {
-            strikeAnnounceLines.add("&6%clan% &7has received a &c&lteam strike &7(&e%strikes%/%max%&7).");
-            strikeAnnounceLines.add("&8(&7%reason%&7)");
-            strikeAnnounceLines.add("&7Standing -%penalty_percent%% Team Points on the board.");
-        }
-
-        if (disband != null && !disband.isEmpty()) {
-            strikeDisbandAnnounceLines.addAll(disband);
-        } else {
-            strikeDisbandAnnounceLines.add("&6%clan% &7has been &4&lforce-disbanded &7for reaching &c%max% strikes&7.");
-        }
     }
 
     public void loadClans() {
@@ -256,6 +236,9 @@ public class ClanManager {
             case BANK_STORAGE_II:     fallback = 175; break;
             case VAULT_EXPANSION_III: fallback = 325; break;
             case BANK_STORAGE_III:    fallback = 250; break;
+            case MINT_PRESS:          fallback = 400; break;
+            case FORGE_SURPLUS:       fallback = 450; break;
+            case OUTPOST_KEYS:        fallback = 650; break;
             default:                  fallback = 0; break;
         }
         return Math.max(0, plugin.getConfig().getInt(
@@ -322,8 +305,14 @@ public class ClanManager {
             case BANK_STORAGE_III:
                 // Capacity is derived live from owned bank-storage nodes.
                 break;
+            case MINT_PRESS:
+            case OUTPOST_KEYS:
+                if (plugin.getOutpostManager() != null) {
+                    plugin.getOutpostManager().onYieldUpgradePurchased(clan, upgrade);
+                }
+                break;
             default:
-                // Outpost nodes are checked live via clan.hasUpgrade(...).
+                // Outpost / Forge Surplus nodes are checked live via clan.hasUpgrade(...).
                 break;
         }
     }
@@ -809,16 +798,15 @@ public class ClanManager {
         LogUtil.logAdminAction(staff.getName(), "clan strike", clan.getName() + " (" + reason + ")");
 
         if (currentStrikes >= disbandAt) {
-            broadcastStrikeAnnounce(clan, reason, currentStrikes, strikeMax, staff.getName(), 0, 0);
             notifyMembersOfStrike(clan, reason, currentStrikes, strikeMax, disbandAt, staff.getName());
-            broadcastStrikeDisband(clan, disbandAt);
+            broadcastStrikeDisband(clan, reason, disbandAt);
             disbandClan(clan);
             return new StrikeIssueResult(currentStrikes, strikeMax, true, 0, 0);
         }
 
         int penaltyPercent = getStrikePenaltyPercent(currentStrikes);
         double withheld = getStandingStrikeWithheld(clan);
-        broadcastStrikeAnnounce(clan, reason, currentStrikes, strikeMax, staff.getName(), withheld, penaltyPercent);
+        broadcastStrikeAnnounce(clan, reason, currentStrikes, strikeMax, penaltyPercent);
         notifyMembersOfStrike(clan, reason, currentStrikes, strikeMax, disbandAt, staff.getName());
         saveClan(clan);
         updateLeaderboard();
@@ -845,46 +833,14 @@ public class ClanManager {
         }
     }
 
-    private void broadcastStrikeAnnounce(Clan clan, String reason, int strikes, int max, String issuer,
-                                         double penalty, int penaltyPercent) {
-        if (!strikeAnnounceEnabled || strikeAnnounceLines.isEmpty()) return;
-
-        for (String line : strikeAnnounceLines) {
-            if (line == null) continue;
-            if (line.trim().isEmpty() || line.trim().equals(" ")) {
-                Bukkit.broadcastMessage("");
-                continue;
-            }
-            if (penalty <= 0 && penaltyPercent <= 0
-                    && (line.contains("%penalty%") || line.contains("%penalty_percent%"))) {
-                continue;
-            }
-            String msg = line
-                    .replace("%clan%", clan.getName())
-                    .replace("%reason%", reason)
-                    .replace("%strikes%", String.valueOf(strikes))
-                    .replace("%max%", String.valueOf(max))
-                    .replace("%issuer%", issuer != null ? issuer : "")
-                    .replace("%penalty%", String.format("%.0f", penalty))
-                    .replace("%penalty_percent%", String.valueOf(penaltyPercent));
-            Bukkit.broadcastMessage(ChatUtil.color(msg));
-        }
+    private void broadcastStrikeAnnounce(Clan clan, String reason, int strikes, int max, int penaltyPercent) {
+        if (!strikeAnnounceEnabled) return;
+        ApexTheme.announceTeamStrike(clan.getName(), strikes, max, reason, penaltyPercent);
     }
 
-    private void broadcastStrikeDisband(Clan clan, int max) {
-        if (!strikeAnnounceEnabled || strikeDisbandAnnounceLines.isEmpty()) return;
-
-        for (String line : strikeDisbandAnnounceLines) {
-            if (line == null) continue;
-            if (line.trim().isEmpty() || line.trim().equals(" ")) {
-                Bukkit.broadcastMessage("");
-                continue;
-            }
-            String msg = line
-                    .replace("%clan%", clan.getName())
-                    .replace("%max%", String.valueOf(max));
-            Bukkit.broadcastMessage(ChatUtil.color(msg));
-        }
+    private void broadcastStrikeDisband(Clan clan, String reason, int max) {
+        if (!strikeAnnounceEnabled) return;
+        ApexTheme.announceTeamDisbanded(clan.getName(), max, reason);
     }
 
     public void invitePlayer(UUID uuid, Clan clan) { pendingInvites.computeIfAbsent(uuid, k -> new HashSet<>()).add(clan.getId()); }
@@ -1038,6 +994,105 @@ public class ClanManager {
             } catch (NumberFormatException ignored) {}
         }
         return totals;
+    }
+
+    /**
+     * Per-member Team Point totals from point history for the current roster.
+     * Credits entries whose player name matches a cached member name; system,
+     * unknown, renamed, and staff admin edits go to {@link MemberPointSummary#getSystemRemainder()}.
+     *
+     * @param sinceEpochMs {@code 0} = all history (season); otherwise only entries
+     *                     with timestamp &gt;= this sprint epoch (weekly)
+     */
+    public MemberPointSummary summarizeMemberPointHistory(Clan clan, long sinceEpochMs) {
+        Map<UUID, Double> byMember = new LinkedHashMap<UUID, Double>();
+        double remainder = 0D;
+        if (clan == null || clan.getMembers() == null) {
+            return new MemberPointSummary(byMember, remainder);
+        }
+        Map<String, UUID> nameToUuid = new HashMap<String, UUID>();
+        for (UUID mid : clan.getMembers().keySet()) {
+            byMember.put(mid, 0D);
+            String cached = clan.getCachedMemberName(mid);
+            if (cached != null && !cached.isEmpty()) {
+                nameToUuid.put(cached.toLowerCase(Locale.ENGLISH), mid);
+            }
+        }
+        if (clan.getPointHistory() == null || clan.getPointHistory().isEmpty()) {
+            return new MemberPointSummary(byMember, remainder);
+        }
+        for (String entry : clan.getPointHistory()) {
+            String[] parts = Clan.parsePointHistoryEntry(entry);
+            if (parts == null || parts.length < 5) continue;
+            long epoch;
+            try {
+                epoch = Long.parseLong(parts[0]);
+            } catch (NumberFormatException e) {
+                continue;
+            }
+            if (sinceEpochMs > 0L && epoch < sinceEpochMs) continue;
+            String source = parts[1];
+            double applied;
+            try {
+                applied = Double.parseDouble(parts[3]);
+            } catch (NumberFormatException e) {
+                continue;
+            }
+            if (applied == 0D) continue;
+            // Staff point edits are never attributed to a roster member.
+            if (source != null && source.regionMatches(true, 0, "admin-", 0, 6)) {
+                remainder += applied;
+                continue;
+            }
+            String player = parts[4];
+            if (player == null || player.isEmpty() || "system".equalsIgnoreCase(player)) {
+                remainder += applied;
+                continue;
+            }
+            UUID matched = nameToUuid.get(player.toLowerCase(Locale.ENGLISH));
+            if (matched != null) {
+                byMember.put(matched, byMember.get(matched) + applied);
+            } else {
+                remainder += applied;
+            }
+        }
+        return new MemberPointSummary(byMember, remainder);
+    }
+
+    /** Result of {@link #summarizeMemberPointHistory}. */
+    public static final class MemberPointSummary {
+        private final Map<UUID, Double> byMember;
+        private final double systemRemainder;
+
+        public MemberPointSummary(Map<UUID, Double> byMember, double systemRemainder) {
+            this.byMember = byMember != null
+                    ? byMember
+                    : new LinkedHashMap<UUID, Double>();
+            this.systemRemainder = systemRemainder;
+        }
+
+        public Map<UUID, Double> getByMember() {
+            return byMember;
+        }
+
+        public double getSystemRemainder() {
+            return systemRemainder;
+        }
+
+        public double getMember(UUID uuid) {
+            if (uuid == null) return 0D;
+            Double v = byMember.get(uuid);
+            return v != null ? v : 0D;
+        }
+
+        /** Sum of points credited to current roster members (excludes remainder). */
+        public double getMemberCreditedTotal() {
+            double sum = 0D;
+            for (Double v : byMember.values()) {
+                if (v != null) sum += v;
+            }
+            return sum;
+        }
     }
 
     /** Paginated point history entries, newest first. */

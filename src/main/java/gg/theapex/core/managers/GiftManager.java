@@ -177,6 +177,60 @@ public class GiftManager {
         return count;
     }
 
+    /**
+     * Removes pending gift entries sent by this player from every inbox.
+     * Matches sender UUID first, then sender name for older tagged lines.
+     */
+    public int purgeGiftsFromSender(UUID senderUuid, String senderName) {
+        int removed = 0;
+        boolean changed = false;
+        for (String key : new HashSet<String>(config.getKeys(false))) {
+            int n = purgeGiftsFromSenderForKey(key, senderUuid, senderName, false);
+            if (n > 0) {
+                removed += n;
+                changed = true;
+            }
+        }
+        if (changed) save();
+        return removed;
+    }
+
+    public int purgeGiftsFromSenderForReceiver(UUID receiver, UUID senderUuid, String senderName) {
+        if (receiver == null) return 0;
+        return purgeGiftsFromSenderForKey(receiver.toString(), senderUuid, senderName, true);
+    }
+
+    private int purgeGiftsFromSenderForKey(String key, UUID senderUuid, String senderName, boolean saveNow) {
+        List<String> gifts = new ArrayList<String>(config.getStringList(key));
+        if (gifts.isEmpty()) return 0;
+
+        int before = gifts.size();
+        List<String> kept = new ArrayList<String>();
+        for (String line : gifts) {
+            StoredGiftLine stored = parseStoredLine(line);
+            if (senderMatches(stored, senderUuid, senderName)) continue;
+            kept.add(line);
+        }
+        int removed = before - kept.size();
+        if (removed == 0) return 0;
+
+        config.set(key, kept);
+        if (saveNow) save();
+        return removed;
+    }
+
+    private static boolean senderMatches(StoredGiftLine stored, UUID senderUuid, String senderName) {
+        if (stored == null) return false;
+        if (senderUuid != null && stored.senderUuid != null && senderUuid.equals(stored.senderUuid)) {
+            return true;
+        }
+        if (senderName != null && !senderName.isEmpty() && stored.senderName != null
+                && senderName.equalsIgnoreCase(stored.senderName)) {
+            return true;
+        }
+        return false;
+    }
+
     public GiftPurgeResult purgeMatchingItems(Predicate<ItemStack> matcher, boolean execute) {
         GiftPurgeResult result = new GiftPurgeResult();
         if (matcher == null) return result;

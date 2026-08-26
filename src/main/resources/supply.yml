@@ -17,7 +17,6 @@ envoy:
   start-on-boot: false
   punch-cooldown-ms: 400
   legacy-y20-migrated: true
-# legendary key = Jackpot hologram (not CE/set Legendary)
 rarity-weights:
   common: 72
   rare: 22
@@ -205,80 +204,84 @@ profiles:
       strength8:
       - weight: 100
         entry: item:strength_potion_8min
-
-# Locked warzone airdrop — one themed preset is picked per drop (different each time).
-# Amount ranges (8-12) still roll, and chance: entries are optional extras.
+loot-seed: 3
 airdrop:
-  avoid-repeat: true
   presets:
     loot-1:
       display: Combat
       weight: 25
       items:
-        - "GOLDEN_APPLE 8-12"
-        - "ENDER_PEARL 8-16"
-        - "COOKED_BEEF 24-32"
-        - "item:supply_sword:lucky"
-        - "item:instant_health_splash:2"
-        - "item:combat_web:2"
-        - "EXP_BOTTLE 12-18"
-        - { chance: 55, entry: "item:rare_combat_web:1" }
-        - { chance: 35, entry: "item:crate_key:vote" }
+      - GOLDEN_APPLE 8-12
+      - ENDER_PEARL 8-16
+      - COOKED_BEEF 24-32
+      - item:supply_sword:lucky
+      - item:instant_health_splash:2
+      - item:combat_web:2
+      - EXP_BOTTLE 12-18
+      - chance: 55
+        entry: item:rare_combat_web:1
+      - chance: 35
+        entry: item:crate_key:vote
     loot-2:
       display: Plate
       weight: 22
       items:
-        - "GOLDEN_APPLE 6-10"
-        - "ENDER_PEARL 6-12"
-        - "COOKED_BEEF 16-24"
-        - "item:diamond_piece:2"
-        - "item:diamond_piece:2"
-        - "item:punch_bow:2"
-        - "item:supply_sword:lucky"
-        - "EXP_BOTTLE 10-16"
-        - { chance: 40, entry: "item:diamond_piece:2" }
+      - GOLDEN_APPLE 6-10
+      - ENDER_PEARL 6-12
+      - COOKED_BEEF 16-24
+      - item:diamond_piece:2
+      - item:diamond_piece:2
+      - item:punch_bow:2
+      - item:supply_sword:lucky
+      - EXP_BOTTLE 10-16
+      - chance: 40
+        entry: item:diamond_piece:2
     loot-3:
       display: Brews
       weight: 22
       items:
-        - "item:strength_potion_8min"
-        - "potion:8226:&bSpeed_II"
-        - "potion:8226:&bSpeed_II"
-        - "item:instant_health_splash:3"
-        - "item:jump_boost_splash:1"
-        - "potion:16388:&2Poison_Splash"
-        - "potion:16426:&7Slowness_Splash_(1:30)"
-        - "GOLDEN_APPLE 6-10"
-        - "ENDER_PEARL 4-8"
-        - "EXP_BOTTLE 8-14"
-        - { chance: 30, entry: "item:strength_potion_8min" }
+      - item:strength_potion_8min
+      - potion:8226:&bSpeed_II
+      - potion:8226:&bSpeed_II
+      - item:instant_health_splash:3
+      - item:jump_boost_splash:1
+      - potion:16388:&2Poison_Splash
+      - potion:16426:&7Slowness_Splash_(1:30)
+      - GOLDEN_APPLE 6-10
+      - ENDER_PEARL 4-8
+      - EXP_BOTTLE 8-14
+      - chance: 30
+        entry: item:strength_potion_8min
     loot-4:
       display: Cache
       weight: 20
       items:
-        - "item:mystery_book:Rare"
-        - "item:mystery_book:Common"
-        - "item:crate_key:vote"
-        - { chance: 40, entry: "item:grind_emerald:4-8" }
-        - "EXP_BOTTLE 16-24"
-        - "GOLDEN_APPLE 4-8"
-        - "ENDER_PEARL 4-8"
-        - "item:combat_web:1"
-        - { chance: 25, entry: "item:mystery_book:Rare_or_Legendary:12" }
-        - { chance: 20, entry: "item:supply_signal" }
+      - item:mystery_book:Rare
+      - item:mystery_book:Common
+      - item:crate_key:vote
+      - chance: 40
+        entry: item:grind_emerald:4-8
+      - EXP_BOTTLE 16-24
+      - GOLDEN_APPLE 4-8
+      - ENDER_PEARL 4-8
+      - item:combat_web:1
+      - chance: 25
+        entry: item:mystery_book:Rare_or_Legendary:12
+      - chance: 20
+        entry: item:supply_signal
     loot-5:
       display: Apex
       weight: 11
       items:
-        - "item:supply_sword:jackpot"
-        - "item:diamond_piece:3"
-        - "item:mystery_book:Legendary"
-        - "item:crate_key:kill"
-        - "item:strength_potion_8min"
-        - "GOLDEN_APPLE 10-16"
-        - "ENDER_PEARL 12-20"
-        - "item:rare_combat_web:2"
-        - "EXP_BOTTLE 18-28"
-        - "ENCHANTED_GOLDEN_APPLE 1"
-        - { chance: 40, entry: "item:crate_key:vote" }
-loot-seed: 3
+      - item:supply_sword:jackpot
+      - item:diamond_piece:3
+      - item:mystery_book:Legendary
+      - item:crate_key:kill
+      - item:strength_potion_8min
+      - GOLDEN_APPLE 10-16
+      - ENDER_PEARL 12-20
+      - item:rare_combat_web:2
+      - EXP_BOTTLE 18-28
+      - ENCHANTED_GOLDEN_APPLE 1
+      - chance: 40
+        entry: item:crate_key:vote

@@ -340,11 +340,10 @@ public class ApexExpansion extends PlaceholderExpansion {
             }
             if (lowerParams.startsWith("hardpoint_zone_status_")) {
                 String zoneId = normalizeHardpointZoneKey(lowerParams.substring("hardpoint_zone_status_".length()));
-                String label = plugin.getHardpointManager().getZoneDisplayName(zoneId);
                 if (active && hp != null && hp.isZoneActive(zoneId)) {
-                    return "&a" + label + " &8- &aACTIVE";
+                    return "&a&lActive";
                 }
-                return "&7" + label + " &8- &7Inactive";
+                return "&7Inactive";
             }
             if (lowerParams.startsWith("hardpoint_zone_time_")) {
                 String zoneId = normalizeHardpointZoneKey(lowerParams.substring("hardpoint_zone_time_".length()));
@@ -471,6 +470,17 @@ public class ApexExpansion extends PlaceholderExpansion {
                 Outpost op = om.getOutpost(outpostId);
                 if (op == null) return "None";
                 return om.getPercentage(op) + "%";
+            }
+
+            // Post-capture lock — blank when unlocked (DecentHolograms hides a single space)
+            if (params.startsWith("outpost_locked_")) {
+                return om.getHoloLockedLabel(params.substring(16));
+            }
+            if (params.startsWith("outpost_lock_time_")) {
+                return om.getHoloLockTimer(params.substring(18));
+            }
+            if (params.startsWith("outpost_lock_line_")) {
+                return om.getControlPointLockLine(params.substring(18));
             }
 
             // Earliest next reward (any type) — compact or verbose for holograms
@@ -1078,9 +1088,9 @@ public class ApexExpansion extends PlaceholderExpansion {
             KothEvent koth = km.getActiveKoth();
             if (koth == null || koth.getType() != KothEvent.KothType.STANDARD) return emptyKothBar();
             if (hillFilter != null && koth.getHill() != hillFilter) return emptyKothBar();
-            int maxTime = Math.max(koth.getMaxTime(), 300);
-            int timeHeld = koth.getCurrentCapperTotalSeconds();
-            if (timeHeld <= 0) timeHeld = koth.getLeadingHoldSeconds();
+            int maxTime = Math.max(koth.getMaxTime(), 1);
+            int timeHeld = koth.getCapStreakSeconds();
+            if (timeHeld <= 0) return emptyKothBar();
             return ChatColor.translateAlternateColorCodes('&', "&8[" + buildBar(timeHeld, maxTime) + "&8]");
         } catch (Exception e) {
             return emptyKothBar();
@@ -1162,7 +1172,7 @@ public class ApexExpansion extends PlaceholderExpansion {
         int freeLeft = plugin.getRepairManager().getRemainingFreeRepairs(player);
         int freeTotal = plugin.getRepairManager().getMaxFreeRepairs(player);
         if (freeLeft > 0) {
-            return "&a&lFREE &8(&f" + freeLeft + "&8/&f" + freeTotal + "&7)";
+            return "&a&lFREE &8(&f" + freeLeft + "&8/&f" + freeTotal + "&8)";
         }
         return "&6&l$" + df.format(plugin.getRepairManager().getRepairCost(player));
     }
@@ -1266,7 +1276,7 @@ public class ApexExpansion extends PlaceholderExpansion {
         List<String> lines = new ArrayList<>(rows.size());
         for (int i = 0; i < rows.size(); i++) {
             UpcomingEventRow r = rows.get(i);
-            String eta = formatEtaColoredForLadder(r.secondsUntil);
+            String eta = r.etaOverride != null ? r.etaOverride : formatEtaColoredForLadder(r.secondsUntil);
             if (r.secondsUntil <= 0L) {
                 lines.add("&e" + r.label + " &7» " + eta);
             } else if (i == 0) {
@@ -1300,30 +1310,46 @@ public class ApexExpansion extends PlaceholderExpansion {
             return;
         }
 
+        boolean bloodbathEnabled = bloodbath != null && bloodbath.isEnabled();
         boolean bloodbathNext = plugin.isBloodbathTurn()
-                || (bloodbath != null && bloodbath.isEnabled() && bloodbath.isBloodbathTurn());
+                || (bloodbathEnabled && bloodbath.isBloodbathTurn());
         String label = bloodbathNext ? "Bloodbath" : "Target";
 
-        long sec = Long.MAX_VALUE;
-        if (target != null) sec = Math.min(sec, target.getSecondsUntilCanStart());
-        if (bloodbath != null && bloodbath.isEnabled()) {
-            sec = Math.min(sec, bloodbath.getSecondsUntilCanStart());
+        // Shared warzone-event clock. Do not min Target + both Bloodbath
+        // managers — the unused duplicate always reported 60s and pinned TAB.
+        long sec;
+        if (bloodbathEnabled) {
+            sec = bloodbath.getSecondsUntilCanStart();
+        } else if (bloodbathNext && bloodbathEvent != null) {
+            sec = bloodbathEvent.getSecondsUntilCanStart();
+        } else if (target != null) {
+            sec = target.getSecondsUntilCanStart();
+        } else {
+            sec = 0L;
         }
-        if (bloodbathEvent != null) sec = Math.min(sec, bloodbathEvent.getSecondsUntilCanStart());
-        if (sec == Long.MAX_VALUE) sec = 60L;
-        if (sec == 0L) sec = 1L;
-        rows.add(new UpcomingEventRow(8, label, sec));
+
+        if (sec <= 0L) {
+            rows.add(new UpcomingEventRow(8, label, 1L, "&eSoon"));
+        } else {
+            rows.add(new UpcomingEventRow(8, label, sec));
+        }
     }
 
     private static final class UpcomingEventRow implements Comparable<UpcomingEventRow> {
         private final int tieBreak;
         private final String label;
         private final long secondsUntil;
+        private final String etaOverride;
 
         private UpcomingEventRow(int tieBreak, String label, long secondsUntil) {
+            this(tieBreak, label, secondsUntil, null);
+        }
+
+        private UpcomingEventRow(int tieBreak, String label, long secondsUntil, String etaOverride) {
             this.tieBreak = tieBreak;
             this.label = label;
             this.secondsUntil = secondsUntil;
+            this.etaOverride = etaOverride;
         }
 
         @Override

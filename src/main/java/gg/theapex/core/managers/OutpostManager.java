@@ -8,6 +8,7 @@ import gg.theapex.core.ApexCore;
 import gg.theapex.core.clans.ClanRole;
 import gg.theapex.core.clans.TeamChallengeType;
 import gg.theapex.core.clans.TeamUpgrade;
+import gg.theapex.core.crates.Crate;
 import gg.theapex.core.data.Clan;
 import gg.theapex.core.data.Outpost;
 import gg.theapex.core.data.Outpost.*;
@@ -53,6 +54,10 @@ public class OutpostManager {
     /** Random-interval rewards (Drip / Mint / etc.): self-rescheduling delayed tasks. */
     private final Map<String, Map<OutpostRewardType, VariableRewardJob>> variableRewardJobs = new ConcurrentHashMap<>();
 
+    /** Outpost Keys upgrade: one Vote-key timer per held site. */
+    private final Map<String, BukkitRunnable> outpostKeyTasks = new ConcurrentHashMap<>();
+    private final Map<String, Long> nextOutpostKeyTimes = new ConcurrentHashMap<>();
+
     /**
      * Next clan-points drip amount already rolled for holo / UI (e.g. "12 Team Points in …").
      * Key = config outpost id (e.g. {@code shrine}, {@code drip}).
@@ -76,6 +81,13 @@ public class OutpostManager {
 
     /** Outpost Alarm throttle: per-site cooldown so step-in/out cannot spam alerts. */
     private final Map<String, Long> lastAlarmTime = new ConcurrentHashMap<>();
+
+    /**
+     * Entrenchment drain skip counter per site. Advances only on successful drain
+     * advantage ticks; reset when the site is not draining so leftover ticks cannot
+     * burst the next peel.
+     */
+    private final Map<String, Integer> entrenchmentDrainTick = new ConcurrentHashMap<>();
 
     /**
      * Last clan that held a now-neutral site — drives Outpost Recovery.
@@ -155,6 +167,7 @@ public class OutpostManager {
         soloOutpostHintThrottle.clear();
         rewardUpcomingWarnSentForCycle.clear();
         lastAlarmTime.clear();
+        entrenchmentDrainTick.clear();
         lastHolderCache.clear();
         capturedAtTime.clear();
         holdNeutralWarnSent.clear();
@@ -181,6 +194,7 @@ public class OutpostManager {
             if (outpostState != null) {
                 outpostState.set(path + ".owner", "None");
                 outpostState.set(path + ".captured-at", null);
+                outpostState.set(path + ".lock-until", null);
             }
         }
 
@@ -194,6 +208,7 @@ public class OutpostManager {
         soloOutpostHintThrottle.clear();
         rewardUpcomingWarnSentForCycle.clear();
         lastAlarmTime.clear();
+        entrenchmentDrainTick.clear();
         lastHolderCache.clear();
         capturedAtTime.clear();
         holdNeutralWarnSent.clear();
@@ -374,6 +389,7 @@ public class OutpostManager {
         }
         if (lockUntil != null) {
             outpostLocks.remove(outpost.getId());
+            saveOutpostsDeferred();
         }
 
         if (byClan == null || byClan.isEmpty()) {
@@ -468,20 +484,31 @@ public class OutpostManager {
             if (owning == null && plugin.getClanManager() != null) {
                 owning = plugin.getClanManager().getClanById(controllerId);
             }
-            // Entrenchment: enemies need a +2 body advantage (not +1) to push the bar down.
+            // Default +1 body advantage. Entrenchment slows drain (does not raise the gate).
             int pushThreshold = 1;
-            if (owning != null && owning.hasUpgrade(TeamUpgrade.ENTRENCHMENT)) {
-                pushThreshold = Math.max(1, plugin.getConfig().getInt(
-                        "team-upgrades.entrenchment.body-advantage", 2));
-            }
 
             if (enemyStrength >= friendlyStrength + pushThreshold) {
-                outpost.decrementCap();
-                if (outpost.getCapTimer() <= 0) {
-                    neutralizeOutpost(outpost);
+                boolean shouldDrain = true;
+                if (owning != null && owning.hasUpgrade(TeamUpgrade.ENTRENCHMENT)) {
+                    int divisor = Math.max(1, plugin.getConfig().getInt(
+                            "team-upgrades.entrenchment.drain-divisor", 2));
+                    if (divisor > 1) {
+                        int tick = entrenchmentDrainTick.getOrDefault(outpost.getId(), 0) + 1;
+                        entrenchmentDrainTick.put(outpost.getId(), tick);
+                        shouldDrain = (tick % divisor == 0);
+                    }
                 }
-            } else if (friendlyStrength > enemyStrength) {
-                outpost.incrementCap();
+                if (shouldDrain) {
+                    outpost.decrementCap();
+                    if (outpost.getCapTimer() <= 0) {
+                        neutralizeOutpost(outpost);
+                    }
+                }
+            } else {
+                entrenchmentDrainTick.remove(outpost.getId());
+                if (friendlyStrength > enemyStrength) {
+                    outpost.incrementCap();
+                }
             }
         } else {
             if (friendlyStrength > enemyStrength && capperId != null) {
@@ -813,6 +840,7 @@ public class OutpostManager {
         }
 
         holdNeutralWarnSent.remove(outpost.getId());
+        entrenchmentDrainTick.remove(outpost.getId());
         outpostLocks.remove(outpost.getId());
         outpost.setController(null);
         outpost.resetCap();
@@ -970,6 +998,12 @@ public class OutpostManager {
             OutpostRewardType type = entry.getKey();
             RewardConfig config = entry.getValue();
 
+            if (type == OutpostRewardType.MONEY_PERIODIC
+                    && "mint".equalsIgnoreCase(outpost.getId())
+                    && !mintPressAllows(outpost)) {
+                continue;
+            }
+
             if (usesVariableInterval(config)) {
                 VariableRewardJob job = new VariableRewardJob(outpost.getId(), outpost, type, config);
                 Map<OutpostRewardType, VariableRewardJob> vm = variableRewardJobs.computeIfAbsent(
@@ -1013,8 +1047,15 @@ public class OutpostManager {
             }
         }
 
+        if ("mint".equalsIgnoreCase(outpost.getId()) && mintPressAllows(outpost)
+                && !nextTimes.containsKey(OutpostRewardType.MONEY_PERIODIC)) {
+            RewardConfig injected = mintPressRewardFromUpgrades();
+            scheduleFixedIntervalReward(outpost, OutpostRewardType.MONEY_PERIODIC, injected, tasks, nextTimes);
+        }
+
         rewardTasks.put(outpost.getId(), tasks);
         nextRewardTimes.put(outpost.getId(), nextTimes);
+        startOutpostKeysTask(outpost);
     }
 
     private void stopRewardTasks(String outpostId) {
@@ -1026,6 +1067,7 @@ public class OutpostManager {
         nextRewardTimes.remove(outpostId);
         nextClanPointsDripPreview.remove(outpostId);
         rewardUpcomingWarnSentForCycle.keySet().removeIf(k -> k.startsWith(outpostId + ":"));
+        stopOutpostKeysTask(outpostId);
     }
 
     private void cancelAllRewardTasks() {
@@ -1037,6 +1079,132 @@ public class OutpostManager {
         nextRewardTimes.clear();
         nextClanPointsDripPreview.clear();
         rewardUpcomingWarnSentForCycle.clear();
+        for (BukkitRunnable task : outpostKeyTasks.values()) {
+            task.cancel();
+        }
+        outpostKeyTasks.clear();
+        nextOutpostKeyTimes.clear();
+    }
+
+    /**
+     * Starts Mint Press / Outpost Keys timers if this team already holds sites
+     * (buying the node mid-hold should not wait for a recapture).
+     */
+    public void onYieldUpgradePurchased(Clan clan, TeamUpgrade upgrade) {
+        if (clan == null || upgrade == null) return;
+        if (upgrade == TeamUpgrade.MINT_PRESS) {
+            Outpost mint = getOutpost("mint");
+            if (mint == null) return;
+            Clan owner = controllerCache.get(mint.getId());
+            if (owner != null && owner.getId().equals(clan.getId())) {
+                startRewardTasks(mint);
+            }
+            return;
+        }
+        if (upgrade == TeamUpgrade.OUTPOST_KEYS) {
+            for (Outpost op : outposts.values()) {
+                Clan owner = controllerCache.get(op.getId());
+                if (owner != null && owner.getId().equals(clan.getId())) {
+                    startOutpostKeysTask(op);
+                }
+            }
+        }
+    }
+
+    private boolean mintPressAllows(Outpost outpost) {
+        if (outpost == null || !"mint".equalsIgnoreCase(outpost.getId())) return false;
+        Clan owner = controllerCache.get(outpost.getId());
+        return owner != null && owner.hasUpgrade(TeamUpgrade.MINT_PRESS);
+    }
+
+    private RewardConfig mintPressRewardFromUpgrades() {
+        int interval = Math.max(1, plugin.getConfig().getInt("team-upgrades.mint-press.interval-seconds", 300));
+        RewardConfig cfg = new RewardConfig(OutpostRewardType.MONEY_PERIODIC, interval);
+        cfg.set("amount", plugin.getConfig().getInt("team-upgrades.mint-press.amount", 250));
+        cfg.set("first-interval", plugin.getConfig().getInt("team-upgrades.mint-press.first-interval-seconds", 240));
+        return cfg;
+    }
+
+    private void scheduleFixedIntervalReward(Outpost outpost, OutpostRewardType type, RewardConfig config,
+                                             Map<OutpostRewardType, BukkitRunnable> tasks,
+                                             Map<OutpostRewardType, Long> nextTimes) {
+        long intervalTicks = Math.max(20L, config.getIntervalTicks());
+        Object firstIntervalRaw = config.get("first-interval");
+        long firstIntervalTicks = (firstIntervalRaw instanceof Number)
+                ? ((Number) firstIntervalRaw).longValue() * 20L
+                : intervalTicks;
+        if (firstIntervalTicks < 1L) firstIntervalTicks = intervalTicks;
+
+        nextTimes.put(type, System.currentTimeMillis() + (firstIntervalTicks * 50L));
+        BukkitRunnable task = new BukkitRunnable() {
+            @Override
+            public void run() {
+                if (outpost.getController() == null) {
+                    this.cancel();
+                    return;
+                }
+                triggerReward(outpost, type, config);
+                nextTimes.put(type, System.currentTimeMillis() + (intervalTicks * 50L));
+            }
+        };
+        task.runTaskTimer(plugin, firstIntervalTicks, intervalTicks);
+        tasks.put(type, task);
+    }
+
+    private void startOutpostKeysTask(Outpost outpost) {
+        if (outpost == null) return;
+        stopOutpostKeysTask(outpost.getId());
+        Clan owner = controllerCache.get(outpost.getId());
+        if (owner == null || !owner.hasUpgrade(TeamUpgrade.OUTPOST_KEYS)) return;
+
+        long firstSec = Math.max(1L, plugin.getConfig().getLong(
+                "team-upgrades.outpost-keys.first-interval-seconds", 1800L));
+        long intervalSec = Math.max(1L, plugin.getConfig().getLong(
+                "team-upgrades.outpost-keys.interval-seconds", 3600L));
+
+        nextOutpostKeyTimes.put(outpost.getId(), System.currentTimeMillis() + firstSec * 1000L);
+        BukkitRunnable task = new BukkitRunnable() {
+            @Override
+            public void run() {
+                if (outpost.getController() == null) {
+                    this.cancel();
+                    return;
+                }
+                Clan now = controllerCache.get(outpost.getId());
+                if (now == null || !now.hasUpgrade(TeamUpgrade.OUTPOST_KEYS)) {
+                    this.cancel();
+                    return;
+                }
+                payoutOutpostKey(outpost, now);
+                nextOutpostKeyTimes.put(outpost.getId(), System.currentTimeMillis() + intervalSec * 1000L);
+            }
+        };
+        task.runTaskTimer(plugin, firstSec * 20L, intervalSec * 20L);
+        outpostKeyTasks.put(outpost.getId(), task);
+    }
+
+    private void stopOutpostKeysTask(String outpostId) {
+        BukkitRunnable task = outpostKeyTasks.remove(outpostId);
+        if (task != null) task.cancel();
+        nextOutpostKeyTimes.remove(outpostId);
+    }
+
+    private void payoutOutpostKey(Outpost outpost, Clan owner) {
+        String crateId = plugin.getConfig().getString("team-upgrades.outpost-keys.crate", "vote");
+        int amount = Math.max(1, plugin.getConfig().getInt("team-upgrades.outpost-keys.amount", 1));
+        Crate crate = plugin.getCrateManager() != null ? plugin.getCrateManager().getCrate(crateId) : null;
+        if (crate == null) {
+            plugin.getLogger().warning("[Outpost] Outpost Keys crate not found: " + crateId);
+            return;
+        }
+        Map<String, Integer> counts = new LinkedHashMap<String, Integer>();
+        counts.put(crate.getId(), amount);
+        creditCrateKeysToLeader(owner, counts);
+        broadcastToClan(owner,
+                ChatUtil.color("&eOutpost Keys"),
+                ChatUtil.color("&e" + amount + "x " + crate.getId().toUpperCase(Locale.ROOT)
+                        + " Key" + (amount > 1 ? "s" : "") + " &7to &f" + leaderName(owner)
+                        + " &7for holding &f" + outpost.getDisplayName() + "&7."));
     }
 
     private void stopVariableRewardJobs(String outpostId) {
@@ -1144,21 +1312,39 @@ public class OutpostManager {
         }
 
         switch (type) {
-            case MONEY_PERIODIC:
-                int amount = config.getInt("amount", 1000);
-                owner.deposit(amount, "Outpost [" + outpost.getDisplayName() + "]");
+            case MONEY_PERIODIC: {
+                if ("mint".equalsIgnoreCase(outpost.getId()) && !mintPressAllows(outpost)) {
+                    return;
+                }
+                int amount = config.getInt("amount", 250);
+                ClanManager clans = plugin.getClanManager();
+                double room = clans != null ? clans.getBankDepositRoom(owner) : amount;
+                if (room < 1.0) {
+                    broadcastToClan(owner,
+                            ChatUtil.color("&eOutpost payout"),
+                            ChatUtil.color("&7Team bank is full &8— &7Mint Press skipped. Buy Bank Storage."));
+                    return;
+                }
+                int pay = (int) Math.min(amount, Math.floor(room));
+                owner.deposit(pay, "Outpost [" + outpost.getDisplayName() + "]");
                 plugin.getClanManager().saveClan(owner);
                 broadcastToClan(owner,
                         ChatUtil.color("&eOutpost payout"),
-                        ChatUtil.color("&a$" + String.format("%,d", amount) + " &7sent to your team bank from &f"
+                        ChatUtil.color("&a$" + String.format("%,d", pay) + " &7sent to your team bank from &f"
                                 + outpost.getDisplayName() + "&7."));
                 break;
+            }
 
             case CRATE_KEYS:
                 if (config.getBoolean("use-weighted-keys", false)) {
                     deliverWeightedCrateKeys(outpost, owner, config);
                 } else {
                     int keyAmount = config.getInt("amount", 1);
+                    if (owner.hasUpgrade(TeamUpgrade.FORGE_SURPLUS)
+                            && "forge".equalsIgnoreCase(outpost.getId())) {
+                        keyAmount += Math.max(0, plugin.getConfig().getInt(
+                                "team-upgrades.forge-surplus.extra-keys", 1));
+                    }
                     List<String> cratePool = config.getStringList("crates");
                     String selectedCrate;
                     if (!cratePool.isEmpty()) {
@@ -1166,28 +1352,27 @@ public class OutpostManager {
                     } else {
                         selectedCrate = config.getString("crate", "vote");
                     }
-                    List<ItemStack> keys = new ArrayList<>();
-                    final String crateTypeFinal = selectedCrate;
-                    for (int i = 0; i < keyAmount; i++) {
-                        try {
-                            keys.add(plugin.getCrateManager().getCrate(crateTypeFinal).getKeyItem().clone());
-                        } catch (Exception e) {
-                            plugin.getLogger().warning("[Outpost] Failed to get crate key: " + crateTypeFinal);
-                        }
+                    Crate crate = plugin.getCrateManager() != null
+                            ? plugin.getCrateManager().getCrate(selectedCrate) : null;
+                    if (crate == null) {
+                        plugin.getLogger().warning("[Outpost] Failed to get crate key: " + selectedCrate);
+                        break;
                     }
-                    if (!keys.isEmpty()) {
-                        depositToVault(owner, keys);
-                        broadcastToClan(owner,
-                                ChatUtil.color("&eOutpost reward"),
-                                ChatUtil.color("&e" + keyAmount + "x " + crateTypeFinal.toUpperCase()
-                                        + " Key" + (keyAmount > 1 ? "s" : "") + " &7sent to your team vault."));
-                    }
+                    Map<String, Integer> counts = new LinkedHashMap<String, Integer>();
+                    counts.put(crate.getId(), Math.max(1, keyAmount));
+                    creditCrateKeysToLeader(owner, counts);
+                    broadcastToClan(owner,
+                            ChatUtil.color("&eOutpost reward"),
+                            ChatUtil.color("&e" + Math.max(1, keyAmount) + "x " + crate.getId().toUpperCase(Locale.ROOT)
+                                    + " Key" + (keyAmount > 1 ? "s" : "") + " &7sent to &f"
+                                    + leaderName(owner) + "&7."));
                 }
                 break;
 
 
             case LOOT_DROP:
                 List<ItemStack> loot = generateLoot(config);
+                loot = creditPhysicalKeysInItems(owner, loot);
                 if (!loot.isEmpty()) {
                     depositToVault(owner, loot);
                     broadcastToClan(owner,
@@ -1221,54 +1406,53 @@ public class OutpostManager {
     private void deliverWeightedCrateKeys(Outpost outpost, Clan owner, RewardConfig config) {
         int baseKeys = config.getInt("base-keys", 2);
         double bonusThird = config.getDouble("bonus-third-chance", 0.15);
-        int totalKeys = baseKeys + (ThreadLocalRandom.current().nextDouble() < bonusThird ? 1 : 0);
+        int surplus = 0;
+        if (owner.hasUpgrade(TeamUpgrade.FORGE_SURPLUS)
+                && "forge".equalsIgnoreCase(outpost.getId())) {
+            surplus = Math.max(0, plugin.getConfig().getInt("team-upgrades.forge-surplus.extra-keys", 1));
+        }
+        int totalKeys = baseKeys + (ThreadLocalRandom.current().nextDouble() < bonusThird ? 1 : 0) + surplus;
 
         Object poolRaw = config.get("weighted-pool");
         List<?> poolList = poolRaw instanceof List ? (List<?>) poolRaw : Collections.emptyList();
 
-        List<ItemStack> keys = new ArrayList<>();
-        Map<String, Integer> counts = new LinkedHashMap<>();
+        Map<String, Integer> counts = new LinkedHashMap<String, Integer>();
         String fallbackCrate = config.getString("crate", "vote");
-        Set<String> baseSelection = new HashSet<>();
+        Set<String> baseSelection = new HashSet<String>();
 
         for (int i = 0; i < totalKeys; i++) {
-            String crate = pickWeightedCrateFromPool(poolList);
+            String crateId = pickWeightedCrateFromPool(poolList);
             // For the guaranteed base keys, prefer distinct crate types when possible.
-            if (i < baseKeys && crate != null && !crate.isEmpty()) {
+            if (i < baseKeys && crateId != null && !crateId.isEmpty()) {
                 int guard = 0;
-                while (baseSelection.contains(crate.toLowerCase(Locale.ROOT)) && guard++ < 10) {
+                while (baseSelection.contains(crateId.toLowerCase(Locale.ROOT)) && guard++ < 10) {
                     String reroll = pickWeightedCrateFromPool(poolList);
                     if (reroll == null || reroll.isEmpty()) break;
-                    crate = reroll;
+                    crateId = reroll;
                 }
             }
-            if (crate == null || crate.isEmpty()) {
-                crate = fallbackCrate;
+            if (crateId == null || crateId.isEmpty()) {
+                crateId = fallbackCrate;
             }
             if (i < baseKeys) {
-                baseSelection.add(crate.toLowerCase(Locale.ROOT));
+                baseSelection.add(crateId.toLowerCase(Locale.ROOT));
             }
-            try {
-                keys.add(plugin.getCrateManager().getCrate(crate.toLowerCase(Locale.ROOT)).getKeyItem().clone());
-                counts.merge(crate.toLowerCase(Locale.ROOT), 1, Integer::sum);
-            } catch (Exception e) {
-                plugin.getLogger().warning("[Outpost] weighted key crate not found: " + crate);
+            Crate crate = plugin.getCrateManager() != null
+                    ? plugin.getCrateManager().getCrate(crateId) : null;
+            if (crate == null) {
+                plugin.getLogger().warning("[Outpost] weighted key crate not found: " + crateId);
+                continue;
             }
+            counts.merge(crate.getId(), 1, Integer::sum);
         }
 
-        if (keys.isEmpty()) {
+        if (counts.isEmpty()) {
             return;
         }
-        depositToVault(owner, keys);
-        StringBuilder summary = new StringBuilder();
-        for (Map.Entry<String, Integer> e : counts.entrySet()) {
-            if (summary.length() > 0) summary.append(ChatColor.GRAY).append(", ");
-            summary.append(ChatColor.YELLOW).append(e.getValue()).append("x ")
-                    .append(ChatColor.GOLD).append(e.getKey().toUpperCase(Locale.ROOT));
-        }
+        creditCrateKeysToLeader(owner, counts);
         broadcastToClan(owner,
                 ChatUtil.color("&eOutpost reward"),
-                ChatUtil.color("&7Keys sent to your team vault."));
+                ChatUtil.color(crateKeySummary(counts) + " &7sent to &f" + leaderName(owner) + "&7."));
     }
 
     private String pickWeightedCrateFromPool(List<?> poolList) {
@@ -1389,6 +1573,18 @@ public class OutpostManager {
     }
 
     private void applyBuffsToAllPlayers() {
+        boolean anyConfiguredBuffs = false;
+        for (Outpost outpost : outposts.values()) {
+            if (!outpost.getBuffs().isEmpty()) {
+                anyConfiguredBuffs = true;
+                break;
+            }
+        }
+        if (!anyConfiguredBuffs) {
+            buffedPlayers.clear();
+            return;
+        }
+
         Set<UUID> currentlyBuffed = new HashSet<>();
 
         for (Player p : Bukkit.getOnlinePlayers()) {
@@ -1847,6 +2043,16 @@ public class OutpostManager {
         }
     }
 
+    /** Restores post-capture lock if {@code lock-until} is still in the future. */
+    private void restoreLockUntil(Outpost outpost) {
+        if (outpost == null || outpost.getController() == null || outpostState == null) return;
+        String path = outpost.getId().toLowerCase(Locale.ROOT) + ".lock-until";
+        long stored = outpostState.getLong(path, 0L);
+        if (stored > System.currentTimeMillis()) {
+            outpostLocks.put(outpost.getId(), stored);
+        }
+    }
+
     private Location resolveCenterLocation(String outpostId, ConfigurationSection opSec) {
         String id = outpostId.toLowerCase(Locale.ROOT);
         if (outpostState.contains(id + ".center.world")) {
@@ -1904,6 +2110,7 @@ public class OutpostManager {
                     outpost.setCapTimer(outpost.getMaxCapTime());
                     controllerCache.put(outpost.getId(), owner);
                     restoreCapturedAt(outpost);
+                    restoreLockUntil(outpost);
                     startRewardTasks(outpost);
                 }
             } else {
@@ -1970,6 +2177,12 @@ public class OutpostManager {
             } else {
                 outpostState.set(path + ".captured-at", null);
             }
+            Long lockUntil = outpostLocks.get(op.getId());
+            if (op.getController() != null && lockUntil != null && lockUntil > System.currentTimeMillis()) {
+                outpostState.set(path + ".lock-until", lockUntil.longValue());
+            } else {
+                outpostState.set(path + ".lock-until", null);
+            }
             Location center = op.getCenterEffectLocation();
             if (center != null && center.getWorld() != null) {
                 outpostState.set(path + ".center.world", center.getWorld().getName());
@@ -2027,25 +2240,62 @@ public class OutpostManager {
         return holoRow(ChatColor.GRAY + "Neutral " + ChatColor.DARK_GRAY + "· " + ChatColor.GRAY + "Open");
     }
 
+    /** Remaining post-capture lock in seconds, or {@code 0} if unlocked / unknown. */
+    public long getLockRemainingSeconds(String rawId) {
+        Long lockUntil = lookupLockUntil(rawId);
+        if (lockUntil == null) return 0L;
+        return Math.max(0L, (lockUntil - System.currentTimeMillis()) / 1000L);
+    }
+
+    /** %apex_outpost_locked_<id>% — {@code Locked} while sealed, else a single space. */
+    public String getHoloLockedLabel(String rawId) {
+        if (getLockRemainingSeconds(rawId) <= 0L) return " ";
+        return ChatColor.RED.toString() + ChatColor.BOLD + "Locked";
+    }
+
+    /** %apex_outpost_lock_time_<id>% — {@code 12m 4s} while sealed, else a single space. */
+    public String getHoloLockTimer(String rawId) {
+        long remainSec = getLockRemainingSeconds(rawId);
+        if (remainSec <= 0L) return " ";
+        return ChatColor.YELLOW + formatLockCountdown(remainSec);
+    }
+
+    /**
+     * %apex_outpost_lock_line_<id>% — in-world control-point boards (Status / Capture style).
+     * {@code Locked » 12m 4s} while sealed, else a single space.
+     */
+    public String getControlPointLockLine(String rawId) {
+        long remainSec = getLockRemainingSeconds(rawId);
+        if (remainSec <= 0L) return " ";
+        return ChatColor.RED.toString() + ChatColor.BOLD + "Locked"
+                + ChatColor.DARK_GRAY + " » "
+                + ChatColor.YELLOW + formatLockCountdown(remainSec);
+    }
+
     /** %apex_outpost_holo_lock_<id>% — post-capture lock, else remaining max-hold, else blank. */
     public String getHoloLockLine(String rawId) {
         String id = resolveOutpostIdKey(rawId);
-        Long lockUntil = outpostLocks.get(id);
-        if (lockUntil != null) {
-            long remainSec = Math.max(0L, (lockUntil - System.currentTimeMillis()) / 1000L);
-            if (remainSec > 0L) {
-                return holoRow(ChatColor.RED + "Locked"
-                        + ChatColor.GRAY + " · "
-                        + ChatColor.YELLOW + formatLockCountdown(remainSec));
-            }
+        long remainSec = getLockRemainingSeconds(id);
+        if (remainSec > 0L) {
+            return holoRow(ChatColor.RED.toString() + ChatColor.BOLD + "Locked"
+                    + ChatColor.DARK_GRAY + " » "
+                    + ChatColor.YELLOW + formatLockCountdown(remainSec));
         }
         String holdLeft = getMaxHoldRemainingCompact(id);
         if (holdLeft != null) {
             return holoRow(ChatColor.YELLOW + "Drops in"
-                    + ChatColor.GRAY + " · "
+                    + ChatColor.DARK_GRAY + " » "
                     + ChatColor.WHITE + holdLeft);
         }
         return " ";
+    }
+
+    private Long lookupLockUntil(String rawId) {
+        String id = resolveOutpostIdKey(rawId);
+        Long until = outpostLocks.get(id);
+        if (until != null) return until;
+        Outpost op = getOutpost(id);
+        return op != null ? outpostLocks.get(op.getId()) : null;
     }
 
     /**
@@ -2365,6 +2615,74 @@ public class OutpostManager {
         plugin.getClanManager().saveClan(clan);
     }
 
+    /**
+     * Virtual keys go to the team leader (Mongo if they are offline). Physical key
+     * items never enter the team vault — crates only accept virtual balances.
+     */
+    private void creditCrateKeysToLeader(Clan clan, Map<String, Integer> counts) {
+        if (clan == null || counts == null || counts.isEmpty()) return;
+        UUID recipient = clan.getLeader();
+        if (recipient == null) {
+            List<Player> online = clan.getOnlineMembers();
+            if (!online.isEmpty()) recipient = online.get(0).getUniqueId();
+        }
+        if (recipient == null) return;
+        CrateManager crates = plugin.getCrateManager();
+        if (crates == null) return;
+        for (Map.Entry<String, Integer> entry : counts.entrySet()) {
+            if (entry.getKey() == null || entry.getValue() == null || entry.getValue() <= 0) continue;
+            crates.giveKey(recipient, entry.getKey(), entry.getValue(), true);
+        }
+    }
+
+    /** Pulls crate-key items out of a loot list and credits them to the leader. */
+    private List<ItemStack> creditPhysicalKeysInItems(Clan clan, List<ItemStack> items) {
+        if (clan == null || items == null || items.isEmpty()) {
+            return items != null ? items : Collections.<ItemStack>emptyList();
+        }
+        CrateManager crates = plugin.getCrateManager();
+        if (crates == null || !crates.useVirtualKeys()) return items;
+        List<ItemStack> kept = new ArrayList<ItemStack>();
+        Map<String, Integer> counts = new LinkedHashMap<String, Integer>();
+        for (ItemStack stack : items) {
+            if (stack == null || stack.getType() == Material.AIR) continue;
+            Crate crate = crates.getCrateByKey(stack);
+            if (crate != null) {
+                counts.merge(crate.getId(), Math.max(1, stack.getAmount()), Integer::sum);
+                continue;
+            }
+            kept.add(stack);
+        }
+        if (!counts.isEmpty()) {
+            creditCrateKeysToLeader(clan, counts);
+            broadcastToClan(clan,
+                    ChatUtil.color("&eOutpost reward"),
+                    ChatUtil.color(crateKeySummary(counts) + " &7sent to &f" + leaderName(clan) + "&7."));
+        }
+        return kept;
+    }
+
+    private String crateKeySummary(Map<String, Integer> counts) {
+        StringBuilder summary = new StringBuilder();
+        for (Map.Entry<String, Integer> e : counts.entrySet()) {
+            if (summary.length() > 0) summary.append(ChatColor.GRAY).append(", ");
+            summary.append(ChatColor.YELLOW).append(e.getValue()).append("x ")
+                    .append(ChatColor.GOLD).append(e.getKey().toUpperCase(Locale.ROOT));
+        }
+        return summary.toString();
+    }
+
+    private String leaderName(Clan clan) {
+        if (clan == null || clan.getLeader() == null) return "the team leader";
+        UUID id = clan.getLeader();
+        Player online = Bukkit.getPlayer(id);
+        if (online != null && online.isOnline()) return online.getName();
+        String cached = clan.getCachedMemberName(id);
+        if (cached != null && !cached.isEmpty()) return cached;
+        OfflinePlayer off = Bukkit.getOfflinePlayer(id);
+        return off.getName() != null ? off.getName() : "the team leader";
+    }
+
     private void broadcastToClan(Clan clan, String line1, String line2) {
         for (Player p : clan.getOnlineMembers()) {
             p.sendMessage("");
@@ -2672,6 +2990,20 @@ public class OutpostManager {
         long diff = time - System.currentTimeMillis();
         if (diff <= 0) return "Imminent";
 
+        long seconds = diff / 1000;
+        if (seconds >= 60) {
+            return (seconds / 60) + "m " + (seconds % 60) + "s";
+        }
+        return seconds + "s";
+    }
+
+    /** Next Outpost Keys Vote-key drop for a held site, same format as {@link #getNextRewardTime}. */
+    public String getNextOutpostKeyTime(String outpostId) {
+        String id = resolveOutpostIdKey(outpostId);
+        Long time = nextOutpostKeyTimes.get(id);
+        if (time == null) return "N/A";
+        long diff = time - System.currentTimeMillis();
+        if (diff <= 0) return "Imminent";
         long seconds = diff / 1000;
         if (seconds >= 60) {
             return (seconds / 60) + "m " + (seconds % 60) + "s";

@@ -24,7 +24,6 @@ import org.bukkit.GameMode;
 import org.bukkit.Location;
 import org.bukkit.Sound;
 import org.bukkit.entity.Player;
-import org.bukkit.inventory.ItemStack;
 
 import java.util.*;
 
@@ -40,10 +39,12 @@ public class KothEvent extends GameEvent {
     private String cappingName = "None";
     private Player dominantPlayer = null;
     private Clan cappingClan = null;
-    /** Seconds held on the current uninterrupted cap (resets on empty cap or new capper; pauses when contested). */
+    /** Seconds held on the current uninterrupted cap (resets after empty-grace, or on a new capper; pauses when contested). */
     private int capStreakSeconds = 0;
     /** Seconds remaining until consecutive-hold capture; {@code maxTime - capStreakSeconds}. */
     private int timer;
+    /** Consecutive empty-zone ticks while a cap is in progress (grace before streak reset). */
+    private int emptyCapTicks = 0;
     /** Set when a faction completes {@code maxTime} consecutive seconds on cap (natural win). */
     private String standardCaptureWinnerKey = null;
     /** Total seconds a standard KoTH has been running (uncaptured auto-cancel timer). */
@@ -292,12 +293,7 @@ public class KothEvent extends GameEvent {
 
     /** First world that has this WG region, then its center. */
     private Location resolveRegionCenter(String wgRegion) {
-        if (wgRegion == null || wgRegion.isEmpty()) return null;
-        for (org.bukkit.World world : Bukkit.getWorlds()) {
-            Location c = getRegionCenter(world, wgRegion);
-            if (c != null) return c;
-        }
-        return null;
+        return gg.theapex.core.utils.KothRegionUtil.centerOf(wgRegion);
     }
 
     @Override
@@ -831,7 +827,7 @@ public class KothEvent extends GameEvent {
     }
 
     /**
-     * Citadel keys go to the team item vault (overflow queued as pending).
+     * Citadel keys go to the team leader as virtual keys (Mongo if they are offline).
      * Solo holders still receive keys on the player.
      */
     private int depositCitadelKeysToVault(Clan clan, Player solo, KothRewards.Tier tier) {
@@ -839,14 +835,20 @@ public class KothEvent extends GameEvent {
         int keys = Math.max(0, tier.rollKeyCount());
         if (keys <= 0) return 0;
         gg.theapex.core.crates.Crate crate = plugin.getCrateManager().getCrate(tier.getKeyType());
-        if (crate == null || crate.getKeyItem() == null) return 0;
+        if (crate == null) return 0;
 
-        if (clan != null) {
-            ItemStack stack = crate.getKeyItem().clone();
-            stack.setAmount(keys);
-            List<ItemStack> leftovers = clan.depositItems(Collections.singletonList(stack));
-            for (ItemStack left : leftovers) {
-                clan.addPendingReward(left);
+        UUID recipient = clan != null ? clan.getLeader() : null;
+        if (clan != null && recipient == null) {
+            List<Player> online = clan.getOnlineMembers();
+            if (!online.isEmpty()) recipient = online.get(0).getUniqueId();
+        }
+        if (clan != null && recipient != null) {
+            plugin.getCrateManager().giveKey(recipient, crate.getId(), keys, true);
+            String leader = citadelLeaderName(clan);
+            for (Player member : clan.getOnlineMembers()) {
+                member.sendMessage(ChatColor.translateAlternateColorCodes('&',
+                        "&6&lCITADEL &8» &e" + keys + "x " + crate.getId().toUpperCase(Locale.ROOT)
+                                + (keys == 1 ? " Key" : " Keys") + " &7sent to &f" + leader + "&7."));
             }
             return keys;
         }
@@ -855,6 +857,17 @@ public class KothEvent extends GameEvent {
             return keys;
         }
         return 0;
+    }
+
+    private String citadelLeaderName(Clan clan) {
+        if (clan == null || clan.getLeader() == null) return "the team leader";
+        UUID id = clan.getLeader();
+        Player online = Bukkit.getPlayer(id);
+        if (online != null && online.isOnline()) return online.getName();
+        String cached = clan.getCachedMemberName(id);
+        if (cached != null && !cached.isEmpty()) return cached;
+        org.bukkit.OfflinePlayer off = Bukkit.getOfflinePlayer(id);
+        return off.getName() != null ? off.getName() : "the team leader";
     }
 
     /**
@@ -1243,17 +1256,32 @@ public class KothEvent extends GameEvent {
             return;
         }
 
+        // Safety: streak already met but a previous stopKoth failed to finish.
+        if (capStreakSeconds >= maxTime) {
+            completeStandardCapture(currentStandardTimeKey());
+            return;
+        }
+
         List<Player> playersInZone = getPlayersInZone();
         Set<String> entitiesInZone = buildEntitySet(playersInZone);
 
         if (entitiesInZone.isEmpty()) {
             if (cappingId != null) {
-                resetCapData();
+                int emptyGrace = Math.max(0, plugin.getConfig().getInt("koth.empty-grace-seconds", 3));
+                emptyCapTicks++;
+                kothStatus = emptyGrace > 0 ? KothStatus.GRACE : KothStatus.IDLE;
+                if (emptyCapTicks >= emptyGrace) {
+                    resetCapData();
+                } else {
+                    sendStandardGraceBars();
+                }
             } else {
                 kothStatus = KothStatus.IDLE;
             }
             return;
         }
+
+        emptyCapTicks = 0;
 
         if (entitiesInZone.size() > 1) {
             kothStatus = KothStatus.CONTESTED;
@@ -1279,7 +1307,8 @@ public class KothEvent extends GameEvent {
         if (!playersInZone.contains(dominantPlayer)) dominantPlayer = playersInZone.get(0);
 
         // Accumulate time held for leaderboard rewards (whole event, all cap sessions)
-        String timeKey  = (cappingClan != null) ? cappingClan.getId() : "SOLO_" + (dominantPlayer != null ? dominantPlayer.getUniqueId().toString() : "UNKNOWN");
+        String timeKey  = currentStandardTimeKey();
+        if (timeKey == null) timeKey = "UNKNOWN";
         String timeName = (cappingClan != null) ? cappingClan.getName() : (dominantPlayer != null ? dominantPlayer.getName() : "Unknown");
         kothTimeHeld.merge(timeKey, 1, Integer::sum);
         kothClanNames.put(timeKey, timeName);
@@ -1290,9 +1319,25 @@ public class KothEvent extends GameEvent {
         sendStandardActiveBars(playersInZone);
 
         if (capStreakSeconds >= maxTime) {
-            standardCaptureWinnerKey = timeKey;
-            plugin.getKothManager().stopKoth();
+            completeStandardCapture(timeKey);
         }
+    }
+
+    private String currentStandardTimeKey() {
+        if (cappingClan != null) return cappingClan.getId();
+        if (dominantPlayer != null) return "SOLO_" + dominantPlayer.getUniqueId().toString();
+        if (cappingId != null && cappingId.startsWith("CLAN_") && cappingId.length() > 5) {
+            return cappingId.substring(5);
+        }
+        if (cappingId != null && cappingId.startsWith("SOLO_")) return cappingId;
+        return null;
+    }
+
+    private void completeStandardCapture(String timeKey) {
+        if (standardCaptureWinnerKey == null) {
+            standardCaptureWinnerKey = timeKey != null ? timeKey : "UNKNOWN";
+        }
+        plugin.getKothManager().stopKoth();
     }
 
     // -----------------------------------------------------------------------
@@ -1359,17 +1404,7 @@ public class KothEvent extends GameEvent {
     }
 
     private Location getRegionCenter(org.bukkit.World world, String wgRegion) {
-        if (world == null || wgRegion == null || wgRegion.isEmpty()) return null;
-        RegionManager rm = WGBukkit.getRegionManager(world);
-        if (rm == null) return null;
-        ProtectedRegion region = rm.getRegion(wgRegion);
-        if (region == null) return null;
-        Vector min = region.getMinimumPoint();
-        Vector max = region.getMaximumPoint();
-        return new Location(world,
-                (min.getX() + max.getX()) / 2.0,
-                (min.getY() + max.getY()) / 2.0,
-                (min.getZ() + max.getZ()) / 2.0);
+        return gg.theapex.core.utils.KothRegionUtil.centerOf(world, wgRegion);
     }
 
     /**
@@ -1431,6 +1466,7 @@ public class KothEvent extends GameEvent {
     private void resetCapData() {
         this.capStreakSeconds = 0;
         this.timer = maxTime;
+        this.emptyCapTicks = 0;
         this.cappingId = null;
         this.cappingName = "None";
         this.dominantPlayer = null;
@@ -1474,6 +1510,25 @@ public class KothEvent extends GameEvent {
                     : ApexTheme.barKothNeutralCapping(cappingName, timer));
         }
         publishActionBars(bars);
+    }
+
+    /** Off-cap grace: keep the remaining timer visible to anyone still near the hill. */
+    private void sendStandardGraceBars() {
+        Location center = resolveRegionCenter(regionName);
+        if (center == null || cappingName == null) return;
+        int nearby = plugin.getConfig().getInt("koth.actionbar-nearby-blocks", 48);
+        if (nearby <= 0) return;
+        double nearbySq = (double) nearby * nearby;
+        List<Player> audience = new ArrayList<>();
+        org.bukkit.World world = center.getWorld();
+        for (Player p : Bukkit.getOnlinePlayers()) {
+            if (!isValid(p) || !p.getWorld().equals(world)) continue;
+            if (p.getLocation().distanceSquared(center) <= nearbySq) {
+                audience.add(p);
+            }
+        }
+        if (audience.isEmpty()) return;
+        sendActionBarToPlayers(audience, ApexTheme.barKothNeutralCapping(cappingName, timer));
     }
 
     private String resolveStandardBarForViewer(Player viewer) {

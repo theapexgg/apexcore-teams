@@ -249,6 +249,20 @@ public class DuelArena {
             allPlayers().forEach(combat::clearTag);
         }
 
+        // Snapshot inventories BEFORE winner heal/restore so pots/health are accurate.
+        int duration = getFightDurationSeconds();
+        Player winnerPlayer = (winnerBase != null && !winnerBase.getPlayers().isEmpty())
+                ? winnerBase.getPlayers().get(0) : null;
+        Player loserPlayer = (loserBase != null && !loserBase.getPlayers().isEmpty())
+                ? loserBase.getPlayers().get(0) : null;
+        if (winnerPlayer != null && loserPlayer != null) {
+            DuelResultSnapshot winSnap = DuelResultSnapshot.capture(
+                    winnerPlayer, true, loserPlayer.getName(), duration);
+            DuelResultSnapshot loseSnap = DuelResultSnapshot.capture(
+                    loserPlayer, false, winnerPlayer.getName(), duration);
+            core.getDuelManager().storeResultSnapshots(winSnap, loseSnap);
+        }
+
         if (winnerBase != null) {
             final String winSubtitle = ChatUtil.color(
                     wager > 0 ? "&a+$" + String.format("%.0f", getWagerPayoutDisplay()) + " earned!" : "&7Well played!");
@@ -269,14 +283,11 @@ public class DuelArena {
             });
         }
 
-        // Server-wide winner announcement + XP reward
-        if (winnerBase != null && loserBase != null
-                && !winnerBase.getPlayers().isEmpty() && !loserBase.getPlayers().isEmpty()) {
-            String winnerName = winnerBase.getPlayers().get(0).getName();
-            String loserName  = loserBase.getPlayers().get(0).getName();
-            String wagerStr   = wager > 0 ? " &8(&a$" + String.format("%.0f", getWagerPayoutDisplay()) + "&8)" : "";
-            Bukkit.broadcastMessage(ChatUtil.color(PREFIX + "&f" + winnerName
-                    + " &7defeated &f" + loserName + " &7in a duel" + wagerStr));
+        // Server-wide winner announcement (clickable names → /duel view) + XP
+        if (winnerPlayer != null && loserPlayer != null) {
+            String wagerStr = wager > 0 ? " &8(&a$" + String.format("%.0f", getWagerPayoutDisplay()) + "&8)" : "";
+            core.getDuelManager().broadcastClickableResult(
+                    winnerPlayer.getName(), loserPlayer.getName(), wagerStr);
 
             for (Player winner : winnerBase.getPlayers()) {
                 int duelXp = core.getConfig().getInt("progression-xp.duel-win", 10);
@@ -380,6 +391,7 @@ public class DuelArena {
 
         // ── External spectator ────────────────────────────────────────────────
         if (isSpectator(player) && !isParticipant(player)) {
+            broadcastSpectatorLine(player, false);
             runLeaveCleanup(player, spawnManager, () -> {
                 core.getInventoryManager().restoreInventory(player);
                 player.setAllowFlight(false);
@@ -613,13 +625,31 @@ public class DuelArena {
         String s2 = secondBase.getPlayers().isEmpty() ? "?" : secondBase.getPlayers().get(0).getName();
         player.sendMessage(ChatUtil.color("&7You are now spectating &f" + s1 + " &7vs &f" + s2 + "&7."));
 
-        // Notify participants that an external spectator joined (skip dead players auto-spectating)
-        if (!isParticipant(player)) {
-            allPlayers().forEach(p -> p.sendMessage(
-                    ChatUtil.color("&8[Spectator] &7" + player.getName() + " &8is now watching.")));
+        // External watchers only — dead duelists auto-spectating stay silent
+        if (external) {
+            broadcastSpectatorLine(player, true);
         }
 
         return true;
+    }
+
+    /**
+     * Tell fighters and other spectators that someone started/stopped watching.
+     * Skips the subject and anyone offline.
+     */
+    public void broadcastSpectatorLine(Player subject, boolean joining) {
+        if (subject == null) return;
+        String line = ChatUtil.color(joining
+                ? "&6" + subject.getName() + " &7is spectating..."
+                : "&6" + subject.getName() + " &7stopped spectating.");
+        Set<Player> recipients = new HashSet<>();
+        recipients.addAll(allPlayers());
+        recipients.addAll(spectators);
+        for (Player p : recipients) {
+            if (p != null && p.isOnline() && !p.equals(subject)) {
+                p.sendMessage(line);
+            }
+        }
     }
 
     // ── Helpers ───────────────────────────────────────────────────────────────

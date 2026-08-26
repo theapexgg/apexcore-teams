@@ -139,8 +139,8 @@ public class RanksCommand implements CommandExecutor, Listener {
                 .setName("&f&lHow kits work")
                 .setLore(
                         "&8┃ &e/kit &7— claim your rank loadouts",
-                        "&8┃ &7Always-on is iron. Daily/weekly are stronger.",
-                        "&8┃ &7Weekly is the diamond ceiling (max P2 U2).",
+                        "&8┃ &7Always-on is iron. Daily & weekly are diamond.",
+                        "&8┃ &7Weekly ceiling is max P3 U2 (sets go higher).",
                         "",
                         "&8┃ &e/reclaim &7— Warrior+ once per map")
                 .build());
