@@ -15,6 +15,7 @@ import org.bukkit.event.player.PlayerDropItemEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
@@ -23,8 +24,9 @@ import java.util.concurrent.ConcurrentHashMap;
  *
  *  - First check after 40-60 catches.
  *  - After a pass, next check is 50-80 catches later.
- *  - 30s with no click, 3 wrong colours, closing the menu, or disconnecting
- *    while it is open → 10 minute fishing ban.
+ *  - Menu opens ~0.75s after the catch so the reel click does not close it.
+ *  - Short close grace after open: accidental close reopens; after grace,
+ *    closing / timeout / 3 wrong colours / disconnect → 10 minute fishing ban.
  */
 public class FishingCaptchaListener implements Listener {
 
@@ -35,6 +37,13 @@ public class FishingCaptchaListener implements Listener {
     private static final int  TIMEOUT_SECONDS    = 30;
     private static final int  MAX_WRONG_ANSWERS  = 3;
     private static final long BAN_DURATION_MS    = 10L * 60 * 1000;
+
+    /** Delay before the menu appears so the reel click finishes first (~0.75s). */
+    private static final long OPEN_DELAY_TICKS   = 15L;
+    /** Accidental close within this window reopens instead of fishing-ban (~2s). */
+    private static final long CLOSE_GRACE_MS     = 2000L;
+    /** Ignore wool clicks briefly after each open (~0.5s leftover reel click). */
+    private static final long CLICK_GRACE_MS     = 500L;
 
     private static final String PREFIX = ChatUtil.color("&b&lFISHING &8» &f");
 
@@ -48,6 +57,10 @@ public class FishingCaptchaListener implements Listener {
     private final Map<UUID, Integer> triggerThreshold = new ConcurrentHashMap<UUID, Integer>();
     private final Map<UUID, Integer> wrongAnswers = new ConcurrentHashMap<UUID, Integer>();
     private final Map<UUID, Integer> timeoutTasks = new ConcurrentHashMap<UUID, Integer>();
+    private final Map<UUID, Integer> openTasks = new ConcurrentHashMap<UUID, Integer>();
+    /** Epoch ms when the menu was last shown (for close / click grace). */
+    private final Map<UUID, Long> openedAtMs = new ConcurrentHashMap<UUID, Long>();
+    private final Set<UUID> closeWarned = ConcurrentHashMap.newKeySet();
 
     public FishingCaptchaListener(ApexCore plugin) {
         this.plugin = plugin;
@@ -75,10 +88,13 @@ public class FishingCaptchaListener implements Listener {
 
     public void clearPlayer(UUID uuid) {
         cancelTimeout(uuid);
+        cancelOpen(uuid);
         pendingCaptchas.remove(uuid);
         catchCounter.remove(uuid);
         triggerThreshold.remove(uuid);
         wrongAnswers.remove(uuid);
+        openedAtMs.remove(uuid);
+        closeWarned.remove(uuid);
     }
 
     public boolean hasPending(UUID uuid) {
@@ -92,6 +108,11 @@ public class FishingCaptchaListener implements Listener {
         UUID uuid = player.getUniqueId();
         CaptchaColor expected = pendingCaptchas.get(uuid);
         if (expected == null) return;
+
+        Long opened = openedAtMs.get(uuid);
+        if (opened != null && System.currentTimeMillis() - opened < CLICK_GRACE_MS) {
+            return;
+        }
 
         if (picked == expected) {
             pass(player);
@@ -112,10 +133,31 @@ public class FishingCaptchaListener implements Listener {
     }
 
     /**
-     * Inventory closed while a check is still pending → fishing ban.
+     * Inventory closed while a check is still pending.
+     * During close grace → reopen; after grace → fishing ban.
      */
     public void onCaptchaClosed(Player player) {
-        if (!pendingCaptchas.containsKey(player.getUniqueId())) return;
+        UUID uuid = player.getUniqueId();
+        if (!pendingCaptchas.containsKey(uuid)) return;
+
+        Long opened = openedAtMs.get(uuid);
+        if (opened != null && System.currentTimeMillis() - opened < CLOSE_GRACE_MS) {
+            if (closeWarned.add(uuid)) {
+                player.sendMessage(PREFIX + ChatUtil.color(
+                        "&eMenu closed too fast &7— click the colour."));
+            }
+            final CaptchaColor target = pendingCaptchas.get(uuid);
+            if (target == null) return;
+            Bukkit.getScheduler().runTask(plugin, new Runnable() {
+                @Override
+                public void run() {
+                    if (!player.isOnline() || !pendingCaptchas.containsKey(uuid)) return;
+                    openMenu(player, target);
+                }
+            });
+            return;
+        }
+
         punish(player, "left the colour check");
     }
 
@@ -140,6 +182,8 @@ public class FishingCaptchaListener implements Listener {
 
         pendingCaptchas.put(uuid, target);
         wrongAnswers.put(uuid, 0);
+        openedAtMs.remove(uuid);
+        closeWarned.remove(uuid);
         fishingManager.setCaptchaActive(uuid, true);
 
         player.sendMessage(PREFIX + ChatUtil.color(
@@ -148,13 +192,16 @@ public class FishingCaptchaListener implements Listener {
         player.sendMessage(PREFIX + ChatUtil.color(
                 "&7You have &f" + TIMEOUT_SECONDS + "s&7."));
 
-        Bukkit.getScheduler().runTask(plugin, new Runnable() {
+        cancelOpen(uuid);
+        int openTaskId = Bukkit.getScheduler().runTaskLater(plugin, new Runnable() {
             @Override
             public void run() {
+                openTasks.remove(uuid);
                 if (!player.isOnline() || !pendingCaptchas.containsKey(uuid)) return;
-                gui.open(player, target);
+                openMenu(player, target);
             }
-        });
+        }, OPEN_DELAY_TICKS).getTaskId();
+        openTasks.put(uuid, openTaskId);
 
         int taskId = Bukkit.getScheduler().runTaskLater(plugin, new Runnable() {
             @Override
@@ -167,11 +214,19 @@ public class FishingCaptchaListener implements Listener {
         timeoutTasks.put(uuid, taskId);
     }
 
+    private void openMenu(Player player, CaptchaColor target) {
+        gui.open(player, target);
+        openedAtMs.put(player.getUniqueId(), System.currentTimeMillis());
+    }
+
     private void pass(Player player) {
         UUID uuid = player.getUniqueId();
         cancelTimeout(uuid);
+        cancelOpen(uuid);
         pendingCaptchas.remove(uuid);
         wrongAnswers.remove(uuid);
+        openedAtMs.remove(uuid);
+        closeWarned.remove(uuid);
         fishingManager.setCaptchaActive(uuid, false);
 
         player.closeInventory();
@@ -186,8 +241,11 @@ public class FishingCaptchaListener implements Listener {
         }
 
         cancelTimeout(uuid);
+        cancelOpen(uuid);
         pendingCaptchas.remove(uuid);
         wrongAnswers.remove(uuid);
+        openedAtMs.remove(uuid);
+        closeWarned.remove(uuid);
         fishingManager.setCaptchaActive(uuid, false);
         fishingManager.banPlayer(uuid, BAN_DURATION_MS);
 
@@ -210,6 +268,11 @@ public class FishingCaptchaListener implements Listener {
 
     private void cancelTimeout(UUID uuid) {
         Integer taskId = timeoutTasks.remove(uuid);
+        if (taskId != null) Bukkit.getScheduler().cancelTask(taskId);
+    }
+
+    private void cancelOpen(UUID uuid) {
+        Integer taskId = openTasks.remove(uuid);
         if (taskId != null) Bukkit.getScheduler().cancelTask(taskId);
     }
 
