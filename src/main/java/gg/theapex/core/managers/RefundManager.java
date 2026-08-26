@@ -1,6 +1,7 @@
 package gg.theapex.core.managers;
 
 import gg.theapex.core.ApexCore;
+import gg.theapex.core.utils.BukkitSerialization;
 import gg.theapex.core.utils.ChatUtil;
 import gg.theapex.core.utils.ItemBuilder;
 import org.bukkit.Bukkit;
@@ -26,18 +27,28 @@ import org.bukkit.scheduler.BukkitTask;
 
 import java.io.File;
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.AtomicMoveNotSupportedException;
+import java.nio.file.Files;
+import java.nio.file.StandardCopyOption;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.Date;
 import java.util.HashMap;
 import java.util.Iterator;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 
 /**
  * Pool-style death inventory refund storage and menus.
@@ -45,6 +56,8 @@ import java.util.concurrent.TimeUnit;
 public class RefundManager implements Listener {
 
     private static final long REFUND_LIFETIME = TimeUnit.DAYS.toMillis(2L);
+    private static final long SAVE_DEBOUNCE_TICKS = 20L;
+    private static final long SHUTDOWN_SAVE_TIMEOUT_SECONDS = 15L;
     private static final int REFUNDS_PER_PAGE = 18;
     private static final SimpleDateFormat DATE_FORMAT =
             new SimpleDateFormat("MM/dd/yyyy HH:mma");
@@ -53,10 +66,18 @@ public class RefundManager implements Listener {
     private final File dataFile;
     private final Map<UUID, List<RefundSnapshot>> refunds = new HashMap<>();
     private final BukkitTask cleanupTask;
+    private final ExecutorService saveExecutor;
+    private BukkitTask pendingSaveTask;
+    private boolean shuttingDown;
 
     public RefundManager(ApexCore plugin) {
         this.plugin = plugin;
         this.dataFile = new File(plugin.getDataFolder(), "data/refunds.yml");
+        this.saveExecutor = Executors.newSingleThreadExecutor(task -> {
+            Thread thread = new Thread(task, "ApexCore-Refund-IO");
+            thread.setDaemon(true);
+            return thread;
+        });
         loadData();
         this.cleanupTask = Bukkit.getScheduler().runTaskTimer(
                 plugin, this::cleanupExpired, 6000L, 6000L);
@@ -344,8 +365,40 @@ public class RefundManager implements Listener {
 
     public void shutdown() {
         if (cleanupTask != null) cleanupTask.cancel();
+        shuttingDown = true;
+        if (pendingSaveTask != null) {
+            pendingSaveTask.cancel();
+            pendingSaveTask = null;
+        }
         cleanupExpired();
-        saveData();
+
+        PersistenceState finalState = capturePersistenceState();
+        Future<?> finalSave;
+        try {
+            finalSave = saveExecutor.submit(
+                    () -> writePersistenceState(finalState));
+        } catch (RejectedExecutionException ex) {
+            plugin.getLogger().severe(
+                    "Could not queue the final refund data save: "
+                            + ex.getMessage());
+            return;
+        }
+
+        saveExecutor.shutdown();
+        try {
+            finalSave.get(SHUTDOWN_SAVE_TIMEOUT_SECONDS, TimeUnit.SECONDS);
+        } catch (InterruptedException ex) {
+            Thread.currentThread().interrupt();
+            plugin.getLogger().warning(
+                    "Interrupted while waiting for refund data to save.");
+        } catch (ExecutionException ex) {
+            plugin.getLogger().severe(
+                    "Could not complete the final refund data save: "
+                            + ex.getCause());
+        } catch (TimeoutException ex) {
+            plugin.getLogger().warning(
+                    "Timed out waiting for refund data to save.");
+        }
     }
 
     private void cleanupExpired() {
@@ -392,14 +445,33 @@ public class RefundManager implements Listener {
                     Location location = readLocation(config,
                             path + ".location");
                     if (location == null || expireAt <= 0L) continue;
+
+                    String contentsBase64 = config.getString(
+                            path + ".contents-base64");
+                    ItemStack[] contents = decodeItems(
+                            contentsBase64, 36);
+                    if (contents == null) {
+                        contents = readItems(config,
+                                path + ".contents", 36);
+                        contentsBase64 = null;
+                    }
+
+                    String armorBase64 = config.getString(
+                            path + ".armor-base64");
+                    ItemStack[] armor = decodeItems(armorBase64, 4);
+                    if (armor == null) {
+                        armor = readItems(config,
+                                path + ".armor", 4);
+                        armorBase64 = null;
+                    }
+
                     RefundSnapshot snapshot = new RefundSnapshot(
-                            location,
-                            readItems(config, path + ".contents", 36),
-                            readItems(config, path + ".armor", 4),
+                            location, contents, armor,
                             timestamp, expireAt,
                             config.getString(path + ".death-reason"),
                             config.getString(path + ".last-refunded-by"),
-                            config.getInt(path + ".refund-count"));
+                            config.getInt(path + ".refund-count"),
+                            contentsBase64, armorBase64);
                     if (!snapshot.isExpired()) loaded.add(snapshot);
                 }
                 if (!loaded.isEmpty()) refunds.put(playerId, loaded);
@@ -410,7 +482,65 @@ public class RefundManager implements Listener {
         }
     }
 
+    private ItemStack[] decodeItems(String encoded, int expectedSize) {
+        if (encoded == null || encoded.trim().isEmpty()) return null;
+        ItemStack[] decoded =
+                BukkitSerialization.itemStackArrayFromBase64(encoded);
+        if (decoded.length != expectedSize) {
+            plugin.getLogger().warning(
+                    "Skipped invalid encoded refund inventory (expected "
+                            + expectedSize + " slots, found "
+                            + decoded.length + ").");
+            return null;
+        }
+        return decoded;
+    }
+
     public void saveData() {
+        if (shuttingDown) return;
+        if (!Bukkit.isPrimaryThread()) {
+            Bukkit.getScheduler().runTask(plugin, this::saveData);
+            return;
+        }
+        if (pendingSaveTask != null) return;
+
+        pendingSaveTask = Bukkit.getScheduler().runTaskLater(plugin, () -> {
+            pendingSaveTask = null;
+            submitSave(capturePersistenceState());
+        }, SAVE_DEBOUNCE_TICKS);
+    }
+
+    private void submitSave(PersistenceState state) {
+        try {
+            saveExecutor.execute(() -> writePersistenceState(state));
+        } catch (RejectedExecutionException ex) {
+            if (!shuttingDown) {
+                plugin.getLogger().severe(
+                        "Could not queue refund data save: "
+                                + ex.getMessage());
+            }
+        }
+    }
+
+    private PersistenceState capturePersistenceState() {
+        long now = System.currentTimeMillis();
+        Map<String, List<PersistedRefundSnapshot>> players =
+                new LinkedHashMap<>();
+        for (Map.Entry<UUID, List<RefundSnapshot>> entry
+                : refunds.entrySet()) {
+            List<PersistedRefundSnapshot> snapshots = new ArrayList<>();
+            for (RefundSnapshot snapshot : entry.getValue()) {
+                if (snapshot.getExpireAt() <= now) continue;
+                snapshots.add(new PersistedRefundSnapshot(snapshot));
+            }
+            if (!snapshots.isEmpty()) {
+                players.put(entry.getKey().toString(), snapshots);
+            }
+        }
+        return new PersistenceState(players);
+    }
+
+    private void writePersistenceState(PersistenceState state) {
         File parent = dataFile.getParentFile();
         if (parent != null && !parent.exists() && !parent.mkdirs()) {
             plugin.getLogger().warning(
@@ -419,45 +549,50 @@ public class RefundManager implements Listener {
         }
 
         YamlConfiguration config = new YamlConfiguration();
-        for (Map.Entry<UUID, List<RefundSnapshot>> entry
-                : refunds.entrySet()) {
+        for (Map.Entry<String, List<PersistedRefundSnapshot>> entry
+                : state.players.entrySet()) {
             int index = 0;
-            for (RefundSnapshot snapshot : entry.getValue()) {
-                if (snapshot.isExpired()) continue;
+            for (PersistedRefundSnapshot snapshot : entry.getValue()) {
                 String path = "players." + entry.getKey() + "." + index++;
-                config.set(path + ".timestamp", snapshot.getTimestamp());
-                config.set(path + ".expire-at", snapshot.getExpireAt());
-                writeLocation(config, path + ".location",
-                        snapshot.getLocation());
-                config.set(path + ".contents",
-                        Arrays.asList(snapshot.getContents()));
-                config.set(path + ".armor",
-                        Arrays.asList(snapshot.getArmor()));
+                config.set(path + ".timestamp", snapshot.timestamp);
+                config.set(path + ".expire-at", snapshot.expireAt);
+                config.set(path + ".location.world", snapshot.worldName);
+                config.set(path + ".location.x", snapshot.x);
+                config.set(path + ".location.y", snapshot.y);
+                config.set(path + ".location.z", snapshot.z);
+                config.set(path + ".location.yaw", snapshot.yaw);
+                config.set(path + ".location.pitch", snapshot.pitch);
+                config.set(path + ".contents-base64",
+                        snapshot.contentsBase64);
+                config.set(path + ".armor-base64",
+                        snapshot.armorBase64);
                 config.set(path + ".death-reason",
-                        snapshot.getDeathReason());
+                        snapshot.deathReason);
                 config.set(path + ".last-refunded-by",
-                        snapshot.getLastRefundedBy());
+                        snapshot.lastRefundedBy);
                 config.set(path + ".refund-count",
-                        snapshot.getRefundCount());
+                        snapshot.refundCount);
             }
         }
+
+        java.nio.file.Path target = dataFile.toPath();
+        java.nio.file.Path temporary = target.resolveSibling(
+                dataFile.getName() + ".tmp");
         try {
-            config.save(dataFile);
+            Files.write(temporary,
+                    config.saveToString().getBytes(StandardCharsets.UTF_8));
+            try {
+                Files.move(temporary, target,
+                        StandardCopyOption.REPLACE_EXISTING,
+                        StandardCopyOption.ATOMIC_MOVE);
+            } catch (AtomicMoveNotSupportedException ex) {
+                Files.move(temporary, target,
+                        StandardCopyOption.REPLACE_EXISTING);
+            }
         } catch (IOException ex) {
             plugin.getLogger().severe(
                     "Could not save refund data: " + ex.getMessage());
         }
-    }
-
-    private void writeLocation(YamlConfiguration config, String path,
-                               Location location) {
-        config.set(path + ".world", location.getWorld() == null
-                ? null : location.getWorld().getName());
-        config.set(path + ".x", location.getX());
-        config.set(path + ".y", location.getY());
-        config.set(path + ".z", location.getZ());
-        config.set(path + ".yaw", location.getYaw());
-        config.set(path + ".pitch", location.getPitch());
     }
 
     private Location readLocation(YamlConfiguration config, String path) {
@@ -513,10 +648,63 @@ public class RefundManager implements Listener {
         return result;
     }
 
+    private static class PersistenceState {
+        private final Map<String, List<PersistedRefundSnapshot>> players;
+
+        private PersistenceState(
+                Map<String, List<PersistedRefundSnapshot>> players) {
+            Map<String, List<PersistedRefundSnapshot>> immutable =
+                    new LinkedHashMap<>();
+            for (Map.Entry<String, List<PersistedRefundSnapshot>> entry
+                    : players.entrySet()) {
+                immutable.put(entry.getKey(),
+                        Collections.unmodifiableList(
+                                new ArrayList<>(entry.getValue())));
+            }
+            this.players = Collections.unmodifiableMap(immutable);
+        }
+    }
+
+    private static class PersistedRefundSnapshot {
+        private final String worldName;
+        private final double x;
+        private final double y;
+        private final double z;
+        private final float yaw;
+        private final float pitch;
+        private final long timestamp;
+        private final long expireAt;
+        private final String contentsBase64;
+        private final String armorBase64;
+        private final String deathReason;
+        private final String lastRefundedBy;
+        private final int refundCount;
+
+        private PersistedRefundSnapshot(RefundSnapshot snapshot) {
+            Location location = snapshot.location;
+            this.worldName = location.getWorld() == null
+                    ? null : location.getWorld().getName();
+            this.x = location.getX();
+            this.y = location.getY();
+            this.z = location.getZ();
+            this.yaw = location.getYaw();
+            this.pitch = location.getPitch();
+            this.timestamp = snapshot.timestamp;
+            this.expireAt = snapshot.expireAt;
+            this.contentsBase64 = snapshot.contentsBase64;
+            this.armorBase64 = snapshot.armorBase64;
+            this.deathReason = snapshot.deathReason;
+            this.lastRefundedBy = snapshot.lastRefundedBy;
+            this.refundCount = snapshot.refundCount;
+        }
+    }
+
     private static class RefundSnapshot {
         private final Location location;
         private final ItemStack[] contents;
         private final ItemStack[] armor;
+        private final String contentsBase64;
+        private final String armorBase64;
         private final long timestamp;
         private final long expireAt;
         private final String deathReason;
@@ -536,9 +724,25 @@ public class RefundManager implements Listener {
                                ItemStack[] armor, long timestamp,
                                long expireAt, String deathReason,
                                String lastRefundedBy, int refundCount) {
+            this(location, contents, armor, timestamp, expireAt,
+                    deathReason, lastRefundedBy, refundCount, null, null);
+        }
+
+        private RefundSnapshot(Location location, ItemStack[] contents,
+                               ItemStack[] armor, long timestamp,
+                               long expireAt, String deathReason,
+                               String lastRefundedBy, int refundCount,
+                               String contentsBase64,
+                               String armorBase64) {
             this.location = location.clone();
             this.contents = cloneItems(contents, 36);
             this.armor = cloneItems(armor, 4);
+            this.contentsBase64 = contentsBase64 == null
+                    ? BukkitSerialization.toBase64(this.contents)
+                    : contentsBase64;
+            this.armorBase64 = armorBase64 == null
+                    ? BukkitSerialization.toBase64(this.armor)
+                    : armorBase64;
             this.timestamp = timestamp;
             this.expireAt = expireAt;
             this.deathReason = deathReason;
