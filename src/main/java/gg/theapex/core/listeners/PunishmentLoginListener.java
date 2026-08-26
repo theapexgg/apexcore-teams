@@ -13,7 +13,7 @@ import org.bukkit.event.player.PlayerJoinEvent;
 /**
  * Blocks blacklisted players and known blacklisted IPs at login.
  * Bans (jail) are Teams-local and allow Hub + rejoin to mine.
- * Staff /punish lives on NetworkCore; Apex still jails banned players on this realm.
+ * Staff /punish lives on ApexCore on this realm. NetworkCore is the bus.
  * Velocity owns deny-at-proxy for BLACKLIST when proxy-owns-blacklist is true.
  * BAN is never a proxy deny — only BLACKLIST blocks Hub.
  */

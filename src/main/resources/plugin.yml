@@ -529,6 +529,39 @@ commands:
     description: Anticheat ladder ban (console/Karhu)
     usage: /acban <player> [category]
     permission: apex.punish.ac
+  punish:
+    description: Open the punishment menu for a player
+    usage: /punish <player>
+  ban:
+    description: Open the ban ladder for a player
+    usage: /ban <player>
+  mute:
+    description: Open the mute ladder for a player
+    usage: /mute <player>
+  unmute:
+    description: Remove an active mute
+    usage: /unmute <player> [-f]
+  unban:
+    description: Remove an active Teams jail ban
+    usage: /unban <player> [-f]
+  kick:
+    description: Kick a player
+    usage: /kick <player> [reason]
+  warn:
+    description: Warn a player
+    usage: /warn <player> [reason]
+  blacklist:
+    description: Network blacklist a player
+    usage: /blacklist <player> [reason]
+  unblacklist:
+    description: Remove a network blacklist
+    usage: /unblacklist <player> [-f]
+  history:
+    description: View a player's punishment history
+    usage: /history <player>
+  staffhistory:
+    description: View punishments issued by a staff member
+    usage: /staffhistory <player>
   punishments:
     description: View active network punishments and Teams jail bans
     usage: /punishments [BAN|MUTE|BLACKLIST]
@@ -753,6 +786,9 @@ permissions:
     default: op
   apex.punish.warn:
     description: Issue player warnings
+    default: op
+  apex.punish.kick:
+    description: Kick a player with /kick
     default: op
   apex.punish.revoke:
     description: Revoke bans, mutes, and blacklists

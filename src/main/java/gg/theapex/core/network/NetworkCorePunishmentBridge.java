@@ -21,7 +21,7 @@ import java.util.logging.Level;
 
 /**
  * Reflective NetworkCore punishment client (Java 8 safe).
- * NetworkCore owns staff /punish; Apex keeps jail gameplay and anticheat /acban.
+ * Apex owns staff /punish on Teams; NetworkCore is the network bus and Hub GUI.
  */
 public final class NetworkCorePunishmentBridge {
 

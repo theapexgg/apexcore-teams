@@ -59,7 +59,7 @@ public class PunishmentManager {
         loadBlacklistedIps();
         reconcileBlacklistedIps();
         if (this.networkCore.isUsingNetworkCore()) {
-            plugin.getLogger().info("Punishment records sync through NetworkCore. Staff /punish lives on NetworkCore.");
+            plugin.getLogger().info("Punishment records sync through NetworkCore. Staff /punish lives on ApexCore.");
         }
     }
 

@@ -956,7 +956,19 @@ public class ApexCore extends JavaPlugin {
         reg("acban", new gg.theapex.core.commands.AcBanCommand(this));
         reg("migratepunishments", new gg.theapex.core.commands.MigratePunishmentsCommand(this));
         this.punishmentCommand = new gg.theapex.core.commands.PunishmentCommand(this);
-        reg("punishments", this.punishmentCommand);
+        // Claim unprefixed labels so NetworkCore cannot keep /punish /unmute /punishments.
+        String[] punishLabels = {
+            "punish", "ban", "mute", "unmute", "unban", "kick", "warn",
+            "blacklist", "unblacklist", "history", "staffhistory", "punishments"
+        };
+        for (int i = 0; i < punishLabels.length; i++) {
+            regClaim(punishLabels[i], this.punishmentCommand);
+        }
+        PluginCommand punishmentsCommand = getCommand("punishments");
+        if (punishmentsCommand != null) {
+            claimCommandLabel("banlist", punishmentsCommand);
+            claimCommandLabel("activelist", punishmentsCommand);
+        }
 
         gg.theapex.core.commands.JailCreditsCommand jailCreditsCmd = new gg.theapex.core.commands.JailCreditsCommand(this);
         reg("jailcredits", jailCreditsCmd);
