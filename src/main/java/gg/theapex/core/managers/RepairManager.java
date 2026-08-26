@@ -35,9 +35,16 @@ public class RepairManager {
 
     /**
      * Attempts to repair the item in the player's hand.
-     * Handles validation, costs, and daily limits.
+     * Handles validation, costs, and the rolling 12-hour free-repair allowance.
      */
     public boolean fixHand(Player p) {
+        return fixHand(p, true);
+    }
+
+    /**
+     * @param playCompletionSound false when an anvil animation supplies its own sounds
+     */
+    public boolean fixHand(Player p, boolean playCompletionSound) {
         ItemStack item = p.getItemInHand();
 
         // 1. Validation
@@ -70,7 +77,7 @@ public class RepairManager {
         if (!isFree) {
             if (!plugin.getEconomyManager().has(p, cost)) {
                 p.playSound(p.getLocation(), Sound.VILLAGER_NO, 1f, 1f);
-                msg(p, "&cYou have used your free daily repairs.");
+                msg(p, "&cYou have used your free repairs for this 12-hour period.");
                 msg(p, "&cRepair Cost: &e$" + cost + " &7(Insufficient Funds)");
                 return false;
             }
@@ -81,11 +88,13 @@ public class RepairManager {
 
         // 4. Execution
         item.setDurability((short) 0);
-        p.playSound(p.getLocation(), Sound.ANVIL_USE, 1f, 1.2f);
+        if (playCompletionSound) {
+            p.playSound(p.getLocation(), Sound.ANVIL_USE, 1f, 1.2f);
+        }
 
         // 5. Premium Feedback
         if (isFree) {
-            msg(p, "&e&lREPAIR &8» &7Item repaired for &a&lFREE&7. (&f" + (limit - data.used) + "&7/&f" + limit + " &7left today)");
+            msg(p, "&e&lREPAIR &8» &7Item repaired for &a&lFREE&7. (&f" + (limit - data.used) + "&7/&f" + limit + " &7left this period)");
         } else {
             msg(p, "&e&lREPAIR &8» &7Item repaired for &c$" + cost + "&7.");
         }
@@ -111,7 +120,7 @@ public class RepairManager {
     }
 
     /**
-     * Shared {@code /fix} + anvil shift-left-click flow with confirm step.
+     * Shared {@code /fix} + anvil shift-right-click flow with confirm step.
      *
      * @param viaAnvil when true, confirm prompt mentions the anvil instead of only /fix
      * @return true if handled (including confirm prompt)
@@ -156,13 +165,13 @@ public class RepairManager {
             if (remaining > 0) {
                 p.sendMessage(ChatColor.GRAY + "  Cost: " + ChatColor.GREEN + "FREE " + ChatColor.GRAY + "("
                         + ChatColor.WHITE + remaining + ChatColor.GRAY + "/" + ChatColor.WHITE + limit
-                        + ChatColor.GRAY + " remaining today)");
+                        + ChatColor.GRAY + " remaining this 12-hour period)");
             } else {
-                p.sendMessage(ChatColor.GRAY + "  Cost: " + ChatColor.RED + "$" + cost + ChatColor.GRAY + " (Daily free repairs used)");
+                p.sendMessage(ChatColor.GRAY + "  Cost: " + ChatColor.RED + "$" + cost + ChatColor.GRAY + " (Free repairs used for this period)");
             }
 
             if (viaAnvil) {
-                p.sendMessage(ChatColor.GRAY + "  Shift + left-click the anvil again or type " + ChatColor.GOLD + "/fix"
+                p.sendMessage(ChatColor.GRAY + "  Shift + right-click the anvil again or type " + ChatColor.GOLD + "/fix"
                         + ChatColor.GRAY + " to confirm.");
             } else {
                 p.sendMessage(ChatColor.GRAY + "  Type " + ChatColor.GOLD + "/fix" + ChatColor.GRAY + " again to confirm.");
@@ -198,8 +207,8 @@ public class RepairManager {
     private void checkReset(RepairData data) {
         if (System.currentTimeMillis() > data.resetTime) {
             data.used = 0;
-            // Reset timer triggers on next interaction, setting a new 24h window
-            data.resetTime = System.currentTimeMillis() + TimeUnit.HOURS.toMillis(24);
+            // Reset timer triggers on next interaction, setting a new rolling 12-hour window.
+            data.resetTime = System.currentTimeMillis() + TimeUnit.HOURS.toMillis(12);
         }
     }
 

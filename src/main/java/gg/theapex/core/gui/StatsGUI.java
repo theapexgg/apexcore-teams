@@ -35,7 +35,6 @@ public class StatsGUI {
     // -----------------------------------------------------------------------
     // COLOR PALETTE  (centralised — change once, applies everywhere)
     // -----------------------------------------------------------------------
-    private static final String C_BORDER  = ChatColor.DARK_GRAY + "" + ChatColor.STRIKETHROUGH;
     private static final String C_TITLE   = ChatColor.GOLD + "" + ChatColor.BOLD;
     private static final String C_KEY     = ChatColor.GRAY + "";
     private static final String C_VAL     = ChatColor.WHITE + "";
@@ -45,7 +44,7 @@ public class StatsGUI {
     private static final String C_MUTED   = ChatColor.DARK_GRAY + "";
 
     // Divider used in every lore block. Kept short so lore stays readable in 1.8 clients.
-    private static final String DIV = GuiTypography.DIV;
+    private static final String DIV = ChatUtil.color(GuiTypography.DIV);
 
     // -----------------------------------------------------------------------
     // STATIC CACHED ITEMS
