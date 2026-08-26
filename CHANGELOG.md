@@ -1,8 +1,8 @@
-﻿# Changelog
+# Changelog
 
 Player- and staff-facing notes for shipped changes. Newest first.
 
-**Process:** update this file before every push / PR that ships gameplay or visible behaviour. See the Cursor rule `changelogs-on-push` (to be added under `.cursor/rules/`) ÔÇö always include a Changelog section in the PR body.
+**Process:** update this file before every push / PR that ships gameplay or visible behaviour. See the Cursor rule `changelogs-on-push` (to be added under `.cursor/rules/`) — always include a Changelog section in the PR body.
 
 ---
 
@@ -12,14 +12,61 @@ Player- and staff-facing notes for shipped changes. Newest first.
 - Fishing colour check no longer fishing-bans you for closing the menu in the first moments (reel click / panic ESC). Menu opens a beat after the catch; early close reopens. Leave after that still bans.
 
 ---
-## 2026-08-26 ÔÇö Enchant Removal returns a book
+
+## 2026-08-26 — Sword CE mix (less Poison)
+
+### Changed
+- Sword table / mystery rolls no longer dump Poison (~41% → ~16%). Wither and legendaries (Combo / Life Leech / Thunderstrike / Plasma) share the pool.
+- Table stamp rate eased **55% → 45%** at cost 8+ (blank gear still +20%). Live servers on stock values migrate via `enchanting.table-seed` 6; `/ce editor` custom weights stay.
+- Poison III combat slightly stronger (~13% proc, ~3s) so the Common feels like a real stamp when it lands.
+
+---
+
+## 2026-08-26 — Enchant Removal returns a book
 
 ### Changed
 - Enchant Removal Token still strips one CE or vanilla enchant from gear, and now gives you that enchant back as a book (same level). Full inventory drops it at your feet.
 
 ---
 
-## 2026-08-26 ÔÇö Co-dev: anvil combiner, AFK rewards, punish inspect
+## 2026-08-26 — Outpost action bar
+
+### Changed
+- Outpost HUD is just the verb (`Capturing (45%)`). Lock is `Hold (12m 4s)` / `Locked (12m 4s)`. Alarm keeps the site in parens for teammates off the plate.
+
+---
+
+## 2026-08-26 — Random tag voucher
+
+### Added
+- `/giveitem tag_voucher_random` (alias `random_tag_voucher`) — name tag that unlocks a random chat tag on right-click. Skips tags you already own. Admin GUI » Vouchers.
+
+---
+
+## 2026-08-26 — Punish commands stay on Apex
+
+### Fixed
+- `/punish`, `/ban`, `/mute`, `/unmute`, `/unban`, `/kick`, `/warn`, `/blacklist`, `/history`, and `/punishments` are Apex on Teams. NetworkCore no longer steals the unprefixed labels.
+- `/unmute <player>` works again (NetworkCore had required a reason as a second argument, and Apex never registered `/unmute`).
+- `/punishments` (`/banlist`, `/activelist`) is the active list of every muted / blacklisted / jailed player, not a per-player history alias.
+
+---
+
+## 2026-08-26 — No word blacklist in chat
+
+### Removed
+- Public chat, `/cc`, and `/team chat` no longer auto-mute or block on a word list. Caps, spam, ads, lock, and slow stay.
+
+---
+
+## 2026-08-26 — End portal hologram
+
+### Changed
+- Spawn End portal sign matches the plaza boards (rails, `»` lines, End purple wave). Paste `docs/holograms/end-world-portal.yml`.
+
+---
+
+## 2026-08-26 — Co-dev: anvil combiner, AFK rewards, punish inspect
 
 Kept our kits/shop/config/scoreboard YAML. Brought in his Java on top of today's Season 3 work.
 
@@ -29,14 +76,14 @@ Kept our kits/shop/config/scoreboard YAML. Brought in his Java on top of today's
 - Staff inspect can open punish / warn confirm from the player menu. Freeze history is stored for that inspect view.
 
 ### Changed
-- Capture-point knockback strips Punch / Knockback extra only ÔÇö vanilla hit knockback stays. Combat tag tick skips when nobody is tagged.
+- Capture-point knockback strips Punch / Knockback extra only — vanilla hit knockback stays. Combat tag tick skips when nobody is tagged.
 
 ---
 
-## 2026-08-26 ÔÇö NA evening event schedule
+## 2026-08-26 — NA evening event schedule
 
 ### Added
-- Overnight **Europe/Berlin** slots so NA evening gets KoTH, Hardpoint, silverfish, fishing, locked airdrops, and bosses (clock stays Berlin ÔÇö EU peak times unchanged). Examples while DST lines up: KoTH **00:30** Ôëê 6:30 PM ET / 3:30 PM PT; Hardpoint **01:00**; silverfish **01:00** / **05:00**; fishing **03:00** / **07:00**; airdrop **01:45** / **05:15**.
+- Overnight **Europe/Berlin** slots so NA evening gets KoTH, Hardpoint, silverfish, fishing, locked airdrops, and bosses (clock stays Berlin — EU peak times unchanged). Examples while DST lines up: KoTH **00:30** ≈ 6:30 PM ET / 3:30 PM PT; Hardpoint **01:00**; silverfish **01:00** / **05:00**; fishing **03:00** / **07:00**; airdrop **01:45** / **05:15**.
 - Tuesday **02:30** Dinosaur (Monday NA evening) and Sunday **03:30** Citadel (Saturday NA evening). Boss NA windows: Warlord **00:00**, Pantheon **04:30**, Titan **07:30**.
 
 ### Changed
@@ -46,7 +93,7 @@ Kept our kits/shop/config/scoreboard YAML. Brought in his Java on top of today's
 
 ---
 
-## 2026-08-26 ÔÇö Outpost lock holograms
+## 2026-08-26 — Outpost lock holograms
 
 ### Added
 - Outpost boards show **Locked** plus remaining time while a site is sealed (`%apex_outpost_holo_lock_<id>%` on spawn, `%apex_outpost_lock_line_<id>%` on in-world plates). Split: `%apex_outpost_locked_<id>%` / `%apex_outpost_lock_time_<id>%`.
@@ -57,36 +104,36 @@ Kept our kits/shop/config/scoreboard YAML. Brought in his Java on top of today's
 
 ---
 
-## 2026-08-26 ÔÇö Playtime track cleanup
+## 2026-08-26 — Playtime track cleanup
 
 ### Changed
 - `/playtime` is back to **11** steps (Aug 22 fillers at 2h / 4h / 8h / 18h / 4d / 6d / 12d removed).
 - Fight staples are off the track (pots, pearls, speed, gaps, webs, Strength, XP bottles). Claims are **cash + keys + chase** only: Titan Stim (1d), Rare book (5d), **1 Apex key + 2 god apples (14d)**.
-- Track cash stays **~$24.4k** over 14d. Vote / Kill / Spring keys unchanged; 14d Event key ÔåÆ Apex.
+- Track cash stays **~$24.4k** over 14d. Vote / Kill / Spring keys unchanged; 14d Event key → Apex.
 - Live `retention.yml` migrates on `seed-version` **2** (restart or `/retention reset`).
 
-## 2026-08-26 ÔÇö KoTH capture sidebar
+## 2026-08-26 — KoTH capture sidebar
 
 ### Changed
 - Standard KoTH scoreboard is now Status / Capper / Capture / At (no more Time + #1/#2/#3 hold race). Open hills show `---` instead of a fake 05:00.
 - Hardpoint scoreboard shows **At:** coordinates for the live zone.
 - Citadel and Conquest keep Time + top 3. Hold placements for #2/#3 stay on `/koth`.
 
-## 2026-08-26 ÔÇö Entrenchment: slow drain
+## 2026-08-26 — Entrenchment: slow drain
 
 ### Changed
-- **Entrenchment** no longer needs a +2 body advantage to peel your outposts. Enemies still need the normal +1 edge, but drain runs at **half speed** (45s sites ÔåÆ ~90s). A solo can take an empty Entrenched site again.
+- **Entrenchment** no longer needs a +2 body advantage to peel your outposts. Enemies still need the normal +1 edge, but drain runs at **half speed** (45s sites → ~90s). A solo can take an empty Entrenched site again.
 
-## 2026-08-26 ÔÇö Parkour 3 courses
+## 2026-08-26 — Parkour 3 courses
 
 ### Changed
-- Daily `/parkour` sends you to a different course per key: **1st claim ÔåÆ course 1**, **2nd ÔåÆ course 2**, **3rd ÔåÆ course 3**. After 3 keys, practice warps to course 1.
+- Daily `/parkour` sends you to a different course per key: **1st claim → course 1**, **2nd → course 2**, **3rd → course 3**. After 3 keys, practice warps to course 1.
 - Only the finish chest for your **next** course pays a key (skipping ahead does nothing).
 - Staff: `/parkour setstart [1-3]` and `/parkour setend [1-3]` (default 1). Set courses 2 and 3 in-world after deploy.
 
 ---
 
-## 2026-08-26 ÔÇö Crate P5U5 seasonal pieces + denser preview
+## 2026-08-26 — Crate P5U5 seasonal pieces + denser preview
 
 ### Added
 - APEX and Spring crates can roll named **Spring** / **Easter** P5U5 pieces (`giveitem spring_piece` / `easter_piece`). Event crate has a rare Spring piece. Legendary set grants stay P4U3.
@@ -97,33 +144,33 @@ Kept our kits/shop/config/scoreboard YAML. Brought in his Java on top of today's
 
 ---
 
-## 2026-08-26 ÔÇö Diamond kit floor (iron armor wall removed)
+## 2026-08-26 — Diamond kit floor (iron armor wall removed)
 
 ### Changed
 - Every seeded `/kit` loadout is **full diamond** (armor + sword) on 247 / daily / weekly / special. No iron gear on respawn.
 - Kit enchant ceiling stays **P2U2**. World loot still owns **P4U3 / P4U3 sets / P5U5 / P5U5 sets**.
 - 247 / default gear stays **Starter-tagged** (cannot anvil-merge toward P4).
 - Food is **golden carrots**. All cadences get **XP + pearls**; Speed II stacks climb on daily/weekly.
-- **Paid weeklies** clearly beat their daily: Warrior ÔåÆ Dia P2U1 + 1 god; Vanguard ÔåÆ P2U2 + 2 gods; Serpent ÔåÆ P2U2 + 4 gods; APEX ÔåÆ P2U2 + 8 gods + mystery book. All dump pearls / Speed II / XP. Seed-version **10**.
+- **Paid weeklies** clearly beat their daily: Warrior → Dia P2U1 + 1 god; Vanguard → P2U2 + 2 gods; Serpent → P2U2 + 4 gods; APEX → P2U2 + 8 gods + mystery book. All dump pearls / Speed II / XP. Seed-version **10**.
 - First-join matches the diamond floor. Hub copy updated. `kits.yml` seed-version **10**.
 
 ---
 
-## 2026-08-26 ÔÇö Team leader contributions
+## 2026-08-26 — Team leader contributions
 
 ### Added
 - Team leaders can open **`/team contributions`** to see which members brought in the most Team Points (season or weekly). Outpost ticks and staff edits stay under Team awards, not on a player. Own-team `/team info` hover shows each member's points; click the Points line to open the board.
 
 ---
 
-## 2026-08-26 ÔÇö Team strike chat typography
+## 2026-08-26 — Team strike chat typography
 
 ### Changed
 - Team strike / force-disband now use the same centered stack as outposts (ALL-CAPS header + one sentence). Reason and standing tax sit on hover.
 
 ---
 
-## 2026-08-26 ÔÇö /koth hub cleanup
+## 2026-08-26 — /koth hub cleanup
 
 ### Changed
 - `/koth` now has separate tiles for **Colosseum**, **End**, **Dinosaur**, and **Citadel** (no more one mixed KoTH button).
@@ -132,7 +179,7 @@ Kept our kits/shop/config/scoreboard YAML. Brought in his Java on top of today's
 
 ---
 
-## 2026-08-26 ÔÇö AFK Pool reward rebalance
+## 2026-08-26 — AFK Pool reward rebalance
 
 ### Changed
 - AFK Pool interval is **59 minutes** again (`reward-seconds: 3540`). The table had drifted to 10 minutes.
@@ -142,63 +189,63 @@ Kept our kits/shop/config/scoreboard YAML. Brought in his Java on top of today's
 
 ---
 
-## 2026-08-26 ÔÇö Team booster chat notify
+## 2026-08-26 — Team booster chat notify
 
 ### Added
-- Using a Team Point or Team Token Booster now broadcasts `TEAM BOOSTER ┬╗` to the server (same channel style as money pouches), including the player, team, bonus, and duration.
+- Using a Team Point or Team Token Booster now broadcasts `TEAM BOOSTER »` to the server (same channel style as money pouches), including the player, team, bonus, and duration.
 
 ---
 
-## 2026-08-25 ÔÇö Bloodbath / Target warzone regions
+## 2026-08-25 — Bloodbath / Target warzone regions
 
 ### Changed
-- Bloodbath and Target now share `warzone.regions` in `config.yml` (any listed WorldGuard region counts). Defaults include Colosseum / End / Dino KoTH, outposts, and Hardpoint zones ÔÇö not only `arena` + `koth1`. Add IDs and `/apexcore reload`.
+- Bloodbath and Target now share `warzone.regions` in `config.yml` (any listed WorldGuard region counts). Defaults include Colosseum / End / Dino KoTH, outposts, and Hardpoint zones — not only `arena` + `koth1`. Add IDs and `/apexcore reload`.
 
 ---
 
-## 2026-08-26 ÔÇö Daily / weekly kit bump
+## 2026-08-26 — Daily / weekly kit bump
 
 ### Changed
 - Superseded by **Diamond kit floor** (same day): full diamond on 247/daily/weekly at **P2U2** max, not P3U2.
 
 ---
 
-## 2026-08-25 ÔÇö First-login starter bump
+## 2026-08-25 — First-login starter bump
 
 ### Changed
 - First-join loadout is now **diamond Prot II Unb I**, iron Sharp II, Power II, plus a few extra gapples/heals. Still one-time, Starter-tagged. Respawn kits are diamond as of the diamond kit floor.
 
 ---
 
-## 2026-08-25 ÔÇö Hardpoint secure chat cooldown
+## 2026-08-25 — Hardpoint secure chat cooldown
 
 ### Changed
 - Stepping on and off a Hardpoint no longer spam-broadcasts "secured". Same clan on the same zone is silent after the first line; any secure announce is also on a 15s cooldown.
 
 ---
 
-## 2026-08-25 ÔÇö Hardpoint zone hologram status
+## 2026-08-25 — Hardpoint zone hologram status
 
 ### Changed
 - `%apex_hardpoint_zone_status_<zone>%` is just `&a&lActive` or `&7Inactive` (no zone name in the line).
 
 ---
 
-## 2026-08-25 ÔÇö Money pouch chat channel
+## 2026-08-25 — Money pouch chat channel
 
 ### Changed
-- Pouch payouts now broadcast as `MONEY POUCH ┬╗` instead of stacking `APEX ┬╗ MONEY POUCH ┬╗`.
+- Pouch payouts now broadcast as `MONEY POUCH »` instead of stacking `APEX » MONEY POUCH »`.
 
 ---
 
-## 2026-08-25 ÔÇö /player setkillstreak
+## 2026-08-25 — /player setkillstreak
 
 ### Added
 - `/player <target> setkillstreak <amount>` (`setks`) sets current killstreak. Offline OK. Best streak updates if the new value is higher.
 
 ---
 
-## 2026-08-25 ÔÇö Web place delay
+## 2026-08-25 — Web place delay
 
 ### Changed
 - **Web** has a **2s** delay between places (was instant until 3 dumps, then 18s). Lasts 3s.
@@ -207,7 +254,7 @@ Kept our kits/shop/config/scoreboard YAML. Brought in his Java on top of today's
 
 ---
 
-## 2026-08-25 ÔÇö KoTH cap no longer resets at 5:00
+## 2026-08-25 — KoTH cap no longer resets at 5:00
 
 ### Fixed
 - Standard KoTH (End / Colosseum / Dino) no longer wipes a full consecutive hold if someone leaves the zone for a tick (tight End pillar, pearl, WorldGuard miss). Streak pauses for **3s** off-cap, then resets. Same team walking back on keeps their time.
@@ -215,14 +262,14 @@ Kept our kits/shop/config/scoreboard YAML. Brought in his Java on top of today's
 
 ---
 
-## 2026-08-25 ÔÇö Boss announce typography
+## 2026-08-25 — Boss announce typography
 
 ### Changed
 - Boss incoming, live, phase, enrage, critical, ended, and defeated broadcasts use the same centered stack as outposts (ALL-CAPS header + one sentence; `/boss` and standings on hover).
 
 ---
 
-## 2026-08-25 ÔÇö Fewer client packets + async quit save
+## 2026-08-25 — Fewer client packets + async quit save
 
 ### Fixed
 - Quit no longer blocks the server thread on a full Mongo profile upsert. Inventory is snapshotted on quit; the write goes on a dedicated **Apex-Mongo-IO** executor (disable still force-flushes, then drains the pool).
@@ -241,38 +288,38 @@ Kept our kits/shop/config/scoreboard YAML. Brought in his Java on top of today's
 
 ---
 
-## 2026-08-25 ÔÇö Yield team upgrades
+## 2026-08-25 — Yield team upgrades
 
 ### Added
 - **Yield branch** on `/team upgrades`: **Mint Press** (400), **Forge Surplus** (450), **Outpost Keys** (650). Linear, hold-gated, no combat stats.
-- **Mint Press** ÔÇö while you hold The Mint, **$250** drops to the team bank every **5 minutes** (first drop at 4m). Skipped if the bank is full.
-- **Forge Surplus** ÔÇö while you hold The Forge, each key tick grants **+1 extra** crate key from the same pool.
-- **Outpost Keys** ÔÇö hold any site: a **Vote key** goes to the team leader after **30m**, then every **60m** while you keep it. (30m first drop so Drip's 45m max hold still pays.)
+- **Mint Press** — while you hold The Mint, **$250** drops to the team bank every **5 minutes** (first drop at 4m). Skipped if the bank is full.
+- **Forge Surplus** — while you hold The Forge, each key tick grants **+1 extra** crate key from the same pool.
+- **Outpost Keys** — hold any site: a **Vote key** goes to the team leader after **30m**, then every **60m** while you keep it. (30m first drop so Drip's 45m max hold still pays.)
 
 ### Changed
 - Accolade **Hold Masters** for finishing Yield. Fully Upgraded now requires all three branches.
 
-## 2026-08-25 ÔÇö RPS lobby refresh
+## 2026-08-25 — RPS lobby refresh
 
 ### Changed
 - `/rps` lobby is now **Rock, Paper, Scissor** with coinflip-style glass, in-place refresh, and Apex wager lore.
-- Host from the menu: preset chips ($100ÔÇô$100k) plus Custom (type amount in chat). `/rps <amount>` still works.
+- Host from the menu: preset chips ($100–$100k) plus Custom (type amount in chat). `/rps <amount>` still works.
 - Tab-complete for `cancel`. Open wagers refresh for everyone looking at the menu.
 
 ---
 
-## 2026-08-25 ÔÇö Duel spectate lock + post-duel inventories
+## 2026-08-25 — Duel spectate lock + post-duel inventories
 
 ### Fixed
 - **Duel spectators** can no longer `/parkour`, `/warp`, or other commands while watching. Leave with `/leave`, `/spawn`, or `/duel spectate`.
 
 ### Changed
 - Spectating a duel tells the fighters: `&6Name &7is spectating...` / `&6Name &7stopped spectating.`
-- After a duel ends, click a name in the result line (or `/duel view <player>`) to open a frozen practice-style inventory for 60s ÔÇö pots, armor, health, duration.
+- After a duel ends, click a name in the result line (or `/duel view <player>`) to open a frozen practice-style inventory for 60s — pots, armor, health, duration.
 
 ---
 
-## 2026-08-25 ÔÇö Outpost / Citadel keys go to the team leader
+## 2026-08-25 — Outpost / Citadel keys go to the team leader
 
 ### Changed
 - Outpost crate keys (Arsenal loot keys, Forge weighted keys, etc.) are **virtual keys on the team leader**, not physical hooks in the team vault. Offline leaders still get them on login. Combat supplies still go to the vault.
@@ -280,21 +327,21 @@ Kept our kits/shop/config/scoreboard YAML. Brought in his Java on top of today's
 
 ---
 
-## 2026-08-25 ÔÇö Recycle accepts CE gear
+## 2026-08-25 — Recycle accepts CE gear
 
 ### Changed
 - Recycle on `/ce` now takes **gear that already has custom enchants**, not just leftover books. Same scrap rates (1 common/rare, 2 legendary per CE). The item is destroyed; Enchant Removal Token still strips one CE and keeps the piece.
 
 ---
 
-## 2026-08-25 ÔÇö Loadout vouchers claim at spawn
+## 2026-08-25 — Loadout vouchers claim at spawn
 
 ### Fixed
 - Right-clicking a loadout voucher at spawn works for players, not just staff. WorldGuard `use`/`build` deny was eating the click, and aiming at NPCs/holograms never hit the redeem handler.
 
 ---
 
-## 2026-08-24 ÔÇö Target TAB no longer stuck at under 1 minute
+## 2026-08-24 — Target TAB no longer stuck at under 1 minute
 
 ### Fixed
 - Events TAB showed Target/Bloodbath as `1m` / `<1m` forever: it took the shortest clock of three managers, and the unused Bloodbath copy always reported 60s. The row now uses the next event's real cooldown, then **Soon** until it actually starts (LIVE only when marked).
@@ -302,21 +349,21 @@ Kept our kits/shop/config/scoreboard YAML. Brought in his Java on top of today's
 
 ---
 
-## 2026-08-24 ÔÇö Equipped tags survive restart
+## 2026-08-24 — Equipped tags survive restart
 
 ### Fixed
 - Equipped `/tags` selection was only held in memory, so a reboot (or relog after restart) reset everyone to default. Active tag now saves with the player profile.
 
 ---
 
-## 2026-08-24 ÔÇö OITC no longer replaces your gear with a spawn kit
+## 2026-08-24 — OITC no longer replaces your gear with a spawn kit
 
 ### Fixed
 - Ending One in the Chamber (or leaving on the death screen) could apply the normal respawn kit one tick later and wipe the loadout we just restored. That kit is skipped for minigame respawns; your stashed PvP gear is kept.
 
 ---
 
-## 2026-08-24 ÔÇö Locked airdrop uses `/airdrop edit`
+## 2026-08-24 — Locked airdrop uses `/airdrop edit`
 
 ### Changed
 - Locked airdrop loot comes from **`/airdrop edit`** (`locked-airdrop.loot`). Supply.yml Combat/Plate presets no longer fill the crate. Empty editor table still falls back to envoy jackpot.
@@ -326,23 +373,23 @@ Kept our kits/shop/config/scoreboard YAML. Brought in his Java on top of today's
 
 ---
 
-## 2026-08-24 ÔÇö `/team show` Apex card
+## 2026-08-24 — `/team show` Apex card
 
 ### Changed
-- **`/team show`** puts the team name in the top strikethrough rail with `[online/total] ┬À #weekly`, keeps the HCF roster body, and adds an Outposts line.
+- **`/team show`** puts the team name in the top strikethrough rail with `[online/total] · #weekly`, keeps the HCF roster body, and adds an Outposts line.
 - Face drops Invite-Only, Vault, Nametag, Accolades, FF, Strikes, and KoTH rows. Those live on hover; live point boosters suffix Points; 3+ outposts tint gold.
 - Staff inspect is click-on-name (no `[Inspect]` button).
 
 ---
 
-## 2026-08-24 ÔÇö Recycle is CE-menu only
+## 2026-08-24 — Recycle is CE-menu only
 
 ### Changed
 - **`/ce recycle`** no longer opens salvage. Use Recycle on the `/ce` menu.
 
 ---
 
-## 2026-08-24 ÔÇö KoTH capture chat
+## 2026-08-24 — KoTH capture chat
 
 ### Changed
 - KoTH start, cap, capture, cancel, and timeout use the centered `KOTH` / `KOTH CAPTURED` stack (same as outposts). Capture time, coordinates, rewards, and standings sit on hover.
@@ -350,7 +397,7 @@ Kept our kits/shop/config/scoreboard YAML. Brought in his Java on top of today's
 
 ---
 
-## 2026-08-24 ÔÇö Guide copy
+## 2026-08-24 — Guide copy
 
 ### Fixed
 - **`/help` / `/guide`** no longer stuffs `action:/shop` (and friends) into item lore. Clicks run from the menu holder.
@@ -360,14 +407,14 @@ Kept our kits/shop/config/scoreboard YAML. Brought in his Java on top of today's
 
 ---
 
-## 2026-08-24 ÔÇö Merchant sell is NPC-only
+## 2026-08-24 — Merchant sell is NPC-only
 
 ### Changed
 - **`/sellfish`**, **`/starmerchant`**, and **`/emeraldmerchant`** no longer open sell menus from chat. Click the merchant NPC. Console `sell <player>` still works.
 
 ---
 
-## 2026-08-24 ÔÇö Chat filter catches slurs again
+## 2026-08-24 — Chat filter catches slurs again
 
 ### Fixed
 - Public chat skipped the Apex blacklist whenever NetworkCore was loaded, so the word list in `config.yml` never ran on Teams.
@@ -378,37 +425,37 @@ Kept our kits/shop/config/scoreboard YAML. Brought in his Java on top of today's
 
 ---
 
-## 2026-08-24 ÔÇö CE recycle is salvage, not an XP farm
+## 2026-08-24 — CE recycle is salvage, not an XP farm
 
 ### Changed
 - **`/ce recycle`** pays **1 level** (common/rare) or **2** (legendary) per book, hard-capped at 2. CE level no longer multiplies the payout. Enchanting books at 30 then recycling cannot print levels.
 
 ---
 
-## 2026-08-24 ÔÇö Bold gold bounty nametags
+## 2026-08-24 — Bold gold bounty nametags
 
 ### Changed
 - **Bounties** on nametags are always `&6&l` (gold bold), including amounts under $1,000.
 
 ---
 
-## 2026-08-24 ÔÇö Standing strike tax on Team Points
+## 2026-08-24 — Standing strike tax on Team Points
 
 ### Changed
-- Team strikes are a **standing board tax**, not a one-time cut. 1st strike = **ÔêÆ10% of earned Team Points at all times**. 2nd = **ÔêÆ20%**. Removing a strike restores that slice immediately.
+- Team strikes are a **standing board tax**, not a one-time cut. 1st strike = **−10% of earned Team Points at all times**. 2nd = **−20%**. Removing a strike restores that slice immediately.
 - Leaderboards, `/team info`, holograms, and scoreboard use the taxed total. Earned points still store in full.
 - Teams that already took a one-shot strike cut get that amount restored on load, then the standing tax applies so they are not taxed twice.
 
 ---
 
-## 2026-08-24 ÔÇö Grouped custom enchant lore
+## 2026-08-24 — Grouped custom enchant lore
 
 ### Changed
 - Gear CE tooltips list **all names first** (under vanilla enchants), then one blank line, then all `* description` bullets. Existing gear restyles on login.
 
 ---
 
-## 2026-08-24 ÔÇö CE table is a roll again
+## 2026-08-24 — CE table is a roll again
 
 ### Changed
 - First CE is no longer guaranteed every click. Blank **gear** is **~75%** at cost 8+ (55% + 20%). Books use the 55% rate with no blank bonus.
@@ -416,49 +463,49 @@ Kept our kits/shop/config/scoreboard YAML. Brought in his Java on top of today's
 
 ---
 
-## 2026-08-24 ÔÇö Outpost capture chat
+## 2026-08-24 — Outpost capture chat
 
 ### Changed
 - Outpost capture broadcasts use the centered `OUTPOST CAPTURED` stack again (killstreak style). Lock time and capture points sit on hover, not extra chat lines.
 
 ---
 
-## 2026-08-24 ÔÇö Staff-only red chat color
+## 2026-08-24 — Staff-only red chat color
 
 ### Changed
-- **`/chatcolor`** ÔÇö `&c` (red) is staff-only (`apex.staff` / `apex.admin`). Non-staff never see the dye. Saved red falls back to white in chat. Staff can open the menu without Serpent/APEX.
+- **`/chatcolor`** — `&c` (red) is staff-only (`apex.staff` / `apex.admin`). Non-staff never see the dye. Saved red falls back to white in chat. Staff can open the menu without Serpent/APEX.
 
 ---
 
-## 2026-08-24 ÔÇö Silent fishing blacklist
+## 2026-08-24 — Silent fishing blacklist
 
 ### Changed
-- **Fishing** ÔÇö rod casts in blocked WorldGuard regions (spawn by default) still do nothing. The "You can't fish here" chat line is gone.
+- **Fishing** — rod casts in blocked WorldGuard regions (spawn by default) still do nothing. The "You can't fish here" chat line is gone.
 
 ---
 
-## 2026-08-24 ÔÇö Fewer grind emeralds in caches
+## 2026-08-24 — Fewer grind emeralds in caches
 
 ### Changed
-- **Supply caches** ÔÇö grind emeralds are junk filler, not a cash printer. Envoy/signal junk weight **25 ÔåÆ 10** (about 1 in 6 chests instead of 1 in 3). Locked airdrop Cache no longer always dumps 8ÔÇô16; **40%** chance of **4ÔÇô8**. Live `supply.yml` rewrites on `loot-seed` 3.
+- **Supply caches** — grind emeralds are junk filler, not a cash printer. Envoy/signal junk weight **25 → 10** (about 1 in 6 chests instead of 1 in 3). Locked airdrop Cache no longer always dumps 8–16; **40%** chance of **4–8**. Live `supply.yml` rewrites on `loot-seed` 3.
 
 ---
 
-## 2026-08-24 ÔÇö Fishing sell prices
+## 2026-08-24 — Fishing sell prices
 
 ### Changed
-- **Fish sell** ÔÇö commons $20ÔÇô42 through legendaries $330ÔÇô720 (was $12ÔÇô28 / $220ÔÇô480). Same loot table; the pond pays closer to a shop session without printing set upgrades.
+- **Fish sell** — commons $20–42 through legendaries $330–720 (was $12–28 / $220–480). Same loot table; the pond pays closer to a shop session without printing set upgrades.
 
 ---
 
-## 2026-08-24 ÔÇö Lottery typography
+## 2026-08-24 — Lottery typography
 
 ### Changed
 - **Lottery** global chat matches Outpost: centered `LOTTERY` stack, one sentence for pot pings / countdown / winner / rollover. Chance and ticket split sit on hover. Menu title is `LOTTERY`; buy confirmations use the same ALL-CAPS header.
 
 ---
 
-## 2026-08-24 ÔÇö Fishing captcha GUI
+## 2026-08-24 — Fishing captcha GUI
 
 ### Changed
 - **Fishing check** is a menu now: **Click the (random colour)** wool. Chat codes are gone.
@@ -466,42 +513,42 @@ Kept our kits/shop/config/scoreboard YAML. Brought in his Java on top of today's
 
 ---
 
-## 2026-08-24 ÔÇö NetworkCore punish subscribe
+## 2026-08-24 — NetworkCore punish subscribe
 
 ### Fixed
-- **Punishments** ÔÇö Apex can subscribe to NetworkCore's punish bus again. The reflective listener proxy returned null from `equals()`, which crashed subscribe when NetworkCore already had a listener on that channel. Cross-server apply (ban/mute/kick landing on Colosseum) was dead after boot.
+- **Punishments** — Apex can subscribe to NetworkCore's punish bus again. The reflective listener proxy returned null from `equals()`, which crashed subscribe when NetworkCore already had a listener on that channel. Cross-server apply (ban/mute/kick landing on Colosseum) was dead after boot.
 
 ---
 
-## 2026-08-24 ÔÇö Duel pre-pearl kit leak
+## 2026-08-24 — Duel pre-pearl kit leak
 
 ### Fixed
-- **Duels** ÔÇö a pearl thrown before the match can no longer land after you are given the duel kit and pull you out of the arena. In-flight pearls are cleared on enter, and pearl teleports that land outside the arena are cancelled.
+- **Duels** — a pearl thrown before the match can no longer land after you are given the duel kit and pull you out of the arena. In-flight pearls are cleared on enter, and pearl teleports that land outside the arena are cancelled.
 
 ---
 
-## 2026-08-24 ÔÇö Right-click sell player heads
+## 2026-08-24 — Right-click sell player heads
 
 ### Added
 - **Player heads** dropped from kills and bounty claims can be **right-clicked** to sell instantly for **$50** each (`economy.head-sell-price`). Held stacks sell in one click. Pet heads are ignored.
 
 ---
 
-## 2026-08-24 ÔÇö Drip capture TP removed
+## 2026-08-24 — Drip capture TP removed
 
 ### Changed
 - **The Drip** no longer pays **+75 Team Points** on capture. The site is unlocked, so that bonus was a flip farm. Hold ticker stays **+8 TP / 2m**. Capture announce no longer mentions a capture bonus.
 
 ---
 
-## 2026-08-24 ÔÇö /r after a real PM
+## 2026-08-24 — /r after a real PM
 
 ### Fixed
-- **`/r`** ÔÇö a live private message no longer answers "You have no recent conversation to reply to." Teams had kept a local `/r` that never saw NetworkCore PMs, so reply always looked empty.
+- **`/r`** — a live private message no longer answers "You have no recent conversation to reply to." Teams had kept a local `/r` that never saw NetworkCore PMs, so reply always looked empty.
 
 ---
 
-## 2026-08-24 ÔÇö Bloodbath / Supply Caches typography
+## 2026-08-24 — Bloodbath / Supply Caches typography
 
 ### Changed
 - **Bloodbath** global chat matches Outpost: centered `BLOODBATH` stack, one sentence on start/warn, podium on finish with payouts on hover.
@@ -510,20 +557,20 @@ Kept our kits/shop/config/scoreboard YAML. Brought in his Java on top of today's
 
 ---
 
-## 2026-08-24 ÔÇö CE table: get going faster
+## 2026-08-24 — CE table: get going faster
 
 ### Changed
-- **Spawn tables were the 14% trap.** 1.8 without 15 bookshelves caps around displayed cost **8**, so every click used the old cheap-slot rate. Flaynt-style "$4k XP, 0 CEs" was that bucket, not a 30-level roll. Full rate now starts at **cost 8+** (55%). 4ÔÇô7 Ôëê 48%. Only 1ÔÇô3 stay cheap (~38%).
-- **Blank gear** ÔÇö **+20%** first-CE bonus on armor/weapons only (~75% at cost 8+). Books stay on the base rate.
-- **Pity** ÔÇö after **2** misses, the next valid roll is guaranteed.
-- **Stamps actually land** ÔÇö won rolls retry over a few ticks and trust the table slot. A silent miss no longer eats the pity.
-- **Mystery books** ÔÇö level mix is **35 / 50 / 15** (I / II / III). II is the typical first book, not I.
-- **Enchanter prices** ÔÇö **$450 / $1,350 / $2,700**, same as `/shop` mystery books (was $1,200 / $3,500 / $10,000).
+- **Spawn tables were the 14% trap.** 1.8 without 15 bookshelves caps around displayed cost **8**, so every click used the old cheap-slot rate. Flaynt-style "$4k XP, 0 CEs" was that bucket, not a 30-level roll. Full rate now starts at **cost 8+** (55%). 4–7 ≈ 48%. Only 1–3 stay cheap (~38%).
+- **Blank gear** — **+20%** first-CE bonus on armor/weapons only (~75% at cost 8+). Books stay on the base rate.
+- **Pity** — after **2** misses, the next valid roll is guaranteed.
+- **Stamps actually land** — won rolls retry over a few ticks and trust the table slot. A silent miss no longer eats the pity.
+- **Mystery books** — level mix is **35 / 50 / 15** (I / II / III). II is the typical first book, not I.
+- **Enchanter prices** — **$450 / $1,350 / $2,700**, same as `/shop` mystery books (was $1,200 / $3,500 / $10,000).
 - Live `enchants.yml` still on seed 2/3 stock values migrates on load. `/ce editor` can tune blank-gear bonus and pity.
 
 ---
 
-## 2026-08-24 ÔÇö Bloodbath / Supply Caches typography
+## 2026-08-24 — Bloodbath / Supply Caches typography
 
 ### Changed
 - **Bloodbath** global chat matches Outpost: centered `BLOODBATH` stack, one sentence on start/warn, podium on finish with payouts on hover.
@@ -531,326 +578,326 @@ Kept our kits/shop/config/scoreboard YAML. Brought in his Java on top of today's
 
 ---
 
-## 2026-08-23 ÔÇö Remove rank /tpa
+## 2026-08-23 — Remove rank /tpa
 
 ### Removed
-- **Rank `/tpa`** ÔÇö `/tpa`, `/tpaccept`, and `/tpdeny` removed from KitPvP.
+- **Rank `/tpa`** — `/tpa`, `/tpaccept`, and `/tpdeny` removed from KitPvP.
 
 ---
 
-## 2026-08-23 ÔÇö Minigame /spawn loot leak
+## 2026-08-23 — Minigame /spawn loot leak
 
 ### Fixed
-- **FFA / TDM `/spawn`** ÔÇö NetworkCore could own `/spawn` and teleport you out still wearing the event diamond kit. ApexCore now claims `/spawn` and `/home` (same as `/warp`), routes `/networkcore:spawn`, and always strips the live kit before restoring your stashed PvP gear.
+- **FFA / TDM `/spawn`** — NetworkCore could own `/spawn` and teleport you out still wearing the event diamond kit. ApexCore now claims `/spawn` and `/home` (same as `/warp`), routes `/networkcore:spawn`, and always strips the live kit before restoring your stashed PvP gear.
 
 ---
 
-## 2026-08-23 ÔÇö Battle pass editor
+## 2026-08-23 — Battle pass editor
 
 ### Added
-- **`/pass editor`** ÔÇö in-game admin editor for live `battlepass_rewards.yml` (names, icons, payout commands, test give, reset to S3 default). Also on `/apexcore manage`.
+- **`/pass editor`** — in-game admin editor for live `battlepass_rewards.yml` (names, icons, payout commands, test give, reset to S3 default). Also on `/apexcore manage`.
 
 ---
 
-## 2026-08-23 ÔÇö No Team Points on kill/death
+## 2026-08-23 — No Team Points on kill/death
 
 ### Changed
-- **Team Points** ÔÇö KitPvP kills and deaths no longer add or subtract Top Team score. Clan kill/death stats still track.
+- **Team Points** — KitPvP kills and deaths no longer add or subtract Top Team score. Clan kill/death stats still track.
 
 ---
 
-## 2026-08-23 ÔÇö Axe armor shred
+## 2026-08-23 — Axe armor shred
 
 ### Changed
-- **Axes** ÔÇö armor drain is a flat **2 per piece** (2x swords). Set chests no longer take 3. Vanilla 1.8 `damage/4` drain is zeroed so it cannot stack on top.
+- **Axes** — armor drain is a flat **2 per piece** (2x swords). Set chests no longer take 3. Vanilla 1.8 `damage/4` drain is zeroed so it cannot stack on top.
 
 ---
 
-## 2026-08-23 ÔÇö Enchant Guide book shop
+## 2026-08-23 — Enchant Guide book shop
 
 ### Added
-- **/ce** ÔÇö buy Common, Rare, and Legendary mystery books from the bottom row (shop prices, rank discount). Right-click the book to reveal a random custom enchant of that tier.
+- **/ce** — buy Common, Rare, and Legendary mystery books from the bottom row (shop prices, rank discount). Right-click the book to reveal a random custom enchant of that tier.
 
 ---
 
-## 2026-08-23 ÔÇö God apple cooldown
+## 2026-08-23 — God apple cooldown
 
 ### Fixed
-- **God apple** ÔÇö eat cooldown now uses `combat.god-apple-cooldown-seconds` (105s) instead of a hardcoded 10 minutes.
+- **God apple** — eat cooldown now uses `combat.god-apple-cooldown-seconds` (105s) instead of a hardcoded 10 minutes.
 
 ---
 
-## 2026-08-23 ÔÇö Sumo winner-stays
+## 2026-08-23 — Sumo winner-stays
 
 ### Fixed
-- **Sumo** ÔÇö a round win no longer puts you straight into the next fight. Winner goes to the back of the queue so the rest of the lobby plays; you fight again after they do. Last player standing still wins.
+- **Sumo** — a round win no longer puts you straight into the next fight. Winner goes to the back of the queue so the rest of the lobby plays; you fight again after they do. Last player standing still wins.
 
 ---
 
-## 2026-08-23 ÔÇö Minigame XP restore
+## 2026-08-23 — Minigame XP restore
 
 ### Fixed
-- **Minigames** ÔÇö joining Sumo (and other events) no longer wipes your vanilla XP bar. Levels are stashed on join and restored when you leave, lose, or the match ends.
+- **Minigames** — joining Sumo (and other events) no longer wipes your vanilla XP bar. Levels are stashed on join and restored when you leave, lose, or the match ends.
 
 ---
 
-## 2026-08-23 ÔÇö Fishing area chat
+## 2026-08-23 — Fishing area chat
 
 ### Changed
-- **Fishing** ÔÇö outside the fishing region, the catch is still cancelled, but the "must be inside the fishing area" chat line is gone.
+- **Fishing** — outside the fishing region, the catch is still cancelled, but the "must be inside the fishing area" chat line is gone.
 
 ---
 
-## 2026-08-23 ÔÇö Forge outpost no lock
+## 2026-08-23 — Forge outpost no lock
 
 ### Changed
-- **The Forge** ÔÇö no post-capture lock. After a take it stays contestable immediately (same as Shrine / Drip).
+- **The Forge** — no post-capture lock. After a take it stays contestable immediately (same as Shrine / Drip).
 
 ---
 
-## 2026-08-23 ÔÇö Autobroadcast copy (S3)
+## 2026-08-23 — Autobroadcast copy (S3)
 
 ### Changed
-- **Autobroadcast** ÔÇö Season 3 copy: vote store credit, NameMC Vote/Kill/Event keys, daily Parkour Key, silvermite contests, plus leaderboards, teams, outposts, and `/guide`.
+- **Autobroadcast** — Season 3 copy: vote store credit, NameMC Vote/Kill/Event keys, daily Parkour Key, silvermite contests, plus leaderboards, teams, outposts, and `/guide`.
 
 ---
 
-## 2026-08-23 ÔÇö Outpost sounds
+## 2026-08-23 — Outpost sounds
 
 ### Changed
-- **Outposts** ÔÇö capture, upcoming-reward, and payout sounds are off. Chat announces stay.
+- **Outposts** — capture, upcoming-reward, and payout sounds are off. Chat announces stay.
 
 ---
 
-## 2026-08-23 ÔÇö Supply Signal chat
+## 2026-08-23 — Supply Signal chat
 
 ### Changed
-- **Supply Signal** ÔÇö no more global `SUPPLY ┬╗` call-in / landing spam. Nearby fireworks, lightning, and holograms still mark the drop. Envoy and locked airdrop announces are unchanged.
+- **Supply Signal** — no more global `SUPPLY »` call-in / landing spam. Nearby fireworks, lightning, and holograms still mark the drop. Envoy and locked airdrop announces are unchanged.
 
 ---
 
-## 2026-08-23 ÔÇö Web names
+## 2026-08-23 — Web names
 
 ### Changed
-- **Webs** ÔÇö dropped "Combat Web" / "Rare Combat Web" and the filler lore. Common is **Web** (1 block, 3s). Rare is **Web Field** (3x3, 3s). Old named items still place.
+- **Webs** — dropped "Combat Web" / "Rare Combat Web" and the filler lore. Common is **Web** (1 block, 3s). Rare is **Web Field** (3x3, 3s). Old named items still place.
 
 ---
 
-## 2026-08-23 ÔÇö Boss Apex typography
+## 2026-08-23 — Boss Apex typography
 
 ### Changed
-- **Boss** ÔÇö nametags, announces, action bars, `/boss`, `/bosscrate`, cache rolls, and hub lore use `BOSS ┬╗` + `┬À` metadata (no `|` in chat), matching Outposts / KoTH / Hardpoint
+- **Boss** — nametags, announces, action bars, `/boss`, `/bosscrate`, cache rolls, and hub lore use `BOSS »` + `·` metadata (no `|` in chat), matching Outposts / KoTH / Hardpoint
 
 ---
 
-## 2026-08-23 ÔÇö Season 3 fishing loot
+## 2026-08-23 — Season 3 fishing loot
 
 ### Changed
-- **Fishing loot** ÔÇö no more Prot IV / Sharp V from the rod. Specials are heals, Strength I, apples, steak, cobwebs, and sparse Vote/Kill keys (~4% of bites). Rare jackpot (~0.8%) is worn Prot II / Sharp II plus diamonds and apples (weekly-kit power).
-- **Fish sell** ÔÇö common ~$12ÔÇô28 through legendary ~$220ÔÇô480 (sell multiplier 1.0). Chill money, not a set-upgrade printer now that bites actually land.
-- **Bites** ÔÇö 4ÔÇô10s wait (was coded 2ÔÇô8s). Lure/QuickBite still shave that.
-- **Team Points** ÔÇö rare/super/legendary fish pay 1 / 3 / 8 (was 5 / 15 / 40). Catch chance 15%. Safe fishing cannot pad Top Team.
+- **Fishing loot** — no more Prot IV / Sharp V from the rod. Specials are heals, Strength I, apples, steak, cobwebs, and sparse Vote/Kill keys (~4% of bites). Rare jackpot (~0.8%) is worn Prot II / Sharp II plus diamonds and apples (weekly-kit power).
+- **Fish sell** — common ~$12–28 through legendary ~$220–480 (sell multiplier 1.0). Chill money, not a set-upgrade printer now that bites actually land.
+- **Bites** — 4–10s wait (was coded 2–8s). Lure/QuickBite still shave that.
+- **Team Points** — rare/super/legendary fish pay 1 / 3 / 8 (was 5 / 15 / 40). Catch chance 15%. Safe fishing cannot pad Top Team.
 
 ---
 
-## 2026-08-23 ÔÇö Locked airdrop loot presets
+## 2026-08-23 — Locked airdrop loot presets
 
 ### Added
-- **Locked airdrop** ÔÇö each drop picks a different loot table (`loot-1` Combat, `loot-2` Plate, `loot-3` Brews, `loot-4` Cache, `loot-5` Apex). Announce and hologram name the crate. Edit tables in `supply.yml` under `airdrop.presets`.
+- **Locked airdrop** — each drop picks a different loot table (`loot-1` Combat, `loot-2` Plate, `loot-3` Brews, `loot-4` Cache, `loot-5` Apex). Announce and hologram name the crate. Edit tables in `supply.yml` under `airdrop.presets`.
 
 ---
 
-## 2026-08-23 ÔÇö Fishing bites with Lure V
+## 2026-08-23 — Fishing bites with Lure V
 
 ### Fixed
-- **Fishing** ÔÇö God Rods with Lure V could sit for minutes without a bite. Vanilla 1.8 subtracts 25s/level from the wait, so Lure V often hits 0 and Carbon never starts the timer. Wait is now written to the real hook field (`aw`) after the bobber is in water. Lure/Luck V stay on the rod.
+- **Fishing** — God Rods with Lure V could sit for minutes without a bite. Vanilla 1.8 subtracts 25s/level from the wait, so Lure V often hits 0 and Carbon never starts the timer. Wait is now written to the real hook field (`aw`) after the bobber is in water. Lure/Luck V stay on the rod.
 
 ---
 
-## 2026-08-23 ÔÇö /gifts claim CE books
+## 2026-08-23 — /gifts claim CE books
 
 ### Fixed
-- **`/gifts`** ÔÇö clicking a mystery CE book (plain `BOOK`) did nothing because the inbox treated every book as the info button. Claim now uses the slot, so books and glass panes in gifts can be taken.
+- **`/gifts`** — clicking a mystery CE book (plain `BOOK`) did nothing because the inbox treated every book as the info button. Claim now uses the slot, so books and glass panes in gifts can be taken.
 
 ---
 
-## 2026-08-23 ÔÇö Fishing rods keep Lure/Luck V
+## 2026-08-23 — Fishing rods keep Lure/Luck V
 
 ### Changed
-- **Fishing** ÔÇö Lure/Luck above III are no longer clamped on cast (God Rods stay at V)
+- **Fishing** — Lure/Luck above III are no longer clamped on cast (God Rods stay at V)
 
 ---
 
-## 2026-08-22 ÔÇö NameMC like broadcast
+## 2026-08-22 — NameMC like broadcast
 
 ### Added
-- **`/namemc`** ÔÇö successful claims now broadcast `NAMEMC ┬╗ {player} liked us and received $500 and 1x {key}! (/namemc)`
+- **`/namemc`** — successful claims now broadcast `NAMEMC » {player} liked us and received $500 and 1x {key}! (/namemc)`
 
 ---
 
-## 2026-08-22 ÔÇö Hardpoint Apex typography
+## 2026-08-22 — Hardpoint Apex typography
 
 ### Changed
-- **`/hardpoint`** ÔÇö live standings, status, info, and help use `HARDPOINT ┬╗` + `┬À` metadata (no `|` in chat)
-- **Hardpoint HUD** ÔÇö zone action bar matches KoTH (`HARDPOINT ┬╗ Grass ┬À Contested ┬À Rotates 0:38`)
-- **Hardpoint rewards / starter** ÔÇö payout lines and Hardpoint Starter broadcast use the same separators; MVP title says **points**
+- **`/hardpoint`** — live standings, status, info, and help use `HARDPOINT »` + `·` metadata (no `|` in chat)
+- **Hardpoint HUD** — zone action bar matches KoTH (`HARDPOINT » Grass · Contested · Rotates 0:38`)
+- **Hardpoint rewards / starter** — payout lines and Hardpoint Starter broadcast use the same separators; MVP title says **points**
 
 ---
 
-## 2026-08-22 ÔÇö Disable /me
+## 2026-08-22 — Disable /me
 
 ### Changed
-- **`/me`** ÔÇö blocked for every player (including staff / `*` LuckPerms groups). Namespaced forms (`/minecraft:me`, `/bukkit:me`) are included.
+- **`/me`** — blocked for every player (including staff / `*` LuckPerms groups). Namespaced forms (`/minecraft:me`, `/bukkit:me`) are included.
 
 ---
 
-## 2026-08-22 ÔÇö Spawn Team Top hologram (S3 prizes)
+## 2026-08-22 — Spawn Team Top hologram (S3 prizes)
 
 ### Changed
-- **Spawn Team Top hologram** ÔÇö restyled for Season 3. Season podium keeps map-end prizes ($200+$150 / $75+$100 / $25+$50). Footer is the weekly sprint ($150 every Monday: #1 $110, #2 $40) with live names and a reset countdown. Copy: `docs/holograms/teams-top.yml`.
+- **Spawn Team Top hologram** — restyled for Season 3. Season podium keeps map-end prizes ($200+$150 / $75+$100 / $25+$50). Footer is the weekly sprint ($150 every Monday: #1 $110, #2 $40) with live names and a reset countdown. Copy: `docs/holograms/teams-top.yml`.
 
 ### Added
-- **`%apex_top_weekly_clan_name_n%` / `%apex_top_weekly_clan_value_n%`** ÔÇö weekly sprint standings
-- **`%apex_sprint_reset%`** ÔÇö time until the next Monday reset
+- **`%apex_top_weekly_clan_name_n%` / `%apex_top_weekly_clan_value_n%`** — weekly sprint standings
+- **`%apex_sprint_reset%`** — time until the next Monday reset
 
 ---
 
-## 2026-08-22 ÔÇö Minigame inventory wipe (OITC)
+## 2026-08-22 — Minigame inventory wipe (OITC)
 
 ### Fixed
-- **Minigame leave while dead** ÔÇö quitting or reloading on the OITC death screen deferred inventory restore by 1 tick, so `player.dat` / Mongo saved the empty event kit. Disconnect and disable now restore the stashed PvP loadout on the same tick.
-- **Autosave / death rollback** ÔÇö periodic saves and death backups no longer persist the OITC bow/sword. They write the stashed spawn inventory instead (LMS unchanged).
+- **Minigame leave while dead** — quitting or reloading on the OITC death screen deferred inventory restore by 1 tick, so `player.dat` / Mongo saved the empty event kit. Disconnect and disable now restore the stashed PvP loadout on the same tick.
+- **Autosave / death rollback** — periodic saves and death backups no longer persist the OITC bow/sword. They write the stashed spawn inventory instead (LMS unchanged).
 
 ---
 
-## 2026-08-22 ÔÇö KoTH sidebar timer visible
+## 2026-08-22 — KoTH sidebar timer visible
 
 ### Fixed
-- **KoTH / Citadel / Conquest scoreboard** ÔÇö `#1` time sat after the team name, so 1.8's 32-char line cap cut it off. Rank and timer now come first; long names shrink to fit.
+- **KoTH / Citadel / Conquest scoreboard** — `#1` time sat after the team name, so 1.8's 32-char line cap cut it off. Rank and timer now come first; long names shrink to fit.
 
 ---
 
-## 2026-08-22 ÔÇö ApexCore owns /warp on Teams
+## 2026-08-22 — ApexCore owns /warp on Teams
 
 ### Fixed
-- **`/warp` / `/setwarp`** ÔÇö NetworkCore loaded first and kept the unprefixed commands. ApexCore now claims them so Citadel and other warps use the Teams warp list (`warps.yml`), not NetworkCore.
+- **`/warp` / `/setwarp`** — NetworkCore loaded first and kept the unprefixed commands. ApexCore now claims them so Citadel and other warps use the Teams warp list (`warps.yml`), not NetworkCore.
 
 ### Changed
-- **`/setwarp <name>`** ÔÇö also creates a warp (same as `/setwarp set <name>`)
+- **`/setwarp <name>`** — also creates a warp (same as `/setwarp set <name>`)
 
 ---
 
-## 2026-08-22 ÔÇö Warrior QoL (shop, vault, reclaim)
+## 2026-08-22 — Warrior QoL (shop, vault, reclaim)
 
 ### Changed
-- **Warrior shop discount** ÔÇö 2% off (was falling through to 0%)
-- **Warrior vault cooldown** ÔÇö 3s (was the free-player 5s)
-- **`/reclaim`** ÔÇö Warrior (`apex.rank.warrior`) is on the allow-list; pack is **vote + kill** keys instead of TEST-KEY crates
+- **Warrior shop discount** — 2% off (was falling through to 0%)
+- **Warrior vault cooldown** — 3s (was the free-player 5s)
+- **`/reclaim`** — Warrior (`apex.rank.warrior`) is on the allow-list; pack is **vote + kill** keys instead of TEST-KEY crates
 
 ---
 
-## 2026-08-22 ÔÇö Prot applies to Apex melee writes
+## 2026-08-22 — Prot applies to Apex melee writes
 
 ### Fixed
-- **Melee through Prot V** ÔÇö Apex combat writes now scale BASE + ARMOR/MAGIC together. Aggregate `setDamage(double)` on AzuriteSpigot was freezing armor modifiers, so Sharp 5 landed as true damage (18 HP two-shot / crit one-tap in P5).
+- **Melee through Prot V** — Apex combat writes now scale BASE + ARMOR/MAGIC together. Aggregate `setDamage(double)` on AzuriteSpigot was freezing armor modifiers, so Sharp 5 landed as true damage (18 HP two-shot / crit one-tap in P5).
 
 ### Changed
-- **PvP melee multiplier** ÔÇö `combat-balance.pvp-melee-damage-multiplier` is **1.00** (vanilla 1.8). The old **1.28** leftover was still applying a hidden +28% on every melee hit.
-- **`/combatdebug`** ÔÇö shows post-armor `final` as well as base, so staff can confirm Prot is applying.
+- **PvP melee multiplier** — `combat-balance.pvp-melee-damage-multiplier` is **1.00** (vanilla 1.8). The old **1.28** leftover was still applying a hidden +28% on every melee hit.
+- **`/combatdebug`** — shows post-armor `final` as well as base, so staff can confirm Prot is applying.
 
-## 2026-08-22 ÔÇö Interactive player onboarding
+## 2026-08-22 — Interactive player onboarding
 
 ### Added
-- **New-player tour** ÔÇö 6-step GUI walkthrough auto-opens on first join (`/guide start` to replay)
-- **Guide hub redesign** ÔÇö clickable topics (Warzone, Teams, Economy, Events, Progression, Links) with **Try /command** buttons
-- **Starter bonus** ÔÇö configurable cash reward on tour completion (`onboarding.complete-reward-money`)
+- **New-player tour** — 6-step GUI walkthrough auto-opens on first join (`/guide start` to replay)
+- **Guide hub redesign** — clickable topics (Warzone, Teams, Economy, Events, Progression, Links) with **Try /command** buttons
+- **Starter bonus** — configurable cash reward on tour completion (`onboarding.complete-reward-money`)
 
 ### Changed
-- **Onboarding tour rewrite** ÔÇö 7-step first-session path (gear ÔåÆ warzone route ÔåÆ shop ÔåÆ teams ÔåÆ events chat); `/warp` not `/spawn`; skip pays smaller bonus; finish closes to world instead of hub
-- **First-login welcome loadout** ÔÇö unenchanted **diamond armor** (iron sword; `/kit` respawn ladder unchanged)
-- **Join flow** ÔÇö quieter kit chat when tour is enabled; two-line GUIDE welcome
+- **Onboarding tour rewrite** — 7-step first-session path (gear → warzone route → shop → teams → events chat); `/warp` not `/spawn`; skip pays smaller bonus; finish closes to world instead of hub
+- **First-login welcome loadout** — unenchanted **diamond armor** (iron sword; `/kit` respawn ladder unchanged)
+- **Join flow** — quieter kit chat when tour is enabled; two-line GUIDE welcome
 
 
-## 2026-08-22 ÔÇö Refund, cooldown admin, tabs (other-dev port)
+## 2026-08-22 — Refund, cooldown admin, tabs (other-dev port)
 
 ### Added
-- **`/refund`** (`/restore`) ÔÇö staff death-inventory refund menu (2-day pool). Perms: `core.command.refund` / `apex.staff.refund`.
-- **`/cooldownadmin`** (`/cda`, `/cdadmin`) ÔÇö clear or set pearl, godapple, combat, or generic cooldowns. Perm: `apex.admin.cooldown`. Pearl safety listener stays.
-- **`/afkpool setspawn`** ÔÇö save AFK teleport location; `/afk` still prefers the warp, then falls back to that spawn. Aliases: `pool`, `afkzone`.
+- **`/refund`** (`/restore`) — staff death-inventory refund menu (2-day pool). Perms: `core.command.refund` / `apex.staff.refund`.
+- **`/cooldownadmin`** (`/cda`, `/cdadmin`) — clear or set pearl, godapple, combat, or generic cooldowns. Perm: `apex.admin.cooldown`. Pearl safety listener stays.
+- **`/afkpool setspawn`** — save AFK teleport location; `/afk` still prefers the warp, then falls back to that spawn. Aliases: `pool`, `afkzone`.
 - Outpost centers auto-refresh from **WorldGuard** regions on load and when opening `/outpost`.
 - Tab completion on alts, coins, pass, AH, clan war, CE list, giveitem, player admin, AFK, bounty, clan, clearlag, coinflip, combatdebug, duel, invsee, kit, nick, pay, pet, setwarp, tags, and warp.
 
-## 2026-08-22 ÔÇö Battle Pass S3 rehaul
+## 2026-08-22 — Battle Pass S3 rehaul
 
 ### Changed
 - Regenerated all **200** free + premium tiers (`battlepass_rewards.yml`).
-- Free stays scarce (cash / XP / webs / common books + VoteÔÇôKoTH keys on decades).
+- Free stays scarce (cash / XP / webs / common books + Vote–KoTH keys on decades).
 - Premium feels like a paid Spring-tier pass: stims, pouches, rare/legendary books, Event/Spring/KoTH keys.
-- Set grants are **P4U3** (`setp4u3_*`) ÔÇö Drip / Arsenal / Shrine / Citadel Pieces ÔÇö not P5U5.
+- Set grants are **P4U3** (`setp4u3_*`) — Drip / Arsenal / Shrine / Citadel Pieces — not P5U5.
 - Capstones 100 / 200: real **APEX key** + **APEX Weekly** voucher (no monthly).
 - Sparse L1 pets (Cheetah 160, Rhino 190). Special Kit + Serpent Weekly vouchers only.
 - Java + `scripts/battlepass_reward_logic.mjs` kept in sync. Deploy YAML + `/pass reload`.
 
-## 2026-08-22 ÔÇö [inv] / [inventory] in chat
+## 2026-08-22 — [inv] / [inventory] in chat
 
 ### Fixed
-- Typing `[inv]` or `[inventory]` in public chat no longer prints as plain text. NetworkCore was sending the line first (Apex-looking format, no showcase tokens). Apex now formats chat before that, and NetworkCore defers whenever ApexCore is on the server ÔÇö not only when the node id starts with `teams`.
+- Typing `[inv]` or `[inventory]` in public chat no longer prints as plain text. NetworkCore was sending the line first (Apex-looking format, no showcase tokens). Apex now formats chat before that, and NetworkCore defers whenever ApexCore is on the server — not only when the node id starts with `teams`.
 - Team tags are back in public chat between profile level and rank: `[12] [TAG] VIP Name`.
 
-## 2026-08-22 ÔÇö 247 kits reclaimable this life
+## 2026-08-22 — 247 kits reclaimable this life
 
 ### Changed
 - Default / rank 247 kits are no longer once-per-life. After respawn (or a dropped starter) you can claim again on the normal **10s** cooldown.
 
-## 2026-08-22 ÔÇö Stacked Silvermites
+## 2026-08-22 — Stacked Silvermites
 
 ### Changed
-- Silvermite pit spawns **stacked** mites (nametag `x5`ÔÇô`x10`) with only **4ÔÇô8** live entities instead of a swarm. Each lethal hit peels one off the stack; rewards / quests / contest kills stay **1├ù per peel**. Config: `silvermite.stack-size-*` / `min-entities` / `max-entities`.
+- Silvermite pit spawns **stacked** mites (nametag `x5`–`x10`) with only **4–8** live entities instead of a swarm. Each lethal hit peels one off the stack; rewards / quests / contest kills stay **1× per peel**. Config: `silvermite.stack-size-*` / `min-entities` / `max-entities`.
 
-## 2026-08-22 ÔÇö Supply caches are not Legendary
+## 2026-08-22 — Supply caches are not Legendary
 
 ### Changed
-- Top supply-cache hologram rarity is **Jackpot**, not Legendary. Prot I/II Supply armor is mid-tier fight loot ÔÇö Legendary stays on sets and CE books.
-- Supply armor names drop the `P1` / `P2` prefix again (**Supply Helmet**, etc.). Existing `P# Supply ÔÇª` and **Legendary Loot** diamond pieces rename on next login.
+- Top supply-cache hologram rarity is **Jackpot**, not Legendary. Prot I/II Supply armor is mid-tier fight loot — Legendary stays on sets and CE books.
+- Supply armor names drop the `P1` / `P2` prefix again (**Supply Helmet**, etc.). Existing `P# Supply …` and **Legendary Loot** diamond pieces rename on next login.
 
-## 2026-08-22 ÔÇö Citadel keys go to the team vault
+## 2026-08-22 — Citadel keys go to the team vault
 
 ### Changed
 - Citadel keys now drop into the **team vault** (same as outpost keys). Cash / Team Points / Tokens were already team-side. Vault-full leftovers queue as pending. Solo holders still get keys on the player.
-- Key count uses the configured 3ÔÇô4 roll instead of 1-per-player-on-zone (max 4).
+- Key count uses the configured 3–4 roll instead of 1-per-player-on-zone (max 4).
 
-## 2026-08-22 ÔÇö Citadel hologram milestone bar
+## 2026-08-22 — Citadel hologram milestone bar
 
 ### Changed
 - `%apex_citadel_progress_bar%` now shows hold progress with `::` floor ticks at **3:00 / 7:00 / 12:00** (`[----::-----::------::]`). Gold ticks are locked; purple ticks are still ahead. Contested fill goes red. Idle holos still draw the ticks.
-- `%apex_citadel_progress_bar%` / `%apex_citadel_next%` (and the Conquest twins) actually resolve ÔÇö they were nested under `koth_*` and never matched.
+- `%apex_citadel_progress_bar%` / `%apex_citadel_next%` (and the Conquest twins) actually resolve — they were nested under `koth_*` and never matched.
 
-## 2026-08-22 ÔÇö %apex_prefix% for TAB
+## 2026-08-22 — %apex_prefix% for TAB
 
 ### Added
-- `%apex_prefix%` (alias `%apex_rank_prefix%`) ÔÇö Vault/LuckPerms rank prefix after `/rankcolor` overlay. Point TAB tablist/nametag layouts at this instead of `%luckperms_prefix%` so Serpent/APEX rank colors match chat.
+- `%apex_prefix%` (alias `%apex_rank_prefix%`) — Vault/LuckPerms rank prefix after `/rankcolor` overlay. Point TAB tablist/nametag layouts at this instead of `%luckperms_prefix%` so Serpent/APEX rank colors match chat.
 
-## 2026-08-22 ÔÇö Auto-broadcasts more often
+## 2026-08-22 — Auto-broadcasts more often
 
 ### Changed
 - Rotating tips fire every **3 minutes** instead of ~8. All 10 messages still rotate (vote, pass, reports, Discord, NameMC, gambling, AH, silverfish, parkour, mob shop).
 
-## 2026-08-22 ÔÇö Duel losses do not end killstreaks
+## 2026-08-22 — Duel losses do not end killstreaks
 
 ### Fixed
 - Losing a duel no longer resets KitPvP killstreak or broadcasts "ended X's killstreak". Duel deaths stay sandboxed through the loot/teardown tick.
 
-## 2026-08-22 ÔÇö Table CE rates
+## 2026-08-22 — Table CE rates
 
 ### Fixed
-- Level-30 swords were a Poison faucet. Stamp chance was a flat **12%** (so 16 swords Ôëê 2 CEs), and Poison is the only Common weapon CE, so the 70/24/6 rarity bias made ~3/4 of those stamps Poison.
+- Level-30 swords were a Poison faucet. Stamp chance was a flat **12%** (so 16 swords ≈ 2 CEs), and Poison is the only Common weapon CE, so the 70/24/6 rarity bias made ~3/4 of those stamps Poison.
 
 ### Changed
-- Table stamp chance is now the **level 30** rate at **35%** (16ÔÇô29 Ôëê 24%, cheap slots Ôëê 14%).
+- Table stamp chance is now the **level 30** rate at **35%** (16–29 ≈ 24%, cheap slots ≈ 14%).
 - Rarity bias flattened to 48/36/22. Combat divisor only applies when a book pool mixes combat + utility.
 - Sword CE mix is no longer Poison-only: Wither / Combo / Life Leech / Thunderstrike / Plasma actually show up. Live `enchants.yml` still on the old 12% + 70/24/6 stock values migrates on load.
 
-## 2026-08-22 ÔÇö S3 crate identity
+## 2026-08-22 — S3 crate identity
 
 ### Fixed
 - Set-piece crate previews now say **Arsenal Piece** (etc.), not **Arsenal Chestplate**. The drop was already a random armor slot; only the title lied.
@@ -861,25 +908,25 @@ Kept our kits/shop/config/scoreboard YAML. Brought in his Java on top of today's
 - Dummy lore-only keys, ranks, pouches, Battle Pass rods, and starters replaced with real `giveitem` / `crate key` / `pet give`.
 - Vote: diamond Vote set + Sharp IV/V, real flares/ranks/pouches, Cheetah L1 + Special Kit voucher chase. Iron P5 set cut.
 - Kill: chance sum filled, Kill Money Booster + Rhino L1, real pouches/keys. Worth opening again.
-- KoTH: less named armor weight; ArsenalÔÇôCitadel Pieces; pets L1; +5% blade (no fake +10%).
+- KoTH: less named armor weight; Arsenal–Citadel Pieces; pets L1; +5% blade (no fake +10%).
 - Event: one God P4U3 tier; Team Point Booster + L1 pets + Special Kit voucher + Arsenal/Drip Piece.
-- Spring (Ôé¼2.5): God P4U3, pets L1 ~2%, Shrine/Citadel pieces, Serpent Weekly voucher, real APEX key/ranks.
-- APEX (Ôé¼10): Piece titles, `setp4u3_*`, L3 pets, weekly vouchers, real pass/pouch; multi-roll 3ÔÇô6 stays.
+- Spring (€2.5): God P4U3, pets L1 ~2%, Shrine/Citadel pieces, Serpent Weekly voucher, real APEX key/ranks.
+- APEX (€10): Piece titles, `setp4u3_*`, L3 pets, weekly vouchers, real pass/pouch; multi-roll 3–6 stays.
 
-## 2026-08-22 ÔÇö Colosseum KoTH hologram placeholders
+## 2026-08-22 — Colosseum KoTH hologram placeholders
 
 ### Added
-- `%apex_colosseum_koth_progress_bar%` and `%apex_colosseum_koth_next%` ÔÇö same hill as the old snow placeholders. `%apex_snow_koth_*%` still works.
+- `%apex_colosseum_koth_progress_bar%` and `%apex_colosseum_koth_next%` — same hill as the old snow placeholders. `%apex_snow_koth_*%` still works.
 
-## 2026-08-22 ÔÇö Fishing / Silverfish contest start
+## 2026-08-22 — Fishing / Silverfish contest start
 
 ### Changed
-- Start chat is **FISHING CONTEST** / **SILVERFISH CONTEST**: centered hook (`Head to a lakeÔÇª`) and `The contest runs for 5 minutes!`, then a lined-up `┬╗ 1st Place: $2,500 and 1,000 Team Points` list. Hover still shows 4th and 5th. Screen titles match.
+- Start chat is **FISHING CONTEST** / **SILVERFISH CONTEST**: centered hook (`Head to a lake…`) and `The contest runs for 5 minutes!`, then a lined-up `» 1st Place: $2,500 and 1,000 Team Points` list. Hover still shows 4th and 5th. Screen titles match.
 
-## 2026-08-22 ÔÇö /ce editor
+## 2026-08-22 — /ce editor
 
 ### Added
-- `/ce editor` (also `/ce admin`, `/ce gui`) ÔÇö live CE console. Tune table stamp chance, rarity bias, enchanter prices, book level mix, per-enchant roll weights, and proc chances/cooldowns. Changes save to `enchants.yml` without a restart. Give books from the same GUI.
+- `/ce editor` (also `/ce admin`, `/ce gui`) — live CE console. Tune table stamp chance, rarity bias, enchanter prices, book level mix, per-enchant roll weights, and proc chances/cooldowns. Changes save to `enchants.yml` without a restart. Give books from the same GUI.
 
 ### Changed
 - Cripple / Web / Explosive / Multi-Catch proc rates are config-driven (no longer hardcoded-only).
@@ -889,29 +936,29 @@ Kept our kits/shop/config/scoreboard YAML. Brought in his Java on top of today's
 ### Fixed
 - Dying in FFA / TDM / LMS / Red Rover then `/spawn` (or `/leave`) while spectating no longer keeps you in spectator. The next-tick "put them in spec" task ignored the leave, so you teleported out still flying through blocks. Spawn now strips spectator + fly, and that delayed task no-ops if you already left.
 
-## 2026-08-22 ÔÇö Chat color + rank color
+## 2026-08-22 — Chat color + rank color
 
 ### Fixed
 - `/chatcolor` works again for Serpent / APEX (the selector was still in ApexCore; only the command registration had been turned off).
 
 ### Added
-- `/rankcolor` (`/rcolor`, `/rankcolour`) ÔÇö Serpent / APEX pick the color of their rank **text** inside the brackets (brackets stay gray). Overlay at chat format time; LuckPerms prefixes are not rewritten.
+- `/rankcolor` (`/rcolor`, `/rankcolour`) — Serpent / APEX pick the color of their rank **text** inside the brackets (brackets stay gray). Overlay at chat format time; LuckPerms prefixes are not rewritten.
 
-## 2026-08-22 ÔÇö CE Recycle + enchant menu typography
+## 2026-08-22 — CE Recycle + enchant menu typography
 
 ### Added
-- **`/ce recycle`** (also Recycle on the `/ce` menu) ÔÇö dump leftover named CE books and unopened mystery books for **XP levels added to your bar** on confirm. Rates in `enchanting.recycle`. Gear stays on the Enchant Removal Token. Hybrid table books pay for the CE only; stored vanilla enchants on that book are lost.
+- **`/ce recycle`** (also Recycle on the `/ce` menu) — dump leftover named CE books and unopened mystery books for **XP levels added to your bar** on confirm. Rates in `enchanting.recycle`. Gear stays on the Enchant Removal Token. Hybrid table books pay for the CE only; stored vanilla enchants on that book are lost.
 
 ### Changed
-- `/ce`, Enchanter table shop, `/ce admin`, and the Enchant Removal picker match current Apex GUI type: `GuiTitles` gold titles, `┬╗` lore rows, gray/black chrome.
+- `/ce`, Enchanter table shop, `/ce admin`, and the Enchant Removal picker match current Apex GUI type: `GuiTitles` gold titles, `»` lore rows, gray/black chrome.
 - Secure CE books stamp `apex_ce_*` NBT and drop strikethrough lore rails. Apply still requires the lore line `Drag & Drop to Apply!`.
 
-## 2026-08-22 ÔÇö Enchant Removal Token
+## 2026-08-22 — Enchant Removal Token
 
 ### Added
-- `/giveitem enchant_removal` (aliases `ceremoval`, `disenchant`) ÔÇö drag onto gear to open a picker and strip one CE or vanilla enchant. Closing without a pick returns the token.
+- `/giveitem enchant_removal` (aliases `ceremoval`, `disenchant`) — drag onto gear to open a picker and strip one CE or vanilla enchant. Closing without a pick returns the token.
 
-## 2026-08-22 ÔÇö AFK Pool reward rebalance
+## 2026-08-22 — AFK Pool reward rebalance
 
 ### Changed
 - AFK Pool interval is **59 minutes** again (`reward-seconds: 3540`). The table had drifted to 60 seconds.
@@ -921,71 +968,71 @@ Kept our kits/shop/config/scoreboard YAML. Brought in his Java on top of today's
 
 ### Fixed
 - Small Money Pouches from AFK now roll a real cash amount instead of a named ender chest that would not open.
-- Titan Stimulant from AFK is the real 3ÔÇô5s burst item, not a vanilla 3-minute Strength drink.
+- Titan Stimulant from AFK is the real 3–5s burst item, not a vanilla 3-minute Strength drink.
 
-## 2026-08-22 ÔÇö [item] / [inv] in chat
+## 2026-08-22 — [item] / [inv] in chat
 
 ### Fixed
 - `[item]` and `[inv]` in public chat are click/hover tokens again, even with punctuation, colour codes, or NetworkCore touching the message first. Inventory clicks use `/apexshowcase` (Lunar / NetworkCore were eating `/#showcase`).
 
-## 2026-08-22 ÔÇö Spawn kit hotbar
+## 2026-08-22 — Spawn kit hotbar
 
 ### Changed
 - Starter / respawn hotbar is now **sword, gapples, bow, rod, then health pots**. Arrows and steak go in the inventory with leftover pots. Kit seed-version 5 rewrites managed loadouts on upgrade.
 
-## 2026-08-22 ÔÇö Fishing contest start shows payout
+## 2026-08-22 — Fishing contest start shows payout
 
 ### Changed
 - Fishing and Silverfish start chat show cash + Team Points on the board so teams can tell if it is worth a slot.
 
 
-## 2026-08-22 ÔÇö Retention editor
+## 2026-08-22 — Retention editor
 
 ### Added
 - `/retention editor` edits daily and playtime rewards in-game (cash, crate keys, items). `/retention reload` and `/retention reset` reload or restore the built-in tables. Saved to `retention.yml`.
 
-## 2026-08-22 ÔÇö Team tags in public chat
+## 2026-08-22 — Team tags in public chat
 
 ### Fixed
 - Public chat shows the short team tag again (`[APEX]`), matching nametags. It was printing the full team name in that slot. `%apex_clan_tag%` now returns the tag too. New teams seed a tag from their name.
 
-## 2026-08-22 ÔÇö Reclaim pack editor
+## 2026-08-22 — Reclaim pack editor
 
 ### Added
-- `/apexcore manage` ÔåÆ Reclaim now edits rank packs in-game: toggle, map-id, bump map-id, per-rank keys (amount ┬▒, Q to remove, crate picker or drop a key). Shift-click a pack (or Give Yourself) grants the keys without claiming.
+- `/apexcore manage` → Reclaim now edits rank packs in-game: toggle, map-id, bump map-id, per-rank keys (amount ±, Q to remove, crate picker or drop a key). Shift-click a pack (or Give Yourself) grants the keys without claiming.
 
-## 2026-08-22 ÔÇö Teams jail BAN vs Hub blacklist
+## 2026-08-22 — Teams jail BAN vs Hub blacklist
 
 ### Fixed
-- Teams `/ban` / `/acban` no longer publishes a NetworkCore **BAN**, so Velocity stops kicking players from Hub with "banned from this network." Jail stays on Teams: Hub OK ÔåÆ join Teams ÔåÆ mining camp.
+- Teams `/ban` / `/acban` no longer publishes a NetworkCore **BAN**, so Velocity stops kicking players from Hub with "banned from this network." Jail stays on Teams: Hub OK → join Teams → mining camp.
 - **BLACKLIST** still syncs to NetworkCore and is the only network deny (`proxy-owns-blacklist`).
 - Jail credits/labor reduce the local Teams ban again when there is no NetworkCore BAN. `/unban` still revokes leftover network BANs and always saves local jail state.
 - `/migratepunishments` skips BAN so it cannot re-plant Hub-blocking network bans.
 
 ### Added
-- `/punishments` (`/banlist`, `/activelist`) ÔÇö staff GUI of **network** blacklists/mutes (NetworkCore) plus this server's Teams jail BANs. Optional filter: `BAN`, `MUTE`, `BLACKLIST`. Console prints the list.
+- `/punishments` (`/banlist`, `/activelist`) — staff GUI of **network** blacklists/mutes (NetworkCore) plus this server's Teams jail BANs. Optional filter: `BAN`, `MUTE`, `BLACKLIST`. Console prints the list.
 
-## 2026-08-22 ÔÇö Outpost menu typography
+## 2026-08-22 — Outpost menu typography
 
 ### Changed
-- `/outpost` menu matches current Apex GUI type: `&6&lOUTPOSTS` title, `┬╗` rows, gray/black chrome (no S1 stars or gold frame). Taglines cover Drip / Shrine correctly; capture guide no longer mentions config.yml.
+- `/outpost` menu matches current Apex GUI type: `&6&lOUTPOSTS` title, `»` rows, gray/black chrome (no S1 stars or gold frame). Taglines cover Drip / Shrine correctly; capture guide no longer mentions config.yml.
 
-## 2026-08-22 ÔÇö Warrior reclaim
+## 2026-08-22 — Warrior reclaim
 
 ### Added
 - **Warrior** can `/reclaim` once per map. Pack is **2 Vote** keys (below Vanguard's 3 Vote + 1 Event). Highest qualifying pack still wins.
 
-## 2026-08-22 ÔÇö Duels do not change KitPvP stats
+## 2026-08-22 — Duels do not change KitPvP stats
 
 ### Fixed
 - Duel kills no longer count as KitPvP kills/deaths, streak, assists, clan K/D, bounty claims, or StatTrak. The fight still records duel W/L and win XP.
 
-## 2026-08-22 ÔÇö OITC respawn is faster
+## 2026-08-22 — OITC respawn is faster
 
 ### Changed
 - OITC auto-respawn is **0.4s** (`events.oitc.respawn-delay-ticks: 8`) instead of the 2s global death delay. Death pose still flashes; kit/teleport follows on the next tick.
 
-## 2026-08-22 ÔÇö Leave minigame spectate after death
+## 2026-08-22 — Leave minigame spectate after death
 
 ### Added
 - After you die in a minigame you get **[Leave]** / **[Stay]** in chat, a title, and an action bar (`/leave` or `/spawn`). Click **Leave**, type `/leave`, `/event leave`, or `/spawn` (instant, no 5s warmup). `/event spectate leave` also works if you were only watching.
@@ -994,111 +1041,111 @@ Kept our kits/shop/config/scoreboard YAML. Brought in his Java on top of today's
 ### Changed
 - Sumo lobby command lock no longer blocks `/spawn` or `/leave`, so eliminated players can actually exit.
 
-## 2026-08-22 ÔÇö Playtime filler milestones
+## 2026-08-22 — Playtime filler milestones
 
 ### Changed
 - `/playtime` now has **18** steps (was 11). New in-between claims at **2h / 4h / 8h / 18h / 4d / 6d / 12d** with usable filler: Speed II, gaps, pearls, pots, combat webs, Strength I (3:00). Original 11 rewards and keys are unchanged.
 - Track cash is **~$27.8k** over 14d (was ~$24.4k). Fillers are modest cash + consumables; still no Apex key from playtime.
 - Claim ids are milestone time (`pt_3600`) so inserting fillers does not remap existing claims. GUI is three rows of six.
 
-## 2026-08-22 ÔÇö Supply / Locked Drop chat typography
+## 2026-08-22 — Supply / Locked Drop chat typography
 
 ### Changed
 - Supply Caches (envoy start, warnings, all-claimed, expired), Supply Signal (called / landed), and Locked Drop (inbound, land, unseal, claim, fade) use the same centered stack as killstreaks. Per-cache claim lines stay inline.
 
-## 2026-08-22 ÔÇö Outpost / Hardpoint chat typography
+## 2026-08-22 — Outpost / Hardpoint chat typography
 
 ### Changed
 - Outpost Captured, Neutralized, Contested, Dominance, and max-hold warnings use the same centered stack as killstreaks (ALL-CAPS header + one sentence; lock / reason on hover).
 - Hardpoint start, zone rotate, secured, force-end, and results match that stack; placement rewards sit on hover. Action bars and personal payout lines are unchanged.
 
-## 2026-08-22 ÔÇö Team roster 8 ÔåÆ 16
+## 2026-08-22 — Team roster 8 → 16
 
 ### Changed
 - Teams start at **8** members (was 6). Expanded Roster I is **12**, II is **16**.
 - Roster nodes are cheap: **25** / **50** tokens (was 125 / 325). Existing teams bump on next load.
 
-## 2026-08-22 ÔÇö AFK Pool keys + 59m payout
+## 2026-08-22 — AFK Pool keys + 59m payout
 
 ### Changed
 - AFK Pool pays **exactly 1** weighted reward every **59 minutes** (`reward-seconds: 3540`). The old "chance each minute" miss roll is gone.
 - Vote / Kill (and other) crate keys can sit on the AFK table as **virtual** grants (`crate-key` entries, `/afkpool addkey`, or dropping a key into `/afkpool edit`).
 - Daily AFK key caps default to **2 Vote + 1 Kill** per account; extra key rolls become filler instead.
 
-## 2026-08-22 ÔÇö Trivia multiple choice
+## 2026-08-22 — Trivia multiple choice
 
 ### Added
 - Most trivia is now **A B C D**: general knowledge (capitals, planets, animals) plus some Minecraft / KitPvP. Type the letter or the word. Old short-answer trivia still rolls sometimes.
 
-## 2026-08-22 ÔÇö Vanilla melee (armor-bypass fix)
+## 2026-08-22 — Vanilla melee (armor-bypass fix)
 
 ### Fixed
-- Melee is **vanilla 1.8** again ÔÇö removed the global `pvp-melee-damage-multiplier` (1.28) that inflated BASE and, on CarbonSpigot, leaked past armor/Protection as true damage (11 HP one-shots).
+- Melee is **vanilla 1.8** again — removed the global `pvp-melee-damage-multiplier` (1.28) that inflated BASE and, on CarbonSpigot, leaked past armor/Protection as true damage (11 HP one-shots).
 - Custom percent bonuses (blade / set / outpost / prestige) and Plasma/Combo flats now scale **all** damage modifiers via `DamageUtil`, so nothing lands as true damage.
 - Stimulant bursts (Rage Serum, Titan, Apex Stim) and KoTH crate Strength potions are **Strength I** only. Removed the unused Str II "normalize" path.
 
 ### Changed
 - `/combatdebug` prints post-armor `final` damage (hearts through Prot), not only pre-armor BASE.
 
-## 2026-08-22 ÔÇö FFA / TDM kit sustain
+## 2026-08-22 — FFA / TDM kit sustain
 
 ### Changed
 - FFA and TDM kits are **Prot II Unbreaking II** diamond (Feather Falling II on boots), **16 gapples**, **6 splash Health II**, and extra Speed / arrows. Sword stays unsharpened so fights last longer instead of hitting harder.
 
-## 2026-08-22 ÔÇö Live chat games
+## 2026-08-22 — Live chat games
 
 ### Added
-- Chat games can ask **who is #1ÔÇô#3 Top Team** (name or tag), **what day/month it is** (Berlin time), **who is #1ÔÇô#3 kills**, the current **Target**, or the highest live killstreak.
+- Chat games can ask **who is #1–#3 Top Team** (name or tag), **what day/month it is** (Berlin time), **who is #1–#3 kills**, the current **Target**, or the highest live killstreak.
 
-## 2026-08-22 ÔÇö Live config reload
+## 2026-08-22 — Live config reload
 
 ### Added
 - **`/apexcore reload`** (alias **`/apex reload`**) re-reads `config.yml` from disk. Nobody is kicked. MobCoin chances, economy numbers, broadcasts, scoreboard, chat filter, portals, hardpoint, and boss modules pick up the new values. Mongo / Discord bind / worlds still need a restart.
 
-## 2026-08-22 ÔÇö More chat games
+## 2026-08-22 — More chat games
 
 ### Added
-- Chat game rotation: **Fill**, **Decode**, **Sequence**, **Colors**, and **Count** (answers still aren't the chat line ÔÇö Lunar paste doesn't win).
+- Chat game rotation: **Fill**, **Decode**, **Sequence**, **Colors**, and **Count** (answers still aren't the chat line — Lunar paste doesn't win).
 
-## 2026-08-22 ÔÇö Supply diamond Prot mix
+## 2026-08-22 — Supply diamond Prot mix
 
 ### Changed
 - Supply cache diamond pieces are **80% Prot I / 20% Prot II** (Unbreaking matches). No P3+.
 
-## 2026-08-22 ÔÇö /keys
+## 2026-08-22 — /keys
 
 ### Added
 - `/keys` shows your crate key balances (same list as `/crate keys`). Header is **MY KEYS**; staff can still `/keys <player>`.
 
-## 2026-08-22 ÔÇö Crate set pieces and pet skulls
+## 2026-08-22 — Crate set pieces and pet skulls
 
 ### Fixed
 - Apex / KoTH / Spring `set_<family>_random` crate rewards now grant a **random armor piece** (helm, chest, legs, or boots) from that set family instead of always a chestplate.
 - Crate pet heads keep their baked skins in preview, roll GUI, and 3D Apex opens (1.8 lore rewrite was stripping the skull GameProfile into Steve; player heads now sit on the armor-stand helmet).
 
-## 2026-08-22 ÔÇö Crate holograms after restart
+## 2026-08-22 — Crate holograms after restart
 
 ### Fixed
 - Crate holograms come back after a reboot. The chest still opened because crate locations load immediately; holograms were spawned too early (DecentHolograms not ready yet, and spawn crates sit outside loaded chunks).
 
-## 2026-08-22 ÔÇö NetworkCore owns /punish
+## 2026-08-22 — NetworkCore owns /punish
 
 ### Changed
 - Staff `/punish` / `/ban` / `/mute` is the Apex ladder GUI, but it now lives **on NetworkCore** so every server uses the same menu. Teams still jails banned players and `/acban` still runs here.
 
-## 2026-08-22 ÔÇö Parkour 3 keys / day
+## 2026-08-22 — Parkour 3 keys / day
 
 ### Changed
 - Daily parkour pays up to **3 Parkour keys** per 24 hours (was 1). Extra finishes after that stay for practice and no longer boot you to spawn.
 - Claim times now save on the player profile (the old lock was session-only).
 - The 3-key cap is **IP-locked**. Alts on the same connection share the same 3 keys (`parkour.ip-lock`).
 
-## 2026-08-22 ÔÇö Outpost max hold
+## 2026-08-22 — Outpost max hold
 
 ### Changed
 - **Arsenal, Mint, Forge, and Shrine** auto-neutralize after **60 minutes** of control, even if camped. **Drip** stays **45 minutes**. The timer now ticks while the plate is occupied (it used to only run on empty Drip). Spawn holograms and `/outpost` show time remaining.
 
-## 2026-08-22 ÔÇö Table enchant CEs
+## 2026-08-22 — Table enchant CEs
 
 ### Fixed
 - Vanilla table CE bless no longer wipes Sharpness / Protection / etc. The table result keeps its vanilla enchants and the CE.
@@ -1106,54 +1153,54 @@ Kept our kits/shop/config/scoreboard YAML. Brought in his Java on top of today's
 - Book CEs were being wiped: 1.8 replaces the table slot with a fresh enchanted book after the event. CE now stamps next tick onto the final book (table slot, cursor, or inventory).
 
 ### Added
-- Enchanting a blank book at a vanilla table can also roll a CE onto that book (same chance as gear). The book keeps its stored vanilla enchants and can be anvil-merged or drag-dropped onto matching gear. CE type follows the vanilla family (Sharpness ÔåÆ weapon, Protection ÔåÆ armor, etc.).
+- Enchanting a blank book at a vanilla table can also roll a CE onto that book (same chance as gear). The book keeps its stored vanilla enchants and can be anvil-merged or drag-dropped onto matching gear. CE type follows the vanilla family (Sharpness → weapon, Protection → armor, etc.).
 
-## 2026-08-22 ÔÇö Rank perks menu
+## 2026-08-22 — Rank perks menu
 
 ### Added
 - `/ranks` (`/perks`, `/rank`) lists each rank's commands and features. Your row shows live vaults, shop off, free `/fix`, and extra commands. Also in `/help`.
 
-## 2026-08-22 ÔÇö Team Challenge points
+## 2026-08-22 — Team Challenge points
 
 ### Added
 - Weekly Team Challenges can pay **Team Points** (Top Team score) as well as tokens. KoTH wins, Hardpoint wins, and outpost captures are in the pool; harder kill goals also pay a few points. Fishing and online-muster stay token-only. Each week offers at least one points challenge.
 
-## 2026-08-22 ÔÇö Team Top heads
+## 2026-08-22 — Team Top heads
 
 ### Fixed
 - `/team top` skulls bake the leader skin into the item (same Steve bug as pets: `setOwner` was async and the GUI cloned it too early). Podium NPCs reuse that texture.
 
-## 2026-08-22 ÔÇö Events need 6 online
+## 2026-08-22 — Events need 6 online
 
 ### Changed
-- Auto supply drops, locked airdrops, minigames, contests, KoTH, Hardpoint, bosses, KoTL, and chat games wait until **6 players** are online (`events.auto-start.min-online`). A quiet server of 2ÔÇô4 cannot farm them. Staff force-starts still work.
+- Auto supply drops, locked airdrops, minigames, contests, KoTH, Hardpoint, bosses, KoTL, and chat games wait until **6 players** are online (`events.auto-start.min-online`). A quiet server of 2–4 cannot farm them. Staff force-starts still work.
 
-## 2026-08-22 ÔÇö Auto-broadcasts back
+## 2026-08-22 — Auto-broadcasts back
 
 ### Fixed
 - Rotating server tips (`autobroadcast` in `config.yml`) start again. They were left unwired after a task-loop refactor.
 
-## 2026-08-22 ÔÇö Fishing blacklist spawn
+## 2026-08-22 — Fishing blacklist spawn
 
 ### Changed
 - Fishing still works in any water, except WorldGuard regions in `fishing.blocked-regions` (defaults to `spawn`). Add more ids there to keep extra zones rod-free.
 
-## 2026-08-22 ÔÇö Team help matches friends
+## 2026-08-22 — Team help matches friends
 
 ### Changed
-- `/team` help is a flat `/friends`-style list: `TEAM ┬╗ Help Menu`, then clickable `/team create ┬╗ Start a team.` rows. No category headers.
+- `/team` help is a flat `/friends`-style list: `TEAM » Help Menu`, then clickable `/team create » Start a team.` rows. No category headers.
 
-## 2026-08-22 ÔÇö No set/weapon upgrades
+## 2026-08-22 — No set/weapon upgrades
 
 ### Changed
 - `/upgrade` and `/setupgrade` are retired. Sets and weapons cannot be upgraded. Pets still use `/pet upgrade`. Existing leveled pieces keep their bonus.
 
-## 2026-08-22 ÔÇö Custom enchant lore
+## 2026-08-22 — Custom enchant lore
 
 ### Changed
 - Custom enchant tooltips on gear are now **name, blank line, then `* description`** instead of italic wrap under the name. Books use the same bullet lines. Existing gear restyles on login.
 
-## 2026-08-22 ÔÇö Pet heads + Web floor
+## 2026-08-22 — Pet heads + Web floor
 
 ### Fixed
 - Pet items bake the skull skin into the item (Lion account was gone; `setOwner` plus NBT clone was showing Steve). Existing pets refresh on login.
@@ -1161,12 +1208,12 @@ Kept our kits/shop/config/scoreboard YAML. Brought in his Java on top of today's
 ### Changed
 - **Web** CE places a **1-block-high** cobweb floor: **3x3** (I) / **4x4** (II) / **5x5** (III). No head-height webs.
 
-## 2026-08-22 ÔÇö Enchant list how-to
+## 2026-08-22 — Enchant list how-to
 
 ### Changed
 - `/enchants` **How to Get Books** now says CEs roll onto gear at Enchanting Tables, with `/shop` as the last-resort book buy.
 
-## 2026-08-22 ÔÇö Weekly sprint hologram
+## 2026-08-22 — Weekly sprint hologram
 
 ### Changed
 - Spawn team board is the **weekly sprint** (Monday $110 / $40), not the S2 season prize list. Live names, weekly points, week number, and payout countdown. Season #1 sits on a footer with map-end date. Paste `docs/holograms/teams-sprint.yml` into DecentHolograms.
@@ -1174,45 +1221,45 @@ Kept our kits/shop/config/scoreboard YAML. Brought in his Java on top of today's
 ### Added
 - Placeholders: `%apex_top_weekly_clan_name_N%` / `%apex_top_weekly_clan_value_N%`, `%apex_sprint_week%`, `%apex_sprint_reset%`, `%apex_clan_weekly%`.
 
-## 2026-08-22 ÔÇö Chat game Backwards
+## 2026-08-22 — Chat game Backwards
 
 ### Changed
 - Chat games drop **Type Race** (Lunar can click the line and paste it). Replacement is **Backwards**: type the KitPvP word reversed.
 
-## 2026-08-22 ÔÇö Minigame join CTA
+## 2026-08-22 — Minigame join CTA
 
 ### Changed
 - Minigame host and countdown chat no longer say to type `/event join`. Click **Click here to participate** (still requires spawn).
 
-## 2026-08-22 ÔÇö Shop last-resort custom enchants
+## 2026-08-22 — Shop last-resort custom enchants
 
 ### Added
 - Enchant shop now sells **named Common/Rare CE books (I)** so you can buy the one you need: Poison, Cripple, AutoSpeed, JumpBoost ($2,500) and Wither, Web, Blaze, Repulse ($6,500).
-- **Mystery books** are the last-resort lottery: Common $1,500 / Rare $4,000 / Legendary $12,000. Purchase reveals a random CE of that tier. Named Legendaries stay off the list ÔÇö table rolls or a Legendary mystery book.
+- **Mystery books** are the last-resort lottery: Common $1,500 / Rare $4,000 / Legendary $12,000. Purchase reveals a random CE of that tier. Named Legendaries stay off the list — table rolls or a Legendary mystery book.
 
-## 2026-08-22 ÔÇö Crate hologram key count
+## 2026-08-22 — Crate hologram key count
 
 ### Changed
 - Crate holograms show your virtual key balance (`You have 2 keys` / `1 key`). Each player sees their own count.
 
-## 2026-08-22 ÔÇö Fishing works anywhere
+## 2026-08-22 — Fishing works anywhere
 
 ### Fixed
 - Fishing is no longer locked to a WorldGuard region (`fishing.region` / `arena`). Cast in any water.
 - WorldGuard `use deny` (spawn) no longer eats rod casts, which looked like fishing was broken even in the pond.
-- Lure wait-time NMS override is off ÔÇö that write hit the wrong 1.8 hook field and stalled bites.
+- Lure wait-time NMS override is off — that write hit the wrong 1.8 hook field and stalled bites.
 
-## 2026-08-22 ÔÇö Silverfish MobCoins
+## 2026-08-22 — Silverfish MobCoins
 
 ### Changed
 - Silvermite kills can drop MobCoins again: **15%** chance for 1 coin (then the global 0.5x earn scale). Daily cap still applies. Team Points on baseline pit kills stay **0**.
 
-## 2026-08-21 ÔÇö Weekly quest Team Points
+## 2026-08-21 — Weekly quest Team Points
 
 ### Changed
 - Weekly **2,000 Team Points** only on contested events: KoTH, Hardpoint, join events, and world bosses. Kill / damage / silvermite / crate / vote weeklies no longer roll, and leftover ones no longer pay Top Team (alts).
 
-## 2026-08-21 ÔÇö Apex punish is network-wide
+## 2026-08-21 — Apex punish is network-wide
 
 ### Changed
 - `/punish` / `/ban` / `/mute` on Teams is Apex again (ladders, jail, the real GUI). NetworkCore no longer steals those commands on Apex servers.
@@ -1223,131 +1270,131 @@ Kept our kits/shop/config/scoreboard YAML. Brought in his Java on top of today's
 - Public chat on Teams now honors NetworkCore `/chatlock`, `/slowchat`, `/clearchat`, and anti-swear. Apex still formats the line; lock/slow were being skipped because NetworkCore deferred the whole chat pipeline.
 - Staff `/chat lock|unlock|clear|slow` and the staff-mode chat book talk to NetworkCore again (those commands had been unregistered).
 
-## 2026-08-21 ÔÇö Anvil combine result
+## 2026-08-21 — Anvil combine result
 
 ### Fixed
 - Anvils show a result again for vanilla combines (Infinity I bow + Punch II bow, books onto gear, etc.). The 1.8 client was hiding slot 2 because the cost packet never went out. Renaming with one item in the anvil also works again.
 
-## 2026-08-21 ÔÇö Hidden item lore tags
+## 2026-08-21 — Hidden item lore tags
 
 ### Changed
 - Crate / supply / voucher items no longer show internal tags (`apex_lucky`, `Crate Info / From:`, `SpecialPotion:...`, `SecureTxID`, etc.). The same data lives on NBT, so lucky pulls, vouchers, and potions still work. Existing items clean up on next login.
 
-## 2026-08-21 ÔÇö Supply cache hologram + loot
+## 2026-08-21 — Supply cache hologram + loot
 
 ### Changed
 - Supply cache holograms sit higher above the chest (item icon no longer clips the lid).
-- Envoy / signal loot pulled back: 4ÔÇô6 rolls (was 7ÔÇô12), fewer legendaries, diamond capped at Prot II, no KoTH keys, Kill keys jackpot-only. Live `supply.yml` rewrites on `loot-seed` 2.
+- Envoy / signal loot pulled back: 4–6 rolls (was 7–12), fewer legendaries, diamond capped at Prot II, no KoTH keys, Kill keys jackpot-only. Live `supply.yml` rewrites on `loot-seed` 2.
 
 
-## 2026-08-21 ÔÇö Item names (no P2/P3 codes)
+## 2026-08-21 — Item names (no P2/P3 codes)
 
 ### Changed
-- Supply cache armor is **Supply Helmet / Chestplate / ÔÇª**, not `P2 HELMET`. Bows are **Supply Bow**.
+- Supply cache armor is **Supply Helmet / Chestplate / …**, not `P2 HELMET`. Bows are **Supply Bow**.
 - Event / admin diamond pieces drop as **Diamond Helmet** (etc.), not `P4U3` / `P5U5`.
 - Crate pieces use full names (Parkour Chestplate, KoTH Helmet, God Leggings). Relic chestplate dropped the P4 prefix.
 
-## 2026-08-21 ÔÇö Unrepairable tag scope
+## 2026-08-21 — Unrepairable tag scope
 
 ### Fixed
 - Set armor and synergy weapons no longer spawn with **Unrepairable**. That sink is only for disposable supply-cache swords. Existing legendary pieces lose the tag on next login (`/fix` and anvils work again).
 
-## 2026-08-21 ÔÇö Minigame host + Spleef win copy
+## 2026-08-21 — Minigame host + Spleef win copy
 
 ### Changed
-- Spleef win chat now matches Block Party: **Ôÿà SPLEEF WINNER Ôÿà** then the player name, instead of a mashed `{name} WINS SPLEEF!` headline.
+- Spleef win chat now matches Block Party: **★ SPLEEF WINNER ★** then the player name, instead of a mashed `{name} WINS SPLEEF!` headline.
 - Minigame host announce teases the payout in chat (`Winner takes Event Keys, MobCoins & Team Points`). Hover still has the exact amounts, plus a bonus-loot hint when that roll is enabled.
 
-## 2026-08-21 ÔÇö Spawn kit hotbar
+## 2026-08-21 — Spawn kit hotbar
 
 ### Changed
-- Starter / respawn kits no longer leave an empty pearl hole in the hotbar. Order is sword, rod, gapples, steak, bow, arrows, speed, heals ÔÇö leftover pots sit in a block on the first inventory row. Kit seed-version 4 rewrites managed loadouts on upgrade.
+- Starter / respawn kits no longer leave an empty pearl hole in the hotbar. Order is sword, rod, gapples, steak, bow, arrows, speed, heals — leftover pots sit in a block on the first inventory row. Kit seed-version 4 rewrites managed loadouts on upgrade.
 
-## 2026-08-21 ÔÇö Apex crate 3-6 prizes
+## 2026-08-21 — Apex crate 3-6 prizes
 
 ### Fixed
 - Apex keys were hardcoded to **2-3** prizes (comment said 4-6). They pay **3-6** again.
-- Count is now `rewards-min` / `rewards-max` on the crate in `crates.yml`. After this plugin is on the server, change those numbers and run `/crate reload` ÔÇö no full restart.
+- Count is now `rewards-min` / `rewards-max` on the crate in `crates.yml`. After this plugin is on the server, change those numbers and run `/crate reload` — no full restart.
 
-## 2026-08-21 ÔÇö Kit claim keeps inventory
+## 2026-08-21 — Kit claim keeps inventory
 
 ### Fixed
 - Claiming a kit (`/kit` or the kit menu) now **adds** the loadout to your inventory instead of wiping it. Overflow drops at your feet. Empty armor slots still get filled; worn armor is not replaced. Respawn / first-login kits still restore a fresh loadout.
 
-## 2026-08-21 ÔÇö Supply cache spawn
+## 2026-08-21 — Supply cache spawn
 
 ### Fixed
 - `/envoy start` actually drops caches. The Y20 ceiling skipped warzone ground (map sits well above that); it now follows the `arena_envoy` region height (`max-spawn-y: 0`). The command reports the real failure (missing region, no ground) instead of always saying it started.
 - Region lookup searches every world, not only `worlds.get(0)`. `/envoy setregion` prints ground-spot count so a bad cuboid is obvious.
 
-## 2026-08-21 ÔÇö Crate preview enchants
+## 2026-08-21 — Crate preview enchants
 
 ### Fixed
 - Crate preview now lists vanilla enchants on named gear (God Helm, Parkour armor, bows, etc.). Rare glow no longer hides or overwrites Protection / Unbreaking.
 
-## 2026-08-21 ÔÇö KoTH editor names
+## 2026-08-21 — KoTH editor names
 
 ### Added
-- `/koth editor` **Rename events** ÔÇö set player-facing names for Snow, End, Dinosaur, Conquest, and Citadel (chat prompt, `&` colors). Live events keep the name they started with until the next start.
+- `/koth editor` **Rename events** — set player-facing names for Snow, End, Dinosaur, Conquest, and Citadel (chat prompt, `&` colors). Live events keep the name they started with until the next start.
 
-## 2026-08-21 ÔÇö Hardpoint editor
+## 2026-08-21 — Hardpoint editor
 
 ### Added
-- `/hardpoint editor` (alias `setup`) ÔÇö in-game hub for zones, timings, start/stop, daily times, and payouts. `/hardpoint rewards` and `/hardpoint schedule` open those screens directly.
+- `/hardpoint editor` (alias `setup`) — in-game hub for zones, timings, start/stop, daily times, and payouts. `/hardpoint rewards` and `/hardpoint schedule` open those screens directly.
 
-## 2026-08-21 ÔÇö Set / sword upgrade costs
+## 2026-08-21 — Set / sword upgrade costs
 
 ### Changed
 - Set piece upgrades are **$13,500 (L2)** / **$16,500 (L3)** per piece (was $45k / $55k). Full L2 set is $54k; L2+L3 is $120k.
 - Sword forge is **$12,000 per +1%** (was $35k). Cap stays +5%.
 
-## 2026-08-21 ÔÇö Activity vanilla XP drip
+## 2026-08-21 — Activity vanilla XP drip
 
 ### Added
-- Small Minecraft (green bar) XP on outpost capture, KoTH win, Hardpoint places, minigame/event wins, chat-game wins, and votes. Tunable under `vanilla-xp.*` ÔÇö `/shop` bottles stay the rich bailout.
+- Small Minecraft (green bar) XP on outpost capture, KoTH win, Hardpoint places, minigame/event wins, chat-game wins, and votes. Tunable under `vanilla-xp.*` — `/shop` bottles stay the rich bailout.
 
-## 2026-08-21 ÔÇö Kill chat typography
+## 2026-08-21 — Kill chat typography
 
 ### Changed
-- Killer gets a personal gold-arrow line: `┬╗ You killed Name and received $X.` (config: `economy.kill-message`).
-- Public kill feed stays the classic `&6&l┬╗` style (not `KILL ┬╗` channel tags). Killer skips the duplicate third-person line.
-- Streak milestones use the centered event stack (`25 KILLSTREAK` + name), with reward details on hover. Streak ends / assists stay on the gold `┬╗` line.
+- Killer gets a personal gold-arrow line: `» You killed Name and received $X.` (config: `economy.kill-message`).
+- Public kill feed stays the classic `&6&l»` style (not `KILL »` channel tags). Killer skips the duplicate third-person line.
+- Streak milestones use the centered event stack (`25 KILLSTREAK` + name), with reward details on hover. Streak ends / assists stay on the gold `»` line.
 - StatTrak kill lines no longer append `(%kills% Kills)` at the end (inline `#%kills%` lines kept).
 
-## 2026-08-21 ÔÇö Kill Team Points retune
+## 2026-08-21 — Kill Team Points retune
 
 ### Changed
 - Eligible PvP kills now award **+5 Team Points** (was +1). Death tax softened to **-3** (was -5) so aggression nets positive Top Team. Still gated by KillFarmGuard; Tokens stay off per-kill. Tunable via `clan-points.pvp-kill` / `clan-points.pvp-death`.
 
-## 2026-08-21 ÔÇö Scoreboard footer left-aligned
+## 2026-08-21 — Scoreboard footer left-aligned
 
 ### Changed
 - Sidebar footer (`play.theapex.gg`) is left-aligned like the other lines instead of padded center.
 
-## 2026-08-21 ÔÇö Combat Tag command holes
+## 2026-08-21 — Combat Tag command holes
 
 ### Changed
-- Combat Tag now blocks `/trash` and aliases of already-blocked commands (`/1v1`, `/duels`, `/mg`, `/minigame`, `/hp`, `/warboss`, `/outposts`, ÔÇª).
+- Combat Tag now blocks `/trash` and aliases of already-blocked commands (`/1v1`, `/duels`, `/mg`, `/minigame`, `/hp`, `/warboss`, `/outposts`, …).
 - Namespaced forms like `/apexcore:spawn` no longer bypass the combat command list.
 - `/fix` and `/repair` were already blocked (no change).
 
-## 2026-08-21 ÔÇö Event payout leftovers (S3)
+## 2026-08-21 — Event payout leftovers (S3)
 
 ### Changed
-- Hardpoint ladder now mirrors daily KoTH: **$2,500 / $1,200 / $600** (2nd used to equal 1st at $2,500). MVP is **$1,500** (was $3,000 ÔÇö it out-earned the win).
+- Hardpoint ladder now mirrors daily KoTH: **$2,500 / $1,200 / $600** (2nd used to equal 1st at $2,500). MVP is **$1,500** (was $3,000 — it out-earned the win).
 - Conquest (admin-run only, off the S3 calendar) pays like Citadel: **$8,000 / $4,000 / $2,000**, 2000/800/400 Team Points, 3-4/2/1 Conquest keys. The old $20,000 / 5,000 CP jackpot is gone from config and from the code fallback tables.
 - Legacy `economy.koth-win-payout` synced to the live Snow #1 payout ($2,500, was $6,500). Dead keys removed: `economy.hardpoint-win-payout`, `set-upgrades.level2/level3` (the GUI reads `set-upgrades.costs.*`).
 - `/reclaim` is now **per-rank**: Vanguard / Serpent / Apex each have their own key pack (highest qualifying pack wins). Replaces the broken flat `TEST-KEY` / single-pack setup.
 
-## 2026-08-21 ÔÇö Locked Drop rarity + team payout
+## 2026-08-21 — Locked Drop rarity + team payout
 
 ### Changed
 - Locked Drop now uses **real-world** `HH:mm` (`Europe/Berlin`), not Minecraft day ticks. It was repeating every ~20 minutes; default slots are **20:15** and **22:45** (two peak drops a day).
 - Chat is quieter and more exclusive: one inbound stack, land line, unseal line, claim block. Inbound/15s spam is gone.
 - Claimer's team gets **+75 Team Points** (was 25) and **+15 Tokens** (`team-tokens.rewards.locked-airdrop`). Solo claimers still get the loot only.
-- Copy is **Locked Drop** / `DROP ┬╗` so it reads as a rare sealed crate, not another Supply Cache wave.
+- Copy is **Locked Drop** / `DROP »` so it reads as a rare sealed crate, not another Supply Cache wave.
 
-## 2026-08-21 ÔÇö Daily + playtime S3 retune
+## 2026-08-21 — Daily + playtime S3 retune
 
 ### Changed
 - `/daily` week is **$4,450** (was $2,450). Day 1 is **$200** so it beats a vote ($125); Day 7 is **$1,500** + Kill key + Rare Mystery Book.
@@ -1355,40 +1402,40 @@ Kept our kits/shop/config/scoreboard YAML. Brought in his Java on top of today's
 - `/playtime` cash is **~$24.4k** over 14d playtime (was ~$16k). 3d Vote key and 10d Apex Stim are back. 5d book is Rare. 14d is Event key + 2 god apples (still no Apex key).
 - Playtime 6h is 8 golden apples (was 1). Empty 2d item slot filled with pearls + gaps.
 
-## 2026-08-21 ÔÇö S3 crate tables
+## 2026-08-21 — S3 crate tables
 
 ### Changed
 - Crate armor ceiling is **P4U3**. Diamond P5U5 is gone from Vote, Parkour, Kill, KoTH, Spring, Event, and APEX.
 - Sharpness IV sits next to Sharpness V in those crates (not S5-only).
 - Money pouches, crate keys, battle pass, rank tags, combat webs, and KoTH starters now use real NBT items instead of dummy chests / lore-only copies.
-- PvP blades advertise **+5%** (the actual cap). Axes are rarer than matching swords. Shrine and Citadel pieces now roll in KoTH, Spring, and Event ÔÇö not only APEX.
+- PvP blades advertise **+5%** (the actual cap). Axes are rarer than matching swords. Shrine and Citadel pieces now roll in KoTH, Spring, and Event — not only APEX.
 - Spring is P4U3 God armor, not a P5 faucet. Parkour god apples are a single apple at low chance.
 
-## 2026-08-21 ÔÇö S3 set and weapon names
+## 2026-08-21 — S3 set and weapon names
 
 ### Changed
 - Legendary sets now use Apex map names: **Arsenal** (damage), **Mint** (kill coins), **Leviathan** (fish), **Titan** (nether stars), **Shrine** (tank), **Citadel** (max tank), **Drip** (dealt + taken).
 - Synergy weapons match: Arsenal Blade / Axe, Drip Blade / Axe, Titan Blade.
 - Old pirate pieces still work. Names and colors update on login (inventory, armor, ender chest) and in the mob shop.
-- Crate previews and `/sets` catalog show the new names. `giveitem` ids stay the same (`set_blackbeard_random`, `blackbeardsword`, ÔÇª); new aliases like `set_arsenal_random` / `arsenalblade` also work.
+- Crate previews and `/sets` catalog show the new names. `giveitem` ids stay the same (`set_blackbeard_random`, `blackbeardsword`, …); new aliases like `set_arsenal_random` / `arsenalblade` also work.
 
-## 2026-08-21 ÔÇö TAB outpost / events / missions contrast
+## 2026-08-21 — TAB outpost / events / missions contrast
 
 ### Changed
 - Outpost TAB lines keep site names readable (white / yellow contest / green if your team holds). Status still shows owner, cap %, or Neutral.
-- Upcoming event rows use `┬╗` separators, yellow ETAs (`2h 15m`), and `LIVE` in green.
+- Upcoming event rows use `»` separators, yellow ETAs (`2h 15m`), and `LIVE` in green.
 - Daily mission progress is white numbers (`5,441/10,000`) instead of dark gray.
 
-## 2026-08-21 ÔÇö Global PM via NetworkCore
+## 2026-08-21 — Global PM via NetworkCore
 
 ### Changed
 - Private messages (`/msg`, `/r`, `/ignore`) are no longer realm-local in ApexCore. NetworkCore owns the global PM system across the network.
-- Apex Teams no longer registers `/msg`, `/r`, `/ignore`, or `/spy` ÔÇö use NetworkCore MessagingCore (same commands / aliases).
+- Apex Teams no longer registers `/msg`, `/r`, `/ignore`, or `/spy` — use NetworkCore MessagingCore (same commands / aliases).
 
 ### Removed
-- ApexCore `MessageManager` and local msg/reply/ignore/social-spy commands (design moved to NetworkCore as `PM ┬╗` channel copy).
+- ApexCore `MessageManager` and local msg/reply/ignore/social-spy commands (design moved to NetworkCore as `PM »` channel copy).
 
-## 2026-08-21 ÔÇö Tags admin editor
+## 2026-08-21 — Tags admin editor
 
 ### Added
 - `/tags edit` admin GUI to create, edit, save, reload, and delete chat tags in `tags.yml` (display, chat suffix, description, cost, free / purchaseable / voucher flags).
@@ -1396,73 +1443,73 @@ Kept our kits/shop/config/scoreboard YAML. Brought in his Java on top of today's
 - Packed `tags.yml` with competitive, OG faction, slang/2026, trash-talk, and event unlock tags.
 
 ### Fixed
-- Mojibake in `/tags` menu messages and lore dividers (`├é┬╗` / corrupted box lines).
+- Mojibake in `/tags` menu messages and lore dividers (`Â»` / corrupted box lines).
 - Player `/tags` lore now shows unlock-only tags clearly (not blank when neither buyable nor voucher).
 - Cosmetic chat tags no longer appear on Lunar nametags (chat only).
 
-## 2026-08-21 ÔÇö Chat name hover profile
+## 2026-08-21 — Chat name hover profile
 
 ### Changed
 - Hovering a player's name in public chat shows a tighter Apex-style profile card (level, K/D/KDR, streak + best, team tag, bounty if set, real IGN when nicknamed) with click-to-message.
 
-## 2026-08-21 ÔÇö Sidebar copy in scoreboard.yml
+## 2026-08-21 — Sidebar copy in scoreboard.yml
 
 ### Changed
 - BoardTask sidebar lines (title, season, stats, combat, clan, events, footer) load from `scoreboard.yml` with `{placeholders}`. Reloads with `/apex` config reload.
 
-## 2026-08-21 ÔÇö Locked Airdrop polish
+## 2026-08-21 — Locked Airdrop polish
 
 ### Added
 - `/airdrop edit` loot editor (weighted rolls; empty table still uses envoy legendary). Also `/airdrop start|stop|reload`.
 
 ### Changed
-- Drop is an **ender chest** (matches hologram). Click left or right after unlock ÔÇö loot explodes at the site (no inventory open).
+- Drop is an **ender chest** (matches hologram). Click left or right after unlock — loot explodes at the site (no inventory open).
 - Seal after landing: **45s** (was 5m). Set `locked-airdrop.lock-seconds` if your live config still has 300.
 - Hologram raised slightly; portal / witch / glyph aura around the drop (fall trail + site ring).
 
-## 2026-08-21 ÔÇö Scoreboard date wording
+## 2026-08-21 — Scoreboard date wording
 
 ### Changed
 - Sidebar Season line uses ordinal full dates (e.g. `21st August`) instead of short `Aug 21`.
 
-## 2026-08-21 ÔÇö Kit preview shows real loadouts
+## 2026-08-21 — Kit preview shows real loadouts
 
 ### Fixed
 - `/kit` right-click preview now reads kits.yml array loadouts (armor + inventory). It was still looking at empty legacy builder fields, so previews looked blank / wrong.
 
-## 2026-08-21 ÔÇö Chat game + retention typography
+## 2026-08-21 — Chat game + retention typography
 
 ### Changed
-- `/team` help is a readable vertical list (`/team create ÔÇö ÔÇª`) instead of packed chip rows; hover/click kept.
+- `/team` help is a readable vertical list (`/team create — …`) instead of packed chip rows; hover/click kept.
 - Chat games use a 4-line centered stack: **Trivia** / Answer this question / yellow prompt / You have 30 seconds (prize on hover). Same pattern for Unscramble / Math / Type Race.
-- Win / timeout copy uses full sentences (`won in 2.45s.` / `The answer was ÔÇª` / `Prize: ÔÇª`) instead of compact `Prize ┬╗` lines.
+- Win / timeout copy uses full sentences (`won in 2.45s.` / `The answer was …` / `Prize: …`) instead of compact `Prize »` lines.
 - Chat game loot no longer includes StatTrak Module (cash / XP bottles / books / Supply Signal only).
 - Daily / playtime ready lines keep quiet channel tags, but read as normal sentences again (not telegram-compact). Blank line between the two blocks when both fire together.
 - Same treatment for weekly quests, quest complete, team challenges reset, and kit-ready reminders.
 
-## 2026-08-21 ÔÇö Lunar staff tags + AFK Pool rewrite
+## 2026-08-21 — Lunar staff tags + AFK Pool rewrite
 
 ### Added
 - Lunar staff nametags / freeze tags / staff waypoints via Apollo (`LunarStaffHook`), plus NMS invis reveal for staff (`StaffVisibilityUtil`).
-- `/afkpool` admin flow ÔÇö WorldEdit claim regions, reward GUI, `afk-pools.yml` persistence.
+- `/afkpool` admin flow — WorldEdit claim regions, reward GUI, `afk-pools.yml` persistence.
 
 ### Changed
 - AFK Pool is now water + claimed region, minute reward rolls from an editable item table (old WG hourly lottery config retired).
 - `/afk rewards` shows the new timer / chance / entry summary.
 
-## 2026-08-20 ÔÇö Team Top leader names / skulls
+## 2026-08-20 — Team Top leader names / skulls
 
 ### Fixed
-- `/team top` no longer shows **Leader ┬╗ Unknown** and Steve heads when the clan leader is offline or the world usercache was wiped. Standings now use the clan name cache (same path as `/team info`) instead of requiring `hasPlayedBefore()`.
+- `/team top` no longer shows **Leader » Unknown** and Steve heads when the clan leader is offline or the world usercache was wiped. Standings now use the clan name cache (same path as `/team info`) instead of requiring `hasPlayedBefore()`.
 
-## 2026-08-20 ÔÇö Chat games rewrite
+## 2026-08-20 — Chat games rewrite
 
 ### Changed
-- Trivia bank rewritten ÔÇö short KitPvP prompts, no AI filler / "what tap?" essay questions / GG-AFK baby quiz.
+- Trivia bank rewritten — short KitPvP prompts, no AI filler / "what tap?" essay questions / GG-AFK baby quiz.
 - Chat game start / win / timeout use the same centered stack as other events; prize details on hover.
 - Unscramble no longer click-suggests the answer (that was free wins).
 
-## 2026-08-20 ÔÇö Centered event announce typography
+## 2026-08-20 — Centered event announce typography
 
 ### Changed
 - Major event start chats use the same centered stack as minigames (header / punchline / detail), with rewards & rules on hover:
@@ -1470,44 +1517,44 @@ Kept our kits/shop/config/scoreboard YAML. Brought in his Java on top of today's
   - Citadel, Conquest, Target, Bloodbath, Hardpoint, Locked Airdrop, Supply Caches, LMS, Fishing, Silverfish
 - Minigame join announce now shares the same `BroadcastUtil.centeredStack*` helper.
 
-## 2026-08-20 ÔÇö Minigame start announce polish
+## 2026-08-20 — Minigame start announce polish
 
 ### Changed
 - Minigame open announce is now a centered 3-line stack: **MINIGAMES** header, "A minigame of X is starting soon.", then **[Click to join]** under it (still clickable + hover details).
 
-## 2026-08-20 ÔÇö Crate ambient particles
+## 2026-08-20 — Crate ambient particles
 
 ### Added
-- Soft idle particles on placed crates (orbiting sparks, no green). Apex crate is excluded ÔÇö it already has the 3D open show.
+- Soft idle particles on placed crates (orbiting sparks, no green). Apex crate is excluded — it already has the 3D open show.
 
-## 2026-08-20 ÔÇö S3 events wave: Bloodbath, Target rework, boosters, locked airdrop
+## 2026-08-20 — S3 events wave: Bloodbath, Target rework, boosters, locked airdrop
 
 ### Added
-- **BLOODBATH** ÔÇö 10-minute most-player-damage race in the warzone, strictly alternating with the Target event (never both at once). Podium pays $2500 / $1500 / $800 + 100 / 60 / 35 Team Points + `bloodbath-*` tokens. Same-team and same-IP hits never count; overkill damage doesn't pad totals. `/forcebloodbath [stop]` for staff.
-- **Locked Airdrop** ÔÇö announced with exact coords 90s ahead, crashes into the warzone, stays **sealed for 5 minutes** while everyone fights over the site, then first punch takes legendary-tier loot (+25 TP to the claiming team). Live countdown hologram + flame-ring particles. `/forceairdrop` for staff.
-- **Booster consumables** (rare/expensive clutch items ÔÇö in crates, mobshop rotation, and `giveitem`):
-  - `2x Kill Money Booster` (10m, personal) ÔÇö capped at 2x total, never stacks with Barbossa.
-  - `Team Point Booster` (+25% team points, 15m, whole team) ÔÇö pop it before a Hardpoint or KoTH.
+- **BLOODBATH** — 10-minute most-player-damage race in the warzone, strictly alternating with the Target event (never both at once). Podium pays $2500 / $1500 / $800 + 100 / 60 / 35 Team Points + `bloodbath-*` tokens. Same-team and same-IP hits never count; overkill damage doesn't pad totals. `/forcebloodbath [stop]` for staff.
+- **Locked Airdrop** — announced with exact coords 90s ahead, crashes into the warzone, stays **sealed for 5 minutes** while everyone fights over the site, then first punch takes legendary-tier loot (+25 TP to the claiming team). Live countdown hologram + flame-ring particles. `/forceairdrop` for staff.
+- **Booster consumables** (rare/expensive clutch items — in crates, mobshop rotation, and `giveitem`):
+  - `2x Kill Money Booster` (10m, personal) — capped at 2x total, never stacks with Barbossa.
+  - `Team Point Booster` (+25% team points, 15m, whole team) — pop it before a Hardpoint or KoTH.
   - `Team Token Booster` (2x tokens, 15m, whole team). One of each active per team at a time.
-- **Target streaks** ÔÇö consecutive survive streaks and hunter streaks (broken when someone else claims, or when you die as the Target). x2 / x3 / x4+ pay +50/+100/+150 TP and +10/+20/+30 tokens extra, called out in chat.
-- Punch/Knockback enchant velocity is **clamped to normal-hit knockback** while the victim stands on a live cap (running KoTH / Conquest / Citadel, any outpost, active Hardpoint) ÔÇö no more yeeting defenders off points.
+- **Target streaks** — consecutive survive streaks and hunter streaks (broken when someone else claims, or when you die as the Target). x2 / x3 / x4+ pay +50/+100/+150 TP and +10/+20/+30 tokens extra, called out in chat.
+- Punch/Knockback enchant velocity is **clamped to normal-hit knockback** while the victim stands on a live cap (running KoTH / Conquest / Citadel, any outpost, active Hardpoint) — no more yeeting defenders off points.
 
 ### Changed
 - **Target event** pays 150 Team Points + 25 tokens on **both** survive and bounty claim; cancelled hunts (safezone / disconnect) pay nothing; same-team / same-IP claims pay nothing. Start announce is one compact block instead of the centered wall.
 - **Supply caches** now beacon while unclaimed: rarity-tinted rotating ring (green / aqua crit / flame) plus a rising spark column visible across the warzone; legendary chests spit lava embers.
-- Mobshop rotation can now stock the three boosters; Prot IÔÇôIV / Unb III books use real stored-enchant books.
+- Mobshop rotation can now stock the three boosters; Prot I–IV / Unb III books use real stored-enchant books.
 
 ### Removed
-- Old tier-rolled Target clan points (200ÔÇô300 display) ÔÇö the action bar now shows the flat amount actually paid.
+- Old tier-rolled Target clan points (200–300 display) — the action bar now shows the flat amount actually paid.
 
-## 2026-08-20 ÔÇö Merchant sell confirm GUIs
+## 2026-08-20 — Merchant sell confirm GUIs
 
 ### Changed
 - **Fish / Emerald / Star Merchant** NPCs open a Sell All confirmation menu instead of selling on click. Confirm in the GUI to sell.
 - Legacy Fish Merchant villagers also open the same menu.
 
 
-## Season 3 Release ÔÇö ApexCore Teams (2026-08-20)
+## Season 3 Release — ApexCore Teams (2026-08-20)
 
 Ship checklist: `docs/S3_RELEASE_TEST.md`
 
@@ -1515,27 +1562,27 @@ Ship checklist: `docs/S3_RELEASE_TEST.md`
 
 - **Citadel** weekend hold event + full warzone rotation retune (KoTH, Hardpoint, Target, Bloodbath, Supply, locked airdrop)
 - **Team Tokens** earn/spend loop, weekly challenges, outpost payouts, and KoTH #2/#3 placement rewards
-- **Rank `/tpa`** (10s warmup, combat-safe) ┬À **MobShop** progression rework ┬À **Pet CD** retune (Lion retired)
-- Warzone announces use premium `CHANNEL ┬╗ status` blocks with full labels (**Coordinates**, **Standings**, **Team Points**)
+- **Rank `/tpa`** (10s warmup, combat-safe) · **MobShop** progression rework · **Pet CD** retune (Lion retired)
+- Warzone announces use premium `CHANNEL » status` blocks with full labels (**Coordinates**, **Standings**, **Team Points**)
 
 ### Added
 
-- **Citadel** ÔÇö weekend hold event (milestones, contested pause, bleed, 90m cap) + hub/setup/rewards
-- **Boss Events** ÔÇö contested team bosses, module editor, boss crates, trophy accolade
-- **Bloodbath** ÔÇö 10m warzone damage event (alternates with Target; top-3 cash / TP / tokens)
-- **Locked airdrop** ÔÇö hourly announce + coords, 5m global lock, supply holograms
+- **Citadel** — weekend hold event (milestones, contested pause, bleed, 90m cap) + hub/setup/rewards
+- **Boss Events** — contested team bosses, module editor, boss crates, trophy accolade
+- **Bloodbath** — 10m warzone damage event (alternates with Target; top-3 cash / TP / tokens)
+- **Locked airdrop** — hourly announce + coords, 5m global lock, supply holograms
 - **Rank `/tpa`** + `/tpaccept` / `/tpdeny` (no `/tpahere`)
 - **Kill-money booster** consumable (`/giveitem kill_money_booster`)
 - KoTH **#2 / #3 payouts** + tokens on Snow, End, and Dino
 - Rare fish **guaranteed TP** + weekly **FISH_CATCHES / RARE_FISH** challenge progress
-- **`ApexTypography` / `GuiTypography`** ÔÇö shared chat + GUI copy rules
+- **`ApexTypography` / `GuiTypography`** — shared chat + GUI copy rules
 
 ### Changed
 
-- KoTH hills **Sat-only** ┬À Hardpoint **#1** pays **$2,500 / 400 TP**
+- KoTH hills **Sat-only** · Hardpoint **#1** pays **$2,500 / 400 TP**
 - Target survive + bounty claim both pay **150 TP + target-win tokens**
 - Outposts S3 retune (Arsenal / Forge / Shrine / Mint / Drip); Drip +75 TP on cap, +8 TP / 2m ticker
-- **MobShop** ÔÇö unenchanted diamond, Prot/Unb books, XP (no finished P3+ / synergy weapons)
+- **MobShop** — unenchanted diamond, Prot/Unb books, XP (no finished P3+ / synergy weapons)
 - **Pet CDs** retuned; **Lion retired**
 - **No Punch/KB velocity** on KoTH / outpost / Citadel cap regions
 - Kit ladder: iron free/daily/247; diamond weekly max **P2U2**; monthly kits removed
@@ -1553,44 +1600,44 @@ Ship checklist: `docs/S3_RELEASE_TEST.md`
 
 | Artifact | Notes |
 |----------|--------|
-| **ApexCore Teams** | This repo ÔÇö config.yml changes (KoTH schedule, outposts, bloodbath, locked-airdrop, hardpoint rewards) |
-| **NetworkCore** | Deploy with hub/lobby transfer fix (`/hub` resolves `hub` Ôåö `lobby` server ids) |
-| **Mongo** | Live ÔÇö no wipe required for this drop |
+| **ApexCore Teams** | This repo — config.yml changes (KoTH schedule, outposts, bloodbath, locked-airdrop, hardpoint rewards) |
+| **NetworkCore** | Deploy with hub/lobby transfer fix (`/hub` resolves `hub` ↔ `lobby` server ids) |
+| **Mongo** | Live — no wipe required for this drop |
 | **Post-deploy** | Run `docs/S3_RELEASE_TEST.md` smoke on staging Teams realm first |
 
 ---
 
-## 2026-08-20 ÔÇö Premium warzone event copy
+## 2026-08-20 — Premium warzone event copy
 
 ### Changed
-- **KoTH** ÔÇö `Now Live` blocks include objective, capture time, location, **Coordinates**, and rewards preview
-- **Conquest / Citadel** ÔÇö full-word metadata (no `Caps`, `Win at`, or `Coords`); clearer rules and **Standings** on end
-- **Hardpoint** ÔÇö richer live/upcoming copy; results use **points** and **Most valuable player**
-- **Target** ÔÇö survive/claim outcomes use structured `Complete` blocks with bounty lines
-- **Bloodbath / Supply** ÔÇö fuller objective copy; supply signals show **Coordinates** and seconds spelled out
-- **GUIs** ÔÇö Warp, KoTH setup, and Outpost use **Coordinates** label
+- **KoTH** — `Now Live` blocks include objective, capture time, location, **Coordinates**, and rewards preview
+- **Conquest / Citadel** — full-word metadata (no `Caps`, `Win at`, or `Coords`); clearer rules and **Standings** on end
+- **Hardpoint** — richer live/upcoming copy; results use **points** and **Most valuable player**
+- **Target** — survive/claim outcomes use structured `Complete` blocks with bounty lines
+- **Bloodbath / Supply** — fuller objective copy; supply signals show **Coordinates** and seconds spelled out
+- **GUIs** — Warp, KoTH setup, and Outpost use **Coordinates** label
 
-## 2026-08-20 ÔÇö Warzone event announcement typography
+## 2026-08-20 — Warzone event announcement typography
 
 ### Changed
-- **KoTH / Conquest / Citadel** ÔÇö unified `CHANNEL ┬╗ status` titles, `┬À` metadata in body lines, placement rows
-- **Hardpoint** ÔÇö live/upcoming/results broadcasts aligned; reward summaries use `┬À` not `|`
-- **Target** ÔÇö start + mid-event lines use `TARGET ┬╗` channel helpers
-- **Bloodbath** ÔÇö start, 1m warn, and results use red `BLOODBATH ┬╗` block format
-- **Supply caches / signals** ÔÇö `SUPPLY ┬╗` channel for envoy drops, warnings, signal call-ins, and landings
+- **KoTH / Conquest / Citadel** — unified `CHANNEL » status` titles, `·` metadata in body lines, placement rows
+- **Hardpoint** — live/upcoming/results broadcasts aligned; reward summaries use `·` not `|`
+- **Target** — start + mid-event lines use `TARGET »` channel helpers
+- **Bloodbath** — start, 1m warn, and results use red `BLOODBATH »` block format
+- **Supply caches / signals** — `SUPPLY »` channel for envoy drops, warnings, signal call-ins, and landings
 
-## 2026-08-20 ÔÇö Typography / UI consistency
+## 2026-08-20 — Typography / UI consistency
 
 ### Added
-- **`ApexTypography`** ÔÇö chat/action-bar tokens (`┬╗` channel, `┬À` metadata, `|` action bars only)
-- **`GuiTypography`** ÔÇö ASCII-safe GUI lore helpers (`> Label ┬À Value`, shared dividers)
+- **`ApexTypography`** — chat/action-bar tokens (`»` channel, `·` metadata, `|` action bars only)
+- **`GuiTypography`** — ASCII-safe GUI lore helpers (`> Label · Value`, shared dividers)
 
 ### Changed
 - **Target** start broadcast uses indented `ApexTheme.announce` (no more centered spam)
 - **Target / Bloodbath** action bars and chat lines follow separator rules
 - **Leaderboard**, **Clan Top**, **Stats**, **MobShop** GUIs aligned to shared lore typography
 
-## 2026-08-20 ÔÇö Season 3 competitive pass (finish)
+## 2026-08-20 — Season 3 competitive pass (finish)
 
 ### Added
 - **KoTH #2/#3 payouts** on Snow, End, and Dino with team tokens on all placements
@@ -1604,16 +1651,16 @@ Ship checklist: `docs/S3_RELEASE_TEST.md`
 - KoTH hills **Sat-only**; Hardpoint #1 pays **$2500 / 400 TP**
 - **Target** survive + bounty claim both award **150 TP + target-win tokens**; cancel still pays nothing
 - **Outposts S3 retune**: Arsenal/Forge/Shrine/Mint/Drip rewards; Drip +75 TP on cap, +8 TP / 2m team ticker, ~2m neutral warn
-- **MobShop** sells unenchanted diamond, Prot/Unb books, and XP ÔÇö no finished P3+ / synergy weapons
+- **MobShop** sells unenchanted diamond, Prot/Unb books, and XP — no finished P3+ / synergy weapons
 - **Pet CDs** retuned; **Lion retired** (activate/give blocked)
 - **No Punch/KB velocity** on KoTH/outpost/Citadel cap regions
 - Supply **1m/end** broadcasts use full `ApexTheme.announce` blocks
 
 
-## 2026-08-20 ÔÇö Team point history & Teams data fixes
+## 2026-08-20 — Team point history & Teams data fixes
 
 ### Fixed
-- **Point / token history** no longer auto-deletes entries older than 30 days on every write ÔÇö audit trails are append-only (count cap only). Admin point edits will not wipe prior history.
+- **Point / token history** no longer auto-deletes entries older than 30 days on every write — audit trails are append-only (count cap only). Admin point edits will not wipe prior history.
 - **Team vault items** now persist across restart (vaultBase64 was Gson-transient and never written to Mongo).
 - **Admin force-kick** of a team leader is blocked; transfer leadership first so teams are not orphaned.
 - Clan saves serialize per-team and flush synchronously on shutdown so recent bank/point/vault changes are not lost.
@@ -1623,7 +1670,7 @@ Ship checklist: `docs/S3_RELEASE_TEST.md`
 - **Team Top podium NPCs** show the ranked team name in the header (`#1 - TeamName`) instead of rank only.
 - `/team` help is a short hover/click command list instead of a full-chat dump.
 
-## 2026-08-12 ÔÇö Season 3 Citadel
+## 2026-08-12 — Season 3 Citadel
 
 ### Added
 - **Citadel** weekend hold event (single WorldGuard zone): win at 12:00 consecutive hold, milestones at 3:00 / 7:00
@@ -1635,7 +1682,7 @@ Ship checklist: `docs/S3_RELEASE_TEST.md`
 - Sat/Sun 21:00 schedule now starts **CITADEL** instead of Conquest
 - `/koth` hub weekend tile is Citadel (Conquest remains available via setup / admin start)
 
-## 2026-08-12 ÔÇö Boss Events redesign + Module Editor
+## 2026-08-12 — Boss Events redesign + Module Editor
 
 ### Added
 - Contested Team boss events (Colosseum Warlord / Pantheon Sentinel / Apex Titan) with eligibility gates (1% HP + 90s active)
@@ -1652,7 +1699,7 @@ Ship checklist: `docs/S3_RELEASE_TEST.md`
 ### Removed
 - T3 death chest and absolute min-contribution as the primary reward gate
 
-## 2026-08-10 ÔÇö Economy, progression & kit ladder
+## 2026-08-10 — Economy, progression & kit ladder
 
 ### Added
 - Kit seed-version migration (`seed-version: 3`) so live `kits.yml` rewrites managed loadouts on upgrade
@@ -1670,12 +1717,12 @@ Ship checklist: `docs/S3_RELEASE_TEST.md`
 ### Removed
 - All monthly kits (`defaultmonthly`, `*monthly` rank kits) from seed, menus, and reminders
 
-## 2026-08-10 ÔÇö Team Tokens restore
+## 2026-08-10 — Team Tokens restore
 
 ### Added
 - Team Tokens as the spendable Team upgrade currency (separate from Team Points)
 - Team upgrade tree, weekly challenges, and accolades
-- Token earn paths for KoTH, Hardpoint, event wins, votes, and high killstreak milestones (100ÔÇô1000)
+- Token earn paths for KoTH, Hardpoint, event wins, votes, and high killstreak milestones (100–1000)
 
 ### Changed
 - Team Points remain non-spendable leaderboard score; upgrades spend Tokens only
