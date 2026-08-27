@@ -20,8 +20,8 @@ public enum PetType {
     CHEETAH("jaguarman351", "44971b77-68de-4220-b434-c7297f326bea",
             "eyJ0ZXh0dXJlcyI6eyJTS0lOIjp7InVybCI6Imh0dHA6Ly90ZXh0dXJlcy5taW5lY3JhZnQubmV0L3RleHR1cmUvODkwYzZjZTA1NzRiNmI5MDlhOTRhYjNhYTBhZmFiOTVlNmI5MzU2MWI0ZWEyNTVlYjcwMTE3ZDg0ZTUyMzM4MyJ9fX0=",
             PotionEffectType.SPEED),
-    CAGE("_Skoda_Octavia_", "73656ce5-359a-4339-9dc0-c336cdc7bb7b",
-            "eyJ0ZXh0dXJlcyI6eyJTS0lOIjp7InVybCI6Imh0dHA6Ly90ZXh0dXJlcy5taW5lY3JhZnQubmV0L3RleHR1cmUvZTAzMjlkY2Y2ODZmZGQ5OTNkMzNhZDE0N2FiMDkzMDk4ZGE4OWM5M2JmMDQxYjgxZTRmMThmNTFhZTU5ZWIyIn19fQ==",
+    CAGE("ApexCage", "2f8a1c4e-6b9d-4e73-a5c0-1d8e4b7f2a90",
+            "eyJ0ZXh0dXJlcyI6eyJTS0lOIjp7InVybCI6Imh0dHA6Ly90ZXh0dXJlcy5taW5lY3JhZnQubmV0L3RleHR1cmUvOWJhZGYwMDU3NTdlZjRhNGM2NGFkYmE1MmMwN2Q5ZjVhODhjY2YxMTRiOWRkMDk5YmRhNzVmNWQyZGE1YjIxNyJ9fX0=",
             null);
 
     private final String skullOwner;

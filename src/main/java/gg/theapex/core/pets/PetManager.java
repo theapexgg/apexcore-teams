@@ -243,7 +243,8 @@ public class PetManager implements Listener {
         });
     }
 
-    private ItemStack refreshPetStack(ItemStack stack) {
+    /** Rebuild a pet stack so baked skull skins stay current (login + shop load). */
+    public ItemStack refreshPetStack(ItemStack stack) {
         if (!isPetStack(stack)) return null;
         NBTItem nbt = new NBTItem(stack);
         PetType type;

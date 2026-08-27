@@ -6,6 +6,13 @@ Player- and staff-facing notes for shipped changes. Newest first.
 
 ---
 
+## 2026-08-27 — Cage pet head
+
+### Changed
+- Cage pet item is an iron-bar cage head again. The old `_Skoda_Octavia_` skin had changed, and the baked texture URL was dead (Steve / purple head). Existing cage pets refresh on login.
+
+---
+
 ## 2026-08-26 — Fishing captcha accidental close
 
 ### Fixed
