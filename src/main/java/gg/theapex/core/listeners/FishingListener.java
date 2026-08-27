@@ -166,6 +166,7 @@ public class FishingListener implements Listener {
             if (ThreadLocalRandom.current().nextDouble() < chance) {
                 int extras = (int) ApexEnchant.MULTI_CATCH.getValue(multiCatch);
                 int given  = 0;
+                double bonusTeamPoints = 0D;
                 for (int i = 0; i < extras; i++) {
                     ItemStack bonus = manager.getRegularFishLoot(looter);
                     if (p.getInventory().firstEmpty() != -1) {
@@ -175,13 +176,23 @@ public class FishingListener implements Listener {
                         p.getWorld().dropItemNaturally(p.getLocation(), bonus);
                         given++;
                     }
+                    bonusTeamPoints += manager.awardMultiCatchTierPoints(
+                            p, bonus);
                 }
                 if (given > 0) {
                     manager.awardVanillaCatchXp(p, given);
                     if (plugin.getStatsManager() != null) {
                         plugin.getStatsManager().addStat(p.getUniqueId(), "fish_caught", given);
                     }
-                    TitleUtils.sendActionBar(p, ChatUtil.color("&bMulti-Catch &8» &f+" + given + " fish"));
+                    String pointText = bonusTeamPoints > 0D
+                            ? " &8| &6+"
+                            + gg.theapex.core.managers.ClanManager
+                            .formatClanPoints(bonusTeamPoints)
+                            + " Team Points"
+                            : "";
+                    TitleUtils.sendActionBar(p, ChatUtil.color(
+                            "&bMulti-Catch &8» &f+" + given
+                                    + " fish" + pointText));
                 }
             }
         }

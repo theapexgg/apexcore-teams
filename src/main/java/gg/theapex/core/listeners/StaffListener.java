@@ -532,35 +532,26 @@ public class StaffListener implements Listener {
             inv.setItem(7, new ItemBuilder(Material.CHEST)
                     .setName("&6&lRefund Inventory")
                     .setLore(
-                            "&8Apex Staff Tool",
-                            "",
                             "&7Click to view saved death inventories",
                             "&7for &f" + target.getName() + "&7."
                     )
-                    .addGlow()
                     .build());
         }
 
         inv.setItem(6, new ItemBuilder(Material.BOOK_AND_QUILL)
                 .setName("&6&lPlayer Editor")
                 .setLore(
-                        "&8Apex Staff Tool",
-                        "",
                         "&7Click to edit &f" + target.getName() + "&7."
                 )
-                .addGlow()
                 .build());
 
         inv.setItem(5, new ItemBuilder(Material.IRON_FENCE)
                 .setName("&c&lPunish Player")
                 .setLore(
-                        "&8Apex Staff Tool",
-                        "",
                         "&7Manage punishments for &f" + target.getName() + "&7.",
                         "",
                         "&eClick to open."
                 )
-                .addGlow()
                 .build());
         if (staff.hasPermission("core.command.freeze")
                 || staff.hasPermission("apex.staff.freeze")) {
@@ -640,8 +631,6 @@ public class StaffListener implements Listener {
         long lastFreezeTimestamp = staffManager.getLastFreezeTimestamp(targetId);
 
         List<String> lore = new ArrayList<>();
-        lore.add(ChatUtil.color("&8Apex Staff Tool"));
-        lore.add("");
         lore.add(ChatUtil.color("&7Player: &f" + target.getName()));
 
         if (currentlyFrozen) {
@@ -960,7 +949,6 @@ public class StaffListener implements Listener {
         inv.setItem(11, new ItemBuilder(Material.STAINED_CLAY, 1, (short) 5)
                 .setName("&a&lConfirm Warning")
                 .setLore("&7Click to issue the warning.")
-                .addGlow()
                 .build());
         inv.setItem(15, new ItemBuilder(Material.STAINED_CLAY, 1, (short) 14)
                 .setName("&c&lCancel")
@@ -1072,17 +1060,17 @@ public class StaffListener implements Listener {
         inv.setItem(13, StaffItems.VANISH_TOGGLE.build());
         inv.setItem(14, StaffItems.REPORTS.build());
         inv.setItem(15, new ItemBuilder(Material.EYE_OF_ENDER).setName("&b&lCombat Telemetry")
-                .setLore("&7Open player telemetry panel", "&7(health, potion, CPS, KB)").addGlow().build());
+                .setLore("&7Open player telemetry panel", "&7(health, potion, CPS, KB)").build());
         inv.setItem(16, new ItemBuilder(Material.IRON_SWORD).setName("&c&lPunish Presets")
-                .setLore("&7One-click punishment flow", "&7with reason/evidence actions.").addGlow().build());
+                .setLore("&7One-click punishment flow", "&7with reason/evidence actions.").build());
         inv.setItem(30, new ItemBuilder(Material.CHEST).setName("&d&lInventory Rollback")
-                .setLore("&7Open rollback player picker", "&7restore death backup inventories").addGlow().build());
+                .setLore("&7Open rollback player picker", "&7restore death backup inventories").build());
         inv.setItem(31, new ItemBuilder(Material.NAME_TAG).setName("&e&lQuick Utilities")
-                .setLore("&7- Random TP", "&7- Refresh Tools", "&7- Inspect / Invsee").addGlow().build());
+                .setLore("&7- Random TP", "&7- Refresh Tools", "&7- Inspect / Invsee").build());
         inv.setItem(32, new ItemBuilder(Material.BOOK_AND_QUILL).setName("&6&lCommand History")
-                .setLore("&7Open player command history", "&7for investigation").addGlow().build());
+                .setLore("&7Open player command history", "&7for investigation").build());
         inv.setItem(33, new ItemBuilder(Material.BOOK).setName("&e&lAudit Logs")
-                .setLore("&7Browse trades, gifts, auctions,", "&7crates, vaults, and admin actions").addGlow().build());
+                .setLore("&7Browse trades, gifts, auctions,", "&7crates, vaults, and admin actions").build());
         inv.setItem(49, StaffItems.EXIT_STAFF_MODE.build());
 
         staff.openInventory(inv);
@@ -1206,37 +1194,37 @@ public class StaffListener implements Listener {
         }
 
         inv.setItem(10, new ItemBuilder(Material.EXP_BOTTLE).setName("&e&lSet Level")
-                .setLore("&7Click to set profile level.", "&7Uses: &f/player " + target.getName() + " setlevel <amount>").addGlow().build());
+                .setLore("&7Click to set profile level.", "&7Uses: &f/player " + target.getName() + " setlevel <amount>").build());
         inv.setItem(11, new ItemBuilder(Material.ENCHANTMENT_TABLE).setName("&a&lSet XP")
-                .setLore("&7Click to set profile XP.", "&7Uses: &f/player " + target.getName() + " setxp <amount>").addGlow().build());
+                .setLore("&7Click to set profile XP.", "&7Uses: &f/player " + target.getName() + " setxp <amount>").build());
         inv.setItem(12, new ItemBuilder(Material.GOLD_INGOT).setName("&6&lSet Balance")
-                .setLore("&7Click to set economy balance.", "&7Uses: &f/player " + target.getName() + " setbalance <amount>").addGlow().build());
+                .setLore("&7Click to set economy balance.", "&7Uses: &f/player " + target.getName() + " setbalance <amount>").build());
         inv.setItem(13, new ItemBuilder(Material.EMERALD).setName("&a&lGive Money")
-                .setLore("&7Click to give money.", "&7Uses: &f/player " + target.getName() + " addmoney <amount>").addGlow().build());
+                .setLore("&7Click to give money.", "&7Uses: &f/player " + target.getName() + " addmoney <amount>").build());
         inv.setItem(14, new ItemBuilder(Material.REDSTONE).setName("&c&lTake Money")
-                .setLore("&7Click to take money.", "&7Uses: &f/player " + target.getName() + " takemoney <amount>").addGlow().build());
+                .setLore("&7Click to take money.", "&7Uses: &f/player " + target.getName() + " takemoney <amount>").build());
         inv.setItem(15, new ItemBuilder(Material.IRON_SWORD).setName("&c&lSet Kills")
-                .setLore("&7Click to set kill count.", "&7Uses: &f/player " + target.getName() + " setkills <amount>").addGlow().build());
+                .setLore("&7Click to set kill count.", "&7Uses: &f/player " + target.getName() + " setkills <amount>").build());
         inv.setItem(16, new ItemBuilder(Material.SKULL_ITEM, 1, (short) 0).setName("&7&lSet Deaths")
-                .setLore("&7Click to set death count.", "&7Uses: &f/player " + target.getName() + " setdeaths <amount>").addGlow().build());
+                .setLore("&7Click to set death count.", "&7Uses: &f/player " + target.getName() + " setdeaths <amount>").build());
         inv.setItem(19, new ItemBuilder(Material.BARRIER).setName("&c&lReset Stats")
-                .setLore("&7Reset all PvP stats to 0.", "&7Uses: &f/player " + target.getName() + " resetstats").addGlow().build());
+                .setLore("&7Reset all PvP stats to 0.", "&7Uses: &f/player " + target.getName() + " resetstats").build());
         inv.setItem(20, new ItemBuilder(Material.CHEST).setName("&b&lClear Inventory")
-                .setLore("&7Clear player's inventory.", "&7Uses: &f/player " + target.getName() + " clearinv").addGlow().build());
+                .setLore("&7Clear player's inventory.", "&7Uses: &f/player " + target.getName() + " clearinv").build());
         inv.setItem(21, new ItemBuilder(Material.ENDER_CHEST).setName("&5&lClear Ender Chest")
-                .setLore("&7Clear player's ender chest.", "&7Uses: &f/player " + target.getName() + " clearec").addGlow().build());
+                .setLore("&7Clear player's ender chest.", "&7Uses: &f/player " + target.getName() + " clearec").build());
         inv.setItem(22, new ItemBuilder(Material.GOLDEN_APPLE, 1, (short) 1).setName("&d&lHeal")
-                .setLore("&7Full heal + feed.", "&7Uses: &f/player " + target.getName() + " heal").addGlow().build());
+                .setLore("&7Full heal + feed.", "&7Uses: &f/player " + target.getName() + " heal").build());
         inv.setItem(23, new ItemBuilder(Material.COOKED_BEEF).setName("&6&lFeed")
-                .setLore("&7Full hunger.", "&7Uses: &f/player " + target.getName() + " feed").addGlow().build());
+                .setLore("&7Full hunger.", "&7Uses: &f/player " + target.getName() + " feed").build());
         inv.setItem(24, new ItemBuilder(Material.TNT).setName("&4&lKill")
-                .setLore("&7Instantly kill player.", "&7Uses: &f/player " + target.getName() + " kill").addGlow().build());
+                .setLore("&7Instantly kill player.", "&7Uses: &f/player " + target.getName() + " kill").build());
         inv.setItem(25, new ItemBuilder(Material.PAPER).setName("&e&lShow Info")
-                .setLore("&7Display player stats.", "&7Uses: &f/player " + target.getName() + " info").addGlow().build());
+                .setLore("&7Display player stats.", "&7Uses: &f/player " + target.getName() + " info").build());
         inv.setItem(31, new ItemBuilder(Material.BOOK).setName("&a&lOpen Inventory")
-                .setLore("&7View/edit live inventory.", "&7Uses: &f/invsee " + target.getName()).addGlow().build());
+                .setLore("&7View/edit live inventory.", "&7Uses: &f/invsee " + target.getName()).build());
         inv.setItem(32, new ItemBuilder(Material.ENDER_PEARL).setName("&5&lOpen Ender Chest")
-                .setLore("&7View/edit live ender chest.", "&7Uses: &f/endersee " + target.getName()).addGlow().build());
+                .setLore("&7View/edit live ender chest.", "&7Uses: &f/endersee " + target.getName()).build());
         inv.setItem(49, new ItemBuilder(Material.ARROW).setName("&7Back").build());
 
         staff.openInventory(inv);
@@ -1341,11 +1329,11 @@ public class StaffListener implements Listener {
         Inventory inv = Bukkit.createInventory(new EventUtilityHolder(), 27, ChatUtil.color("&8APEX &6Event Utilities"));
         ItemStack filler = new ItemBuilder(Material.STAINED_GLASS_PANE, 1, (short) 7).setName("&7").build();
         for (int i = 0; i < 27; i++) inv.setItem(i, filler);
-        inv.setItem(10, new ItemBuilder(Material.NETHER_STAR).setName("&eStart Random Event").setLore("&7Runs /event force").addGlow().build());
-        inv.setItem(12, new ItemBuilder(Material.BARRIER).setName("&cStop Event").setLore("&7Runs /event stop").addGlow().build());
-        inv.setItem(14, new ItemBuilder(Material.LADDER).setName("&6Start KOTL").setLore("&7Runs /kotl start").addGlow().build());
-        inv.setItem(13, new ItemBuilder(Material.BEACON).setName("&6Supply Cache Editor").setLore("&7Runs /supply admin").addGlow().build());
-        inv.setItem(16, new ItemBuilder(Material.CHEST).setName("&dStart Envoy").setLore("&7Runs /envoy start").addGlow().build());
+        inv.setItem(10, new ItemBuilder(Material.NETHER_STAR).setName("&eStart Random Event").setLore("&7Runs /event force").build());
+        inv.setItem(12, new ItemBuilder(Material.BARRIER).setName("&cStop Event").setLore("&7Runs /event stop").build());
+        inv.setItem(14, new ItemBuilder(Material.LADDER).setName("&6Start KOTL").setLore("&7Runs /kotl start").build());
+        inv.setItem(13, new ItemBuilder(Material.BEACON).setName("&6Supply Cache Editor").setLore("&7Runs /supply admin").build());
+        inv.setItem(16, new ItemBuilder(Material.CHEST).setName("&dStart Envoy").setLore("&7Runs /envoy start").build());
         inv.setItem(22, new ItemBuilder(Material.ARROW).setName("&7Back").build());
         staff.openInventory(inv);
     }
@@ -1471,13 +1459,13 @@ public class StaffListener implements Listener {
         ItemStack filler = new ItemBuilder(Material.STAINED_GLASS_PANE, 1, (short) 15).setName("&7").build();
         for (int i = 0; i < 27; i++) inv.setItem(i, filler);
         inv.setItem(10, new ItemBuilder(Material.IRON_SWORD).setName("&cCheating (Jail Ban)")
-                .setLore("&7Tiered jail ban", "&7Reason: Combat Cheating").addGlow().build());
+                .setLore("&7Tiered jail ban", "&7Reason: Combat Cheating").build());
         inv.setItem(12, new ItemBuilder(Material.TNT).setName("&cExploiting (Jail Ban)")
-                .setLore("&7Tiered jail ban", "&7Reason: Exploit Abuse").addGlow().build());
+                .setLore("&7Tiered jail ban", "&7Reason: Exploit Abuse").build());
         inv.setItem(14, new ItemBuilder(Material.SIGN).setName("&eChat Abuse (Mute)")
-                .setLore("&7Quick mute preset").addGlow().build());
+                .setLore("&7Quick mute preset").build());
         inv.setItem(16, new ItemBuilder(Material.BOOK_AND_QUILL).setName("&6Add Evidence Note")
-                .setLore("&7Attach evidence note via chat.").addGlow().build());
+                .setLore("&7Attach evidence note via chat.").build());
         inv.setItem(22, new ItemBuilder(Material.ARROW).setName("&7Back").build());
         staff.openInventory(inv);
     }

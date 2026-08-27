@@ -1,6 +1,23 @@
 # Merged live-server config: world/arena data from production, balance from plugin defaults.
 # Runtime state (vote party, monthly votes, quest weekly reset, outpost owners) is stored in MongoDB — not here.
 
+dtc:
+  enabled: true
+  # A life is removed only after the core block is fully mined.
+  max-health: 250
+  announce-every-breaks: 25
+  protect-when-inactive: true
+  restore-delay-seconds: 5
+  rewards:
+    money: 5000
+    clan-points: 500
+    # Console commands support %player%, %uuid%, and %clan%.
+    commands: []
+  # Filled automatically by /dtc setblock [lives].
+  core: {}
+  # Filled automatically by /dtc setspawn.
+  spawn: {}
+
 events:
   settings:
     win-mobcoins: 6

@@ -43,6 +43,14 @@ public class DuelCommand implements CommandExecutor, TabCompleter {
         DuelManager dm = plugin.getDuelManager();
         Player player = (Player) sender;
 
+        // Direct aliases: /spec <player>, /spectate <player>, /spactate <player>.
+        if (command.getName().equalsIgnoreCase("spectate")) {
+            String[] routed = new String[args.length + 1];
+            routed[0] = "spectate";
+            System.arraycopy(args, 0, routed, 1, args.length);
+            args = routed;
+        }
+
         if (args.length == 0) { sendHelpMenu(player); return true; }
 
         String sub = args[0].toLowerCase();
@@ -218,7 +226,7 @@ public class DuelCommand implements CommandExecutor, TabCompleter {
             case "spectate": {
                 if (args.length >= 2) {
                     if (dm.isSpectating(player)) {
-                        player.sendMessage(cc("&cYou are already spectating a duel! &7(/duel spectate to leave)"));
+                        player.sendMessage(cc("&cYou are already spectating a duel! &7(/spec to leave)"));
                         return true;
                     }
                     if (dm.isDuelBusy(player)) {
@@ -238,7 +246,7 @@ public class DuelCommand implements CommandExecutor, TabCompleter {
                         player.sendMessage(cc("&cCould not start spectating. Try again in a moment."));
                         return true;
                     }
-                    player.sendMessage(cc("  &aSpectating &e" + target.getName() + "&a...  &8[&c/duel spectate&8 to leave]"));
+                    player.sendMessage(cc("  &aSpectating &e" + target.getName() + "&a...  &8[&c/spec&8 to leave]"));
                 } else {
                     if (dm.isSpectating(player)) {
                         for (DuelArena arena : dm.getActiveArenas()) {
@@ -249,7 +257,7 @@ public class DuelCommand implements CommandExecutor, TabCompleter {
                         }
                         player.sendMessage(cc("&a✔ Left spectator mode."));
                     } else {
-                        player.sendMessage(cc("&cUsage: /duel spectate <player>"));
+                        player.sendMessage(cc("&cUsage: /spec <player>"));
                     }
                 }
                 return true;
@@ -361,8 +369,8 @@ public class DuelCommand implements CommandExecutor, TabCompleter {
         sendHelp(player, "/duel rematch",                "Request or accept a rematch");
         sendHelp(player, "/duel view <player>",          "View a recent duel inventory");
         sendHelp(player, "/duel kits",                   "List available kits");
-        sendHelp(player, "/duel spectate <player>",      "Spectate a duel");
-        sendHelp(player, "/duel spectate",               "Leave spectator mode");
+        sendHelp(player, "/spec <player>",               "Spectate a duel");
+        sendHelp(player, "/spec",                        "Leave spectator mode");
 
         if (player.hasPermission("apex.admin")) {
             player.sendMessage(cc("  &8&m                    "));
@@ -398,6 +406,10 @@ public class DuelCommand implements CommandExecutor, TabCompleter {
 
     @Override
     public List<String> onTabComplete(CommandSender sender, Command command, String alias, String[] args) {
+        if (command.getName().equalsIgnoreCase("spectate")) {
+            if (args.length == 1) return matchPlayers(args[0]);
+            return Collections.emptyList();
+        }
         if (args.length == 1) {
             List<String> subs = new ArrayList<String>(Arrays.asList(
                     "accept", "deny", "spectate", "invite", "inv", "rematch", "view", "kits"));

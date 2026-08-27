@@ -85,7 +85,8 @@ public class DuelManager implements Listener {
 
     /** Exit commands allowed while watching a duel as an external spectator. */
     private static final List<String> SPECTATOR_EXIT_COMMANDS = Arrays.asList(
-            "/leave", "/unspec", "/unspectate", "/spawn", "/home", "/hub"
+            "/leave", "/unspec", "/unspectate", "/spec", "/spectate",
+            "/spactate", "/spawn", "/home", "/hub"
     );
 
     public DuelManager(ApexCore plugin) {

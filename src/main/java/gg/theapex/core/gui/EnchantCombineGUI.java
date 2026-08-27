@@ -349,12 +349,6 @@ public class EnchantCombineGUI implements Listener {
         if (!isValidGear(gear)) {
             return CombinePreview.failure("The left item is not supported gear.");
         }
-        if (ItemSinkUtil.isUnrepairable(gear) || ItemSinkUtil.isStarterItem(gear)) {
-            return CombinePreview.failure("Unrepairable and Starter items cannot be combined.");
-        }
-        if (ItemSinkUtil.isUnrepairable(sacrifice) || ItemSinkUtil.isStarterItem(sacrifice)) {
-            return CombinePreview.failure("Unrepairable and Starter items cannot be combined.");
-        }
 
         BookData data = resolveBook(sacrifice);
         if (data == null) return createItemPreview(gear, sacrifice);
@@ -389,7 +383,9 @@ public class EnchantCombineGUI implements Listener {
         }
         newLevel = Math.min(newLevel, data.enchant.getMaxLevel());
 
-        ItemStack result = CustomEnchantUtil.setLevel(gear.clone(), data.enchant, newLevel);
+        ItemStack result = CustomEnchantUtil.setLevel(
+                gear.clone(), data.enchant, newLevel);
+        result = preserveSinkTags(result, gear, sacrifice);
         int xpCost = 1 + data.level * rarityMultiplier(data.enchant.getRarityTier());
         return new CombinePreview(result, data.enchant, existingLevel, newLevel, xpCost,
                 1, data.enchant.getDisplayName() + " " + toRoman(newLevel), null);
@@ -405,7 +401,10 @@ public class EnchantCombineGUI implements Listener {
         }
 
         ItemStack result = target.clone();
-        boolean repaired = repairDurability(result, target, sacrifice);
+        boolean sinkTagged = ItemSinkUtil.isStarterItem(target)
+                || ItemSinkUtil.isStarterItem(sacrifice);
+        boolean repaired = !sinkTagged
+                && repairDurability(result, target, sacrifice);
         int enchantChanges = 0;
 
         for (Map.Entry<Enchantment, Integer> entry : sacrifice.getEnchantments().entrySet()) {
@@ -453,6 +452,7 @@ public class EnchantCombineGUI implements Listener {
             return CombinePreview.failure("The second item does not add or upgrade anything.");
         }
 
+        result = preserveSinkTags(result, target, sacrifice);
         int xpCost = calculateItemCost(sacrifice, repaired);
         String resultLabel;
         if (enchantChanges <= 0) {
@@ -463,6 +463,21 @@ public class EnchantCombineGUI implements Listener {
             if (repaired) resultLabel += " + durability";
         }
         return new CombinePreview(result, null, 0, 0, xpCost, enchantChanges, resultLabel, null);
+    }
+
+    /**
+     * A successful custom combine removes the legacy Unrepairable marker.
+     * Starter provenance still follows the result even if the tagged item was
+     * placed in the middle slot.
+     */
+    private ItemStack preserveSinkTags(ItemStack result, ItemStack first,
+                                       ItemStack second) {
+        ItemSinkUtil.stripUnrepairableTag(result);
+        if (ItemSinkUtil.isStarterItem(first)
+                || ItemSinkUtil.isStarterItem(second)) {
+            ItemSinkUtil.applyStarterTag(result);
+        }
+        return result;
     }
 
     private boolean repairDurability(ItemStack result, ItemStack target, ItemStack sacrifice) {

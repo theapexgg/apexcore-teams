@@ -29,7 +29,7 @@ commands:
 
   staffmode:
     description: Toggle staff mode
-    aliases: [ sm ]
+    aliases: [sm, mod, h]
     permission: apex.staff.mode
   refund:
     description: Restore a saved death inventory
@@ -235,6 +235,11 @@ commands:
     usage: /<command> <player>
     aliases: [duels, 1v1]
 
+  spectate:
+    description: Spectate a player's active duel
+    usage: /spectate <player>
+    aliases: [spec, spactate]
+
   sellfish:
     description: Fish Merchant NPC sell hook
     usage: /<command>
@@ -303,6 +308,11 @@ commands:
     description: Force start or stop a Bloodbath event (Admin)
     usage: /<command> [stop]
     permission: apex.admin
+
+  dtc:
+    description: Destroy The Core event status and administration
+    usage: /dtc [status|join|setblock|setcore|setspawn|sethealth|start|stop|reset|tp|reload]
+    aliases: [destroythecore]
 
   forceairdrop:
     description: Force start a locked airdrop sequence (Admin)

@@ -116,6 +116,7 @@ public class ApexCore extends JavaPlugin {
     private QueueManager queueManager;
     private TargetEventManager targetEventManager;
     private BloodbathManager bloodbathManager;
+    private DTCManager dtcManager;
     private LockedAirdropManager lockedAirdropManager;
     private ApexEnvoy envoyManager;
     private VaultHubGUI vaultHubGUI;
@@ -311,6 +312,7 @@ public class ApexCore extends JavaPlugin {
         if (outpostManager != null) outpostManager.shutdown();
         if (bossManager != null) bossManager.shutdown();
         if (hardpointManager != null) hardpointManager.shutdown();
+        if (dtcManager != null) dtcManager.shutdown();
         if (lockedAirdropManager != null) lockedAirdropManager.shutdown();
         instance = null;
 
@@ -437,6 +439,7 @@ public class ApexCore extends JavaPlugin {
         this.kothManager = new KothManager(this);
         this.targetEventManager = new TargetEventManager(this);
         this.bloodbathManager = new BloodbathManager(this);
+        this.dtcManager = new DTCManager(this);
         this.lockedAirdropManager = new LockedAirdropManager(this);
         this.supplyCacheManager = new SupplyCacheManager(this);
         this.envoyManager = new ApexEnvoy(this);
@@ -823,7 +826,9 @@ public class ApexCore extends JavaPlugin {
         }
         reg("nightvision", new NightVisionCommand(this));
         reg("kit", new KitCommand(this));
-        reg("duel", new DuelCommand(this));
+        DuelCommand duelCommand = new DuelCommand(this);
+        reg("duel", duelCommand);
+        reg("spectate", duelCommand);
         reg("sellfish", new FishCommand(this));
         reg("starmerchant", new StarMerchantCommand(this));
         reg("emeraldmerchant", new EmeraldMerchantCommand(this));
@@ -841,6 +846,7 @@ public class ApexCore extends JavaPlugin {
         reg("rps", new RPSCommand(this));
         reg("forcetarget", new ForceTargetCommand(this));
         reg("forcebloodbath", new ForceBloodbathCommand(this));
+        reg("dtc", new DTCCommand(this));
         reg("forceairdrop", new ForceAirdropCommand(this));
         reg("airdrop", new AirdropCommand(this));
         reg("event", new EventCommand(this));
@@ -1244,6 +1250,7 @@ public class ApexCore extends JavaPlugin {
     public ShopManager getShopManager() { return shopManager; }
     public TargetEventManager getTargetEventManager() { return targetEventManager; }
     public BloodbathManager getBloodbathManager() { return bloodbathManager; }
+    public DTCManager getDTCManager() { return dtcManager; }
     public LockedAirdropManager getLockedAirdropManager() { return lockedAirdropManager; }
     public BalanceTopManager getBalanceTopManager() { return balanceTopManager; }
     public LeaderboardManager getLeaderboardManager() { return leaderboardManager; }
@@ -1509,6 +1516,9 @@ public class ApexCore extends JavaPlugin {
         }
         if (targetEventManager != null) {
             targetEventManager.reloadWarzone();
+        }
+        if (dtcManager != null && !dtcManager.isActive()) {
+            dtcManager.reload();
         }
     }
 
