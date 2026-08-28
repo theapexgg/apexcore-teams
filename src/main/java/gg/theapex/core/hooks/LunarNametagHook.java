@@ -129,9 +129,8 @@ public final class LunarNametagHook {
     // ── Clan Team View (Lunar TeamModule) ──────────────────────────────────
 
     /**
-     * Updates the clan team view for {@code player} on Lunar Client.
-     * Shows clan members as green team markers on the Team View mod,
-     * mirroring FFA's {@code FFANameTagHandler.updateTeamMembers}.
+     * Updates Team View for {@code player} on Lunar Client.
+     * Clan members as green markers, or same-side TDM teammates during a match.
      */
     public static void updateClanTeam(Player player) {
         if (player == null || !isAvailable()) return;
@@ -202,39 +201,46 @@ public final class LunarNametagHook {
                     net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer.legacySection();
 
             String bounty = NametagHook.getBountySuffix(player);
-            boolean teammate = isTeammate(plugin, viewer, clan);
+            String tdmSide = tdmSide(plugin, player);
+            String viewerTdmSide = tdmSide(plugin, viewer);
+            boolean tdmMatch = tdmSide != null && viewerTdmSide != null;
+            boolean teammate = isTeammate(plugin, viewer, clan, player);
             boolean eventTarget = isEventTarget(plugin, player);
 
             // Relationship colour is the fallback. Like Pool/FFA, an
             // equipped cosmetic tag and Vault rank colour take precedence.
+            // During TDM the RED/BLUE relation always wins so a clanmate on
+            // the other side is not green.
             String relColor;
             if (eventTarget) {
                 relColor = "\u00A7c";
             } else if (teammate) {
                 relColor = "\u00A7a";
-            } else if (clan != null) {
+            } else if (tdmMatch || clan != null) {
                 relColor = "\u00A7c";
             } else {
                 relColor = "\u00A7f";
             }
 
             String nameLine = relColor + player.getName() + bounty;
-            try {
-                if (plugin != null && plugin.getChatTagManager() != null) {
-                    gg.theapex.core.managers.ChatTagManager tagManager = plugin.getChatTagManager();
-                    StringBuilder decoratedName = new StringBuilder();
-                    String activeTagId = tagManager.getActiveTagId(player);
-                    if (activeTagId != null && !"default".equalsIgnoreCase(activeTagId)) {
-                        String activeTag = tagManager.getActiveTagDisplay(player);
-                        if (activeTag != null && !activeTag.trim().isEmpty()) {
-                            decoratedName.append(activeTag.trim()).append(' ');
+            if (!tdmMatch) {
+                try {
+                    if (plugin != null && plugin.getChatTagManager() != null) {
+                        gg.theapex.core.managers.ChatTagManager tagManager = plugin.getChatTagManager();
+                        StringBuilder decoratedName = new StringBuilder();
+                        String activeTagId = tagManager.getActiveTagId(player);
+                        if (activeTagId != null && !"default".equalsIgnoreCase(activeTagId)) {
+                            String activeTag = tagManager.getActiveTagDisplay(player);
+                            if (activeTag != null && !activeTag.trim().isEmpty()) {
+                                decoratedName.append(activeTag.trim()).append(' ');
+                            }
                         }
+                        decoratedName.append(tagManager.getRankColoredName(player));
+                        decoratedName.append(bounty);
+                        nameLine = decoratedName.toString();
                     }
-                    decoratedName.append(tagManager.getRankColoredName(player));
-                    decoratedName.append(bounty);
-                    nameLine = decoratedName.toString();
+                } catch (Throwable ignored) {
                 }
-            } catch (Throwable ignored) {
             }
 
             java.util.List<net.kyori.adventure.text.Component> lines =
@@ -245,6 +251,9 @@ public final class LunarNametagHook {
             lines.add(legacy.deserialize(nameLine));
             if (eventTarget) {
                 lines.add(legacy.deserialize("\u00A74\u00A7l[TARGET]"));
+            } else if (tdmSide != null) {
+                String display = "red".equals(tdmSide) ? "RED" : "BLUE";
+                lines.add(legacy.deserialize("\u00A78[" + relColor + display + "\u00A78]"));
             } else if (clan != null) {
                 String tag = clan.getTag();
                 String display = (tag != null && !tag.isEmpty()) ? tag.toUpperCase() : clan.getName();
@@ -258,7 +267,18 @@ public final class LunarNametagHook {
                     && plugin.getTargetEventManager().isTarget(player);
         }
 
-        private static boolean isTeammate(ApexCore plugin, Player viewer, Clan targetClan) {
+        private static boolean isTeammate(ApexCore plugin, Player viewer, Clan targetClan, Player target) {
+            gg.theapex.core.events.TDMEvent tdm = gg.theapex.core.events.TDMEvent.activeOf(plugin);
+            if (tdm != null && viewer != null && target != null) {
+                String viewerTeam = tdm.getTeam(viewer.getUniqueId());
+                String targetTeam = tdm.getTeam(target.getUniqueId());
+                if (viewerTeam != null && targetTeam != null) {
+                    return viewerTeam.equals(targetTeam);
+                }
+                if (viewerTeam != null) {
+                    return false;
+                }
+            }
             if (targetClan == null || plugin == null || plugin.getClanManager() == null) return false;
             Clan viewerClan = plugin.getClanManager().getClanByPlayer(viewer);
             return viewerClan != null
@@ -266,13 +286,22 @@ public final class LunarNametagHook {
                     && viewerClan.getId().equals(targetClan.getId());
         }
 
-        // ── Clan Team View ────────────────────────────────────────────────
+        private static String tdmSide(ApexCore plugin, Player player) {
+            if (player == null) return null;
+            gg.theapex.core.events.TDMEvent tdm = gg.theapex.core.events.TDMEvent.activeOf(plugin);
+            return tdm == null ? null : tdm.getTeam(player.getUniqueId());
+        }
+
+        // ── Clan / TDM Team View ──────────────────────────────────────────
 
         private static final java.awt.Color CLAN_MARKER_COLOR = new java.awt.Color(0, 170, 0);
+        private static final java.awt.Color TDM_RED_MARKER = new java.awt.Color(255, 45, 45);
+        private static final java.awt.Color TDM_BLUE_MARKER = new java.awt.Color(45, 90, 255);
 
         /**
          * Sends clan members as green team markers to {@code player}'s Lunar
-         * Team View, with live locations. Mirrors FFA's
+         * Team View, with live locations. During TDM this is the same-side
+         * RED/BLUE roster instead. Mirrors FFA's
          * {@code FFANameTagHandler.setTeamMembers}.
          */
         static void updateClanTeamMembers(Player player) {
@@ -282,7 +311,16 @@ public final class LunarNametagHook {
             if (module == null) return;
 
             ApexCore plugin = ApexCore.getInstance();
-            if (plugin == null || plugin.getClanManager() == null) return;
+            if (plugin == null) return;
+
+            gg.theapex.core.events.TDMEvent tdm = gg.theapex.core.events.TDMEvent.activeOf(plugin);
+            if (tdm != null && plugin.getEventManager() != null
+                    && plugin.getEventManager().isPlayerInEvent(player)) {
+                updateTdmTeamMembers(player, tdm);
+                return;
+            }
+
+            if (plugin.getClanManager() == null) return;
             Clan clan = plugin.getClanManager().getClanByPlayer(player);
             if (clan == null) {
                 resetClanTeamMembers(player);
@@ -308,6 +346,57 @@ public final class LunarNametagHook {
                                 .color(net.kyori.adventure.text.format.NamedTextColor.DARK_GREEN)
                                 .build())
                         .markerColor(CLAN_MARKER_COLOR)
+                        .location(com.lunarclient.apollo.common.location.ApolloLocation.builder()
+                                .world(loc.getWorld().getName())
+                                .x(loc.getX())
+                                .y(loc.getY())
+                                .z(loc.getZ())
+                                .build())
+                        .build());
+            }
+
+            module.updateTeamMembers(apolloPlayer.get(), members);
+        }
+
+        /**
+         * Same Apollo Team View as clans, but the roster is the viewer's TDM
+         * side. Late-join spectators with no side get an empty roster so clan
+         * markers do not leak through the match.
+         */
+        static void updateTdmTeamMembers(Player player, gg.theapex.core.events.TDMEvent tdm) {
+            com.lunarclient.apollo.module.team.TeamModule module =
+                    com.lunarclient.apollo.Apollo.getModuleManager()
+                            .getModule(com.lunarclient.apollo.module.team.TeamModule.class);
+            if (module == null) return;
+
+            java.util.Optional<com.lunarclient.apollo.player.ApolloPlayer> apolloPlayer =
+                    com.lunarclient.apollo.Apollo.getPlayerManager().getPlayer(player.getUniqueId());
+            if (!apolloPlayer.isPresent()) return;
+
+            String team = tdm.getTeam(player.getUniqueId());
+            if (team == null) {
+                resetClanTeamMembers(player);
+                return;
+            }
+
+            boolean red = "red".equals(team);
+            java.awt.Color marker = red ? TDM_RED_MARKER : TDM_BLUE_MARKER;
+            net.kyori.adventure.text.format.NamedTextColor nameColor = red
+                    ? net.kyori.adventure.text.format.NamedTextColor.RED
+                    : net.kyori.adventure.text.format.NamedTextColor.BLUE;
+
+            java.util.List<com.lunarclient.apollo.module.team.TeamMember> members =
+                    new java.util.ArrayList<>();
+            for (Player member : tdm.getOnlineTeammates(player.getUniqueId())) {
+                org.bukkit.Location loc = member.getLocation();
+                members.add(com.lunarclient.apollo.module.team.TeamMember.builder()
+                        .playerUuid(member.getUniqueId())
+                        .displayName(net.kyori.adventure.text.Component.text()
+                                .content(member.getName())
+                                .decorate(net.kyori.adventure.text.format.TextDecoration.BOLD)
+                                .color(nameColor)
+                                .build())
+                        .markerColor(marker)
                         .location(com.lunarclient.apollo.common.location.ApolloLocation.builder()
                                 .world(loc.getWorld().getName())
                                 .x(loc.getX())

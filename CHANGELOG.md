@@ -6,6 +6,14 @@ Player- and staff-facing notes for shipped changes. Newest first.
 
 ---
 
+## 2026-08-28 — TDM Team View and scoreboard
+
+### Added
+- **TDM** — Lunar Team View now marks same-side RED/BLUE teammates (like clan Team View). Nametags use `[RED]` / `[BLUE]` for the match.
+- **TDM scoreboard** — in-match sidebar shows RED vs BLUE kills, time, your side, alive counts, and your kills.
+
+---
+
 ## 2026-08-27 — Cage pet head
 
 ### Changed
