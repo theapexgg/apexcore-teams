@@ -482,6 +482,13 @@ public class GrindingMobManager implements Listener {
     public void onEntityDamage(EntityDamageByEntityEvent event) {
         if (!(event.getDamager() instanceof Silverfish)) return;
         if (!event.getDamager().hasMetadata(METAKEY)) return;
+        if (event.getEntity() instanceof Player) {
+            Player victim = (Player) event.getEntity();
+            if (plugin.getCombatManager() != null && plugin.getCombatManager().isTagged(victim)) {
+                event.setCancelled(true);
+                return;
+            }
+        }
         if (event.isCancelled()) {
             event.setCancelled(false);
             if (event.getDamage() == 0) event.setDamage(2.0);

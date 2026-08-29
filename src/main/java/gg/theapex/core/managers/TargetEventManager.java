@@ -753,6 +753,11 @@ public class TargetEventManager implements Listener {
 
         // Lunar: red glow + [TARGET] nametag line (Apollo). Non-Lunar keep TAB prefix.
         LunarTargetHook.apply(target);
+        // Clear glow from every other player so only the Target glows.
+        for (Player other : Bukkit.getOnlinePlayers()) {
+            if (other.getUniqueId().equals(target.getUniqueId())) continue;
+            LunarTargetHook.clear(other);
+        }
         NametagHook.update(target, plugin.getClanManager().getClanByPlayer(target));
         TitleUtils.sendTitle(target, ChatColor.RED + "YOU ARE THE TARGET",
                 ChatColor.YELLOW + "Survive for rewards!", 10, 70, 20);
