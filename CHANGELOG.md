@@ -6,6 +6,16 @@ Player- and staff-facing notes for shipped changes. Newest first.
 
 ---
 
+## 2026-08-29 — Wisdom (silvermite XP)
+
+### Added
+- **Wisdom** — Common sword/axe custom enchant. Extra Minecraft XP (green bar) on each silvermite kill, including stack peels. I / II / III = **+5 / +10 / +15**.
+
+### Changed
+- Silvermite green-bar XP is now **4–8** per kill (was 1–4). Pit still feeds the table; shop bottles stay the skip.
+
+---
+
 ## 2026-08-29 — Season 3 Week 2 Boss Pass
 
 ### Changed
@@ -14,6 +24,8 @@ Player- and staff-facing notes for shipped changes. Newest first.
 - Team payouts raised so teams fight for them (base #1 **250 TP / 50 tokens / $2,000**; Elite ×1.5, Apex ×2). #4–#5 now get TP too.
 - Apex Boss Cache bumped (~$1,200–1,800).
 - `/boss` hub uses ASCII lore. Guide Events tile calls out Boss as a team war.
+- Boss kits pressure **gear and space**, not one-shots: Warden mini-zombie swarms, Colossus slam/pull/sparks, End Warden web bombs + fire arrows. Abilities chip armor durability.
+- Individual payouts: **top 5 damage** (cash + keys) plus a **kill share** ($400 base, rarity-scaled) and Boss Cache for every eligible fighter.
 
 ### Added
 - **Boss** + **Premium Boss** crates (economy / keys / books — no P4 sets).

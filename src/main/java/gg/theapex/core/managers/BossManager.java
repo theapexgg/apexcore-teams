@@ -357,9 +357,27 @@ public class BossManager {
         plugin.getConfig().set("boss.team-rewards.fifth.money", 0);
 
         plugin.getConfig().set("boss.individual-rewards.first.min-percent", 5);
+        plugin.getConfig().set("boss.individual-rewards.first.money", 2500);
+        plugin.getConfig().set("boss.individual-rewards.first.key", "boss-premium");
+        plugin.getConfig().set("boss.individual-rewards.first.keys", 1);
         plugin.getConfig().set("boss.individual-rewards.second.min-percent", 3);
+        plugin.getConfig().set("boss.individual-rewards.second.money", 1500);
+        plugin.getConfig().set("boss.individual-rewards.second.key", "boss");
+        plugin.getConfig().set("boss.individual-rewards.second.keys", 1);
         plugin.getConfig().set("boss.individual-rewards.third.min-percent", 2);
+        plugin.getConfig().set("boss.individual-rewards.third.money", 900);
+        plugin.getConfig().set("boss.individual-rewards.third.key", "boss");
+        plugin.getConfig().set("boss.individual-rewards.third.keys", 1);
+        plugin.getConfig().set("boss.individual-rewards.fourth.min-percent", 1.5);
+        plugin.getConfig().set("boss.individual-rewards.fourth.money", 500);
+        plugin.getConfig().set("boss.individual-rewards.fourth.key", "event");
+        plugin.getConfig().set("boss.individual-rewards.fourth.keys", 1);
+        plugin.getConfig().set("boss.individual-rewards.fifth.min-percent", 1);
+        plugin.getConfig().set("boss.individual-rewards.fifth.money", 300);
+        plugin.getConfig().set("boss.individual-rewards.fifth.key", "event");
+        plugin.getConfig().set("boss.individual-rewards.fifth.keys", 1);
         plugin.getConfig().set("boss.individual-rewards.eligible.min-percent", 1);
+        plugin.getConfig().set("boss.individual-rewards.kill.money", 400);
 
         plugin.getConfig().set("team-tokens.rewards.boss-team-first", 50);
         plugin.getConfig().set("team-tokens.rewards.boss-team-second", 25);

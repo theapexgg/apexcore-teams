@@ -594,8 +594,8 @@ vanilla-xp:
     exp-bottle-min: 2
     exp-bottle-max: 4
   silvermite-kill:
-    min: 1
-    max: 4
+    min: 4
+    max: 8
     drop-orbs: false
   playtime-hour: 12
   afk-pool-hour: 5
@@ -1795,12 +1795,34 @@ boss:
   individual-rewards:
     first:
       min-percent: 5
+      money: 2500
+      key: boss-premium
+      keys: 1
     second:
       min-percent: 3
+      money: 1500
+      key: boss
+      keys: 1
     third:
       min-percent: 2
+      money: 900
+      key: boss
+      keys: 1
+    fourth:
+      min-percent: 1.5
+      money: 500
+      key: event
+      keys: 1
+    fifth:
+      min-percent: 1
+      money: 300
+      key: event
+      keys: 1
     eligible:
       min-percent: 1
+    # Paid to every eligible fighter when the boss dies (on top of Boss Cache)
+    kill:
+      money: 400
   bosses:
     colosseum-warlord:
       display-name: '&a&lWarzone Warden'

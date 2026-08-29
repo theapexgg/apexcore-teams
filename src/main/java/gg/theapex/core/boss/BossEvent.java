@@ -12,6 +12,7 @@ import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.Sound;
 import org.bukkit.enchantments.Enchantment;
+import org.bukkit.entity.Arrow;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.EntityType;
 import org.bukkit.entity.IronGolem;
@@ -297,70 +298,208 @@ public class BossEvent implements Listener {
         if (near.isEmpty()) return;
         int roll = ThreadLocalRandom.current().nextInt(100);
 
-        if (definition.isAbilitySlam() && roll < 35) {
-            doSlam(near);
-        } else if (definition.isAbilityLightning() && roll < 55) {
-            doLightning(near);
+        // Kit by boss type — pressure gear / space, not one-shots
+        if (definition.isWitherSkeleton() || definition.getEntityType() == EntityType.SKELETON) {
+            dispatchEndWarden(near, roll);
+        } else if (definition.getEntityType() == EntityType.ZOMBIE) {
+            dispatchWarzoneWarden(near, roll);
+        } else {
+            dispatchForgeColossus(near, roll);
+        }
+    }
+
+    /** End Warden — webs + fire arrows + chip. Wear kits, force pearls. */
+    private void dispatchEndWarden(List<Player> near, int roll) {
+        if (roll < 40) {
+            doWebBomb(near);
+        } else if (roll < 75) {
+            doFireArrowVolley(near);
+        } else if (definition.isAbilityHazard() && roll < 90) {
+            doAshRain(near);
+        } else if (definition.isAbilitySlam()) {
+            doSlam(near, 2.0, 8);
+        } else {
+            doFireArrowVolley(near);
+        }
+    }
+
+    /** Warzone Warden — mini-zombie waves + slam. Clutter the pad. */
+    private void dispatchWarzoneWarden(List<Player> near, int roll) {
+        if (roll < 45) {
+            doMiniZombieWave();
+        } else if (definition.isAbilityRage() && roll < 65) {
+            doRage();
+        } else if (definition.isAbilitySlam() && roll < 90) {
+            doSlam(near, 2.5, 10);
+        } else {
+            doMiniZombieWave();
+        }
+    }
+
+    /** Forge Colossus — slam / pull / shield pressure. Knock teams into each other. */
+    private void dispatchForgeColossus(List<Player> near, int roll) {
+        if (definition.isAbilitySlam() && roll < 40) {
+            doSlam(near, 3.0, 14);
         } else if (definition.isAbilityPull() && roll < 70) {
             doPull(near);
-        } else if (definition.isAbilityHazard() && roll < 85) {
-            doHazard(near);
-        } else if (definition.isAbilityRage() && roll < 95) {
-            doRage();
+        } else if (definition.isAbilityLightning() && roll < 90) {
+            doForgeSpark(near);
         } else if (definition.isAbilitySlam()) {
-            doSlam(near);
+            doSlam(near, 3.0, 14);
+        } else {
+            doPull(near);
         }
     }
 
     private void doSlam(List<Player> targets) {
+        doSlam(targets, 2.5, 10);
+    }
+
+    private void doSlam(List<Player> targets, double damage, int armorChip) {
         alertNearby(barBoss("&cSlam!"), definition.getZoneRadius());
         Location center = boss.getLocation();
         spawnRingParticles(center, 4.0, 16);
         for (Player p : targets) {
             if (p.getLocation().distanceSquared(center) > 36) continue;
-            p.damage(4.0, boss);
-            Vector kb = p.getLocation().toVector().subtract(center.toVector()).normalize().multiply(1.1);
+            p.damage(damage, boss);
+            chipArmor(p, armorChip);
+            Vector kb = p.getLocation().toVector().subtract(center.toVector());
+            if (kb.lengthSquared() < 0.01) kb = new Vector(0.1, 0, 0);
+            kb = kb.normalize().multiply(1.1);
             kb.setY(0.45);
             p.setVelocity(kb);
         }
     }
 
     private void doLightning(List<Player> targets) {
+        doForgeSpark(targets);
+    }
+
+    private void doForgeSpark(List<Player> targets) {
         Player t = targets.get(ThreadLocalRandom.current().nextInt(targets.size()));
         t.getWorld().strikeLightningEffect(t.getLocation());
-        t.damage(3.0, boss);
-        TitleUtils.sendActionBar(t, barBoss("&bLightning"));
+        t.damage(2.0, boss);
+        chipArmor(t, 12);
+        TitleUtils.sendActionBar(t, barBoss("&eForge spark"));
     }
 
     private void doPull(List<Player> targets) {
         Location center = boss.getLocation();
         alertNearby(barBoss("&5Pull"), definition.getZoneRadius());
         for (Player p : targets) {
-            Vector pull = center.toVector().subtract(p.getLocation().toVector()).normalize().multiply(0.9);
+            Vector pull = center.toVector().subtract(p.getLocation().toVector());
+            if (pull.lengthSquared() < 0.01) continue;
+            pull = pull.normalize().multiply(0.9);
             pull.setY(0.25);
             p.setVelocity(pull);
+            chipArmor(p, 4);
         }
     }
 
     private void doHazard(List<Player> targets) {
-        alertNearby(barBoss("&6Arena hazard"), definition.getZoneRadius());
+        doAshRain(targets);
+    }
+
+    private void doAshRain(List<Player> targets) {
+        alertNearby(barBoss("&6Ash rain"), definition.getZoneRadius());
         for (Player p : targets) {
-            if (ThreadLocalRandom.current().nextBoolean()) {
-                p.getWorld().strikeLightningEffect(p.getLocation());
-                p.damage(2.5, boss);
-            }
+            if (!ThreadLocalRandom.current().nextBoolean()) continue;
+            p.getWorld().strikeLightningEffect(p.getLocation());
+            p.damage(1.5, boss);
+            chipArmor(p, 8);
+            p.setFireTicks(Math.max(p.getFireTicks(), 40));
         }
     }
 
     private void doRage() {
         alertNearby(barBoss("&cRage (5s)"), definition.getZoneRadius());
-        boss.addPotionEffect(new PotionEffect(PotionEffectType.SPEED, 20 * 5, 2, false, false));
-        boss.addPotionEffect(new PotionEffect(PotionEffectType.INCREASE_DAMAGE, 20 * 5, 0, false, false));
+        // Speed only — no Strength. Gear should hold; pressure comes from swarm/webs.
+        boss.addPotionEffect(new PotionEffect(PotionEffectType.SPEED, 20 * 5, 1, false, false));
+    }
+
+    private void doWebBomb(List<Player> targets) {
+        alertNearby(barBoss("&7Web bomb"), definition.getZoneRadius());
+        int placed = 0;
+        for (Player p : targets) {
+            if (placed >= 5) break;
+            if (ThreadLocalRandom.current().nextInt(3) == 0) continue;
+            Location at = p.getLocation().getBlock().getLocation();
+            if (plugin.getCombatWebManager() != null) {
+                Set<Location> webs = plugin.getCombatWebManager().placeWebFloor(at, 3, false);
+                if (!webs.isEmpty()) {
+                    plugin.getCombatWebManager().scheduleWebRemoval(webs, 20L * 8);
+                    placed++;
+                    chipArmor(p, 6);
+                }
+            } else {
+                placeFallbackWeb(at);
+                placed++;
+            }
+        }
+        // Always drop a patch on the boss pad too
+        if (plugin.getCombatWebManager() != null) {
+            Set<Location> pad = plugin.getCombatWebManager().placeWebFloor(spawnLoc, 3, false);
+            plugin.getCombatWebManager().scheduleWebRemoval(pad, 20L * 8);
+        }
+    }
+
+    private void placeFallbackWeb(Location at) {
+        if (at == null || at.getWorld() == null) return;
+        org.bukkit.block.Block b = at.getBlock();
+        if (b.getType() == Material.AIR || b.getType() == Material.LONG_GRASS) {
+            b.setType(Material.WEB);
+            final Location clear = at.clone();
+            Bukkit.getScheduler().runTaskLater(plugin, new Runnable() {
+                @Override public void run() {
+                    if (clear.getBlock().getType() == Material.WEB) {
+                        clear.getBlock().setType(Material.AIR);
+                    }
+                }
+            }, 20L * 8);
+        }
+    }
+
+    private void doFireArrowVolley(List<Player> targets) {
+        alertNearby(barBoss("&cFire arrows"), definition.getZoneRadius());
+        Location from = boss.getEyeLocation();
+        int shots = Math.min(4, targets.size());
+        for (int i = 0; i < shots; i++) {
+            Player t = targets.get(ThreadLocalRandom.current().nextInt(targets.size()));
+            Vector dir = t.getEyeLocation().toVector().subtract(from.toVector());
+            if (dir.lengthSquared() < 0.01) continue;
+            dir = dir.normalize();
+            Arrow arrow = from.getWorld().spawnArrow(from, dir, 1.4f, 4.0f);
+            arrow.setShooter(boss);
+            arrow.setFireTicks(100);
+            arrow.setBounce(false);
+            chipArmor(t, 5);
+        }
+    }
+
+    private void doMiniZombieWave() {
+        alertNearby(barBoss("&aMini swarm"), definition.getZoneRadius());
+        int spawn = 4 + ThreadLocalRandom.current().nextInt(3);
+        for (int i = 0; i < spawn && minions.size() < 12; i++) {
+            Location at = spawnLoc.clone().add(
+                    ThreadLocalRandom.current().nextDouble() * 6 - 3, 0,
+                    ThreadLocalRandom.current().nextDouble() * 6 - 3);
+            Zombie z = (Zombie) at.getWorld().spawnEntity(at, EntityType.ZOMBIE);
+            z.setCustomName(cc("&7Mini Warden"));
+            z.setCustomNameVisible(true);
+            z.setRemoveWhenFarAway(false);
+            z.setBaby(true);
+            z.setMaxHealth(16);
+            z.setHealth(16);
+            z.getEquipment().clear();
+            minions.add(z.getUniqueId());
+            Player prey = closestPlayer(getNearbyPlayers(definition.getZoneRadius()));
+            if (prey != null) z.setTarget(prey);
+        }
     }
 
     private void doSummonGuards() {
         alertNearby(barBoss("&eGuards incoming"), definition.getZoneRadius());
-        for (int i = 0; i < 3 && minions.size() < 8; i++) {
+        for (int i = 0; i < 3 && minions.size() < 12; i++) {
             Location at = spawnLoc.clone().add(
                     ThreadLocalRandom.current().nextDouble() * 4 - 2, 0,
                     ThreadLocalRandom.current().nextDouble() * 4 - 2);
@@ -378,8 +517,35 @@ public class BossEvent implements Listener {
     private void doEnrage() {
         enraged = true;
         alertNearby(barBoss("&c&lENRAGE"), definition.getZoneRadius() * 1.5);
+        // Faster abilities / movement — not Strength
         boss.addPotionEffect(new PotionEffect(PotionEffectType.SPEED, Integer.MAX_VALUE, 1, false, false));
+        abilityCountdown = Math.min(abilityCountdown, 30);
         ApexTheme.announceBossEnraged(definition.getPlainName());
+    }
+
+    /** Chip armor durability without deleting pieces. Low Prot feels it; P4 survives. */
+    private void chipArmor(Player player, int amount) {
+        if (player == null || amount <= 0) return;
+        ItemStack[] armor = player.getInventory().getArmorContents();
+        if (armor == null) return;
+        boolean changed = false;
+        for (int i = 0; i < armor.length; i++) {
+            ItemStack piece = armor[i];
+            if (piece == null || piece.getType() == Material.AIR) continue;
+            short max = piece.getType().getMaxDurability();
+            if (max <= 0) continue;
+            int chip = amount + ThreadLocalRandom.current().nextInt(3);
+            int next = piece.getDurability() + chip;
+            if (next >= max) next = max - 1;
+            if (next != piece.getDurability()) {
+                piece.setDurability((short) next);
+                changed = true;
+            }
+        }
+        if (changed) {
+            player.getInventory().setArmorContents(armor);
+            player.updateInventory();
+        }
     }
 
     private Phase computePhase() {
@@ -461,7 +627,12 @@ public class BossEvent implements Listener {
     public void onBossAttackPlayer(EntityDamageByEntityEvent e) {
         if (!alive || boss == null) return;
         if (!(e.getEntity() instanceof Player) || !e.getDamager().equals(boss)) return;
-        if (enraged) e.setDamage(e.getDamage() * 1.35);
+        if (enraged) {
+            e.setDamage(e.getDamage() * 1.1);
+            if (e.getEntity() instanceof Player) {
+                chipArmor((Player) e.getEntity(), 6);
+            }
+        }
     }
 
     @EventHandler
@@ -470,6 +641,14 @@ public class BossEvent implements Listener {
         e.getDrops().clear();
         e.setDroppedExp(0);
         endFromDeath();
+    }
+
+    @EventHandler
+    public void onMinionDeath(EntityDeathEvent e) {
+        if (!alive || e.getEntity() == null) return;
+        if (!minions.remove(e.getEntity().getUniqueId())) return;
+        e.getDrops().clear();
+        e.setDroppedExp(0);
     }
 
     @EventHandler
