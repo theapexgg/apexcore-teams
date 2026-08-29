@@ -10,12 +10,15 @@ import org.bukkit.Bukkit;
 import org.bukkit.Effect;
 import org.bukkit.Location;
 import org.bukkit.Material;
+import org.bukkit.Sound;
+import org.bukkit.enchantments.Enchantment;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.EntityType;
 import org.bukkit.entity.IronGolem;
 import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Player;
 import org.bukkit.entity.Projectile;
+import org.bukkit.entity.Skeleton;
 import org.bukkit.entity.Zombie;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
@@ -25,6 +28,7 @@ import org.bukkit.event.entity.EntityDamageByEntityEvent;
 import org.bukkit.event.entity.EntityDamageEvent;
 import org.bukkit.event.entity.EntityDeathEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
+import org.bukkit.inventory.EntityEquipment;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.potion.PotionEffect;
 import org.bukkit.potion.PotionEffectType;
@@ -142,33 +146,88 @@ public class BossEvent implements Listener {
         EntityType type = definition.getEntityType();
         if (type == EntityType.ZOMBIE) {
             Zombie z = (Zombie) spawnLoc.getWorld().spawnEntity(spawnLoc, EntityType.ZOMBIE);
-            z.setMaxHealth(displayedMaxHealth);
-            z.setHealth(displayedMaxHealth);
-            z.setCustomName(phaseTitle(Phase.ONE));
-            z.setCustomNameVisible(true);
-            z.setRemoveWhenFarAway(false);
+            applyBossBase(z);
             z.setBaby(false);
-            z.getEquipment().setHelmet(new ItemStack(Material.IRON_HELMET));
-            z.getEquipment().setChestplate(new ItemStack(Material.CHAINMAIL_CHESTPLATE));
-            z.getEquipment().setLeggings(new ItemStack(Material.IRON_LEGGINGS));
-            z.getEquipment().setBoots(new ItemStack(Material.CHAINMAIL_BOOTS));
-            z.getEquipment().setHelmetDropChance(0);
-            z.getEquipment().setChestplateDropChance(0);
-            z.getEquipment().setLeggingsDropChance(0);
-            z.getEquipment().setBootsDropChance(0);
-            z.addPotionEffect(new PotionEffect(PotionEffectType.SPEED, Integer.MAX_VALUE, 1, false, false));
+            equipFullDiamond(z.getEquipment(), false);
+            z.getEquipment().setItemInHand(enchantedSword());
+            z.getEquipment().setItemInHandDropChance(0);
+            z.addPotionEffect(new PotionEffect(PotionEffectType.SPEED, Integer.MAX_VALUE, 0, false, false));
             z.addPotionEffect(new PotionEffect(PotionEffectType.FIRE_RESISTANCE, Integer.MAX_VALUE, 0, false, false));
             boss = z;
+        } else if (type == EntityType.SKELETON || definition.isWitherSkeleton()) {
+            Skeleton sk = (Skeleton) spawnLoc.getWorld().spawnEntity(spawnLoc, EntityType.SKELETON);
+            applyBossBase(sk);
+            if (definition.isWitherSkeleton()) {
+                sk.setSkeletonType(Skeleton.SkeletonType.WITHER);
+            }
+            // Wither skull (SKULL_ITEM data 1) + diamond body
+            sk.getEquipment().setHelmet(new ItemStack(Material.SKULL_ITEM, 1, (short) 1));
+            sk.getEquipment().setChestplate(enchantedArmor(Material.DIAMOND_CHESTPLATE));
+            sk.getEquipment().setLeggings(enchantedArmor(Material.DIAMOND_LEGGINGS));
+            sk.getEquipment().setBoots(enchantedArmor(Material.DIAMOND_BOOTS));
+            zeroArmorDrops(sk.getEquipment());
+            sk.getEquipment().setItemInHand(enchantedSword());
+            sk.getEquipment().setItemInHandDropChance(0);
+            sk.addPotionEffect(new PotionEffect(PotionEffectType.FIRE_RESISTANCE, Integer.MAX_VALUE, 0, false, false));
+            boss = sk;
         } else {
             IronGolem g = (IronGolem) spawnLoc.getWorld().spawnEntity(spawnLoc, EntityType.IRON_GOLEM);
-            g.setMaxHealth(displayedMaxHealth);
-            g.setHealth(displayedMaxHealth);
-            g.setCustomName(phaseTitle(Phase.ONE));
-            g.setCustomNameVisible(true);
-            g.setRemoveWhenFarAway(false);
-            g.addPotionEffect(new PotionEffect(PotionEffectType.SLOW, Integer.MAX_VALUE, 0, false, false));
+            applyBossBase(g);
+            // No Slow — Colossus should feel like a war machine, not a village golem
+            g.addPotionEffect(new PotionEffect(PotionEffectType.FIRE_RESISTANCE, Integer.MAX_VALUE, 0, false, false));
             boss = g;
         }
+        playSpawnSting();
+    }
+
+    private void applyBossBase(LivingEntity entity) {
+        entity.setMaxHealth(displayedMaxHealth);
+        entity.setHealth(displayedMaxHealth);
+        entity.setCustomName(bossNametag());
+        entity.setCustomNameVisible(true);
+        entity.setRemoveWhenFarAway(false);
+    }
+
+    private void playSpawnSting() {
+        if (spawnLoc.getWorld() == null) return;
+        spawnLoc.getWorld().strikeLightningEffect(spawnLoc);
+        Sound sound = definition.isWitherSkeleton() || definition.getEntityType() == EntityType.SKELETON
+                ? Sound.WITHER_SPAWN
+                : Sound.IRONGOLEM_HIT;
+        spawnLoc.getWorld().playSound(spawnLoc, sound, 1.2f, 0.8f);
+    }
+
+    private void equipFullDiamond(EntityEquipment eq, boolean witherSkull) {
+        if (witherSkull) {
+            eq.setHelmet(new ItemStack(Material.SKULL_ITEM, 1, (short) 1));
+        } else {
+            eq.setHelmet(enchantedArmor(Material.DIAMOND_HELMET));
+        }
+        eq.setChestplate(enchantedArmor(Material.DIAMOND_CHESTPLATE));
+        eq.setLeggings(enchantedArmor(Material.DIAMOND_LEGGINGS));
+        eq.setBoots(enchantedArmor(Material.DIAMOND_BOOTS));
+        zeroArmorDrops(eq);
+    }
+
+    private void zeroArmorDrops(EntityEquipment eq) {
+        eq.setHelmetDropChance(0);
+        eq.setChestplateDropChance(0);
+        eq.setLeggingsDropChance(0);
+        eq.setBootsDropChance(0);
+    }
+
+    private static ItemStack enchantedArmor(Material mat) {
+        ItemStack item = new ItemStack(mat);
+        item.addUnsafeEnchantment(Enchantment.PROTECTION_ENVIRONMENTAL, 4);
+        item.addUnsafeEnchantment(Enchantment.DURABILITY, 3);
+        return item;
+    }
+
+    private static ItemStack enchantedSword() {
+        ItemStack sword = new ItemStack(Material.DIAMOND_SWORD);
+        sword.addUnsafeEnchantment(Enchantment.DAMAGE_ALL, 5);
+        sword.addUnsafeEnchantment(Enchantment.DURABILITY, 3);
+        return sword;
     }
 
     private void tick() {
@@ -215,14 +274,15 @@ public class BossEvent implements Listener {
             tenPercentWarned = true;
             ApexTheme.announceBossCritical(definition.getPlainName());
             for (Player p : Bukkit.getOnlinePlayers()) {
-                TitleUtils.sendTitle(p, cc("&c&l10%"), cc("&7Apex Titan enraged"), 5, 40, 10);
+                TitleUtils.sendTitle(p, cc("&c&l10%"),
+                        cc("&7" + definition.getPlainName() + " enraged"), 5, 40, 10);
             }
         }
 
         // Short shield windows for Sentinel
         if (definition.isAbilityShield() && tickCount % 400 == 200) {
             bossImmune = true;
-            alertNearby(barBoss("&5Shield up" + ApexTypography.SEP_META + "&720s"), radius);
+            alertNearby(barBoss("&5Shield (20s)"), radius);
             Bukkit.getScheduler().runTaskLater(plugin, new Runnable() {
                 @Override public void run() {
                     bossImmune = false;
@@ -293,7 +353,7 @@ public class BossEvent implements Listener {
     }
 
     private void doRage() {
-        alertNearby(barBoss("&cRage" + ApexTypography.SEP_META + "&75s"), definition.getZoneRadius());
+        alertNearby(barBoss("&cRage (5s)"), definition.getZoneRadius());
         boss.addPotionEffect(new PotionEffect(PotionEffectType.SPEED, 20 * 5, 2, false, false));
         boss.addPotionEffect(new PotionEffect(PotionEffectType.INCREASE_DAMAGE, 20 * 5, 0, false, false));
     }
@@ -305,9 +365,10 @@ public class BossEvent implements Listener {
                     ThreadLocalRandom.current().nextDouble() * 4 - 2, 0,
                     ThreadLocalRandom.current().nextDouble() * 4 - 2);
             Zombie z = (Zombie) at.getWorld().spawnEntity(at, EntityType.ZOMBIE);
-            z.setCustomName(cc("&7Guard"));
+            z.setCustomName(cc("&7Warden Guard"));
             z.setCustomNameVisible(true);
             z.setRemoveWhenFarAway(false);
+            z.setBaby(false);
             z.setMaxHealth(40);
             z.setHealth(40);
             minions.add(z.getUniqueId());
@@ -339,11 +400,12 @@ public class BossEvent implements Listener {
 
     private void transitionPhase(Phase newPhase) {
         currentPhase = newPhase;
-        if (boss != null) boss.setCustomName(phaseTitle(newPhase));
-        String label = phaseTitle(newPhase);
+        if (boss != null) boss.setCustomName(bossNametag());
+        String phaseLabel = "Phase " + (newPhase.ordinal() + 1);
         ApexTheme.announceBossPhase(definition.getPlainName(), newPhase.name());
         for (Player p : getNearbyPlayers(definition.getZoneRadius() * 2)) {
-            TitleUtils.sendTitle(p, label, cc("&7New phase"), 5, 30, 10);
+            TitleUtils.sendTitle(p, cc(definition.getRarity().colorTag + "&l" + definition.getPlainName()),
+                    cc("&7" + phaseLabel), 5, 30, 10);
         }
     }
 
@@ -469,13 +531,11 @@ public class BossEvent implements Listener {
 
     public String buildBossBar() {
         int pct = getBossHpPercentRounded();
-        String phase = currentPhase.name();
-        return ApexTheme.barBoss(
-                definition.getRarity().colorTag + definition.getPlainName()
-                + ApexTypography.SEP_META + "&f" + pct + "%"
-                + ApexTypography.SEP_META + "&7" + phase
-                + (enraged ? ApexTypography.SEP_META + "&cEnraged" : "")
-                + (bossImmune ? ApexTypography.SEP_META + "&5Shield" : ""));
+        String state;
+        if (enraged) state = "&cEnraged";
+        else if (bossImmune) state = "&5Shield";
+        else state = "&ePhase " + (currentPhase.ordinal() + 1);
+        return ApexTheme.barBoss("&f" + pct + "% &7(" + state + "&7)");
     }
 
     public String getScoreboardLine() {
@@ -536,9 +596,9 @@ public class BossEvent implements Listener {
         }
     }
 
-    private String phaseTitle(Phase phase) {
-        return ChatUtil.color(definition.getRarity().colorTag + "&l" + definition.getPlainName()
-                + ApexTypography.SEP_META + "&7P" + (phase.ordinal() + 1));
+    /** Nametag = rarity-colored name only. Phase lives on the action bar. */
+    private String bossNametag() {
+        return ChatUtil.color(definition.getRarity().colorTag + "&l" + definition.getPlainName());
     }
 
     private String barBoss(String detail) {

@@ -62,6 +62,7 @@ public class BossRewardService {
 
             int tp = scale(getTeamPoints(def, TEAM_RANKS[i]), mult);
             int tokens = scale(getTeamTokens(def, TEAM_RANKS[i]), mult);
+            int money = scale(getTeamMoney(def, TEAM_RANKS[i]), mult);
 
             if (tp > 0 && plugin.getClanManager() != null) {
                 plugin.getClanManager().modifyCompetitivePoints(
@@ -74,14 +75,19 @@ public class BossRewardService {
                 plugin.getTeamTokenManager().award(clan, award, TOKEN_KEYS[i], "system",
                         def.getPlainName() + " #" + (i + 1));
             }
+            if (money > 0) {
+                clan.deposit(money, def.getPlainName() + " #" + (i + 1));
+            }
 
             teamLines.add("&e#" + (i + 1) + " &f" + clan.getName()
                     + ApexTypography.SEP_META + "&7" + String.format("%.1f", pct) + "%"
                     + (tp > 0 ? " &a+" + tp + " TP" : "")
-                    + (tokens > 0 ? " &b+" + tokens + " Tokens" : ""));
+                    + (tokens > 0 ? " &b+" + tokens + " Tokens" : "")
+                    + (money > 0 ? " &a+$" + money : ""));
             staffDump.append(" | TEAM#").append(i + 1).append("=").append(clan.getName())
                     .append(" pct=").append(String.format("%.1f", pct))
-                    .append(" tp=").append(tp).append(" tok=").append(tokens);
+                    .append(" tp=").append(tp).append(" tok=").append(tokens)
+                    .append(" $=").append(money);
         }
 
         // ── Individual placements ──────────────────────────────────────────
@@ -222,6 +228,10 @@ public class BossRewardService {
             return Math.max(0, def.getTeamTokensOverride().get(rank));
         }
         return Math.max(0, plugin.getConfig().getInt("boss.team-rewards." + rank + ".team-tokens", 0));
+    }
+
+    private int getTeamMoney(BossDefinition def, String rank) {
+        return Math.max(0, plugin.getConfig().getInt("boss.team-rewards." + rank + ".money", 0));
     }
 
     private double getTeamMinPercent(BossDefinition def, String rank) {
