@@ -10,6 +10,8 @@ public enum ApexEnchant {
     // ===================================
     POISON("Poison", "poison", 3, EnchantType.WEAPON, EnchantRarity.COMMON,
             "Has a chance to poison enemies on hit.", 45),
+    WISDOM("Wisdom", "wisdom", 3, EnchantType.WEAPON, EnchantRarity.COMMON,
+            "Grants extra Minecraft XP when you kill silvermites.", 32),
     CRIPPLE("Cripple", "cripple", 3, EnchantType.BOW, EnchantRarity.COMMON,
             "Has a chance to slow enemies hit by your arrows.", 70),
     AUTOSPEED("AutoSpeed", "autospeed", 2, EnchantType.BOOTS, EnchantRarity.COMMON,
@@ -153,6 +155,7 @@ public enum ApexEnchant {
             case THUNDERSTRIKE: return safeLevel * 15;   // slow ticks
             case EXECUTE:       return 0;                // retired
             case POISON:        return safeLevel * 15;   // ticks
+            case WISDOM:        return safeLevel * 5;    // extra vanilla XP per silvermite kill: 5/10/15
             case WITHER:        return safeLevel * 12;   // ticks
             case COMBO:         return safeLevel * 0.6;  // max bonus half-hearts per chain
             // BOW

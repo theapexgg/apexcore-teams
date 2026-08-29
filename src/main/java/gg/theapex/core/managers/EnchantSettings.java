@@ -129,6 +129,10 @@ public final class EnchantSettings {
             config.set("enchanting.book-level-weights.level-3", 15);
             dirty = true;
         }
+        if (!config.isSet("weights.wisdom")) {
+            config.set("weights.wisdom", 32);
+            dirty = true;
+        }
 
         // Seed proc blocks from combat-balance where present
         seedProc("life_leech", ApexEnchant.LIFE_LEECH, 0.025, 0.01, 4000L);

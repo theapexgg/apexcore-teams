@@ -532,6 +532,8 @@ public class EnchantListCommand implements CommandExecutor, Listener, TabComplet
             case JUMPBOOST:
             case BLAZE:
                 return "Passive";
+            case WISDOM:
+                return "Bonus XP";
             default:
                 return "Scaling";
         }
@@ -575,6 +577,9 @@ public class EnchantListCommand implements CommandExecutor, Listener, TabComplet
                 return "Better odds each level";
             case EXPLOSIVE:
                 return "Small blast on impact";
+            case WISDOM:
+                return valueByLevel(e, lvl -> "+" + String.format("%.0f", e.getValue(lvl)))
+                        + " XP per silvermite";
             default:
                 return e.getDescription();
         }

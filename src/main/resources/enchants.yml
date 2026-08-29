@@ -26,6 +26,7 @@ enchanting:
     level-2: 42
     level-3: 26
 weights:
+  wisdom: 32
   autospeed: 40
 procs:
   life_leech:

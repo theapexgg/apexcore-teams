@@ -1,12 +1,14 @@
 package gg.theapex.core.managers;
 
 import gg.theapex.core.ApexCore;
+import gg.theapex.core.enums.ApexEnchant;
 import gg.theapex.core.events.SilverfishContest;
 import gg.theapex.core.util.ContestDailyScheduler;
 import gg.theapex.core.util.OnlinePopulation;
 import gg.theapex.core.quests.QuestType;
 import gg.theapex.core.sets.SetBonus;
 import gg.theapex.core.utils.ChatUtil;
+import gg.theapex.core.utils.CustomEnchantUtil;
 import gg.theapex.core.utils.StackableItemUtil;
 import gg.theapex.core.utils.TitleUtils;
 import gg.theapex.core.utils.VanillaXpUtil;
@@ -563,9 +565,19 @@ public class GrindingMobManager implements Listener {
         if (killer == null) return;
 
         if (awardVanillaXp) {
-            int min = plugin.getConfig().getInt("vanilla-xp.silvermite-kill.min", 3);
+            int min = plugin.getConfig().getInt("vanilla-xp.silvermite-kill.min", 4);
             int max = plugin.getConfig().getInt("vanilla-xp.silvermite-kill.max", 8);
-            VanillaXpUtil.award(plugin, killer, min, max);
+            if (max < min) {
+                int swap = min;
+                min = max;
+                max = swap;
+            }
+            int amount = min >= max ? min : min + ThreadLocalRandom.current().nextInt(max - min + 1);
+            int wisdom = CustomEnchantUtil.getLevel(killer.getItemInHand(), ApexEnchant.WISDOM);
+            if (wisdom > 0) {
+                amount += (int) Math.round(ApexEnchant.WISDOM.getValue(wisdom));
+            }
+            VanillaXpUtil.awardFlat(plugin, killer, amount);
         }
 
         // Profile / progression XP
