@@ -21,11 +21,11 @@ Player- and staff-facing notes for shipped changes. Newest first.
 ### Changed
 - Bosses renamed for Season 3: **Warzone Warden**, **Forge Colossus**, **End Warden** (config ids unchanged).
 - Look pass — Warden in full diamond, Colossus no longer Slow, End Warden is a wither skeleton. Phase on the action bar; spawn lightning + sound.
-- Team payouts raised so teams fight for them (base #1 **250 TP / 50 tokens / $2,000**; Elite ×1.5, Apex ×2). #4–#5 now get TP too.
+- Team payouts raised so teams fight for them (base #1 **400 TP / 60 tokens / $3,000** — Snow KoTH parity; Elite ×1.5, Apex ×2). #4–#5 still pay TP + bank cash.
 - Apex Boss Cache bumped (~$1,200–1,800).
 - `/boss` hub uses ASCII lore. Guide Events tile calls out Boss as a team war.
 - Boss kits pressure **gear and space**, not one-shots: Warden mini-zombie swarms, Colossus slam/pull/sparks, End Warden web bombs + fire arrows. Abilities chip armor durability.
-- Individual payouts: **top 5 damage** (cash + keys) plus a **kill share** ($400 base, rarity-scaled) and Boss Cache for every eligible fighter.
+- Individual payouts: **top 5 damage** (cash + keys) plus a **kill share** ($600 base, rarity-scaled) and Boss Cache for every eligible fighter.
 
 ### Added
 - **Boss** + **Premium Boss** crates (economy / keys / books — no P4 sets).

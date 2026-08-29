@@ -216,11 +216,11 @@ team-tokens:
     hardpoint-third: 10
     vote: 3
     locked-airdrop: 5
-    boss-team-first: 50
-    boss-team-second: 25
-    boss-team-third: 15
-    boss-team-fourth: 8
-    boss-team-fifth: 5
+    boss-team-first: 60
+    boss-team-second: 35
+    boss-team-third: 20
+    boss-team-fourth: 12
+    boss-team-fifth: 8
   streak-milestones:
     '100': 10
     '200': 15
@@ -1769,60 +1769,60 @@ boss:
   team-rewards:
     first:
       min-percent: 10
-      clan-points: 250
-      team-tokens: 50
-      money: 2000
+      clan-points: 400
+      team-tokens: 60
+      money: 3000
     second:
       min-percent: 7
-      clan-points: 120
-      team-tokens: 25
-      money: 1000
+      clan-points: 200
+      team-tokens: 35
+      money: 1500
     third:
       min-percent: 5
-      clan-points: 60
-      team-tokens: 15
-      money: 500
+      clan-points: 100
+      team-tokens: 20
+      money: 800
     fourth:
+      min-percent: 3
+      clan-points: 50
+      team-tokens: 12
+      money: 400
+    fifth:
       min-percent: 3
       clan-points: 30
       team-tokens: 8
-      money: 0
-    fifth:
-      min-percent: 3
-      clan-points: 20
-      team-tokens: 5
-      money: 0
+      money: 200
   individual-rewards:
     first:
       min-percent: 5
-      money: 2500
+      money: 3000
       key: boss-premium
       keys: 1
     second:
       min-percent: 3
-      money: 1500
+      money: 1800
       key: boss
       keys: 1
     third:
       min-percent: 2
-      money: 900
+      money: 1000
       key: boss
       keys: 1
     fourth:
       min-percent: 1.5
-      money: 500
+      money: 600
       key: event
       keys: 1
     fifth:
       min-percent: 1
-      money: 300
+      money: 400
       key: event
       keys: 1
     eligible:
       min-percent: 1
     # Paid to every eligible fighter when the boss dies (on top of Boss Cache)
     kill:
-      money: 400
+      money: 600
   bosses:
     colosseum-warlord:
       display-name: '&a&lWarzone Warden'
