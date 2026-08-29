@@ -146,6 +146,15 @@ public final class ScoreboardConfig {
         put("lms.top-empty", "{detail}&7#1: &8---");
         put("lms.you-alive", "{detail}&7You: &e{kills} &7kills");
         put("lms.you-spectating", "{detail}&7You: &7Spec &8(/leave)");
+
+        put("tdm.header", "&6&lTDM");
+        put("tdm.score", "{detail}&cRED {red} &8vs &9BLUE {blue}");
+        put("tdm.time", "{detail}&7Time: &e{time}");
+        put("tdm.team-red", "{detail}&7Team: &cRED");
+        put("tdm.team-blue", "{detail}&7Team: &9BLUE");
+        put("tdm.team-spec", "{detail}&7Team: &7Spec");
+        put("tdm.alive", "{detail}&7Alive: &c{red} &8vs &9{blue}");
+        put("tdm.you", "{detail}&7You: &e{kills} &7kills");
     }
 
     private void put(String path, String value) {

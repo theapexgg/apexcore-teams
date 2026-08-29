@@ -18,11 +18,12 @@ import java.util.Map;
 import java.util.UUID;
 
 /**
- * End-of-fight payouts: team TP/Tokens + individual keys/caches. Kill only.
+ * End-of-fight payouts (kill only): team TP/Tokens/cash + top-5 damage + kill cache.
  */
 public class BossRewardService {
 
     private static final String[] TEAM_RANKS = {"first", "second", "third", "fourth", "fifth"};
+    private static final String[] INDIV_RANKS = {"first", "second", "third", "fourth", "fifth"};
     private static final String[] TOKEN_KEYS = {
             "boss-team-first", "boss-team-second", "boss-team-third", "boss-team-fourth", "boss-team-fifth"
     };
@@ -62,6 +63,7 @@ public class BossRewardService {
 
             int tp = scale(getTeamPoints(def, TEAM_RANKS[i]), mult);
             int tokens = scale(getTeamTokens(def, TEAM_RANKS[i]), mult);
+            int money = scale(getTeamMoney(def, TEAM_RANKS[i]), mult);
 
             if (tp > 0 && plugin.getClanManager() != null) {
                 plugin.getClanManager().modifyCompetitivePoints(
@@ -74,58 +76,44 @@ public class BossRewardService {
                 plugin.getTeamTokenManager().award(clan, award, TOKEN_KEYS[i], "system",
                         def.getPlainName() + " #" + (i + 1));
             }
+            if (money > 0) {
+                clan.deposit(money, def.getPlainName() + " #" + (i + 1));
+            }
 
             teamLines.add("&e#" + (i + 1) + " &f" + clan.getName()
                     + ApexTypography.SEP_META + "&7" + String.format("%.1f", pct) + "%"
                     + (tp > 0 ? " &a+" + tp + " TP" : "")
-                    + (tokens > 0 ? " &b+" + tokens + " Tokens" : ""));
+                    + (tokens > 0 ? " &b+" + tokens + " Tokens" : "")
+                    + (money > 0 ? " &a+$" + money : ""));
             staffDump.append(" | TEAM#").append(i + 1).append("=").append(clan.getName())
                     .append(" pct=").append(String.format("%.1f", pct))
-                    .append(" tp=").append(tp).append(" tok=").append(tokens);
+                    .append(" tp=").append(tp).append(" tok=").append(tokens)
+                    .append(" $=").append(money);
         }
 
-        // ── Individual placements ──────────────────────────────────────────
+        // ── Individual top-5 damage + kill participation ───────────────────
         List<String> indivLines = new ArrayList<String>();
+        int killMoney = scale(getKillMoney(), mult);
+
         for (int i = 0; i < players.size(); i++) {
             BossDamageTracker.PlayerDamage pd = players.get(i);
             double pctOfMax = (pd.damage / Math.max(1.0, def.getHealth())) * 100.0;
             Player online = Bukkit.getPlayer(pd.uuid);
 
-            if (i == 0 && pctOfMax >= getIndivMinPercent("first")) {
-                if (online != null && plugin.getCrateManager() != null) {
-                    plugin.getCrateManager().giveKey(online, "boss-premium", 1);
-                    online.sendMessage(ApexTypography.channelLine("BOSS",
-                            "&6#1 Damage" + ApexTypography.SEP_META + "&ePremium Boss Key + Trophy"));
-                }
-                Clan clan = plugin.getClanManager() != null
-                        ? plugin.getClanManager().getClanByPlayer(pd.uuid) : null;
-                if (clan != null && plugin.getAccoladeManager() != null) {
-                    plugin.getAccoladeManager().award(clan, Accolade.BOSS_TROPHY);
-                }
-                indivLines.add("&6#1 &f" + BossDamageTracker.playerName(pd.uuid)
-                        + ApexTypography.SEP_META + "&7" + String.format("%.1f", pctOfMax) + "% HP");
-            } else if (i == 1 && pctOfMax >= getIndivMinPercent("second")) {
-                if (online != null && plugin.getCrateManager() != null) {
-                    plugin.getCrateManager().giveKey(online, "boss", 1);
-                    online.sendMessage(ApexTypography.channelLine("BOSS",
-                            "&e#2 Damage" + ApexTypography.SEP_META + "&6Boss Key"));
-                }
-                indivLines.add("&e#2 &f" + BossDamageTracker.playerName(pd.uuid)
-                        + ApexTypography.SEP_META + "&7" + String.format("%.1f", pctOfMax) + "% HP");
-            } else if (i == 2 && pctOfMax >= getIndivMinPercent("third")) {
-                if (online != null && plugin.getCrateManager() != null) {
-                    plugin.getCrateManager().giveKey(online, "boss", 1);
-                    online.sendMessage(ApexTypography.channelLine("BOSS",
-                            "&c#3 Damage" + ApexTypography.SEP_META + "&6Boss Key"));
-                }
-                indivLines.add("&c#3 &f" + BossDamageTracker.playerName(pd.uuid)
-                        + ApexTypography.SEP_META + "&7" + String.format("%.1f", pctOfMax) + "% HP");
+            if (i < 5 && i < INDIV_RANKS.length && pctOfMax + 0.0001 >= getIndivMinPercent(INDIV_RANKS[i])) {
+                payDamagePlace(def, online, pd.uuid, i, pctOfMax, mult, indivLines, staffDump);
             }
 
-            // Apex: top 3 already get keys; still give cache to all eligible
+            // Kill reward — every eligible fighter
             if (online != null && online.isOnline()) {
+                if (killMoney > 0 && plugin.getEconomyManager() != null) {
+                    plugin.getEconomyManager().deposit(online, killMoney, false);
+                }
                 BossCacheLootTable.roll(plugin, online, def.getRarity());
-                // Apex guaranteed key already handled for top 3; for non-top Apex eligible, nudge boss key chance via cache
+                online.sendMessage(ApexTypography.channelLine("BOSS",
+                        "&7Kill share" + ApexTypography.SEP_META
+                                + (killMoney > 0 ? "&a+$" + killMoney + " &8+ " : "")
+                                + "&eBoss Cache"));
             }
 
             staffDump.append(" | P#").append(i + 1).append("=")
@@ -134,7 +122,6 @@ public class BossRewardService {
                     .append(" active=").append(pd.activeSeconds).append("s");
         }
 
-        // Soft same-IP signal for staff
         softLogSameIp(players, staffDump);
 
         String[] body = buildAnnounceBody(teamLines, indivLines);
@@ -142,6 +129,53 @@ public class BossRewardService {
 
         LogUtil.logAdminAction("system", "BOSS_PAYOUT", staffDump.toString());
         plugin.getLogger().info("[Boss] " + staffDump);
+    }
+
+    private void payDamagePlace(BossDefinition def, Player online, UUID uuid, int place,
+                                double pctOfMax, double mult, List<String> indivLines,
+                                StringBuilder staffDump) {
+        String rank = INDIV_RANKS[place];
+        int money = scale(plugin.getConfig().getInt("boss.individual-rewards." + rank + ".money", 0), mult);
+        String keyId = plugin.getConfig().getString("boss.individual-rewards." + rank + ".key", "");
+        int keyAmount = plugin.getConfig().getInt("boss.individual-rewards." + rank + ".keys", 1);
+
+        String color = place == 0 ? "&6" : (place == 1 ? "&e" : (place == 2 ? "&c" : "&7"));
+        StringBuilder got = new StringBuilder();
+
+        if (online != null && online.isOnline()) {
+            if (money > 0 && plugin.getEconomyManager() != null) {
+                plugin.getEconomyManager().deposit(online, money, false);
+                got.append("&a+$").append(money);
+            }
+            if (keyId != null && !keyId.isEmpty() && plugin.getCrateManager() != null) {
+                plugin.getCrateManager().giveKey(online, keyId, Math.max(1, keyAmount));
+                if (got.length() > 0) got.append(" &8+ ");
+                got.append("&e").append(keyId.replace('-', ' '));
+                if (keyAmount > 1) got.append(" x").append(keyAmount);
+            }
+            online.sendMessage(ApexTypography.channelLine("BOSS",
+                    color + "#" + (place + 1) + " Damage" + ApexTypography.SEP_META
+                            + (got.length() > 0 ? got.toString() : "&7placement")));
+        }
+
+        if (place == 0) {
+            Clan clan = plugin.getClanManager() != null
+                    ? plugin.getClanManager().getClanByPlayer(uuid) : null;
+            if (clan != null && plugin.getAccoladeManager() != null) {
+                plugin.getAccoladeManager().award(clan, Accolade.BOSS_TROPHY);
+            }
+            if (online != null && online.isOnline() && (keyId == null || keyId.isEmpty()
+                    || !keyId.equalsIgnoreCase("boss-premium"))) {
+                // Trophy line already covered if premium key; ensure trophy callout
+            }
+        }
+
+        indivLines.add(color + "#" + (place + 1) + " &f" + BossDamageTracker.playerName(uuid)
+                + ApexTypography.SEP_META + "&7" + String.format("%.1f", pctOfMax) + "% HP"
+                + (money > 0 ? " &a+$" + money : ""));
+        staffDump.append(" | DMG#").append(place + 1).append("=")
+                .append(BossDamageTracker.playerName(uuid))
+                .append(" $=").append(money).append(" key=").append(keyId);
     }
 
     private String[] buildAnnounceBody(List<String> teams, List<String> indiv) {
@@ -160,7 +194,7 @@ public class BossRewardService {
             lines.addAll(indiv);
         }
         lines.add(null);
-        lines.add("&7Rewards delivered personally — no ground loot.");
+        lines.add("&7Kill share + caches for all eligible. No ground loot.");
         return lines.toArray(new String[lines.size()]);
     }
 
@@ -224,12 +258,20 @@ public class BossRewardService {
         return Math.max(0, plugin.getConfig().getInt("boss.team-rewards." + rank + ".team-tokens", 0));
     }
 
+    private int getTeamMoney(BossDefinition def, String rank) {
+        return Math.max(0, plugin.getConfig().getInt("boss.team-rewards." + rank + ".money", 0));
+    }
+
     private double getTeamMinPercent(BossDefinition def, String rank) {
         return plugin.getConfig().getDouble("boss.team-rewards." + rank + ".min-percent", 3.0);
     }
 
     private double getIndivMinPercent(String rank) {
         return plugin.getConfig().getDouble("boss.individual-rewards." + rank + ".min-percent", 1.0);
+    }
+
+    private int getKillMoney() {
+        return Math.max(0, plugin.getConfig().getInt("boss.individual-rewards.kill.money", 400));
     }
 
     private static int scale(int base, double mult) {

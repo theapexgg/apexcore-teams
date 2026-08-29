@@ -10,6 +10,7 @@ import gg.theapex.core.events.GameEvent;
 import gg.theapex.core.events.KothEvent;
 import gg.theapex.core.events.LMSEvent;
 import gg.theapex.core.events.OITCEvent;
+import gg.theapex.core.events.TDMEvent;
 import gg.theapex.core.managers.DuelManager;
 import gg.theapex.core.utils.KothRegionUtil;
 import org.bukkit.Bukkit;
@@ -290,6 +291,16 @@ public class BoardTask extends BukkitRunnable {
             specialEventShown = true;
         }
 
+        // ── TDM RED vs BLUE (shown while player is in the event) ──────────────
+        if (!specialEventShown && plugin.getEventManager() != null
+                && plugin.getEventManager().isPlayerInEvent(player)) {
+            TDMEvent tdm = TDMEvent.activeOf(plugin);
+            if (tdm != null) {
+                addTdmScoreboardLeaderboard(lines, player, tdm);
+                specialEventShown = true;
+            }
+        }
+
         // KoTH / Conquest sidebar (hides clan block below to keep the board short)
         boolean kothSidebar = false;
         if (!specialEventShown && currentEventSnapshot != null && currentEventSnapshot.getState() == GameEvent.GameState.RUNNING) {
@@ -552,6 +563,11 @@ public class BoardTask extends BukkitRunnable {
         if (plugin.getEventManager() != null
                 && plugin.getEventManager().isEventRunning()
                 && plugin.getEventManager().getCurrentEvent() instanceof LMSEvent
+                && plugin.getEventManager().isPlayerInEvent(player)) {
+            return true;
+        }
+        if (TDMEvent.activeOf(plugin) != null
+                && plugin.getEventManager() != null
                 && plugin.getEventManager().isPlayerInEvent(player)) {
             return true;
         }
@@ -834,5 +850,28 @@ public class BoardTask extends BukkitRunnable {
         } else {
             lines.add(layout.format("lms.you-spectating"));
         }
+    }
+
+    private void addTdmScoreboardLeaderboard(List<String> lines, Player viewer, TDMEvent tdm) {
+        lines.add(layout.format("tdm.header"));
+        lines.add(layout.format("tdm.score",
+                "red", String.valueOf(tdm.getTeamScore("red")),
+                "blue", String.valueOf(tdm.getTeamScore("blue"))));
+        lines.add(layout.format("tdm.time", "time", TDMEvent.formatTimeDisplay(tdm.getTimeRemaining())));
+
+        String team = tdm.getTeam(viewer.getUniqueId());
+        if ("red".equals(team)) {
+            lines.add(layout.format("tdm.team-red"));
+        } else if ("blue".equals(team)) {
+            lines.add(layout.format("tdm.team-blue"));
+        } else {
+            lines.add(layout.format("tdm.team-spec"));
+        }
+
+        lines.add(layout.format("tdm.alive",
+                "red", String.valueOf(tdm.getAliveCount("red")),
+                "blue", String.valueOf(tdm.getAliveCount("blue"))));
+        lines.add(layout.format("tdm.you",
+                "kills", String.valueOf(tdm.getPlayerKills(viewer.getUniqueId()))));
     }
 }

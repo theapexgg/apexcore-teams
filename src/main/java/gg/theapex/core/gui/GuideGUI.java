@@ -70,6 +70,7 @@ public final class GuideGUI implements Listener {
                 new String[] {
                         "&e/team",
                         "&e/team create <name>",
+                        "&e/tv",
                         "&e/team vault",
                         "&e/team top",
                         "&e/team upgrades"
@@ -91,13 +92,13 @@ public final class GuideGUI implements Listener {
                 "/shop", "/ah"),
         EVENTS("Events", "&6", Material.BEACON,
                 new String[] {
-                        "&7KOTH, Hardpoint, Supply.",
+                        "&7KoTH, Hardpoint, Boss, Supply.",
                         "&7Watch chat."
                 },
                 new String[] {
                         "&7When chat says it's live:",
                         "&e/koth",
-                        "&e/boss",
+                        "&e/boss &7team damage war",
                         "&e/event",
                         "&e/tournament"
                 },

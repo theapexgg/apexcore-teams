@@ -184,8 +184,14 @@ public class MobShopEntry {
             }
         }
 
-        if (resolved != null && plugin != null && plugin.getItemManager() != null) {
-            return plugin.getItemManager().restyleLegendaryGear(resolved);
+        if (resolved != null && plugin != null) {
+            if (plugin.getPetManager() != null) {
+                ItemStack refreshedPet = plugin.getPetManager().refreshPetStack(resolved);
+                if (refreshedPet != null) resolved = refreshedPet;
+            }
+            if (plugin.getItemManager() != null) {
+                return plugin.getItemManager().restyleLegendaryGear(resolved);
+            }
         }
         return resolved;
     }

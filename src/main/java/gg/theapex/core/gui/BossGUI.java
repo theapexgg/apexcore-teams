@@ -7,6 +7,7 @@ import gg.theapex.core.boss.BossEvent;
 import gg.theapex.core.managers.BossManager;
 import gg.theapex.core.utils.ApexTypography;
 import gg.theapex.core.utils.ChatUtil;
+import gg.theapex.core.utils.GuiTypography;
 import gg.theapex.core.utils.ItemBuilder;
 import org.bukkit.Bukkit;
 import org.bukkit.Material;
@@ -25,12 +26,11 @@ import java.util.Map;
 import java.util.UUID;
 
 /**
- * Premier player-facing /boss hub.
+ * Player-facing /boss hub.
  */
 public class BossGUI implements Listener {
 
-    public static final String TITLE = ChatUtil.color("&8&l\u2756 &6&lBoss Events &8&l\u2756");
-    private static final String DIVIDER = "&8\u25AC\u25AC\u25AC\u25AC\u25AC\u25AC\u25AC\u25AC\u25AC\u25AC\u25AC\u25AC\u25AC\u25AC\u25AC\u25AC\u25AC\u25AC\u25AC\u25AC\u25AC\u25AC\u25AC\u25AC";
+    public static final String TITLE = ChatUtil.color("&8Boss");
 
     private final ApexCore plugin;
 
@@ -80,13 +80,14 @@ public class BossGUI implements Listener {
         inv.setItem(49, new ItemBuilder(Material.BOOK)
                 .setName("&eHow it works")
                 .setLore(
-                        DIVIDER,
-                        "&7Bosses are &fTeam wars &7with PvE pressure.",
-                        "&7Stay active & deal &a1%+ &7boss HP",
-                        "&7for &990s+ &7to earn caches / placements.",
-                        "&7Top Teams earn &aTP &7+ &bTokens&7.",
-                        "&7No last-hit. No ground loot.",
-                        DIVIDER
+                        GuiTypography.DIV,
+                        GuiTypography.bullet("Team damage war. Stay in the fight."),
+                        GuiTypography.bullet("Deal &a1%+ &7boss HP for &f90s+&7."),
+                        GuiTypography.bullet("Top teams: &aTP&7, &bTokens&7, cash."),
+                        GuiTypography.bullet("Top &f5 &7damage + kill share for you."),
+                        GuiTypography.bullet("Boss chips gear — webs, swarms, arrows."),
+                        GuiTypography.bullet("No last-hit. No ground loot."),
+                        GuiTypography.DIV
                 ).build());
     }
 
@@ -95,11 +96,12 @@ public class BossGUI implements Listener {
         return new ItemBuilder(live ? Material.DIAMOND_SWORD : Material.IRON_SWORD)
                 .setName(live ? "&c&lBOSS LIVE" : "&6&lBoss Events")
                 .setLore(
-                        DIVIDER,
-                        live ? "&aAn encounter is active now." : "&7No boss fighting right now.",
-                        "&7Next window: &f" + (bm != null ? bm.getNextBossSummary() : "?"),
-                        DIVIDER,
-                        "&8Use &f/bosscrate &8for Boss Keys."
+                        GuiTypography.DIV,
+                        live ? GuiTypography.note("&aA boss is live now.")
+                                : GuiTypography.note("No boss fighting right now."),
+                        GuiTypography.row("Next", bm != null ? bm.getNextBossSummary() : "?"),
+                        GuiTypography.DIV,
+                        GuiTypography.note("Use &f/bosscrate &7for Boss Keys.")
                 ).build();
     }
 
@@ -107,17 +109,17 @@ public class BossGUI implements Listener {
         if (bm == null || !bm.isActive()) {
             return new ItemBuilder(Material.BARRIER)
                     .setName("&7No active boss")
-                    .setLore("&8Check the schedule tile.").build();
+                    .setLore(GuiTypography.note("Check the schedule tile.")).build();
         }
         BossEvent ev = bm.getActiveEvent();
         BossDefinition def = bm.getActiveDefinition();
         List<String> lore = new ArrayList<String>();
-        lore.add(DIVIDER);
-        lore.add("&7Rarity: " + def.getRarity().colorTag + def.getRarity().name());
-        lore.add("&7Health: &f" + ev.getBossHpPercentRounded() + "%");
-        lore.add("&7Phase: &f" + ev.getPhase().name());
-        lore.add(DIVIDER);
-        lore.add("&eFight in the Warzone arena.");
+        lore.add(GuiTypography.DIV);
+        lore.add(GuiTypography.row("Rarity", def.getRarity().colorTag + def.getRarity().name()));
+        lore.add(GuiTypography.row("Health", ev.getBossHpPercentRounded() + "%"));
+        lore.add(GuiTypography.row("Phase", "Phase " + (ev.getPhase().ordinal() + 1)));
+        lore.add(GuiTypography.DIV);
+        lore.add(GuiTypography.note("Fight in the Warzone arena."));
         return new ItemBuilder(Material.NETHER_STAR)
                 .setName(def.getDisplayName())
                 .setLore(lore).build();
@@ -125,9 +127,9 @@ public class BossGUI implements Listener {
 
     private ItemStack buildTeamsTile(BossManager bm) {
         List<String> lore = new ArrayList<String>();
-        lore.add(DIVIDER);
+        lore.add(GuiTypography.DIV);
         if (bm == null || !bm.isActive()) {
-            lore.add("&7Top Teams appear while live.");
+            lore.add(GuiTypography.note("Top Teams appear while live."));
         } else {
             BossEvent ev = bm.getActiveEvent();
             Map<String, Double> teams = ev.getTracker().eligibleTeamDamage(new BossDamageTracker.ClanResolver() {
@@ -152,24 +154,24 @@ public class BossGUI implements Listener {
                         + " &8(&7" + String.format("%.1f", pct) + "%&8)");
                 shown++;
             }
-            if (shown == 0) lore.add("&7No eligible team damage yet.");
+            if (shown == 0) lore.add(GuiTypography.note("No eligible team damage yet."));
         }
-        lore.add(DIVIDER);
+        lore.add(GuiTypography.DIV);
         return new ItemBuilder(Material.BEACON).setName("&6&lTop Teams").setLore(lore).build();
     }
 
     private ItemStack buildYouTile(BossManager bm, Player viewer) {
         List<String> lore = new ArrayList<String>();
-        lore.add(DIVIDER);
+        lore.add(GuiTypography.DIV);
         if (bm == null || !bm.isActive() || viewer == null) {
-            lore.add("&7Your damage shows during a fight.");
+            lore.add(GuiTypography.note("Your damage shows during a fight."));
         } else {
             BossDamageTracker t = bm.getActiveEvent().getTracker();
             double dmg = t.getDamage(viewer.getUniqueId());
-            lore.add("&7Damage: &f" + String.format("%.0f", dmg));
-            lore.add("&7Status: &f" + t.eligibilityHint(viewer.getUniqueId()));
+            lore.add(GuiTypography.row("Damage", String.format("%.0f", dmg)));
+            lore.add(GuiTypography.row("Status", t.eligibilityHint(viewer.getUniqueId())));
         }
-        lore.add(DIVIDER);
+        lore.add(GuiTypography.DIV);
         return new ItemBuilder(Material.SKULL_ITEM, 1, (short) 3)
                 .setName("&e&lYour Contribution")
                 .setLore(lore).build();
@@ -177,7 +179,7 @@ public class BossGUI implements Listener {
 
     private ItemStack buildScheduleTile(BossManager bm) {
         List<String> lore = new ArrayList<String>();
-        lore.add(DIVIDER);
+        lore.add(GuiTypography.DIV);
         if (bm != null) {
             for (BossDefinition def : bm.getDefinitions()) {
                 if (!def.isEnabled()) continue;
@@ -186,23 +188,23 @@ public class BossGUI implements Listener {
                         + ApexTypography.SEP_META + "&f" + sched);
             }
         }
-        lore.add(DIVIDER);
-        lore.add("&7Next: &f" + (bm != null ? bm.getNextBossSummary() : "?"));
+        lore.add(GuiTypography.DIV);
+        lore.add(GuiTypography.row("Next", bm != null ? bm.getNextBossSummary() : "?"));
         return new ItemBuilder(Material.WATCH).setName("&b&lSchedule").setLore(lore).build();
     }
 
     private ItemStack buildModulesTile(BossManager bm) {
         List<String> lore = new ArrayList<String>();
-        lore.add(DIVIDER);
+        lore.add(GuiTypography.DIV);
         if (bm != null) {
             for (BossDefinition def : bm.getDefinitions()) {
-                lore.add((def.isEnabled() ? "&a" : "&c") + def.getId()
+                lore.add((def.isEnabled() ? "&a" : "&c") + def.getPlainName()
                         + ApexTypography.SEP_META + def.getRarity().colorTag + def.getRarity().name()
                         + ApexTypography.SEP_META + "&f" + (int) def.getHealth() + " HP");
             }
         }
-        lore.add(DIVIDER);
-        return new ItemBuilder(Material.PAPER).setName("&7Modules").setLore(lore).build();
+        lore.add(GuiTypography.DIV);
+        return new ItemBuilder(Material.PAPER).setName("&7Bosses").setLore(lore).build();
     }
 
     @EventHandler

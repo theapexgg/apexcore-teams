@@ -18,6 +18,8 @@ public class BossDefinition {
     private String plainName;
     private BossRarity rarity;
     private EntityType entityType;
+    /** 1.8 has no EntityType.WITHER_SKELETON — stored as SKELETON + this flag. */
+    private boolean witherSkeleton;
     private double health;
     private double zoneRadius;
     private int timeoutSeconds;
@@ -50,6 +52,7 @@ public class BossDefinition {
         this.plainName = "Boss";
         this.rarity = BossRarity.STANDARD;
         this.entityType = EntityType.IRON_GOLEM;
+        this.witherSkeleton = false;
         this.health = 12000.0;
         this.zoneRadius = 45.0;
         this.timeoutSeconds = 1500;
@@ -82,6 +85,9 @@ public class BossDefinition {
     public void setEntityType(EntityType entityType) {
         this.entityType = entityType != null ? entityType : EntityType.IRON_GOLEM;
     }
+
+    public boolean isWitherSkeleton() { return witherSkeleton; }
+    public void setWitherSkeleton(boolean witherSkeleton) { this.witherSkeleton = witherSkeleton; }
 
     public double getHealth() { return health; }
     public void setHealth(double health) { this.health = Math.max(100.0, health); }

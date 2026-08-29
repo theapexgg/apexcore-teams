@@ -1,9 +1,9 @@
 package gg.theapex.core.events;
 
 import gg.theapex.core.ApexCore;
+import gg.theapex.core.hooks.LunarNametagHook;
 import gg.theapex.core.managers.EventManager;
 import gg.theapex.core.utils.ChatUtil;
-import gg.theapex.core.utils.TitleUtils;
 import org.bukkit.*;
 import org.bukkit.entity.Arrow;
 import org.bukkit.entity.Fish;
@@ -92,6 +92,9 @@ public class TDMEvent extends GameEvent implements Listener {
             p.teleport(redTeam.contains(uuid) ? redSpawn : blueSpawn);
         }
 
+        LunarNametagHook.refreshAll();
+        LunarNametagHook.refreshAllClanTeams();
+
         manager.broadcast("&c&lRED &8(" + redTeam.size() + ") &7vs &9&lBLUE &8(" + blueTeam.size() + ")");
         manager.broadcast("&7Wipe the enemy team to win! &810 min time limit.");
 
@@ -122,6 +125,8 @@ public class TDMEvent extends GameEvent implements Listener {
         kills.clear();
         teamMap.clear();
         eliminated.clear();
+        LunarNametagHook.refreshAll();
+        LunarNametagHook.refreshAllClanTeams();
     }
 
     // ── Listeners ─────────────────────────────────────────────────────────────
@@ -239,6 +244,10 @@ public class TDMEvent extends GameEvent implements Listener {
         UUID uuid = p.getUniqueId();
         removeFromTeams(uuid);
         checkForfeit();
+        LunarNametagHook.refreshAllClanTeams();
+        if (plugin.getClanManager() != null) {
+            LunarNametagHook.updateTeamTag(p, plugin.getClanManager().getClanByPlayer(p));
+        }
     }
 
     @Override public void onPlayerDeath(Player p) { /* handled entirely by @EventHandler onDeath — no action needed here */ }
@@ -368,15 +377,76 @@ public class TDMEvent extends GameEvent implements Listener {
         eliminated.remove(uuid);
     }
 
-    private int getTeamScore(String team) {
+    public int getTeamScore(String team) {
         List<UUID> t = "red".equals(team) ? redTeam : blueTeam;
         return t.stream().mapToInt(u -> kills.getOrDefault(u, 0)).sum();
     }
 
-    private String formatTime(int seconds) {
+    /** {@code "red"}, {@code "blue"}, or {@code null} if the player is not on a TDM side. */
+    public String getTeam(UUID uuid) {
+        return uuid == null ? null : teamMap.get(uuid);
+    }
+
+    public int getTimeRemaining() {
+        return Math.max(0, timeLimit);
+    }
+
+    public int getPlayerKills(UUID uuid) {
+        return uuid == null ? 0 : kills.getOrDefault(uuid, 0);
+    }
+
+    public int getAliveCount(String team) {
+        List<UUID> t = "red".equals(team) ? redTeam : blueTeam;
+        int n = 0;
+        for (UUID u : t) {
+            if (!eliminated.contains(u)) n++;
+        }
+        return n;
+    }
+
+    public boolean isEliminated(UUID uuid) {
+        return uuid != null && eliminated.contains(uuid);
+    }
+
+    public boolean isEnded() {
+        return ended;
+    }
+
+    /**
+     * Online players on {@code viewerId}'s TDM side, excluding the viewer.
+     * Eliminated spectators stay on the roster so they can still track teammates.
+     */
+    public List<Player> getOnlineTeammates(UUID viewerId) {
+        String team = getTeam(viewerId);
+        if (team == null) return Collections.emptyList();
+        List<UUID> roster = "red".equals(team) ? redTeam : blueTeam;
+        List<Player> out = new ArrayList<Player>();
+        for (UUID u : roster) {
+            if (u.equals(viewerId)) continue;
+            Player p = Bukkit.getPlayer(u);
+            if (p != null && p.isOnline()) out.add(p);
+        }
+        return out;
+    }
+
+    /** Running TDM, or {@code null} if none. */
+    public static TDMEvent activeOf(ApexCore plugin) {
+        if (plugin == null || plugin.getEventManager() == null) return null;
+        if (!plugin.getEventManager().isEventRunning()) return null;
+        GameEvent current = plugin.getEventManager().getCurrentEvent();
+        if (!(current instanceof TDMEvent)) return null;
+        TDMEvent tdm = (TDMEvent) current;
+        return tdm.ended ? null : tdm;
+    }
+
+    public static String formatTimeDisplay(int seconds) {
         return seconds >= 60
                 ? (seconds / 60) + "m " + (seconds % 60) + "s"
                 : seconds + "s";
+    }
+
+    private String formatTime(int seconds) {
+        return formatTimeDisplay(seconds);
     }
 
     private void giveKit(Player p) {

@@ -23,10 +23,10 @@ public final class BossCacheLootTable {
 
         switch (rarity) {
             case APEX:
-                money = 900 + ThreadLocalRandom.current().nextInt(400);
-                xp = 80 + ThreadLocalRandom.current().nextInt(40);
-                eventKeyChance = 0.28;
-                bossKeyChance = 0.12;
+                money = 1200 + ThreadLocalRandom.current().nextInt(601);
+                xp = 100 + ThreadLocalRandom.current().nextInt(50);
+                eventKeyChance = 0.30;
+                bossKeyChance = 0.14;
                 break;
             case ELITE:
                 money = 450 + ThreadLocalRandom.current().nextInt(250);

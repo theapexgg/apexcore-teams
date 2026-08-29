@@ -1,5 +1,5 @@
 # Merged live-server config: world/arena data from production, balance from plugin defaults.
-# Runtime state (vote party, monthly votes, quest weekly reset, outpost owners) is stored in MongoDB — not here.
+# Runtime state (vote party, monthly votes, quest weekly reset, outpost owners) is stored in MongoDB ÔÇö not here.
 
 dtc:
   enabled: true
@@ -120,7 +120,7 @@ events:
     schedule:
       daily-min: 8
       daily-max: 12
-      # 0–24 so NA evening (Berlin overnight) can roll hills too.
+      # 0ÔÇô24 so NA evening (Berlin overnight) can roll hills too.
       hour-start: 0
       hour-end: 24
   koth:
@@ -216,11 +216,11 @@ team-tokens:
     hardpoint-third: 10
     vote: 3
     locked-airdrop: 5
-    boss-team-first: 40
-    boss-team-second: 25
-    boss-team-third: 15
-    boss-team-fourth: 5
-    boss-team-fifth: 5
+    boss-team-first: 60
+    boss-team-second: 35
+    boss-team-third: 20
+    boss-team-fourth: 12
+    boss-team-fifth: 8
   streak-milestones:
     '100': 10
     '200': 15
@@ -412,9 +412,9 @@ messages:
   - '&8&m                                                '
   - '         &6&lTHE APEX &7// &e&lSEASON 3'
   - ''
-  - '      &6» &7Discord &8- &ftheapex.gg/discord'
-  - '      &6» &7Website &8- &ftheapex.gg'
-  - '      &6» &7Vote    &8- &ftheapex.gg/vote'
+  - '      &6┬╗ &7Discord &8- &ftheapex.gg/discord'
+  - '      &6┬╗ &7Website &8- &ftheapex.gg'
+  - '      &6┬╗ &7Vote    &8- &ftheapex.gg/vote'
   - ''
   - '         &7&oMake your way to the top'
   - '&8&m                                                '
@@ -433,16 +433,16 @@ onboarding:
   skip-reward-money: 100.0
   complete-open-hub: false
   complete-message: '&7Tour complete! Use &e/guide &7when you need more.'
-  go-fight-message: '&aYour turn &8· &7walk ahead from spawn and &cdrop into the warzone&7.'
+  go-fight-message: '&aYour turn &8┬À &7walk ahead from spawn and &cdrop into the warzone&7.'
   join-broadcast: '&8[&a+&8] &a%player%'
   quit-broadcast: '&8[&c-&8] &c%player%'
   welcome:
   - '&8&m                                                '
   - '         &6&lTHE APEX &7// &e&lSEASON 3'
   - ''
-  - '      &6» &7Discord &8- &ftheapex.gg/discord'
-  - '      &6» &7Website &8- &ftheapex.gg'
-  - '      &6» &7Vote    &8- &ftheapex.gg/vote'
+  - '      &6┬╗ &7Discord &8- &ftheapex.gg/discord'
+  - '      &6┬╗ &7Website &8- &ftheapex.gg'
+  - '      &6┬╗ &7Vote    &8- &ftheapex.gg/vote'
   - ''
   - '         &7&oMake your way to the top'
   - '&8&m                                                '
@@ -528,13 +528,13 @@ afk-pool:
     - weight: 8
       item: PAPER 1 name:&b&lRename_Token lore:&7Right-click_to_rename_your_held_item.|&7Supports_color_codes_(&e,_&a,_etc).
     - weight: 8
-      item: ENDER_CHEST 1 name:&a&lSmall_Money_Pouch lore:&8&m─────────────────|__&7A_sealed_&5ender_pouch_&7holding|__&7mystery_currency._Open_it_to|__&7reveal_your_balance_reward.|&a|_&7Small_tier_&8-_&aquick_cash_drops||__&7Possible_payout:|__&a&l$250_&8»_&a&l$1,000||__&7Result_&emay_broadcast_&7to_chat.|&8&m─────────────────|__&eRight-click_&7to_open|
+      item: ENDER_CHEST 1 name:&a&lSmall_Money_Pouch lore:&8&mÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇ|__&7A_sealed_&5ender_pouch_&7holding|__&7mystery_currency._Open_it_to|__&7reveal_your_balance_reward.|&a|_&7Small_tier_&8-_&aquick_cash_drops||__&7Possible_payout:|__&a&l$250_&8┬╗_&a&l$1,000||__&7Result_&emay_broadcast_&7to_chat.|&8&mÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇ|__&eRight-click_&7to_open|
         DURABILITY:1
     - weight: 8
       crate-key: vote
       amount: 1
     - weight: 6
-      item: REDSTONE_TORCH_ON 1 name:&6&lSupply_Signal lore:&7Place_on_open_ground_in_the_warzone.|&7Calls_a_supply_cache_—_you_get_7s_first_claim.
+      item: REDSTONE_TORCH_ON 1 name:&6&lSupply_Signal lore:&7Place_on_open_ground_in_the_warzone.|&7Calls_a_supply_cache_ÔÇö_you_get_7s_first_claim.
     - weight: 6
       item: BOOK 1 name:&b&lRare_Enchantment_Book lore:&7Right-Click_to_reveal_a_random|&7Rare_tier_enchantment.
     - weight: 5
@@ -594,8 +594,8 @@ vanilla-xp:
     exp-bottle-min: 2
     exp-bottle-max: 4
   silvermite-kill:
-    min: 1
-    max: 4
+    min: 4
+    max: 8
     drop-orbs: false
   playtime-hour: 12
   afk-pool-hour: 5
@@ -649,7 +649,7 @@ economy:
   season-reset-starting-balance: 250.0
   min-reward: 9.45
   max-reward: 18.05
-  kill-message: '&6&l» &7You killed &e%victim% &7and received &a$%amount%&7'
+  kill-message: '&6&l┬╗ &7You killed &e%victim% &7and received &a$%amount%&7'
   nether-star-sell-price: 12
   head-sell-price: 50
   fishing-sell-multiplier: 1.32
@@ -827,13 +827,13 @@ team-bundles:
       - '&7Requires &e75%&7 of roster online.'
       - '&7One claim per team.'
       - ''
-      - '&81× Top Rank (Leader) · Keys · Medium Pouch'
+      - '&81├ù Top Rank (Leader) ┬À Keys ┬À Medium Pouch'
       rewards:
       - money_pouch medium 1
       - key vote 8
       - key apex 2
       - command lp user %leader% parent addtemp apex 30d
-      - message &dSeason 3 Team Bundle &7claimed — check the vault!
+      - message &dSeason 3 Team Bundle &7claimed ÔÇö check the vault!
 silvermite:
   nether-star-drop-chance-percent: 15.0
   stack-size-min: 5
@@ -897,7 +897,7 @@ parkour:
   daily-claims: 3
   claim-window-hours: 24
   ip-lock: true
-  # Claim 1 → course 1, claim 2 → course 2, claim 3 → course 3. Set with /parkour setstart|setend [1-3]
+  # Claim 1 ÔåÆ course 1, claim 2 ÔåÆ course 2, claim 3 ÔåÆ course 3. Set with /parkour setstart|setend [1-3]
   arenas:
     '1':
       start:
@@ -911,7 +911,7 @@ parkour:
     '2': {}
     '3': {}
 koth:
-  # Clock: Europe/Berlin. Overnight 00:00–08:00 = NA evening (ET/PT).
+  # Clock: Europe/Berlin. Overnight 00:00ÔÇô08:00 = NA evening (ET/PT).
   timezone: Europe/Berlin
   auto-cancel-minutes: 55
   region: koth_colosseum
@@ -1076,7 +1076,7 @@ koth:
         max-keys: 1
         clan-points: 75
         key-type: koth
-  # Clock: Europe/Berlin. 00:30–08:00 = NA evening; 11:00–23:30 = EU peak.
+  # Clock: Europe/Berlin. 00:30ÔÇô08:00 = NA evening; 11:00ÔÇô23:30 = EU peak.
   schedules:
   - time: '00:30'
     days:
@@ -1203,7 +1203,7 @@ koth:
   auto-start: false
   auto-interval-minutes: 45
 hardpoint:
-  # Clock: Europe/Berlin. 01:00–07:00 = NA evening; rest = EU peak.
+  # Clock: Europe/Berlin. 01:00ÔÇô07:00 = NA evening; rest = EU peak.
   timezone: Europe/Berlin
   schedule:
   - '01:00'
@@ -1610,7 +1610,7 @@ lottery:
   payout-percent: 80.0
   max-pot: 1500000.0
   messages:
-    prefix: '&e&lLottery &8» &r'
+    prefix: '&e&lLottery &8┬╗ &r'
 vote:
   enabled: true
   rewards:
@@ -1622,29 +1622,29 @@ autobroadcast:
   enabled: true
   interval: 500
   messages:
-  - '&6&lVOTE REWARDS &8» &7Support the server and get paid! Receive &a$125 &7plus
+  - '&6&lVOTE REWARDS &8┬╗ &7Support the server and get paid! Receive &a$125 &7plus
     a &aVote Key &7for every link clicked. &e/vote'
-  - '&6&lAPEX PASS &8» &7Unlock exclusive cosmetics and currency by completing daily
+  - '&6&lAPEX PASS &8┬╗ &7Unlock exclusive cosmetics and currency by completing daily
     challenges. &7View your progress: &e/pass &7or &e/quests'
-  - '&6&lPLAYER REPORTS &8» &7Witnessing rule-breakers? File a report. &e/report &7or
+  - '&6&lPLAYER REPORTS &8┬╗ &7Witnessing rule-breakers? File a report. &e/report &7or
     &b/discord'
-  - '&9&lDISCORD &8» &7Join other members for giveaways, changelogs, and support tickets.
+  - '&9&lDISCORD &8┬╗ &7Join other members for giveaways, changelogs, and support tickets.
     &bdiscord.gg/theapex'
-  - '&a&lNAMEMC &8» &7Like us on NameMC to receive an instant &a$500 &7bonus! You
+  - '&a&lNAMEMC &8┬╗ &7Like us on NameMC to receive an instant &a$500 &7bonus! You
     might also win a &fVote&7, &6Event&7, or &eSpring Key&7! &e/namemc'
-  - '&d&lGAMBLING &8» &7Feeling lucky? Wager your balance against others in high-stakes
+  - '&d&lGAMBLING &8┬╗ &7Feeling lucky? Wager your balance against others in high-stakes
     duels. &d/cf &7or &d/rps'
-  - '&e&lAUCTION HOUSE &8» &7Looking for cheap gear or selling rare loot? Browse the
+  - '&e&lAUCTION HOUSE &8┬╗ &7Looking for cheap gear or selling rare loot? Browse the
     player market today. &e/ah'
-  - '&f&lSILVERFISH &8» &7XP farm + quests in &fSilverfish Arena&7. Light star drops
-    — watch for &econtests&7 for real payouts.'
-  - '&b&lDAILY PARKOUR &8» &7Test your skills in the daily parkour! Complete it for
+  - '&f&lSILVERFISH &8┬╗ &7XP farm + quests in &fSilverfish Arena&7. Light star drops
+    ÔÇö watch for &econtests&7 for real payouts.'
+  - '&b&lDAILY PARKOUR &8┬╗ &7Test your skills in the daily parkour! Complete it for
     a chance to win a &bPARKOUR&7, &beSpring&7, or &6&lAPEX Key&7! &e/parkour'
-  - '&6&lMOB SHOP &8» &7Earn &6MobCoins &7from &fPvP kills&7, &fplaytime&7, and &fevents&7.
+  - '&6&lMOB SHOP &8┬╗ &7Earn &6MobCoins &7from &fPvP kills&7, &fplaytime&7, and &fevents&7.
     Spend them on gear and keys. &e/mobshop'
 motd:
   enabled: true
-  header: '&r               &6&lTHE APEX &8» &6&lSEASON 3 &7[1.8]'
+  header: '&r               &6&lTHE APEX &8┬╗ &6&lSEASON 3 &7[1.8]'
   lines:
   - '&r       &f&lCOMPETITIVE KITPVP &7- &6&lSEASON 3'
   - '&r             &e&lJOIN &fdiscord.theapex.gg &e&lNOW!'
@@ -1730,7 +1730,7 @@ reclaim:
     disabled: '&cReclaim is currently disabled.'
     no-permission: '&cOnly &fVANGUARD&c, &fSERPENT&c and &fAPEX&c ranks can use /reclaim.'
     already-claimed: '&cYou already claimed your reclaim for this map.'
-    claimed-header: '&6&lRECLAIM &8» &aYou claimed your Starter Keys Pack!'
+    claimed-header: '&6&lRECLAIM &8┬╗ &aYou claimed your Starter Keys Pack!'
     claimed-footer: '&7This reclaim is now locked for the current map.'
   keys:
   - crate: vote
@@ -1769,37 +1769,64 @@ boss:
   team-rewards:
     first:
       min-percent: 10
-      clan-points: 75
-      team-tokens: 40
+      clan-points: 400
+      team-tokens: 60
+      money: 3000
     second:
       min-percent: 7
-      clan-points: 45
-      team-tokens: 25
+      clan-points: 200
+      team-tokens: 35
+      money: 1500
     third:
       min-percent: 5
-      clan-points: 25
-      team-tokens: 15
+      clan-points: 100
+      team-tokens: 20
+      money: 800
     fourth:
       min-percent: 3
-      clan-points: 0
-      team-tokens: 5
+      clan-points: 50
+      team-tokens: 12
+      money: 400
     fifth:
       min-percent: 3
-      clan-points: 0
-      team-tokens: 5
+      clan-points: 30
+      team-tokens: 8
+      money: 200
   individual-rewards:
     first:
       min-percent: 5
+      money: 3000
+      key: boss-premium
+      keys: 1
     second:
       min-percent: 3
+      money: 1800
+      key: boss
+      keys: 1
     third:
       min-percent: 2
+      money: 1000
+      key: boss
+      keys: 1
+    fourth:
+      min-percent: 1.5
+      money: 600
+      key: event
+      keys: 1
+    fifth:
+      min-percent: 1
+      money: 400
+      key: event
+      keys: 1
     eligible:
       min-percent: 1
+    # Paid to every eligible fighter when the boss dies (on top of Boss Cache)
+    kill:
+      money: 600
   bosses:
     colosseum-warlord:
-      display-name: '&a&lColosseum Warlord'
-      plain-name: Colosseum Warlord
+      display-name: '&a&lWarzone Warden'
+      plain-name: Warzone Warden
       rarity: standard
       entity-type: ZOMBIE
       health: 12000.0
@@ -1834,8 +1861,8 @@ boss:
           pitch: 23.099870681762695
       koth-cooldown-minutes: 0
     pantheon-sentinel:
-      display-name: '&5&lPantheon Sentinel'
-      plain-name: Pantheon Sentinel
+      display-name: '&5&lForge Colossus'
+      plain-name: Forge Colossus
       rarity: elite
       entity-type: IRON_GOLEM
       health: 20000
@@ -1862,10 +1889,10 @@ boss:
       use-global-rewards: true
       spawns: {}
     apex-titan:
-      display-name: '&6&lApex Titan'
-      plain-name: Apex Titan
+      display-name: '&6&lEnd Warden'
+      plain-name: End Warden
       rarity: apex
-      entity-type: IRON_GOLEM
+      entity-type: WITHER_SKELETON
       health: 32000
       zone-radius: 60
       timeout-seconds: 1500
@@ -1970,15 +1997,15 @@ locked-airdrop:
     - weight: 10
       item: WEB 8 name:&cCombat_Web lore:&7Place_anywhere_to_temporarily|&7trap_enemies.|
     - weight: 10
-      item: REDSTONE_TORCH_ON 1 name:&6&lSupply_Signal lore:&7Place_on_open_ground_in_the_warzone.|&7Calls_a_supply_cache_—_you_get_7s_first_claim.|
+      item: REDSTONE_TORCH_ON 1 name:&6&lSupply_Signal lore:&7Place_on_open_ground_in_the_warzone.|&7Calls_a_supply_cache_ÔÇö_you_get_7s_first_claim.|
     - weight: 10
-      item: ENDER_CHEST 1 name:&a&lSmall_Money_Pouch lore:&8&m─────────────────|__&7A_sealed_&5ender_pouch_&7holding|__&7mystery_currency._Open_it_to|__&7reveal_your_balance_reward.|&a|_&7Small_tier_&8-_&aquick_cash_drops||__&7Possible_payout:|__&a&l$250_&8»_&a&l$1,000||__&7Result_&emay_broadcast_&7to_chat.|&8&m─────────────────|__&eRight-click_&7to_open|
+      item: ENDER_CHEST 1 name:&a&lSmall_Money_Pouch lore:&8&mÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇ|__&7A_sealed_&5ender_pouch_&7holding|__&7mystery_currency._Open_it_to|__&7reveal_your_balance_reward.|&a|_&7Small_tier_&8-_&aquick_cash_drops||__&7Possible_payout:|__&a&l$250_&8┬╗_&a&l$1,000||__&7Result_&emay_broadcast_&7to_chat.|&8&mÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇ|__&eRight-click_&7to_open|
         DURABILITY:1
     - weight: 10
-      item: EMERALD 1 name:&b&lTeam_Point_Booster lore:&8&m─────────────────|__&7Your_whole_team_earns|__&6+25%_team_points_&7for_&e15m|__&7Pop_it_before_a_Hardpoint_or_KoTH.|__&8One_active_per_team_at_a_time.|&8&m─────────────────|__&eRight-click_to_activate|
+      item: EMERALD 1 name:&b&lTeam_Point_Booster lore:&8&mÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇ|__&7Your_whole_team_earns|__&6+25%_team_points_&7for_&e15m|__&7Pop_it_before_a_Hardpoint_or_KoTH.|__&8One_active_per_team_at_a_time.|&8&mÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇ|__&eRight-click_to_activate|
         DURABILITY:1
     - weight: 10
-      item: QUARTZ 1 name:&b&lTeam_Token_Booster lore:&8&m─────────────────|__&7Your_whole_team_earns|__&b2x_team_tokens_&7for_&e15m|__&7Pop_it_before_a_token_event.|__&8One_active_per_team_at_a_time.|&8&m─────────────────|__&eRight-click_to_activate|
+      item: QUARTZ 1 name:&b&lTeam_Token_Booster lore:&8&mÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇ|__&7Your_whole_team_earns|__&b2x_team_tokens_&7for_&e15m|__&7Pop_it_before_a_token_event.|__&8One_active_per_team_at_a_time.|&8&mÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇ|__&eRight-click_to_activate|
         DURABILITY:1
 # Shared by Target + Bloodbath. Standing in ANY listed WorldGuard region counts.
 # Safe regions always win (spawn never counts). End world is warzone unless safe.

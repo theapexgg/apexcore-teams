@@ -103,7 +103,11 @@ public class BossManager {
         plugin.getConfig().set(base + "display-name", def.getDisplayName());
         plugin.getConfig().set(base + "plain-name", def.getPlainName());
         plugin.getConfig().set(base + "rarity", def.getRarity().configKey);
-        plugin.getConfig().set(base + "entity-type", def.getEntityType().name());
+        if (def.isWitherSkeleton()) {
+            plugin.getConfig().set(base + "entity-type", "WITHER_SKELETON");
+        } else {
+            plugin.getConfig().set(base + "entity-type", def.getEntityType().name());
+        }
         plugin.getConfig().set(base + "health", def.getHealth());
         plugin.getConfig().set(base + "zone-radius", def.getZoneRadius());
         plugin.getConfig().set(base + "timeout-seconds", def.getTimeoutSeconds());
@@ -175,10 +179,20 @@ public class BossManager {
         def.setDisplayName(sec.getString("display-name", "&a&l" + id));
         def.setPlainName(sec.getString("plain-name", stripColor(def.getDisplayName())));
         def.setRarity(BossRarity.fromKey(sec.getString("rarity", "standard")));
-        try {
-            def.setEntityType(EntityType.valueOf(sec.getString("entity-type", "IRON_GOLEM").toUpperCase()));
-        } catch (IllegalArgumentException ex) {
-            def.setEntityType(EntityType.IRON_GOLEM);
+        String entityRaw = sec.getString("entity-type", "IRON_GOLEM");
+        if (entityRaw == null) entityRaw = "IRON_GOLEM";
+        entityRaw = entityRaw.toUpperCase();
+        // 1.8 has no EntityType.WITHER_SKELETON — map to SKELETON + wither flag
+        if ("WITHER_SKELETON".equals(entityRaw)) {
+            def.setEntityType(EntityType.SKELETON);
+            def.setWitherSkeleton(true);
+        } else {
+            try {
+                def.setEntityType(EntityType.valueOf(entityRaw));
+            } catch (IllegalArgumentException ex) {
+                def.setEntityType(EntityType.IRON_GOLEM);
+            }
+            def.setWitherSkeleton(false);
         }
         def.setHealth(sec.getDouble("health", 12000));
         def.setZoneRadius(sec.getDouble("zone-radius", 45));
@@ -264,8 +278,8 @@ public class BossManager {
         }
 
         BossDefinition warlord = new BossDefinition("colosseum-warlord");
-        warlord.setDisplayName("&a&lColosseum Warlord");
-        warlord.setPlainName("Colosseum Warlord");
+        warlord.setDisplayName("&a&lWarzone Warden");
+        warlord.setPlainName("Warzone Warden");
         warlord.setRarity(BossRarity.STANDARD);
         warlord.setEntityType(EntityType.ZOMBIE);
         warlord.setHealth(12000);
@@ -278,8 +292,8 @@ public class BossManager {
         if (legacySpawn != null) warlord.getSpawns().add(legacySpawn.clone());
 
         BossDefinition sentinel = new BossDefinition("pantheon-sentinel");
-        sentinel.setDisplayName("&5&lPantheon Sentinel");
-        sentinel.setPlainName("Pantheon Sentinel");
+        sentinel.setDisplayName("&5&lForge Colossus");
+        sentinel.setPlainName("Forge Colossus");
         sentinel.setRarity(BossRarity.ELITE);
         sentinel.setEntityType(EntityType.IRON_GOLEM);
         sentinel.setHealth(20000);
@@ -292,10 +306,11 @@ public class BossManager {
         if (legacySpawn != null) sentinel.getSpawns().add(legacySpawn.clone());
 
         BossDefinition titan = new BossDefinition("apex-titan");
-        titan.setDisplayName("&6&lApex Titan");
-        titan.setPlainName("Apex Titan");
+        titan.setDisplayName("&6&lEnd Warden");
+        titan.setPlainName("End Warden");
         titan.setRarity(BossRarity.APEX);
-        titan.setEntityType(EntityType.IRON_GOLEM);
+        titan.setEntityType(EntityType.SKELETON);
+        titan.setWitherSkeleton(true);
         titan.setHealth(32000);
         titan.setZoneRadius(60);
         titan.setTimeoutSeconds(1500);
@@ -321,31 +336,54 @@ public class BossManager {
         plugin.getConfig().set("boss.rarity-multipliers.apex", 2.0);
 
         plugin.getConfig().set("boss.team-rewards.first.min-percent", 10);
-        plugin.getConfig().set("boss.team-rewards.first.clan-points", 75);
-        plugin.getConfig().set("boss.team-rewards.first.team-tokens", 40);
+        plugin.getConfig().set("boss.team-rewards.first.clan-points", 400);
+        plugin.getConfig().set("boss.team-rewards.first.team-tokens", 60);
+        plugin.getConfig().set("boss.team-rewards.first.money", 3000);
         plugin.getConfig().set("boss.team-rewards.second.min-percent", 7);
-        plugin.getConfig().set("boss.team-rewards.second.clan-points", 45);
-        plugin.getConfig().set("boss.team-rewards.second.team-tokens", 25);
+        plugin.getConfig().set("boss.team-rewards.second.clan-points", 200);
+        plugin.getConfig().set("boss.team-rewards.second.team-tokens", 35);
+        plugin.getConfig().set("boss.team-rewards.second.money", 1500);
         plugin.getConfig().set("boss.team-rewards.third.min-percent", 5);
-        plugin.getConfig().set("boss.team-rewards.third.clan-points", 25);
-        plugin.getConfig().set("boss.team-rewards.third.team-tokens", 15);
+        plugin.getConfig().set("boss.team-rewards.third.clan-points", 100);
+        plugin.getConfig().set("boss.team-rewards.third.team-tokens", 20);
+        plugin.getConfig().set("boss.team-rewards.third.money", 800);
         plugin.getConfig().set("boss.team-rewards.fourth.min-percent", 3);
-        plugin.getConfig().set("boss.team-rewards.fourth.clan-points", 0);
-        plugin.getConfig().set("boss.team-rewards.fourth.team-tokens", 5);
+        plugin.getConfig().set("boss.team-rewards.fourth.clan-points", 50);
+        plugin.getConfig().set("boss.team-rewards.fourth.team-tokens", 12);
+        plugin.getConfig().set("boss.team-rewards.fourth.money", 400);
         plugin.getConfig().set("boss.team-rewards.fifth.min-percent", 3);
-        plugin.getConfig().set("boss.team-rewards.fifth.clan-points", 0);
-        plugin.getConfig().set("boss.team-rewards.fifth.team-tokens", 5);
+        plugin.getConfig().set("boss.team-rewards.fifth.clan-points", 30);
+        plugin.getConfig().set("boss.team-rewards.fifth.team-tokens", 8);
+        plugin.getConfig().set("boss.team-rewards.fifth.money", 200);
 
         plugin.getConfig().set("boss.individual-rewards.first.min-percent", 5);
+        plugin.getConfig().set("boss.individual-rewards.first.money", 3000);
+        plugin.getConfig().set("boss.individual-rewards.first.key", "boss-premium");
+        plugin.getConfig().set("boss.individual-rewards.first.keys", 1);
         plugin.getConfig().set("boss.individual-rewards.second.min-percent", 3);
+        plugin.getConfig().set("boss.individual-rewards.second.money", 1800);
+        plugin.getConfig().set("boss.individual-rewards.second.key", "boss");
+        plugin.getConfig().set("boss.individual-rewards.second.keys", 1);
         plugin.getConfig().set("boss.individual-rewards.third.min-percent", 2);
+        plugin.getConfig().set("boss.individual-rewards.third.money", 1000);
+        plugin.getConfig().set("boss.individual-rewards.third.key", "boss");
+        plugin.getConfig().set("boss.individual-rewards.third.keys", 1);
+        plugin.getConfig().set("boss.individual-rewards.fourth.min-percent", 1.5);
+        plugin.getConfig().set("boss.individual-rewards.fourth.money", 600);
+        plugin.getConfig().set("boss.individual-rewards.fourth.key", "event");
+        plugin.getConfig().set("boss.individual-rewards.fourth.keys", 1);
+        plugin.getConfig().set("boss.individual-rewards.fifth.min-percent", 1);
+        plugin.getConfig().set("boss.individual-rewards.fifth.money", 400);
+        plugin.getConfig().set("boss.individual-rewards.fifth.key", "event");
+        plugin.getConfig().set("boss.individual-rewards.fifth.keys", 1);
         plugin.getConfig().set("boss.individual-rewards.eligible.min-percent", 1);
+        plugin.getConfig().set("boss.individual-rewards.kill.money", 600);
 
-        plugin.getConfig().set("team-tokens.rewards.boss-team-first", 40);
-        plugin.getConfig().set("team-tokens.rewards.boss-team-second", 25);
-        plugin.getConfig().set("team-tokens.rewards.boss-team-third", 15);
-        plugin.getConfig().set("team-tokens.rewards.boss-team-fourth", 5);
-        plugin.getConfig().set("team-tokens.rewards.boss-team-fifth", 5);
+        plugin.getConfig().set("team-tokens.rewards.boss-team-first", 60);
+        plugin.getConfig().set("team-tokens.rewards.boss-team-second", 35);
+        plugin.getConfig().set("team-tokens.rewards.boss-team-third", 20);
+        plugin.getConfig().set("team-tokens.rewards.boss-team-fourth", 12);
+        plugin.getConfig().set("team-tokens.rewards.boss-team-fifth", 8);
 
         saveDefinition(warlord);
         saveDefinition(sentinel);
@@ -419,6 +457,15 @@ public class BossManager {
             return false;
         }
         Location spawn = def.nextSpawn();
+        if (spawn == null) {
+            spawn = borrowSpawnFromOtherModule(def);
+            if (spawn != null) {
+                plugin.getLogger().info("[Boss] No pad for " + def.getId()
+                        + " — borrowing fallback pad at "
+                        + spawn.getWorld().getName() + " "
+                        + (int) spawn.getX() + "," + (int) spawn.getY() + "," + (int) spawn.getZ());
+            }
+        }
         if (spawn == null) {
             caller.sendMessage(PREFIX + ChatUtil.color(
                     "&cNo spawn pads for &e" + def.getPlainName()
@@ -565,6 +612,21 @@ public class BossManager {
         long m = (sec % 3600) / 60;
         if (h > 0) return h + "h " + m + "m";
         return m + "m";
+    }
+
+    /**
+     * Week 2 fallback: if this module has no pad, borrow another module's pad
+     * so Elite/Apex can still run on the Warzone Warden arena.
+     */
+    private Location borrowSpawnFromOtherModule(BossDefinition forDef) {
+        if (forDef == null) return null;
+        for (BossDefinition other : definitions.values()) {
+            if (other == null || other.getId().equals(forDef.getId())) continue;
+            if (other.getSpawns().isEmpty()) continue;
+            Location loc = other.peekSpawn();
+            if (loc != null && loc.getWorld() != null) return loc.clone();
+        }
+        return null;
     }
 
     private boolean isKothBlocking() {
