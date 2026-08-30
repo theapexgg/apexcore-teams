@@ -2,20 +2,27 @@ package gg.theapex.core.util;
 
 import gg.theapex.core.ApexCore;
 import gg.theapex.core.managers.ItemManager;
+import gg.theapex.core.sets.SetBonus;
 import gg.theapex.core.utils.BroadcastUtil;
 import gg.theapex.core.utils.ChatUtil;
 import org.bukkit.ChatColor;
+import org.bukkit.Material;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
 
 import java.util.concurrent.ThreadLocalRandom;
 
 /**
- * Rare bonus drops on minigame wins (P4U3 pieces and seasonal special-set pieces).
+ * Rare bonus drops on minigame / KoTH wins (P4U3 pieces and the live seasonal set).
  */
 public final class EventBonusLoot {
 
-    private static final String[] SEASONAL_SETS = {"Spring", "Easter"};
+    private static final Material[] ARMOR_PIECES = {
+            Material.DIAMOND_HELMET,
+            Material.DIAMOND_CHESTPLATE,
+            Material.DIAMOND_LEGGINGS,
+            Material.DIAMOND_BOOTS
+    };
 
     private EventBonusLoot() {}
 
@@ -40,11 +47,21 @@ public final class EventBonusLoot {
         }
 
         if (rng.nextDouble(100.0) < setChance) {
-            String setName = SEASONAL_SETS[rng.nextInt(SEASONAL_SETS.length)];
-            ItemStack piece = items.createRandomSeasonalSetPiece(setName);
-            giveOrDrop(player, piece);
-            notify(player, piece);
+            ItemStack piece = createCurrentSeasonalPiece(plugin, items);
+            if (piece != null) {
+                giveOrDrop(player, piece);
+                notify(player, piece);
+            }
         }
+    }
+
+    private static ItemStack createCurrentSeasonalPiece(ApexCore plugin, ItemManager items) {
+        SetBonus current = plugin.getSetBonusManager() != null
+                ? plugin.getSetBonusManager().getCurrentSeasonalSet()
+                : SetBonus.SPRING;
+        if (current == null) current = SetBonus.SPRING;
+        Material slot = ARMOR_PIECES[ThreadLocalRandom.current().nextInt(ARMOR_PIECES.length)];
+        return items.createSetPieceP4U3(current, slot);
     }
 
     private static void giveOrDrop(Player player, ItemStack item) {

@@ -213,6 +213,9 @@ public class KillListener implements Listener {
                     handleDeathTax(killer, victim);
                     handleAssistPayout(killer, victim, killerMoney, flatVanillaXp);
                     statTrakKills = handleStatTrakAndSetBonuses(killer, victim, killerMoney, true);
+                    if (plugin.getSetBonusManager() != null) {
+                        plugin.getSetBonusManager().tryProcKillEffect(killer);
+                    }
                     if (plugin.getKillFarmGuard() != null) {
                         plugin.getKillFarmGuard().recordCountedKill(killer.getUniqueId(), victim.getUniqueId());
                     }

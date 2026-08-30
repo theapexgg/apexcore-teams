@@ -86,14 +86,13 @@ public class SetsCommand implements CommandExecutor, Listener {
         placeSetPreview(inv, 29, items, SetBonus.DAVY_JONES);
         placeSetPreview(inv, 30, items, SetBonus.ARMANDO);
 
-        inv.setItem(37, sectionLabel(Material.GOLD_CHESTPLATE, "&6&lSeasonal Special &8(P5U5)"));
+        inv.setItem(37, sectionLabel(Material.GOLD_CHESTPLATE, "&6&lSeasonal Sets"));
+        placeSetPreviewP4(inv, 38, items, SetBonus.SPRING);
         if (items != null) {
-            inv.setItem(38, withCatalogFooter(items.createSeasonalSetPiece("Spring",
-                    Material.DIAMOND_CHESTPLATE, 5, 5),
-                    "&7Spring series — P5U5 armor."));
-            inv.setItem(39, withCatalogFooter(items.createSeasonalSetPiece("Easter",
-                    Material.DIAMOND_CHESTPLATE, 5, 5),
-                    "&7Easter series — P5U5 armor."));
+            inv.setItem(39, withCatalogFooter(
+                    items.createSetPieceP4U3(SetBonus.EASTER, Material.DIAMOND_CHESTPLATE),
+                    "&8Retired — no longer drops. " + SetBonus.EASTER.describeBonus(),
+                    "&8Display only — &7existing pieces still work."));
         }
 
         inv.setItem(16, sectionLabel(Material.DIAMOND_AXE, "&4&lSynergy Weapons"));
@@ -133,7 +132,18 @@ public class SetsCommand implements CommandExecutor, Listener {
                 set.describeBonus()));
     }
 
+    private void placeSetPreviewP4(Inventory inv, int slot, ItemManager items, SetBonus set) {
+        if (items == null) return;
+        inv.setItem(slot, withCatalogFooter(
+                items.createSetPieceP4U3(set, Material.DIAMOND_CHESTPLATE),
+                set.describeBonus()));
+    }
+
     private static ItemStack withCatalogFooter(ItemStack base, String summaryLine) {
+        return withCatalogFooter(base, summaryLine, "&8Display only — &7obtain from crates & events.");
+    }
+
+    private static ItemStack withCatalogFooter(ItemStack base, String summaryLine, String obtainLine) {
         if (base == null) return icon(Material.BARRIER, "&cUnavailable");
         ItemStack copy = base.clone();
         ItemMeta meta = copy.getItemMeta();
@@ -142,7 +152,7 @@ public class SetsCommand implements CommandExecutor, Listener {
         List<String> lore = meta.hasLore() ? new ArrayList<>(meta.getLore()) : new ArrayList<>();
         lore.add(ChatUtil.color("&8▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬"));
         lore.add(ChatUtil.color(summaryLine));
-        lore.add(ChatUtil.color("&8Display only — &7obtain from crates & events."));
+        lore.add(ChatUtil.color(obtainLine));
         meta.setLore(lore);
         copy.setItemMeta(meta);
         return copy;

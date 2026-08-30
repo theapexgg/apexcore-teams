@@ -685,6 +685,20 @@ xp-withdraw:
   max-levels-per-bottle: 64
   max-levels-per-command: 50000
   block-in-combat: true
+seasonal-sets:
+  current: SPRING
+  kill-effect-cooldown-ms: 8000
+  duration-ticks-per-level: 10
+  spring:
+    obtainable: true
+    effect: REGENERATION
+    amplifier: 1
+    duration-ticks: 60
+  easter:
+    obtainable: false
+    effect: SATURATION
+    amplifier: 0
+    duration-ticks: 1
 combat-balance:
   max-combined-offense-percent: 6
   weapon-damage-cap-percent: 5

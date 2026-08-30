@@ -6,6 +6,22 @@ Player- and staff-facing notes for shipped changes. Newest first.
 
 ---
 
+## 2026-08-30 — Spring is a real set
+
+### Changed
+- **Spring** is a full armor set (4 matching pieces). Bonus: Regeneration II for 3s on a PvP kill (8s cooldown). New Spring pieces from crates and events are **P4U3**, same as Arsenal / Drip.
+- **Easter** no longer drops from Spring or APEX crates. Existing Easter pieces still work as a retired set (Saturation on kill).
+- `/sets` lists both under Seasonal Sets. Wear 4 matching pieces to activate.
+
+---
+
+## 2026-08-30 — Minigame effect strip
+
+### Fixed
+- Joining a minigame (or LMS start) now clears Strength, Speed, gapple hearts, and other PvP buffs. `/nv` stays on.
+
+---
+
 ## 2026-08-30 — End portal hologram
 
 ### Changed
@@ -44,6 +60,13 @@ Player- and staff-facing notes for shipped changes. Newest first.
 
 ---
 
+## 2026-08-30 — Jail keeps your loadout
+
+### Fixed
+- Ban/jail mid-duel or mid-minigame restores your **real PvP gear** on release, not the temp kit.
+
+---
+
 ## 2026-08-30 — Minigame scoreboards
 
 ### Added
@@ -51,10 +74,18 @@ Player- and staff-facing notes for shipped changes. Newest first.
 
 ---
 
-## 2026-08-30 — Jail keeps your loadout
+## 2026-08-30 — Weekly sprint hologram
+
+### Changed
+- Spawn weekly board uses Apex channel type (`WEEKLY »`, `·` meta, no strikethrough rails). Podium is **$150 PayPal / $100 Gift Card / $50 Gift Card**. Paste `docs/holograms/teams-sprint.yml`.
+- Companion pay-dates hologram (`docs/holograms/teams-sprint-dates.yml`) lists **31 Aug / 7 Sep / 14 Sep / 21 Sep**. Each Monday strikes through after it hits (`%apex_sprint_pay_1%` … `_4%`).
+
+---
+
+## 2026-08-30 — Kick NPC injector
 
 ### Fixed
-- Ban/jail mid-duel or mid-minigame restores your **real PvP gear** on release, not the temp kit.
+- Kicking a player no longer errors with `apex_npc_injector` (Netty already removed the handler during disconnect).
 
 ---
 
@@ -80,11 +111,27 @@ Player- and staff-facing notes for shipped changes. Newest first.
 
 ---
 
+## 2026-08-30 — /stats and event payouts
+
+### Changed
+- **`/stats`** is a short chat card (`STATS »` plus rank, team, combat, streak, level, balance). `/stats top` still opens leaderboards.
+- Competitive event payouts are about **+50%** (cash, Team Points, Team Tokens). Daily KoTH #1 is **$4,000 / 600 TP / 2 keys**. Dino, Conquest, and Citadel stay clearly above that.
+- Live server: merge these payouts into `plugins/ApexCore/config.yml`.
+
+---
+
 ## 2026-08-28 — TDM Team View and scoreboard
 
 ### Added
 - **TDM** — Lunar Team View now marks same-side RED/BLUE teammates (like clan Team View). Nametags use `[RED]` / `[BLUE]` for the match.
 - **TDM scoreboard** — in-match sidebar shows RED vs BLUE kills, time, your side, alive counts, and your kills.
+
+---
+
+## 2026-08-28 — Team booster chat typography
+
+### Changed
+- Team Point / Team Token Boosters now announce with the same centered stack as outposts (ALL-CAPS header + one sentence). Who popped it sits on hover.
 
 ---
 
@@ -417,7 +464,15 @@ Kept our kits/shop/config/scoreboard YAML. Brought in his Java on top of today's
 
 ---
 
-## 2026-08-24 ÔÇö `/team show` Apex card
+## 2026-08-25 — Colosseum KoTH start coords
+
+### Changed
+- **Colosseum KoTH** start chat prints `Coordinates: 3847 / 4803` so players know where to go. Capture time and rewards stay on hover.
+- KoTH / Conquest / Citadel start copy says **Active**, not Live.
+
+---
+
+## 2026-08-24 — `/team show` Apex card
 
 ### Changed
 - **`/team show`** puts the team name in the top strikethrough rail with `[online/total] ┬À #weekly`, keeps the HCF roster body, and adds an Outposts line.

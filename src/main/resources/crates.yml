@@ -679,11 +679,6 @@ crates:
       broadcast: true
       commands:
       - giveitem spring_piece %player%
-    - name: '&a&lEaster Piece'
-      chance: 1.5
-      broadcast: true
-      commands:
-      - giveitem easter_piece %player%
     - name: '&c&lPvP Blade (+5%)'
       chance: 4.0
       broadcast: true
@@ -936,11 +931,6 @@ crates:
       broadcast: true
       commands:
       - giveitem spring_piece %player%
-    - name: '&a&lEaster Piece'
-      chance: 1.5
-      broadcast: true
-      commands:
-      - giveitem easter_piece %player%
     - name: '&c&lPvP Blade (+5%)'
       chance: 1.5
       broadcast: true

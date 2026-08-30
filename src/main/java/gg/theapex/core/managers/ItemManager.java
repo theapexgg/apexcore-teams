@@ -123,13 +123,20 @@ public class ItemManager implements Listener {
         renameSessions.remove(e.getPlayer().getUniqueId());
         voucherRedeemedThisTick.remove(e.getPlayer().getUniqueId());
         specialPotionCooldowns.remove(e.getPlayer().getUniqueId());
-        stimulantBaselines.remove(e.getPlayer().getUniqueId());
-        activeStimEffects.remove(e.getPlayer().getUniqueId());
+        clearStimulantState(e.getPlayer().getUniqueId());
     }
 
     @EventHandler(priority = EventPriority.MONITOR)
     public void onPlayerDeath(PlayerDeathEvent e) {
-        UUID uuid = e.getEntity().getUniqueId();
+        clearStimulantState(e.getEntity().getUniqueId());
+    }
+
+    /**
+     * Drop stimulant overlap tracking so a delayed restore cannot re-apply Strength
+     * after the player has been stripped for a minigame / duel / tournament.
+     */
+    public void clearStimulantState(UUID uuid) {
+        if (uuid == null) return;
         stimulantBaselines.remove(uuid);
         activeStimEffects.remove(uuid);
     }
@@ -235,6 +242,12 @@ public class ItemManager implements Listener {
                         accent + "| &7Full set: " + primary + "+" + effectivePercent + "% &7PvP Damage"));
                 lore.add(ChatColor.translateAlternateColorCodes('&',
                         accent + "| &7Full set: " + primary + "-" + effectivePercent + "% &7Incoming PvP Damage"));
+                lore.add(ChatColor.translateAlternateColorCodes('&',
+                        accent + "| &7Set Level: " + primary + "Lv" + safeLevel));
+                break;
+            case KILL_EFFECT:
+                lore.add(ChatColor.translateAlternateColorCodes('&',
+                        accent + "| &7Full set: " + primary + set.describeKillEffect()));
                 lore.add(ChatColor.translateAlternateColorCodes('&',
                         accent + "| &7Set Level: " + primary + "Lv" + safeLevel));
                 break;
@@ -1286,8 +1299,13 @@ public class ItemManager implements Listener {
             Material.DIAMOND_BOOTS
     };
 
-    /** Single seasonal special-set armor piece (Spring / Easter, etc.). */
+    /** Single seasonal set piece. Known seasons use real NBT; new drops default to P4U3. */
     public ItemStack createSeasonalSetPiece(String setName, Material armorType, int protectionLevel, int unbreakingLevel) {
+        SetBonus set = SetBonus.fromAlias(setName);
+        if (set != null) {
+            return createSetPieceInternal(set, armorType, 1, protectionLevel, unbreakingLevel);
+        }
+
         String capitalName = setName.substring(0, 1).toUpperCase() + setName.substring(1).toLowerCase(Locale.ROOT);
         String pieceLabel = armorType.name().replace("DIAMOND_", "").toLowerCase(Locale.ROOT).replace('_', ' ');
 
@@ -1313,7 +1331,7 @@ public class ItemManager implements Listener {
 
     public ItemStack createRandomSeasonalSetPiece(String setName) {
         Material piece = SEASONAL_ARMOR_PIECES[ThreadLocalRandom.current().nextInt(SEASONAL_ARMOR_PIECES.length)];
-        return createSeasonalSetPiece(setName, piece, 5, 5);
+        return createSeasonalSetPiece(setName, piece, 4, 3);
     }
 
     public ItemStack createRandomP5U5Piece() {
@@ -2227,34 +2245,22 @@ public class ItemManager implements Listener {
     }
 
     private void grantSeasonalArmorSet(Player p, String setName, int protectionLevel, int unbreakingLevel) {
-        String capitalName = setName.substring(0, 1).toUpperCase() + setName.substring(1).toLowerCase();
-
         Material[] pieces = {
                 Material.DIAMOND_HELMET,
                 Material.DIAMOND_CHESTPLATE,
                 Material.DIAMOND_LEGGINGS,
                 Material.DIAMOND_BOOTS
         };
-        String[] pieceNames = {"Helmet", "Chestplate", "Leggings", "Boots"};
 
+        SetBonus set = SetBonus.fromAlias(setName);
         for (int i = 0; i < pieces.length; i++) {
-            ItemStack armorPiece = new ItemStack(pieces[i]);
-            ItemMeta meta = armorPiece.getItemMeta();
-            meta.setDisplayName(ChatColor.translateAlternateColorCodes('&',
-                    "&6&l" + capitalName + " &e" + pieceNames[i]));
-            List<String> lore = new ArrayList<>();
-            lore.add(ChatColor.translateAlternateColorCodes('&',
-                    "&7Part of the &6" + capitalName + " &7Series"));
-            lore.add("");
-            lore.add(ChatColor.translateAlternateColorCodes('&',
-                    "&e| &7Protection &f" + protectionLevel + " &8| &7Unbreaking &f" + unbreakingLevel));
-            lore.add(ChatColor.translateAlternateColorCodes('&',
-                    "&e| &7Seasonal special armor piece"));
-            meta.setLore(lore);
-            armorPiece.setItemMeta(meta);
-
-            armorPiece.addUnsafeEnchantment(org.bukkit.enchantments.Enchantment.PROTECTION_ENVIRONMENTAL, protectionLevel);
-            armorPiece.addUnsafeEnchantment(org.bukkit.enchantments.Enchantment.DURABILITY, unbreakingLevel);
+            ItemStack armorPiece;
+            if (set != null) {
+                armorPiece = createSetPieceInternal(set, pieces[i], 1, protectionLevel, unbreakingLevel);
+            } else {
+                String capitalName = setName.substring(0, 1).toUpperCase() + setName.substring(1).toLowerCase();
+                armorPiece = createSeasonalSetPiece(capitalName, pieces[i], protectionLevel, unbreakingLevel);
+            }
 
             if (p.getInventory().firstEmpty() != -1) {
                 p.getInventory().addItem(armorPiece);

@@ -25,7 +25,13 @@ public enum SetBonus {
             new String[] {"Oblivion Set", "Oblivion", "Eclipse Set", "Eclipse"}),
     /** Same percent: less damage taken + more damage dealt (PvP only, see CombatEnchantListener). */
     IMMORTAL("Drip Set", "Drip", "&d", "&5", 0.04, SetType.PVP_TUNING_MIRROR,
-            new String[] {"Immortal Set", "Immortal", "Sovereign Set", "Sovereign"});
+            new String[] {"Immortal Set", "Immortal", "Sovereign Set", "Sovereign"}),
+    /** Live seasonal — regen on PvP kill. New pieces are P4U3. */
+    SPRING("Spring Set", "Spring", "&6", "&e", 0.0, SetType.KILL_EFFECT,
+            new String[] {"Spring Set", "Spring"}),
+    /** Retired seasonal — saturation on PvP kill. No longer drops. */
+    EASTER("Easter Set", "Easter", "&a", "&2", 0.0, SetType.KILL_EFFECT,
+            new String[] {"Easter Set", "Easter"});
 
     /** NBT key on set armor — must match {@link gg.theapex.core.managers.SetBonusManager#TAG_SET}. */
     public static final String NBT_TAG_SET = "apex_set";
@@ -85,8 +91,22 @@ public enum SetBonus {
                 return "&7Full set: " + primaryColor + "+" + pct + "% &7fishing sell price.";
             case NETHERSTAR_ECONOMY:
                 return "&7Full set: " + primaryColor + "+" + pct + "% &7nether star sell price.";
+            case KILL_EFFECT:
+                return "&7Full set: " + primaryColor + describeKillEffect() + "&7.";
             default:
                 return "&7See set lore in-game.";
+        }
+    }
+
+    /** Catalog / item lore for {@link SetType#KILL_EFFECT} — keep in sync with seasonal-sets config defaults. */
+    public String describeKillEffect() {
+        switch (this) {
+            case SPRING:
+                return "Regen II for 3s on kill";
+            case EASTER:
+                return "Saturation on kill";
+            default:
+                return "Effect on PvP kill";
         }
     }
 
@@ -211,6 +231,7 @@ public enum SetBonus {
         FISH_ECONOMY,            // +20% fishing sell price (Leviathan)
         NETHERSTAR_ECONOMY,      // +% nether star sell price (Titan)
         PVP_TAKEN_REDUCTION,     // % less incoming PvP damage (Shrine / Citadel)
-        PVP_TUNING_MIRROR        // Drip: same % DR on victim + same % damage boost on attacker
+        PVP_TUNING_MIRROR,       // Drip: same % DR on victim + same % damage boost on attacker
+        KILL_EFFECT              // Seasonal: potion on PvP kill (Spring regen / Easter sat)
     }
 }

@@ -87,6 +87,8 @@ public class AdminItemGUI implements Listener {
         registerFullSet(SetBonus.AETHER, "aether");
         registerFullSet(SetBonus.OBLIVION, "oblivion");
         registerFullSet(SetBonus.IMMORTAL, "immortal");
+        registerFullSet(SetBonus.SPRING, "spring");
+        registerFullSet(SetBonus.EASTER, "easter");
 
         registerFullSetP4U3(SetBonus.BLACKBEARD, "blackbeard");
         registerFullSetP4U3(SetBonus.BARBOSSA, "barbossa");
@@ -95,6 +97,8 @@ public class AdminItemGUI implements Listener {
         registerFullSetP4U3(SetBonus.AETHER, "aether");
         registerFullSetP4U3(SetBonus.OBLIVION, "oblivion");
         registerFullSetP4U3(SetBonus.IMMORTAL, "immortal");
+        registerFullSetP4U3(SetBonus.SPRING, "spring");
+        registerFullSetP4U3(SetBonus.EASTER, "easter");
 
         registerItem(AdminCategory.UTILITIES, plugin.getItemManager().createApexPass(), "apexpass");
         registerItem(AdminCategory.UTILITIES, plugin.getItemManager().getStatTrak(), "stattrak");
@@ -132,10 +136,10 @@ public class AdminItemGUI implements Listener {
         registerItem(AdminCategory.VOUCHERS, plugin.getItemManager().createSpringSetBox(), "setbox_spring");
         registerItem(AdminCategory.VOUCHERS, plugin.getItemManager().createSpecialSetBox("Easter", 5, 5), "setbox_easter");
         registerItem(AdminCategory.VOUCHERS,
-                plugin.getItemManager().createSeasonalSetPiece("Spring", Material.DIAMOND_CHESTPLATE, 5, 5),
+                plugin.getItemManager().createSetPieceP4U3(SetBonus.SPRING, Material.DIAMOND_CHESTPLATE),
                 "spring_piece");
         registerItem(AdminCategory.VOUCHERS,
-                plugin.getItemManager().createSeasonalSetPiece("Easter", Material.DIAMOND_CHESTPLATE, 5, 5),
+                plugin.getItemManager().createSetPieceP4U3(SetBonus.EASTER, Material.DIAMOND_CHESTPLATE),
                 "easter_piece");
 
         if (plugin.getPetManager() != null) {

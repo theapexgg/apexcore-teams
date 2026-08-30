@@ -4,6 +4,7 @@ import de.tr7zw.changeme.nbtapi.NBTItem;
 import gg.theapex.core.ApexCore;
 import gg.theapex.core.sets.SetBonus;
 import gg.theapex.core.utils.ActionBar;
+import gg.theapex.core.utils.ChatUtil;
 import org.bukkit.Bukkit;
 import org.bukkit.Material;
 import org.bukkit.Sound;
@@ -19,7 +20,10 @@ import org.bukkit.event.player.PlayerItemBreakEvent;
 import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.inventory.ItemStack;
+import org.bukkit.potion.PotionEffect;
+import org.bukkit.potion.PotionEffectType;
 
+import java.util.Locale;
 import java.util.Objects;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
@@ -28,6 +32,7 @@ public class SetBonusManager implements Listener {
 
     private final ApexCore plugin;
     private final ConcurrentHashMap<UUID, ActiveSetData> activeSetCache = new ConcurrentHashMap<>();
+    private final ConcurrentHashMap<UUID, Long> killEffectCooldownUntil = new ConcurrentHashMap<>();
 
     public static final String TAG_SET = SetBonus.NBT_TAG_SET;
     public static final String TAG_SET_LEVEL = SetBonus.NBT_TAG_SET_LEVEL;
@@ -59,6 +64,7 @@ public class SetBonusManager implements Listener {
 
     /** Base + level scaling from combat-balance.set-bonuses (PvP sets only). */
     public double getConfiguredSetPercent(SetBonus set, int level) {
+        if (set == null || set.getType() == SetBonus.SetType.KILL_EFFECT) return 0.0D;
         int safeLevel = Math.max(1, Math.min(3, level));
         double base = getConfiguredBasePercent(set);
         double perLevel = plugin.getConfig().getDouble(
@@ -67,7 +73,7 @@ public class SetBonusManager implements Listener {
     }
 
     public double getConfiguredBasePercent(SetBonus set) {
-        if (set == null) return 0.0D;
+        if (set == null || set.getType() == SetBonus.SetType.KILL_EFFECT) return 0.0D;
         switch (set.getType()) {
             case PVP_DAMAGE:
             case PVP_DAMAGE_COINS:
@@ -91,6 +97,87 @@ public class SetBonusManager implements Listener {
 
     public double getEffectiveMultiplier(Player p) {
         return getEffectivePercentBonus(p) / 100.0D;
+    }
+
+    /** Live seasonal set from {@code seasonal-sets.current} (Spring unless config is invalid). */
+    public SetBonus getCurrentSeasonalSet() {
+        String raw = plugin.getConfig().getString("seasonal-sets.current", "SPRING");
+        SetBonus set = SetBonus.fromAlias(raw);
+        if (set == null || set.getType() != SetBonus.SetType.KILL_EFFECT) {
+            return SetBonus.SPRING;
+        }
+        return set;
+    }
+
+    /**
+     * Potion on a counted KitPvP kill for {@link SetBonus.SetType#KILL_EFFECT}.
+     * Respects {@code seasonal-sets.kill-effect-cooldown-ms}. Does not add PvP %.
+     */
+    public boolean tryProcKillEffect(Player killer) {
+        if (killer == null || !killer.isOnline()) return false;
+        SetBonus set = getActiveSet(killer);
+        if (set == null || set.getType() != SetBonus.SetType.KILL_EFFECT) return false;
+
+        long now = System.currentTimeMillis();
+        long cooldownMs = plugin.getConfig().getLong("seasonal-sets.kill-effect-cooldown-ms", 8000L);
+        Long until = killEffectCooldownUntil.get(killer.getUniqueId());
+        if (until != null && until > now) return false;
+
+        String path = "seasonal-sets." + set.name().toLowerCase(Locale.ROOT);
+        PotionEffectType type = PotionEffectType.getByName(
+                plugin.getConfig().getString(path + ".effect", defaultKillEffectName(set)));
+        if (type == null) return false;
+
+        int amplifier = plugin.getConfig().getInt(path + ".amplifier", defaultKillEffectAmplifier(set));
+        int duration = plugin.getConfig().getInt(path + ".duration-ticks", defaultKillEffectDuration(set));
+        int perLevel = plugin.getConfig().getInt("seasonal-sets.duration-ticks-per-level", 10);
+        int level = Math.max(1, Math.min(3, getActiveSetLevel(killer)));
+        duration += (level - 1) * perLevel;
+        if (duration < 1) duration = 1;
+
+        PotionEffect existing = findActiveEffect(killer, type);
+        if (existing != null) {
+            if (existing.getAmplifier() > amplifier) return false;
+            if (existing.getAmplifier() == amplifier && existing.getDuration() >= duration) return false;
+        }
+
+        killer.addPotionEffect(new PotionEffect(type, duration, amplifier), true);
+        killEffectCooldownUntil.put(killer.getUniqueId(), now + Math.max(0L, cooldownMs));
+        killer.sendMessage(ChatUtil.color(
+                set.getPrimaryColor() + set.getShortName() + " &8» &a" + killEffectProcLabel(type, amplifier)));
+        return true;
+    }
+
+    private static PotionEffect findActiveEffect(Player player, PotionEffectType type) {
+        if (player == null || type == null) return null;
+        for (PotionEffect effect : player.getActivePotionEffects()) {
+            if (effect != null && type.equals(effect.getType())) {
+                return effect;
+            }
+        }
+        return null;
+    }
+
+    private static String defaultKillEffectName(SetBonus set) {
+        return set == SetBonus.EASTER ? "SATURATION" : "REGENERATION";
+    }
+
+    private static int defaultKillEffectAmplifier(SetBonus set) {
+        return set == SetBonus.EASTER ? 0 : 1;
+    }
+
+    private static int defaultKillEffectDuration(SetBonus set) {
+        return set == SetBonus.EASTER ? 1 : 60;
+    }
+
+    private static String killEffectProcLabel(PotionEffectType type, int amplifier) {
+        if (PotionEffectType.REGENERATION.equals(type)) {
+            return amplifier <= 0 ? "Regen" : "Regen II";
+        }
+        if (PotionEffectType.SATURATION.equals(type)) {
+            return "Sat";
+        }
+        return type.getName();
     }
 
     private ActiveSetData detectSetData(Player p) {
@@ -263,7 +350,9 @@ public class SetBonusManager implements Listener {
 
     @EventHandler
     public void onPlayerQuit(PlayerQuitEvent e) {
-        activeSetCache.remove(e.getPlayer().getUniqueId());
+        UUID uuid = e.getPlayer().getUniqueId();
+        activeSetCache.remove(uuid);
+        killEffectCooldownUntil.remove(uuid);
     }
 
     private boolean isArmorMaterial(Material type) {
@@ -274,6 +363,7 @@ public class SetBonusManager implements Listener {
 
     public void shutdown() {
         activeSetCache.clear();
+        killEffectCooldownUntil.clear();
     }
 
     private static class SetPieceData {
