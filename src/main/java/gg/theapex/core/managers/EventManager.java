@@ -104,6 +104,9 @@ public class EventManager {
     /** LMS participants: gamemode snapshot only — inventory is never restored after LMS. */
     private final Set<UUID> lmsParticipants = new HashSet<>();
 
+    /** Jail/ban: restorePlayer must not clear or profile-save after the stash was handed to jail. */
+    private final Set<UUID> skipInventoryOnRestore = new HashSet<UUID>();
+
     /** Wall-clock estimate for the next auto-scheduler tick (mini game queue). */
     private volatile long nextAutoScheduleEpochMs = 0L;
 
@@ -930,6 +933,10 @@ public class EventManager {
     }
 
     public void stopSpectating(Player p) {
+        stopSpectating(p, true);
+    }
+
+    private void stopSpectating(Player p, boolean teleportToSpawn) {
         if (!spectators.contains(p.getUniqueId())) return;
         spectators.remove(p.getUniqueId());
         stopSpectatorExitHint(p.getUniqueId());
@@ -940,9 +947,11 @@ public class EventManager {
         restorePlayer(p);
         clearMinigameSpectator(p);
         groundAfterMinigame(p);
-        Location spawn = getSpawn();
-        if (spawn != null) p.teleport(spawn);
-        p.sendMessage(ChatUtil.color("&6&lSPECTATE &8| &7Stopped watching."));
+        if (teleportToSpawn) {
+            Location spawn = getSpawn();
+            if (spawn != null) p.teleport(spawn);
+            p.sendMessage(ChatUtil.color("&6&lSPECTATE &8| &7Stopped watching."));
+        }
         reassertSurvivalAfterLeave(p);
     }
 
@@ -1170,7 +1179,8 @@ public class EventManager {
             ExperienceManager.setTotalExperience(p, savedExp);
         }
 
-        boolean skipInventory = lmsParticipants.remove(p.getUniqueId());
+        boolean jailSkipInv = skipInventoryOnRestore.remove(p.getUniqueId());
+        boolean skipInventory = jailSkipInv || lmsParticipants.remove(p.getUniqueId());
         if (skipInventory) {
             previousInventory.remove(p.getUniqueId());
             previousArmor.remove(p.getUniqueId());
@@ -1202,7 +1212,7 @@ public class EventManager {
             suppressRespawnKit(p.getUniqueId(), 10);
         }
         p.updateInventory();
-        if (plugin.getPlayerDataManager() != null) {
+        if (!jailSkipInv && plugin.getPlayerDataManager() != null) {
             plugin.getPlayerDataManager().saveInventoryToData(p);
         }
     }
@@ -1233,6 +1243,68 @@ public class EventManager {
 
     public ItemStack[] cloneStashedArmor(UUID uuid) {
         return cloneItems(previousArmor.get(uuid));
+    }
+
+    /**
+     * Before jail: persist the pre-event PvP stash and force-leave.
+     *
+     * @return true if a stash was transferred (caller should skip the live-inventory snapshot)
+     */
+    public boolean preparePlayerForPunishment(UUID uuid, Player online) {
+        if (uuid == null) return false;
+
+        boolean transferred = persistEventStashToJail(uuid);
+
+        Player p = online != null && online.isOnline() ? online : Bukkit.getPlayer(uuid);
+        if (p == null || !p.isOnline()) {
+            previousInventory.remove(uuid);
+            previousArmor.remove(uuid);
+            previousGamemodes.remove(uuid);
+            previousExp.remove(uuid);
+            lmsParticipants.remove(uuid);
+            players.remove(uuid);
+            spectators.remove(uuid);
+            skipInventoryOnRestore.remove(uuid);
+            return transferred;
+        }
+
+        cancelPendingLeaveFinalization(uuid);
+
+        if (transferred) {
+            skipInventoryOnRestore.add(uuid);
+        }
+
+        if (isPlayerInEvent(p)) {
+            leaveEvent(p, true);
+        } else if (isSpectating(p)) {
+            stopSpectating(p, false);
+        } else if (hasStashedInventory(uuid)
+                || previousGamemodes.containsKey(uuid)
+                || previousExp.containsKey(uuid)
+                || skipInventoryOnRestore.contains(uuid)) {
+            restorePlayer(p);
+        } else {
+            skipInventoryOnRestore.remove(uuid);
+        }
+
+        return transferred;
+    }
+
+    private boolean persistEventStashToJail(UUID uuid) {
+        if (lmsParticipants.contains(uuid)) return false;
+        ItemStack[] inv = previousInventory.get(uuid);
+        ItemStack[] armor = previousArmor.get(uuid);
+        if (inv == null && armor == null) return false;
+        JailManager jail = plugin.getJailManager();
+        if (jail == null) return false;
+        jail.persistPreJailItems(uuid, inv, armor);
+        Player online = Bukkit.getPlayer(uuid);
+        if (online != null) {
+            persistStashedInventoryToData(online);
+        }
+        previousInventory.remove(uuid);
+        previousArmor.remove(uuid);
+        return true;
     }
 
     private static ItemStack[] cloneItems(ItemStack[] original) {

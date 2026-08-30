@@ -426,6 +426,19 @@ public class DuelArena {
         Runnable playerCleanup = () -> {
             if (!player.isOnline()) return;
 
+            DuelManager dm = core.getDuelManager();
+            boolean skipRestore = dm != null && dm.consumeSkipLeaveRestore(player.getUniqueId());
+
+            if (skipRestore) {
+                clearCraftingGrid(player);
+                player.getActivePotionEffects().forEach(e -> player.removePotionEffect(e.getType()));
+                player.setGameMode(GameMode.SURVIVAL);
+                player.setAllowFlight(false);
+                player.setFlying(false);
+                PlayerVisibilityUtil.showToAll(player);
+                return;
+            }
+
             if (base != null) {
                 base.restoreState(player);
             }
@@ -461,13 +474,15 @@ public class DuelArena {
             return;
         }
 
-        if (player.isDead()) {
+        DuelManager dm = core.getDuelManager();
+        boolean skipRestore = dm != null && dm.shouldSkipLeaveRestore(player.getUniqueId());
+        if (skipRestore || !player.isDead()) {
+            playerCleanup.run();
+        } else {
             player.spigot().respawn();
             new BukkitRunnable() {
                 @Override public void run() { playerCleanup.run(); }
             }.runTaskLater(core, 1L);
-        } else {
-            playerCleanup.run();
         }
     }
 

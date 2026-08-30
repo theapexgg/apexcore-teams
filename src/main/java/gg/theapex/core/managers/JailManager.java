@@ -494,10 +494,10 @@ public class JailManager {
         jailedPlayers.add(u);
         Player p = Bukkit.getPlayer(u);
         if (p != null) {
-            if (plugin.getTournamentManager() != null) {
-                plugin.getTournamentManager().preparePlayerForPunishment(u, p);
+            boolean stashTransferred = exitTemporaryLoadouts(u, p);
+            if (!stashTransferred) {
+                saveInventoryFromPlayer(p);
             }
-            saveInventoryFromPlayer(p);
             applyJailLoadout(p);
             teleportToJail(p);
             calculateMiningGoal(p);
@@ -520,10 +520,10 @@ public class JailManager {
         jailedPlayers.add(u);
         Player p = Bukkit.getPlayer(u);
         if (p != null) {
-            if (plugin.getTournamentManager() != null) {
-                plugin.getTournamentManager().preparePlayerForPunishment(u, p);
+            boolean stashTransferred = exitTemporaryLoadouts(u, p);
+            if (!stashTransferred) {
+                saveInventoryFromPlayer(p);
             }
-            saveInventoryFromPlayer(p);
             CombatManager combat = plugin.getCombatManager();
             if (combat != null) {
                 combat.applyCombatPunishmentDeath(p);
@@ -551,7 +551,47 @@ public class JailManager {
 
     /** Tournament anticheat path — stores pre-tournament loot for unjail restore. */
     public void persistTournamentBackup(UUID u, String content64, String armor64) {
+        persistPreJailBackup(u, content64, armor64);
+    }
+
+    /** Persist a pre-jail PvP stash (duel / minigame / tournament). */
+    public void persistPreJailBackup(UUID u, String content64, String armor64) {
         persistBackup(u, content64, armor64);
+    }
+
+    /**
+     * Persist item arrays as the jail restore snapshot.
+     *
+     * @return true if a stash was handed off (caller should skip the live-inventory snapshot)
+     */
+    public boolean persistPreJailItems(UUID u, ItemStack[] contents, ItemStack[] armor) {
+        if (u == null) return false;
+        if (contents == null && armor == null) return false;
+        persistBackup(
+                u,
+                contents != null ? BukkitSerialization.toBase64(contents) : "",
+                armor != null ? BukkitSerialization.toBase64(armor) : ""
+        );
+        return true;
+    }
+
+    /**
+     * Restore real PvP gear from tournament / duel / minigame before the jail snapshot.
+     *
+     * @return true if a RAM stash was written to jail (skip {@link #saveInventoryFromPlayer})
+     */
+    private boolean exitTemporaryLoadouts(UUID u, Player p) {
+        boolean stashTransferred = false;
+        if (plugin.getTournamentManager() != null) {
+            plugin.getTournamentManager().preparePlayerForPunishment(u, p);
+        }
+        if (plugin.getDuelManager() != null) {
+            stashTransferred |= plugin.getDuelManager().preparePlayerForPunishment(u, p);
+        }
+        if (plugin.getEventManager() != null) {
+            stashTransferred |= plugin.getEventManager().preparePlayerForPunishment(u, p);
+        }
+        return stashTransferred;
     }
 
     public void unjailPlayer(UUID u) {

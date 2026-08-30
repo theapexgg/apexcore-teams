@@ -59,14 +59,32 @@ public class DuelBase {
     }
 
     /**
+     * Removes the pre-duel snapshot so {@link #restoreState} is a no-op.
+     *
+     * @param out length-2 array; {@code out[0]} contents, {@code out[1]} armor (either may be null)
+     * @return true if a contents or armor snapshot existed
+     */
+    public boolean takeSavedLoadout(UUID uuid, ItemStack[][] out) {
+        if (uuid == null || out == null || out.length < 2) return false;
+        out[0] = savedContents.remove(uuid);
+        out[1] = savedArmor.remove(uuid);
+        savedEffects.remove(uuid);
+        return out[0] != null || out[1] != null;
+    }
+
+    /**
      * Restores inventory + armor + effects for a single player.
      * Called from DuelArena.leave() for participants.
+     * No-op once {@link #takeSavedLoadout} has consumed the snapshot.
      */
     public void restoreState(Player p) {
         if (!p.isOnline()) return;
 
-        ItemStack[] contents = savedContents.get(p.getUniqueId());
-        ItemStack[] armor    = savedArmor.get(p.getUniqueId());
+        UUID id = p.getUniqueId();
+        if (!savedContents.containsKey(id) && !savedArmor.containsKey(id)) return;
+
+        ItemStack[] contents = savedContents.get(id);
+        ItemStack[] armor    = savedArmor.get(id);
 
         p.getInventory().clear();
         p.getInventory().setArmorContents(new ItemStack[4]);
@@ -76,7 +94,7 @@ public class DuelBase {
         p.updateInventory();
 
         p.getActivePotionEffects().forEach(e -> p.removePotionEffect(e.getType()));
-        Collection<PotionEffect> effects = savedEffects.get(p.getUniqueId());
+        Collection<PotionEffect> effects = savedEffects.get(id);
         if (effects != null) effects.forEach(p::addPotionEffect);
     }
 

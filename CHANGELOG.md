@@ -44,6 +44,13 @@ Player- and staff-facing notes for shipped changes. Newest first.
 
 ---
 
+## 2026-08-30 — Jail keeps your loadout
+
+### Fixed
+- Ban/jail mid-duel or mid-minigame restores your **real PvP gear** on release, not the temp kit.
+
+---
+
 ## 2026-08-30 — Jump Boost III leak
 
 ### Fixed

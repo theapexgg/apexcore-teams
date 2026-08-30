@@ -45,7 +45,22 @@ public class InventoryManager {
     }
 
     public boolean hasSavedInventory(Player p) {
-        return inventoryContents.containsKey(p.getUniqueId());
+        return p != null && hasSavedInventory(p.getUniqueId());
+    }
+
+    public boolean hasSavedInventory(UUID uuid) {
+        return uuid != null && inventoryContents.containsKey(uuid);
+    }
+
+    /** Removes and returns the stash without applying it. */
+    public ItemStack[] takeInventoryContents(UUID uuid) {
+        if (uuid == null) return null;
+        return inventoryContents.remove(uuid);
+    }
+
+    public ItemStack[] takeArmorContents(UUID uuid) {
+        if (uuid == null) return null;
+        return armorContents.remove(uuid);
     }
 
     /** Discards any saved duel/spectator inventory backup without restoring. */

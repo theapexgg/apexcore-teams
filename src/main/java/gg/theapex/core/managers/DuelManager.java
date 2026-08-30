@@ -64,6 +64,9 @@ public class DuelManager implements Listener {
     /** Prevents {@link SpawnManager#teleportToSpawn} ↔ {@link DuelArena#leave} recursion during release. */
     private final Set<UUID> releasingFromDuel = ConcurrentHashMap.newKeySet();
 
+    /** Jail/ban: leave teardown must not restore PvP stash onto the punished player. */
+    private final Set<UUID> skipLeaveRestore = ConcurrentHashMap.newKeySet();
+
     /** Authoritative duel membership — prevents stale arena teardown from affecting a newer duel. */
     private final Map<UUID, DuelArena> activeDuelByPlayer = new ConcurrentHashMap<>();
 
@@ -463,6 +466,99 @@ public class DuelManager implements Listener {
 
     public boolean isReleasingFromDuel(UUID uuid) {
         return uuid != null && releasingFromDuel.contains(uuid);
+    }
+
+    public void markSkipLeaveRestore(UUID uuid) {
+        if (uuid != null) skipLeaveRestore.add(uuid);
+    }
+
+    public boolean shouldSkipLeaveRestore(UUID uuid) {
+        return uuid != null && skipLeaveRestore.contains(uuid);
+    }
+
+    public boolean consumeSkipLeaveRestore(UUID uuid) {
+        return uuid != null && skipLeaveRestore.remove(uuid);
+    }
+
+    /**
+     * Before jail: persist the pre-duel PvP stash and forfeit the match.
+     *
+     * @return true if a stash was transferred (caller should skip the live-inventory snapshot)
+     */
+    public boolean preparePlayerForPunishment(UUID uuid, Player online) {
+        if (uuid == null) return false;
+
+        Player player = online != null && online.isOnline() ? online : Bukkit.getPlayer(uuid);
+        JailManager jail = plugin.getJailManager();
+        InventoryManager im = plugin.getInventoryManager();
+
+        DuelArena arena = null;
+        if (player != null) {
+            arena = getPlayerArena(player);
+            if (arena == null) {
+                arena = getArenaForSpectator(player);
+            }
+        }
+
+        if (player != null && arena != null && arena.isParticipant(player)) {
+            boolean transferred = persistParticipantStashToJail(uuid, arena.getParticipant(player), jail, im);
+            markSkipLeaveRestore(uuid);
+
+            DuelBase opponentBase = arena.getFirstBase().getPlayers().contains(player)
+                    ? arena.getSecondBase()
+                    : arena.getFirstBase();
+            List<Player> opponents = new ArrayList<Player>(opponentBase.getPlayers());
+
+            arena.leave(player, true);
+            skipLeaveRestore.remove(uuid);
+
+            for (Player opponent : opponents) {
+                if (opponent != null && opponent.isOnline() && !opponent.equals(player)) {
+                    opponent.sendMessage(ChatColor.GREEN + "✔ Opponent was punished. Duel ended in your favor.");
+                }
+            }
+            return transferred;
+        }
+
+        if (player != null && arena != null && arena.isSpectator(player)) {
+            boolean transferred = persistInventoryManagerToJail(uuid, jail, im);
+            markSkipLeaveRestore(uuid);
+            arena.leave(player, false);
+            skipLeaveRestore.remove(uuid);
+            return transferred;
+        }
+
+        return persistInventoryManagerToJail(uuid, jail, im);
+    }
+
+    private boolean persistParticipantStashToJail(UUID uuid, DuelBase base,
+                                                JailManager jail, InventoryManager im) {
+        boolean transferred = false;
+        if (base != null) {
+            ItemStack[][] loadout = new ItemStack[2][];
+            if (base.takeSavedLoadout(uuid, loadout)) {
+                if (jail != null) {
+                    jail.persistPreJailItems(uuid, loadout[0], loadout[1]);
+                    transferred = true;
+                }
+            }
+        }
+        if (!transferred) {
+            transferred = persistInventoryManagerToJail(uuid, jail, im);
+        } else if (im != null) {
+            im.discardSavedInventory(uuid);
+        }
+        return transferred;
+    }
+
+    private boolean persistInventoryManagerToJail(UUID uuid, JailManager jail, InventoryManager im) {
+        if (uuid == null || jail == null || im == null) return false;
+        if (!im.hasSavedInventory(uuid)) return false;
+        ItemStack[] contents = im.takeInventoryContents(uuid);
+        ItemStack[] armor = im.takeArmorContents(uuid);
+        if (contents == null && armor == null) return false;
+        jail.persistPreJailItems(uuid, contents, armor);
+        return true;
     }
 
     /**
