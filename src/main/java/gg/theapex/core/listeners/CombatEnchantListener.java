@@ -28,6 +28,7 @@ import org.bukkit.event.inventory.InventoryClickEvent;
 import org.bukkit.event.inventory.InventoryDragEvent;
 import org.bukkit.event.inventory.InventoryType;
 import org.bukkit.event.player.PlayerInteractEvent;
+import org.bukkit.event.player.PlayerItemBreakEvent;
 import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.event.player.PlayerRespawnEvent;
@@ -583,6 +584,7 @@ public class CombatEnchantListener implements Listener {
     private static final String META_SPEED = "apex_ce_passive_speed";
     private static final String META_JUMP = "apex_ce_passive_jump";
     private static final String META_FIRE = "apex_ce_passive_fire";
+    private static final int PASSIVE_DURATION_TICKS = 20 * 20;
 
     public void updatePassives(Player p) {
         if (p == null || !p.isOnline()) return;
@@ -670,6 +672,17 @@ public class CombatEnchantListener implements Listener {
         }
     }
 
+    @EventHandler(priority = EventPriority.MONITOR)
+    public void onArmorBreakPassives(PlayerItemBreakEvent e) {
+        ItemStack broken = e.getBrokenItem();
+        if (broken == null) return;
+        String name = broken.getType().name();
+        if (name.endsWith("_HELMET") || name.endsWith("_CHESTPLATE")
+                || name.endsWith("_LEGGINGS") || name.endsWith("_BOOTS")) {
+            schedulePassiveRefresh(e.getPlayer());
+        }
+    }
+
     // ─────────────────────────────────────────────────────────────────────────
     // EFFECT HELPERS
     // ─────────────────────────────────────────────────────────────────────────
@@ -678,31 +691,52 @@ public class CombatEnchantListener implements Listener {
         return ThreadLocalRandom.current().nextDouble() < chance;
     }
 
-    /** Only touch permanent effects this enchant system owns (metadata-tagged). */
-    private void applyOwnedPermanentEffect(Player p, PotionEffectType type, int amplifier, String metaKey) {
-        PotionEffect current = null;
+    private PotionEffect getActiveEffect(Player p, PotionEffectType type) {
         for (PotionEffect pe : p.getActivePotionEffects()) {
-            if (pe.getType().equals(type)) { current = pe; break; }
+            if (pe.getType().equals(type)) return pe;
         }
+        return null;
+    }
+
+    /** Infinite / overflow leftover — not a splash or drinkable pot. */
+    private static boolean isLeakedPassive(PotionEffect pe) {
+        if (pe == null) return false;
+        int duration = pe.getDuration();
+        return duration > 100_000 || duration <= 0;
+    }
+
+    private void applyOwnedPermanentEffect(Player p, PotionEffectType type, int amplifier, String metaKey) {
+        PotionEffect current = getActiveEffect(p, type);
         if (current != null) {
-            if (current.getAmplifier() > amplifier) return;
-            if (current.getAmplifier() == amplifier && current.getDuration() < Integer.MAX_VALUE - 1000) return;
-            if (current.getAmplifier() == amplifier && current.getDuration() > 100_000
-                    && p.hasMetadata(metaKey)) return;
+            boolean leaked = isLeakedPassive(current);
+            if (current.getAmplifier() > amplifier && !leaked) return;
+            if (current.getAmplifier() == amplifier && !leaked) {
+                if (p.hasMetadata(metaKey) && current.getDuration() > PASSIVE_DURATION_TICKS / 2) {
+                    return;
+                }
+                if (!p.hasMetadata(metaKey) && current.getDuration() > 0) {
+                    return;
+                }
+            }
         }
-        p.addPotionEffect(new PotionEffect(type, Integer.MAX_VALUE, amplifier, false, false), true);
+        p.addPotionEffect(new PotionEffect(type, PASSIVE_DURATION_TICKS, amplifier, false, false), true);
         p.setMetadata(metaKey, new FixedMetadataValue(plugin, amplifier));
     }
 
+    /**
+     * Strip CE passives even when metadata was lost (logout, /reload).
+     * Leaves real potions alone (a few minutes, not 80+ min / infinite).
+     */
     private void removeOwnedPermanentEffect(Player p, PotionEffectType type, String metaKey) {
-        if (!p.hasMetadata(metaKey)) return;
-        p.removeMetadata(metaKey, plugin);
-        for (PotionEffect pe : p.getActivePotionEffects()) {
-            if (!pe.getType().equals(type)) continue;
-            if (pe.getDuration() > 100_000) {
-                p.removePotionEffect(type);
-            }
-            return;
+        boolean owned = p.hasMetadata(metaKey);
+        if (owned) {
+            p.removeMetadata(metaKey, plugin);
+        }
+        PotionEffect current = getActiveEffect(p, type);
+        if (current == null) return;
+        if (isLeakedPassive(current)
+                || (owned && current.getDuration() <= PASSIVE_DURATION_TICKS + 40)) {
+            p.removePotionEffect(type);
         }
     }
 
@@ -804,7 +838,21 @@ public class CombatEnchantListener implements Listener {
         combos.remove(uuid);
         combos.entrySet().removeIf(entry -> uuid.equals(entry.getValue().target));
         cooldowns.keySet().removeIf(key -> key.startsWith(uuid.toString()));
-        Player p = e.getPlayer();
+        stripPassives(e.getPlayer());
+    }
+
+    /** Drop CE Speed / Jump / Fire Res so they are not written into player.dat. */
+    public void clearPassivesOnShutdown() {
+        for (Player p : Bukkit.getOnlinePlayers()) {
+            stripPassives(p);
+        }
+    }
+
+    private void stripPassives(Player p) {
+        if (p == null) return;
+        removeOwnedPermanentEffect(p, PotionEffectType.SPEED, META_SPEED);
+        removeOwnedPermanentEffect(p, PotionEffectType.JUMP, META_JUMP);
+        removeOwnedPermanentEffect(p, PotionEffectType.FIRE_RESISTANCE, META_FIRE);
         p.removeMetadata(META_SPEED, plugin);
         p.removeMetadata(META_JUMP, plugin);
         p.removeMetadata(META_FIRE, plugin);

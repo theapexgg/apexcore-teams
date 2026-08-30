@@ -44,6 +44,13 @@ Player- and staff-facing notes for shipped changes. Newest first.
 
 ---
 
+## 2026-08-30 — Jump Boost III leak
+
+### Fixed
+- **JumpBoost / AutoSpeed / Blaze** no longer stick after you take the gear off, log out, or reload. They were applied as infinite effects, then the plugin forgot it owned them.
+
+---
+
 ## 2026-08-30 — Scoreboard VoteParty footer
 
 ### Changed

@@ -279,6 +279,7 @@ public class ApexCore extends JavaPlugin {
     public void onDisable() {
         LunarNametagHook.stop();
         StaffVisibilityUtil.resumeAllTabTeamHandling();
+        if (combatEnchantListener != null) combatEnchantListener.clearPassivesOnShutdown();
         if (eventManager != null) eventManager.endEvent("Plugin Disabled", true);
         if (playerDataManager != null && !mongoWritesSuspended) {
             for (Player p : Bukkit.getOnlinePlayers()) {
