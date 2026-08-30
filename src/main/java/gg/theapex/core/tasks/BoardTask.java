@@ -6,12 +6,18 @@ import gg.theapex.core.data.Outpost;
 import gg.theapex.core.data.PlayerData;
 import gg.theapex.core.duels.DuelArena;
 import gg.theapex.core.duels.DuelBase;
+import gg.theapex.core.events.BlockPartyEvent;
+import gg.theapex.core.events.FFAEvent;
 import gg.theapex.core.events.GameEvent;
 import gg.theapex.core.events.KothEvent;
 import gg.theapex.core.events.LMSEvent;
 import gg.theapex.core.events.OITCEvent;
+import gg.theapex.core.events.RedRoverEvent;
+import gg.theapex.core.events.SpleefEvent;
+import gg.theapex.core.events.SumoEvent;
 import gg.theapex.core.events.TDMEvent;
 import gg.theapex.core.managers.DuelManager;
+import gg.theapex.core.managers.EventManager;
 import gg.theapex.core.utils.KothRegionUtil;
 import org.bukkit.Bukkit;
 import org.bukkit.ChatColor;
@@ -193,7 +199,6 @@ public class BoardTask extends BukkitRunnable {
         lines.add(layout.format("player.name", "player", player.getName()));
         if (combatSidebar) {
             double godAppleSeconds = plugin.getCooldownManager().getGodAppleCooldown(player);
-            double pearlSeconds = plugin.getCooldownManager().getPearlCooldown(player);
             long combatTagMillis = plugin.getCombatManager().getTagRemainingMillis(player);
 
             lines.add(layout.format("player.kills", "kills", killsS));
@@ -206,10 +211,6 @@ public class BoardTask extends BukkitRunnable {
             if (godAppleSeconds > 0.0D) {
                 lines.add(layout.format("player.god-apple",
                         "value", formatActionbarStyleSeconds(godAppleSeconds)));
-            }
-            if (pearlSeconds > 0.0D) {
-                lines.add(layout.format("combat.enderpearl",
-                        "value", formatActionbarStyleSeconds(pearlSeconds)));
             }
             lines.add(layout.format("combat.combat-tag",
                     "value", formatActionbarStyleSeconds(combatTagMillis / 1000.0D)));
@@ -272,33 +273,9 @@ public class BoardTask extends BukkitRunnable {
             }
         }
 
-        // ── OITC mini-game leaderboard (shown while player is in the event) ──────
-        if (!specialEventShown && plugin.getEventManager() != null
-                && plugin.getEventManager().getCurrentEvent() instanceof OITCEvent
-                && plugin.getEventManager().isPlayerInEvent(player)) {
-            OITCEvent oitc = (OITCEvent) plugin.getEventManager().getCurrentEvent();
-            addOitcScoreboardLeaderboard(lines, player, oitc);
+        // ── Mini-game sidebar (lobby + in-match, only for that event's players) ─
+        if (!specialEventShown && addMinigameSidebar(lines, player)) {
             specialEventShown = true;
-        }
-
-        // ── LMS server event sidebar ───────────────────────────────────────────
-        if (!specialEventShown && plugin.getEventManager() != null
-                && plugin.getEventManager().isEventRunning()
-                && plugin.getEventManager().getCurrentEvent() instanceof LMSEvent
-                && plugin.getEventManager().isPlayerInEvent(player)) {
-            LMSEvent lms = (LMSEvent) plugin.getEventManager().getCurrentEvent();
-            addLmsScoreboardLeaderboard(lines, player, lms);
-            specialEventShown = true;
-        }
-
-        // ── TDM RED vs BLUE (shown while player is in the event) ──────────────
-        if (!specialEventShown && plugin.getEventManager() != null
-                && plugin.getEventManager().isPlayerInEvent(player)) {
-            TDMEvent tdm = TDMEvent.activeOf(plugin);
-            if (tdm != null) {
-                addTdmScoreboardLeaderboard(lines, player, tdm);
-                specialEventShown = true;
-            }
         }
 
         // KoTH / Conquest sidebar (hides clan block below to keep the board short)
@@ -565,20 +542,7 @@ public class BoardTask extends BukkitRunnable {
                 && plugin.getBossManager().getScoreboardLine() != null) {
             return true;
         }
-        if (plugin.getEventManager() != null
-                && plugin.getEventManager().getCurrentEvent() instanceof OITCEvent
-                && plugin.getEventManager().isPlayerInEvent(player)) {
-            return true;
-        }
-        if (plugin.getEventManager() != null
-                && plugin.getEventManager().isEventRunning()
-                && plugin.getEventManager().getCurrentEvent() instanceof LMSEvent
-                && plugin.getEventManager().isPlayerInEvent(player)) {
-            return true;
-        }
-        if (TDMEvent.activeOf(plugin) != null
-                && plugin.getEventManager() != null
-                && plugin.getEventManager().isPlayerInEvent(player)) {
+        if (isInMinigameBoard(player)) {
             return true;
         }
         if (kothSnapshot != null && kothSnapshot.getState() == GameEvent.GameState.RUNNING) {
@@ -883,5 +847,213 @@ public class BoardTask extends BukkitRunnable {
                 "blue", String.valueOf(tdm.getAliveCount("blue"))));
         lines.add(layout.format("tdm.you",
                 "kills", String.valueOf(tdm.getPlayerKills(viewer.getUniqueId()))));
+    }
+
+    private boolean isInMinigameBoard(Player player) {
+        EventManager em = plugin.getEventManager();
+        if (em == null || em.getCurrentEvent() == null) return false;
+        return em.isPlayerInEvent(player) || em.isSpectating(player);
+    }
+
+    /** True when a minigame lobby or match board was appended. */
+    private boolean addMinigameSidebar(List<String> lines, Player player) {
+        if (!isInMinigameBoard(player)) return false;
+        EventManager em = plugin.getEventManager();
+        GameEvent event = em.getCurrentEvent();
+        if (event == null) return false;
+
+        if (!em.isEventRunning()) {
+            addMinigameLobbySidebar(lines, player, event);
+            return true;
+        }
+
+        if (event instanceof FFAEvent) {
+            addFfaScoreboardLeaderboard(lines, player, (FFAEvent) event);
+            return true;
+        }
+        if (event instanceof TDMEvent) {
+            addTdmScoreboardLeaderboard(lines, player, (TDMEvent) event);
+            return true;
+        }
+        if (event instanceof OITCEvent) {
+            addOitcScoreboardLeaderboard(lines, player, (OITCEvent) event);
+            return true;
+        }
+        if (event instanceof LMSEvent) {
+            addLmsScoreboardLeaderboard(lines, player, (LMSEvent) event);
+            return true;
+        }
+        if (event instanceof SumoEvent) {
+            addSumoScoreboardLeaderboard(lines, player, (SumoEvent) event);
+            return true;
+        }
+        if (event instanceof SpleefEvent) {
+            addSpleefScoreboardLeaderboard(lines, player, (SpleefEvent) event);
+            return true;
+        }
+        if (event instanceof BlockPartyEvent) {
+            addBlockPartyScoreboardLeaderboard(lines, player, (BlockPartyEvent) event);
+            return true;
+        }
+        if (event instanceof RedRoverEvent) {
+            addRedRoverScoreboardLeaderboard(lines, player, (RedRoverEvent) event);
+            return true;
+        }
+        addMinigameLobbySidebar(lines, player, event);
+        return true;
+    }
+
+    private void addMinigameLobbySidebar(List<String> lines, Player viewer, GameEvent event) {
+        EventManager em = plugin.getEventManager();
+        lines.add(minigameHeader(event));
+        gg.theapex.core.managers.QueueManager queue = plugin.getQueueManager();
+        if (queue != null && queue.isCounting()) {
+            lines.add(layout.format("minigame.starting", "time", String.valueOf(queue.getCountdownSeconds())));
+        } else {
+            lines.add(layout.format("minigame.waiting"));
+        }
+        int joined = em.getPlayers().size();
+        int max = event.getMaxPlayers();
+        lines.add(layout.format("minigame.players",
+                "joined", String.valueOf(joined),
+                "max", String.valueOf(max)));
+        String map = event.getMapName();
+        if (map != null && !map.isEmpty()) {
+            lines.add(layout.format("minigame.map", "map", map));
+        }
+    }
+
+    private String minigameHeader(GameEvent event) {
+        if (event instanceof FFAEvent) return layout.format("ffa.header");
+        if (event instanceof TDMEvent) return layout.format("tdm.header");
+        if (event instanceof OITCEvent) return layout.format("oitc.header");
+        if (event instanceof LMSEvent) return layout.format("lms.header");
+        if (event instanceof SumoEvent) return layout.format("sumo.header");
+        if (event instanceof SpleefEvent) return layout.format("spleef.header");
+        if (event instanceof BlockPartyEvent) return layout.format("blockparty.header");
+        if (event instanceof RedRoverEvent) return layout.format("redrover.header");
+        String name = event.getName();
+        return name == null ? "&6&lEVENT" : "&6&l" + name;
+    }
+
+    private void addFfaScoreboardLeaderboard(List<String> lines, Player viewer, FFAEvent ffa) {
+        lines.add(layout.format("ffa.header"));
+        lines.add(layout.format("ffa.alive", "alive", String.valueOf(ffa.getAliveCount())));
+        lines.add(layout.format("ffa.time", "time", TDMEvent.formatTimeDisplay(ffa.getTimeRemaining())));
+        Map<UUID, Integer> snapshot = ffa.getKillSnapshot();
+        addKillLeaderLine(lines, snapshot, "ffa.top", "ffa.top-empty");
+        if (ffa.isAlive(viewer.getUniqueId())) {
+            lines.add(layout.format("ffa.you",
+                    "kills", String.valueOf(snapshot.getOrDefault(viewer.getUniqueId(), 0))));
+        } else {
+            lines.add(layout.format("ffa.you-spectating"));
+        }
+    }
+
+    private void addSumoScoreboardLeaderboard(List<String> lines, Player viewer, SumoEvent sumo) {
+        lines.add(layout.format("sumo.header"));
+        String p1 = sumo.getFighterName(1);
+        String p2 = sumo.getFighterName(2);
+        if (p1 != null && p2 != null) {
+            lines.add(layout.format("sumo.vs", "p1", p1, "p2", p2));
+            if (sumo.isCountingDown()) {
+                lines.add(layout.format("sumo.ready"));
+            } else if (sumo.isFightActive()) {
+                lines.add(layout.format("sumo.fight"));
+            } else {
+                lines.add(layout.format("sumo.next"));
+            }
+        } else {
+            lines.add(layout.format("sumo.next"));
+        }
+        lines.add(layout.format("sumo.queue", "queue", String.valueOf(sumo.getQueueSize())));
+        if (sumo.isCurrentFighter(viewer.getUniqueId())) {
+            lines.add(layout.format("sumo.you-fight"));
+        } else {
+            lines.add(layout.format("sumo.you-wait"));
+        }
+    }
+
+    private void addSpleefScoreboardLeaderboard(List<String> lines, Player viewer, SpleefEvent spleef) {
+        lines.add(layout.format("spleef.header"));
+        lines.add(layout.format("spleef.alive", "alive", String.valueOf(spleef.getAliveCount())));
+        if (spleef.isGracePeriod()) {
+            lines.add(layout.format("spleef.grace"));
+        } else {
+            lines.add(layout.format("spleef.go"));
+        }
+        if (spleef.isAlive(viewer.getUniqueId())) {
+            lines.add(layout.format("spleef.you-alive"));
+        } else {
+            lines.add(layout.format("spleef.you-spectating"));
+        }
+    }
+
+    private void addBlockPartyScoreboardLeaderboard(List<String> lines, Player viewer, BlockPartyEvent bp) {
+        lines.add(layout.format("blockparty.header"));
+        if (bp.isGracePeriod()) {
+            lines.add(layout.format("blockparty.grace"));
+        } else {
+            lines.add(layout.format("blockparty.round", "round", String.valueOf(bp.getRound())));
+            ChatColor cc = bp.getTargetChatColor();
+            String colorAmp = cc != null ? "&" + cc.getChar() : "&f";
+            lines.add(layout.format("blockparty.color",
+                    "color", colorAmp + bp.getTargetColorName()));
+            lines.add(layout.format("blockparty.time",
+                    "time", String.valueOf(bp.getRoundSecondsLeft())));
+        }
+        lines.add(layout.format("blockparty.alive", "alive", String.valueOf(bp.getAliveCount())));
+        if (!bp.isAlive(viewer.getUniqueId())) {
+            lines.add(layout.format("blockparty.you-spectating"));
+        }
+    }
+
+    private void addRedRoverScoreboardLeaderboard(List<String> lines, Player viewer, RedRoverEvent rr) {
+        lines.add(layout.format("redrover.header"));
+        if (rr.getPhase() == RedRoverEvent.RRPhase.DRAFT) {
+            lines.add(layout.format("redrover.draft"));
+            String picking = rr.isRedPicksTurn() ? "&cRED" : "&9BLUE";
+            lines.add(layout.format("redrover.picking", "team", picking));
+            lines.add(layout.format("redrover.left",
+                    "left", String.valueOf(rr.getDraftPool().size())));
+            lines.add(layout.format("redrover.pick-time",
+                    "time", String.valueOf(rr.getDraftSecondsLeft())));
+            return;
+        }
+        lines.add(layout.format("redrover.score",
+                "red", String.valueOf(rr.getTeamKills("red")),
+                "blue", String.valueOf(rr.getTeamKills("blue"))));
+        lines.add(layout.format("redrover.alive",
+                "red", String.valueOf(rr.getAliveOnTeam("red")),
+                "blue", String.valueOf(rr.getAliveOnTeam("blue"))));
+        lines.add(layout.format("redrover.time",
+                "time", TDMEvent.formatTimeDisplay(rr.getFightTimeLeft())));
+        String team = rr.getTeamKey(viewer.getUniqueId());
+        if ("red".equals(team)) {
+            lines.add(layout.format("redrover.team-red"));
+        } else if ("blue".equals(team)) {
+            lines.add(layout.format("redrover.team-blue"));
+        } else {
+            lines.add(layout.format("redrover.team-spec"));
+        }
+    }
+
+    private void addKillLeaderLine(List<String> lines, Map<UUID, Integer> snapshot,
+            String topKey, String emptyKey) {
+        List<Map.Entry<UUID, Integer>> sorted = new ArrayList<Map.Entry<UUID, Integer>>(snapshot.entrySet());
+        sorted.sort(new Comparator<Map.Entry<UUID, Integer>>() {
+            @Override
+            public int compare(Map.Entry<UUID, Integer> a, Map.Entry<UUID, Integer> b) {
+                return Integer.compare(b.getValue(), a.getValue());
+            }
+        });
+        if (!sorted.isEmpty()) {
+            Map.Entry<UUID, Integer> top = sorted.get(0);
+            Player p = Bukkit.getPlayer(top.getKey());
+            String name = p != null ? p.getName() : "?";
+            lines.add(layout.format(topKey, "name", name, "kills", String.valueOf(top.getValue())));
+        } else {
+            lines.add(layout.format(emptyKey));
+        }
     }
 }

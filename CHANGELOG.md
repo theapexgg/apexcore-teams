@@ -44,6 +44,13 @@ Player- and staff-facing notes for shipped changes. Newest first.
 
 ---
 
+## 2026-08-30 — Minigame scoreboards
+
+### Added
+- **Minigames** — dedicated sidebars while you are in the lobby or the match: FFA (alive / time / top kills), Sumo (current fight + queue), Spleef, Block Party (round + color), and Red Rover (draft or RED vs BLUE). TDM, OITC, and LMS keep their boards.
+
+---
+
 ## 2026-08-30 — Jail keeps your loadout
 
 ### Fixed

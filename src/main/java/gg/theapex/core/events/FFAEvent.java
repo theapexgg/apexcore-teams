@@ -219,4 +219,22 @@ public class FFAEvent extends GameEvent implements Listener {
     private void giveKit(Player p) {
         EventKits.applyStandardPvpKit(p);
     }
+
+    // ── Accessors for BoardTask sidebar ──────────────────────────────────────
+
+    public int getAliveCount() {
+        return alivePlayers.size();
+    }
+
+    public int getTimeRemaining() {
+        return Math.max(0, timeLimit);
+    }
+
+    public Map<UUID, Integer> getKillSnapshot() {
+        return new HashMap<>(kills);
+    }
+
+    public boolean isAlive(UUID uuid) {
+        return uuid != null && alivePlayers.contains(uuid);
+    }
 }

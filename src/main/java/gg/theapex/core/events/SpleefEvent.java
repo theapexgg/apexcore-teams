@@ -289,4 +289,18 @@ public class SpleefEvent extends GameEvent implements Listener {
     public void onPlayerDeath(Player p) {
         eliminate(p, "died");
     }
+
+    // ── Accessors for BoardTask sidebar ──────────────────────────────────────
+
+    public int getAliveCount() {
+        return alivePlayers.size();
+    }
+
+    public boolean isGracePeriod() {
+        return gracePeriod;
+    }
+
+    public boolean isAlive(UUID uuid) {
+        return uuid != null && alivePlayers.contains(uuid);
+    }
 }

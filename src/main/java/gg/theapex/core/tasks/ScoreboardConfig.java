@@ -86,7 +86,6 @@ public final class ScoreboardConfig {
         put("player.god-apple", "{detail}&7God Apple: {value}");
 
         put("combat.header", "&c&lCombat");
-        put("combat.enderpearl", "{detail}&7Enderpearl: {value}");
         put("combat.combat-tag", "{detail}&7Combat tag: {value}");
 
         put("clan.header", "&6&l{clan}");
@@ -157,6 +156,55 @@ public final class ScoreboardConfig {
         put("tdm.team-spec", "{detail}&7Team: &7Spec");
         put("tdm.alive", "{detail}&7Alive: &c{red} &8vs &9{blue}");
         put("tdm.you", "{detail}&7You: &e{kills} &7kills");
+
+        put("minigame.waiting", "{detail}&7Waiting for players");
+        put("minigame.starting", "{detail}&7Starts: &e{time}s");
+        put("minigame.players", "{detail}&7Players: &f{joined}&7/&f{max}");
+        put("minigame.map", "{detail}&7Map: &f{map}");
+
+        put("ffa.header", "&b&lFFA");
+        put("ffa.alive", "{detail}&7Alive: &f{alive}");
+        put("ffa.time", "{detail}&7Time: &e{time}");
+        put("ffa.top", "{detail}&7#1: &e{name} &8- &c{kills}");
+        put("ffa.top-empty", "{detail}&7#1: &8---");
+        put("ffa.you", "{detail}&7You: &e{kills} &7kills");
+        put("ffa.you-spectating", "{detail}&7You: &7Spectating");
+
+        put("sumo.header", "&6&lSUMO");
+        put("sumo.vs", "{detail}&e{p1} &8vs &e{p2}");
+        put("sumo.ready", "{detail}&7Get ready");
+        put("sumo.fight", "{detail}&aFight!");
+        put("sumo.next", "{detail}&7Next round");
+        put("sumo.queue", "{detail}&7Queue: &f{queue}");
+        put("sumo.you-fight", "{detail}&7You: &aFighting");
+        put("sumo.you-wait", "{detail}&7You: &7Waiting");
+
+        put("spleef.header", "&b&lSPLEEF");
+        put("spleef.alive", "{detail}&7Alive: &f{alive}");
+        put("spleef.grace", "{detail}&7Grace");
+        put("spleef.go", "{detail}&aDig!");
+        put("spleef.you-alive", "{detail}&7You: &aAlive");
+        put("spleef.you-spectating", "{detail}&7You: &7Spectating");
+
+        put("blockparty.header", "&d&lBLOCK PARTY");
+        put("blockparty.grace", "{detail}&7Get ready");
+        put("blockparty.round", "{detail}&7Round: &f{round}");
+        put("blockparty.color", "{detail}&7Stand: {color}");
+        put("blockparty.time", "{detail}&7Time: &e{time}s");
+        put("blockparty.alive", "{detail}&7Alive: &f{alive}");
+        put("blockparty.you-spectating", "{detail}&7You: &7Spectating");
+
+        put("redrover.header", "&6&lRED ROVER");
+        put("redrover.draft", "{detail}&7Draft");
+        put("redrover.picking", "{detail}&7Picking: {team}");
+        put("redrover.left", "{detail}&7Left: &f{left}");
+        put("redrover.pick-time", "{detail}&7Pick: &e{time}s");
+        put("redrover.score", "{detail}&cRED {red} &8vs &9BLUE {blue}");
+        put("redrover.alive", "{detail}&7Alive: &c{red} &8vs &9{blue}");
+        put("redrover.time", "{detail}&7Time: &e{time}");
+        put("redrover.team-red", "{detail}&7Team: &cRED");
+        put("redrover.team-blue", "{detail}&7Team: &9BLUE");
+        put("redrover.team-spec", "{detail}&7Team: &7Spec");
     }
 
     private void put(String path, String value) {

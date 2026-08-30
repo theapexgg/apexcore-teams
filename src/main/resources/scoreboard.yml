@@ -20,7 +20,6 @@ player:
 
 combat:
   header: "&c&lCombat"
-  enderpearl: "{detail}&7Enderpearl: {value}"
   combat-tag: "{detail}&7Combat tag: {value}"
 
 clan:
@@ -104,3 +103,58 @@ tdm:
   team-spec: "{detail}&7Team: &7Spec"
   alive: "{detail}&7Alive: &c{red} &8vs &9{blue}"
   you: "{detail}&7You: &e{kills} &7kills"
+
+minigame:
+  waiting: "{detail}&7Waiting for players"
+  starting: "{detail}&7Starts: &e{time}s"
+  players: "{detail}&7Players: &f{joined}&7/&f{max}"
+  map: "{detail}&7Map: &f{map}"
+
+ffa:
+  header: "&b&lFFA"
+  alive: "{detail}&7Alive: &f{alive}"
+  time: "{detail}&7Time: &e{time}"
+  top: "{detail}&7#1: &e{name} &8- &c{kills}"
+  top-empty: "{detail}&7#1: &8---"
+  you: "{detail}&7You: &e{kills} &7kills"
+  you-spectating: "{detail}&7You: &7Spectating"
+
+sumo:
+  header: "&6&lSUMO"
+  vs: "{detail}&e{p1} &8vs &e{p2}"
+  ready: "{detail}&7Get ready"
+  fight: "{detail}&aFight!"
+  next: "{detail}&7Next round"
+  queue: "{detail}&7Queue: &f{queue}"
+  you-fight: "{detail}&7You: &aFighting"
+  you-wait: "{detail}&7You: &7Waiting"
+
+spleef:
+  header: "&b&lSPLEEF"
+  alive: "{detail}&7Alive: &f{alive}"
+  grace: "{detail}&7Grace"
+  go: "{detail}&aDig!"
+  you-alive: "{detail}&7You: &aAlive"
+  you-spectating: "{detail}&7You: &7Spectating"
+
+blockparty:
+  header: "&d&lBLOCK PARTY"
+  grace: "{detail}&7Get ready"
+  round: "{detail}&7Round: &f{round}"
+  color: "{detail}&7Stand: {color}"
+  time: "{detail}&7Time: &e{time}s"
+  alive: "{detail}&7Alive: &f{alive}"
+  you-spectating: "{detail}&7You: &7Spectating"
+
+redrover:
+  header: "&6&lRED ROVER"
+  draft: "{detail}&7Draft"
+  picking: "{detail}&7Picking: {team}"
+  left: "{detail}&7Left: &f{left}"
+  pick-time: "{detail}&7Pick: &e{time}s"
+  score: "{detail}&cRED {red} &8vs &9BLUE {blue}"
+  alive: "{detail}&7Alive: &c{red} &8vs &9{blue}"
+  time: "{detail}&7Time: &e{time}"
+  team-red: "{detail}&7Team: &cRED"
+  team-blue: "{detail}&7Team: &9BLUE"
+  team-spec: "{detail}&7Team: &7Spec"

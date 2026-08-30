@@ -111,6 +111,14 @@ public class QueueManager {
         countdown = COUNTDOWN_SECONDS;
     }
 
+    public boolean isCounting() {
+        return isCounting;
+    }
+
+    public int getCountdownSeconds() {
+        return Math.max(0, countdown);
+    }
+
     private int requiredPlayers() {
         GameEvent event = plugin.getEventManager().getCurrentEvent();
         if (event == null) return 2;

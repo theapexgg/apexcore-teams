@@ -68,6 +68,8 @@ public class RedRoverEvent extends GameEvent implements Listener {
 
     private BukkitTask draftPickTimer;
     private BukkitTask fightTimer;
+    private int fightTimeLeft = FIGHT_TIME_SECONDS;
+    private int draftSecondsLeft = DRAFT_PICK_SECONDS;
     private boolean ended = false;
 
     private static final int DRAFT_PICK_SECONDS = 30;
@@ -182,10 +184,10 @@ public class RedRoverEvent extends GameEvent implements Listener {
         Bukkit.broadcastMessage("§8§m                                          ");
 
         // Auto-pick timer
-        final int[] countdown = {DRAFT_PICK_SECONDS};
+        draftSecondsLeft = DRAFT_PICK_SECONDS;
         draftPickTimer = new BukkitRunnable() {
             @Override public void run() {
-                if (countdown[0] <= 0) {
+                if (draftSecondsLeft <= 0) {
                     cancel();
                     // Auto-pick first available
                     if (!draftPool.isEmpty()) {
@@ -196,10 +198,10 @@ public class RedRoverEvent extends GameEvent implements Listener {
                     }
                     return;
                 }
-                if (countdown[0] == 10 && captain != null && captain.isOnline()) {
+                if (draftSecondsLeft == 10 && captain != null && captain.isOnline()) {
                     captain.sendMessage("§c⚠ §710 seconds left to pick!");
                 }
-                countdown[0]--;
+                draftSecondsLeft--;
             }
         }.runTaskTimer(plugin, 20L, 20L);
     }
@@ -304,16 +306,16 @@ public class RedRoverEvent extends GameEvent implements Listener {
         }.runTaskTimer(plugin, 0L, 20L);
 
         // Fight time-limit with periodic countdown broadcasts.
+        fightTimeLeft = FIGHT_TIME_SECONDS;
         fightTimer = new BukkitRunnable() {
-            int remaining = FIGHT_TIME_SECONDS;
             @Override public void run() {
                 if (ended || phase != RRPhase.FIGHTING) { cancel(); return; }
-                if (remaining == 180 || remaining == 60 || remaining == 30
-                        || remaining == 10 || remaining == 5) {
+                if (fightTimeLeft == 180 || fightTimeLeft == 60 || fightTimeLeft == 30
+                        || fightTimeLeft == 10 || fightTimeLeft == 5) {
                     Bukkit.broadcastMessage(ChatUtil.color("&6&lRED ROVER &8» &7"
-                            + formatTime(remaining) + " &7remaining!"));
+                            + formatTime(fightTimeLeft) + " &7remaining!"));
                 }
-                if (remaining <= 0) {
+                if (fightTimeLeft <= 0) {
                     int redAlive  = getAliveCount(teamRed);
                     int blueAlive = getAliveCount(teamBlue);
                     String winner = redAlive == blueAlive ? "Draw"
@@ -324,7 +326,7 @@ public class RedRoverEvent extends GameEvent implements Listener {
                     cancel();
                     return;
                 }
-                remaining--;
+                fightTimeLeft--;
             }
         }.runTaskTimer(plugin, 20L, 20L);
     }
@@ -611,4 +613,36 @@ public class RedRoverEvent extends GameEvent implements Listener {
     public Set<UUID> getTeamRed()          { return Collections.unmodifiableSet(teamRed); }
     public Set<UUID> getTeamBlue()         { return Collections.unmodifiableSet(teamBlue); }
     public String getTeamLabel(UUID uid)   { return teamRed.contains(uid) ? "§cRed" : teamBlue.contains(uid) ? "§9Blue" : "§7None"; }
+
+    public int getAliveOnTeam(String team) {
+        return getAliveCount("red".equals(team) ? teamRed : teamBlue);
+    }
+
+    public int getTeamKills(String team) {
+        Set<UUID> roster = "red".equals(team) ? teamRed : teamBlue;
+        int n = 0;
+        for (UUID u : roster) {
+            n += kills.getOrDefault(u, 0);
+        }
+        return n;
+    }
+
+    public String getTeamKey(UUID uuid) {
+        if (uuid == null) return null;
+        if (teamRed.contains(uuid)) return "red";
+        if (teamBlue.contains(uuid)) return "blue";
+        return null;
+    }
+
+    public int getFightTimeLeft() {
+        return Math.max(0, fightTimeLeft);
+    }
+
+    public int getDraftSecondsLeft() {
+        return Math.max(0, draftSecondsLeft);
+    }
+
+    public int getPlayerKills(UUID uuid) {
+        return uuid == null ? 0 : kills.getOrDefault(uuid, 0);
+    }
 }

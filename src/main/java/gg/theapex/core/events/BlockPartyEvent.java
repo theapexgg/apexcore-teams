@@ -45,6 +45,7 @@ public class BlockPartyEvent extends GameEvent implements Listener {
 
     private int round = 0;
     private int timer = 10;
+    private int roundSecondsLeft = 0;
     private byte targetColor = 0;
     private boolean isColorDrop = false;
 
@@ -205,22 +206,22 @@ public class BlockPartyEvent extends GameEvent implements Listener {
         sendActionBarToAll(cc + "▶ " + colorName.toUpperCase() + " &8| &7" + timer + "s");
         refreshTargetColorItems();
 
+        this.roundSecondsLeft = timer;
         this.roundTask = new BukkitRunnable() {
-            int countdown = timer;
             @Override public void run() {
                 if (!manager.isEventRunning() || ended) { cancel(); return; }
 
                 sendActionBarToAll(chatColors.getOrDefault(targetColor, ChatColor.WHITE)
                         + "▶ " + colorNames.getOrDefault(targetColor, "???").toUpperCase()
-                        + " &8| &7" + countdown + "s");
+                        + " &8| &7" + roundSecondsLeft + "s");
 
-                if (countdown <= 0) {
+                if (roundSecondsLeft <= 0) {
                     cancel();
                     roundTask = null;
                     dropOtherColors();
                     return;
                 }
-                countdown--;
+                roundSecondsLeft--;
             }
         }.runTaskTimer(plugin, 0L, 20L);
     }
@@ -597,4 +598,34 @@ public class BlockPartyEvent extends GameEvent implements Listener {
     }
 
     public boolean isActive() { return state == GameState.RUNNING; }
+
+    // ── Accessors for BoardTask sidebar ──────────────────────────────────────
+
+    public int getRound() {
+        return round;
+    }
+
+    public int getRoundSecondsLeft() {
+        return Math.max(0, roundSecondsLeft);
+    }
+
+    public String getTargetColorName() {
+        return colorNames.getOrDefault(targetColor, "?");
+    }
+
+    public ChatColor getTargetChatColor() {
+        return chatColors.getOrDefault(targetColor, ChatColor.WHITE);
+    }
+
+    public int getAliveCount() {
+        return alivePlayers.size();
+    }
+
+    public boolean isAlive(UUID uuid) {
+        return uuid != null && alivePlayers.contains(uuid);
+    }
+
+    public boolean isGracePeriod() {
+        return gracePeriod;
+    }
 }

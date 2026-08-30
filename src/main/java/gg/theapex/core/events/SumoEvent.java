@@ -361,4 +361,29 @@ public class SumoEvent extends GameEvent implements Listener {
             if (p != null) p.playSound(p.getLocation(), s, 1f, pitch);
         }
     }
+
+    // ── Accessors for BoardTask sidebar ──────────────────────────────────────
+
+    public String getFighterName(int slot) {
+        UUID id = slot == 1 ? fighter1 : fighter2;
+        if (id == null) return null;
+        Player p = Bukkit.getPlayer(id);
+        return p != null ? p.getName() : "?";
+    }
+
+    public int getQueueSize() {
+        return queue.size();
+    }
+
+    public boolean isFightActive() {
+        return fightActive;
+    }
+
+    public boolean isCountingDown() {
+        return countingDown;
+    }
+
+    public boolean isCurrentFighter(UUID uuid) {
+        return isFighter(uuid);
+    }
 }
