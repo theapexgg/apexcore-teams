@@ -6,6 +6,13 @@ Player- and staff-facing notes for shipped changes. Newest first.
 
 ---
 
+## 2026-08-30 — End portal hologram
+
+### Changed
+- Spawn End portal sign drops the `! UPDATED !` banner. Rails + End purple wave, `»` rows for KoTH / Drip / grind, quiet PvP footer. Paste `docs/holograms/end-world-portal.yml`.
+
+---
+
 ## 2026-08-29 — Wisdom (silvermite XP)
 
 ### Added
