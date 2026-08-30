@@ -44,6 +44,13 @@ Player- and staff-facing notes for shipped changes. Newest first.
 
 ---
 
+## 2026-08-30 — KoTH capture chat delay
+
+### Changed
+- **"X is capturing"** waits 3s of uncontested hold, then follows Hardpoint: same team hopping on/off stays silent, and any capture line is on a 15s cooldown.
+
+---
+
 ## 2026-08-28 — TDM Team View and scoreboard
 
 ### Added

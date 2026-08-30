@@ -957,6 +957,10 @@ koth:
   capture-time: 300
   # Seconds a team can step off cap before the consecutive streak resets (pearl/jump/WG flicker).
   empty-grace-seconds: 3
+  # Uncontested hold seconds before "is capturing" broadcasts. Instant hop-on/off stays silent.
+  cap-announce-delay-seconds: 3
+  # Same team hopping does not rebroadcast. Different teams share this cooldown (Hardpoint-style).
+  cap-broadcast-cooldown-ms: 15000
   actionbar-nearby-blocks: 48
   reward-key-scaling:
     enabled: true

@@ -45,6 +45,9 @@ public class KothEvent extends GameEvent {
     private int timer;
     /** Consecutive empty-zone ticks while a cap is in progress (grace before streak reset). */
     private int emptyCapTicks = 0;
+    /** Survives empty-grace reset so hop-on/off does not rebroadcast "is capturing". */
+    private String lastCapAnnounceId = null;
+    private long lastCapAnnounceMs = 0L;
     /** Set when a faction completes {@code maxTime} consecutive seconds on cap (natural win). */
     private String standardCaptureWinnerKey = null;
     /** Total seconds a standard KoTH has been running (uncaptured auto-cancel timer). */
@@ -1298,7 +1301,7 @@ public class KothEvent extends GameEvent {
             capStreakSeconds = 0;
             timer = maxTime;
             kothStatus = KothStatus.ACTIVE;
-            ApexTheme.announceKothCapActive(cappingName, displayName);
+            maybeAnnounceCapActive();
             sendStandardActiveBars(playersInZone);
             return;
         }
@@ -1316,6 +1319,7 @@ public class KothEvent extends GameEvent {
 
         capStreakSeconds++;
         timer = Math.max(0, maxTime - capStreakSeconds);
+        maybeAnnounceCapActive();
         sendStandardActiveBars(playersInZone);
 
         if (capStreakSeconds >= maxTime) {
@@ -1331,6 +1335,29 @@ public class KothEvent extends GameEvent {
         }
         if (cappingId != null && cappingId.startsWith("SOLO_")) return cappingId;
         return null;
+    }
+
+    /**
+     * First uncontested hold broadcasts after a short delay. Same team hopping
+     * in and out does not, and a second team cannot flood chat on a short cooldown.
+     * Mirrors {@code HardpointEvent#maybeAnnounceSecured}.
+     */
+    private void maybeAnnounceCapActive() {
+        if (cappingId == null) return;
+        int delay = Math.max(0, plugin.getConfig().getInt("koth.cap-announce-delay-seconds", 3));
+        if (capStreakSeconds < delay) return;
+        if (cappingId.equals(lastCapAnnounceId)) {
+            return;
+        }
+        long now = System.currentTimeMillis();
+        long cooldown = Math.max(0L, plugin.getConfig().getLong("koth.cap-broadcast-cooldown-ms", 15_000L));
+        if (cooldown > 0L && lastCapAnnounceMs > 0L && now - lastCapAnnounceMs < cooldown) {
+            lastCapAnnounceId = cappingId;
+            return;
+        }
+        lastCapAnnounceId = cappingId;
+        lastCapAnnounceMs = now;
+        ApexTheme.announceKothCapActive(cappingName, displayName);
     }
 
     private void completeStandardCapture(String timeKey) {
