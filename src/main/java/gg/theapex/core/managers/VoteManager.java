@@ -28,6 +28,8 @@ public class VoteManager {
     /** Players who voted while in combat — rewards delivered when tag expires. */
     private final Set<UUID> combatDeferredRewards = ConcurrentHashMap.newKeySet();
 
+    public static final int PARTY_GOAL = 50;
+
     private int partyVotes;
 
     public VoteManager(ApexCore plugin) {
@@ -37,7 +39,7 @@ public class VoteManager {
         this.partyVotes = serverMeta.loadVotePartyCount();
         serverMeta.ensureMonthlyVotePeriod();
 
-        plugin.getLogger().info("[VOTE] VoteManager initialized - Party at: " + partyVotes + "/50");
+        plugin.getLogger().info("[VOTE] VoteManager initialized - Party at: " + partyVotes + "/" + PARTY_GOAL);
         if (!serverMeta.isAvailable()) {
             plugin.getLogger().warning("[VOTE] MongoDB unavailable — vote party / monthly vote state will not persist.");
         }
@@ -47,12 +49,12 @@ public class VoteManager {
         this.partyVotes++;
         serverMeta.saveVotePartyCount(this.partyVotes);
 
-        if (this.partyVotes % 10 == 0 && this.partyVotes != 50) {
+        if (this.partyVotes % 10 == 0 && this.partyVotes != PARTY_GOAL) {
             Bukkit.broadcastMessage(ChatColor.translateAlternateColorCodes('&',
-                    "&6&lVOTE PARTY &8» &e" + this.partyVotes + "&7/&e50 &7votes reached!"));
+                    "&6&lVOTE PARTY &8» &e" + this.partyVotes + "&7/&e" + PARTY_GOAL + " &7votes reached!"));
         }
 
-        if (this.partyVotes >= 50) {
+        if (this.partyVotes >= PARTY_GOAL) {
             triggerVoteParty();
         }
     }
@@ -73,6 +75,10 @@ public class VoteManager {
 
     public int getPartyVotes() {
         return partyVotes;
+    }
+
+    public int getPartyGoal() {
+        return PARTY_GOAL;
     }
 
     public void deferVoteReward(UUID uuid) {

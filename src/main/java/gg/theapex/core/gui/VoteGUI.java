@@ -102,7 +102,7 @@ public class VoteGUI implements Listener {
         }
         lore.add("");
         lore.add(ChatUtil.color("&7Your votes: &e" + vm.getMonthlyVotes(player)));
-        lore.add(ChatUtil.color("&7Vote party: &e" + vm.getPartyVotes() + "&7/&e50"));
+        lore.add(ChatUtil.color("&7Vote party: &e" + vm.getPartyVotes() + "&7/&e" + vm.getPartyGoal()));
         meta.setLore(lore);
         item.setItemMeta(meta);
         return item;

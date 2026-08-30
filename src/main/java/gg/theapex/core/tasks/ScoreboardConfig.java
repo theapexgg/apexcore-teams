@@ -5,6 +5,7 @@ import org.bukkit.configuration.file.FileConfiguration;
 import org.bukkit.configuration.file.YamlConfiguration;
 
 import java.io.File;
+import java.io.IOException;
 import java.util.HashMap;
 import java.util.Map;
 
@@ -29,6 +30,7 @@ public final class ScoreboardConfig {
             plugin.saveResource("scoreboard.yml", false);
         }
         config = YamlConfiguration.loadConfiguration(file);
+        migrateIpFooterToVoteParty(file);
     }
 
     public String title() {
@@ -43,8 +45,8 @@ public final class ScoreboardConfig {
         return format("season-line", "date", date);
     }
 
-    public String footer() {
-        return raw("footer");
+    public String footer(String votes, String goal) {
+        return format("footer", "votes", votes, "goal", goal);
     }
 
     public String format(String path, String... keyValues) {
@@ -72,7 +74,7 @@ public final class ScoreboardConfig {
         put("title", "&6&lAPEX &8┃ &c&lTeams");
         put("detail-prefix", "&f &7┃ ");
         put("season-line", "&7Season 3 &8┃&7 {date}");
-        put("footer", "&7play.theapex.gg");
+        put("footer", "&7VoteParty &8┃ &e{votes}&7/&e{goal}");
 
         put("player.name", "&6&l{player}");
         put("player.kills", "{detail}&7Kills: &e{kills}");
@@ -159,5 +161,21 @@ public final class ScoreboardConfig {
 
     private void put(String path, String value) {
         defaults.put(path, value);
+    }
+
+    /** Swap the old IP footer on disk so live scoreboard.yml picks up VoteParty without a manual edit. */
+    private void migrateIpFooterToVoteParty(File file) {
+        if (config == null) return;
+        String footer = config.getString("footer");
+        if (footer == null) return;
+        String compact = footer.replace(" ", "").toLowerCase();
+        if (!compact.equals("&7play.theapex.gg")) return;
+        String next = defaults.get("footer");
+        config.set("footer", next);
+        try {
+            config.save(file);
+        } catch (IOException e) {
+            plugin.getLogger().warning("Could not update scoreboard.yml footer: " + e.getMessage());
+        }
     }
 }

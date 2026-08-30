@@ -678,6 +678,28 @@ public class ApexExpansion extends PlaceholderExpansion {
         }
 
         // ------------------------------------------------------------------ //
+        //  vote_party — shared Teams+Clash meter (Mongo server_meta)           //
+        //  %apex_vote_party%  %apex_vote_party_votes%  %apex_vote_party_goal%  //
+        //  %apex_vote_party_line%                                              //
+        // ------------------------------------------------------------------ //
+        if (params.equalsIgnoreCase("vote_party")
+                || params.equalsIgnoreCase("voteparty")) {
+            return votePartyVotes() + "/" + votePartyGoal();
+        }
+        if (params.equalsIgnoreCase("vote_party_votes")
+                || params.equalsIgnoreCase("voteparty_votes")) {
+            return String.valueOf(votePartyVotes());
+        }
+        if (params.equalsIgnoreCase("vote_party_goal")
+                || params.equalsIgnoreCase("voteparty_goal")) {
+            return String.valueOf(votePartyGoal());
+        }
+        if (params.equalsIgnoreCase("vote_party_line")
+                || params.equalsIgnoreCase("voteparty_line")) {
+            return "&7VoteParty &8┃ &e" + votePartyVotes() + "&7/&e" + votePartyGoal();
+        }
+
+        // ------------------------------------------------------------------ //
         //  top_<category>_<type>_<rank>  — GLOBAL leaderboard rows           //
         //  e.g. %apex_top_kills_value_1% = #1 player's kills (not your kills) //
         //  For kills/kdr/streak/target, online players use live memory (same  //
@@ -1333,6 +1355,16 @@ public class ApexExpansion extends PlaceholderExpansion {
         } else {
             rows.add(new UpcomingEventRow(8, label, sec));
         }
+    }
+
+    private int votePartyVotes() {
+        if (plugin.getVoteManager() == null) return 0;
+        return plugin.getVoteManager().getPartyVotes();
+    }
+
+    private int votePartyGoal() {
+        if (plugin.getVoteManager() == null) return gg.theapex.core.managers.VoteManager.PARTY_GOAL;
+        return plugin.getVoteManager().getPartyGoal();
     }
 
     private static final class UpcomingEventRow implements Comparable<UpcomingEventRow> {

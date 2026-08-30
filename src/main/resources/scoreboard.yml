@@ -6,7 +6,7 @@
 title: "&6&lAPEX &8┃ &c&lTeams"
 detail-prefix: "&f &7┃ "
 season-line: "&7Season 3 &8┃&7 {date}"
-footer: "&7play.theapex.gg"
+footer: "&7VoteParty &8┃ &e{votes}&7/&e{goal}"
 
 player:
   name: "&6&l{player}"

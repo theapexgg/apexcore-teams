@@ -44,6 +44,14 @@ Player- and staff-facing notes for shipped changes. Newest first.
 
 ---
 
+## 2026-08-30 — Scoreboard VoteParty footer
+
+### Changed
+- Sidebar footer is **VoteParty current/50** instead of `play.theapex.gg`. Existing `scoreboard.yml` with the old IP line is rewritten on load.
+- TAB can use `%apex_vote_party%` (`12/50`) or `%apex_vote_party_line%` for the same meter.
+
+---
+
 ## 2026-08-30 — KoTH capture chat delay
 
 ### Changed

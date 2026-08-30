@@ -215,7 +215,7 @@ public class BoardTask extends BukkitRunnable {
                     "value", formatActionbarStyleSeconds(combatTagMillis / 1000.0D)));
 
             lines.add("&3 ");
-            lines.add("&r" + layout.footer());
+            lines.add("&r" + votePartyFooter());
             lines.add("&4 ");
 
             applyFlickerFree(board, obj, lines);
@@ -360,7 +360,7 @@ public class BoardTask extends BukkitRunnable {
         }
 
         lines.add("&3 ");
-        lines.add("&r" + layout.footer());
+        lines.add("&r" + votePartyFooter());
         lines.add("&4 ");
 
         applyFlickerFree(board, obj, lines);
@@ -442,6 +442,16 @@ public class BoardTask extends BukkitRunnable {
                 team.unregister();
             }
         }
+    }
+
+    private String votePartyFooter() {
+        int votes = 0;
+        int goal = gg.theapex.core.managers.VoteManager.PARTY_GOAL;
+        if (plugin.getVoteManager() != null) {
+            votes = plugin.getVoteManager().getPartyVotes();
+            goal = plugin.getVoteManager().getPartyGoal();
+        }
+        return layout.footer(String.valueOf(votes), String.valueOf(goal));
     }
 
     private String formatMoneyShort(double value) {
