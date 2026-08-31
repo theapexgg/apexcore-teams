@@ -23,8 +23,8 @@
             - '56|&8│ %apex_events_upcoming_5%'
             - '57|&8│ %apex_events_upcoming_6%'
             - '58|&8│'
-            # ── Clan Top ────────────────────────────────────────────────────
-            - '59|&8┃ &6&lClan Top'
+            # ── Team Standings (this sprint week, not season totals) ────────
+            - '59|&8┃ &6&lTeam Standings &7(Week %apex_sprint_week%)'
             - '60|&8│ &6#1 &f%apex_top_clan_name_1% &8· &e%apex_top_clan_value_1%'
             - '61|&8│ &7#2 &f%apex_top_clan_name_2% &8· &7%apex_top_clan_value_2%'
             - '62|&8│ &7#3 &f%apex_top_clan_name_3% &8· &7%apex_top_clan_value_3%'

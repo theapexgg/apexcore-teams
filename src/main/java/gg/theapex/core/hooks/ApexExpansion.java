@@ -695,6 +695,7 @@ public class ApexExpansion extends PlaceholderExpansion {
         // ------------------------------------------------------------------ //
         //  top_<category>_<type>_<rank>  — GLOBAL leaderboard rows           //
         //  e.g. %apex_top_kills_value_1% = #1 player's kills (not your kills) //
+        //  %apex_top_clan_*% = this sprint week. Season: %apex_top_season_clan_*% //
         //  For kills/kdr/streak/target, online players use live memory (same  //
         //  as scoreboard); offline rows use LeaderboardManager (Mongo,       //
         //  published on the main thread after each async sync).              //
@@ -750,6 +751,10 @@ public class ApexExpansion extends PlaceholderExpansion {
                         case "clan_kothwins":
                         case "clankothwins":
                             return String.valueOf(clan.getKothWins());
+                        case "season_clan":
+                        case "clan_season":
+                            return df.format(boardPoints(clan));
+                        case "clan":
                         case "weekly_clan":
                         case "clan_weekly":
                             return df.format(boardWeeklyPoints(clan));
@@ -812,16 +817,13 @@ public class ApexExpansion extends PlaceholderExpansion {
         try {
             switch (category) {
                 case "clan":
-                    return plugin.getClanManager() != null
-                            ? plugin.getClanManager().getTopClans()
-                            : Collections.emptyList();
                 case "weekly_clan":
                 case "clan_weekly":
-                    if (plugin.getClanManager() == null) return Collections.emptyList();
-                    return new ArrayList<>(plugin.getClanManager().getAllClans()).stream()
-                            .sorted(Comparator.comparingDouble(this::boardWeeklyPoints).reversed())
-                            .limit(10)
-                            .collect(java.util.stream.Collectors.toList());
+                    // %apex_top_clan_*% is the Week N spawn/TAB board (this sprint, not season).
+                    return topWeeklyClanRows();
+                case "season_clan":
+                case "clan_season":
+                    return topSeasonClanRows();
                 case "clan_kills":
                 case "clankills":
                     if (plugin.getClanManager() == null) return Collections.emptyList();
@@ -1051,6 +1053,22 @@ public class ApexExpansion extends PlaceholderExpansion {
         TeamSprintManager sprint = plugin.getTeamSprintManager();
         if (sprint == null) return clan == null ? 0D : clan.getWeeklyPoints();
         return sprint.currentWeeklyPoints(clan);
+    }
+
+    private List<Clan> topWeeklyClanRows() {
+        ClanManager cm = plugin.getClanManager();
+        if (cm == null) return Collections.emptyList();
+        return new ArrayList<Clan>(cm.getAllClans()).stream()
+                .sorted(Comparator.comparingDouble(this::boardWeeklyPoints).reversed())
+                .limit(10)
+                .collect(java.util.stream.Collectors.toList());
+    }
+
+    private List<Clan> topSeasonClanRows() {
+        ClanManager cm = plugin.getClanManager();
+        if (cm == null) return Collections.emptyList();
+        List<Clan> top = cm.getTopClans();
+        return top != null ? top : Collections.emptyList();
     }
 
     private double boardPoints(Clan clan) {

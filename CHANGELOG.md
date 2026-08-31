@@ -6,11 +6,64 @@ Player- and staff-facing notes for shipped changes. Newest first.
 
 ---
 
+## 2026-08-31 — Week 2 standings are this week's points
+
+### Changed
+- **`%apex_top_clan_name/value_N%`** now ranks by **this sprint week**, not season totals. The Week 2 spawn/TAB board can keep those placeholders.
+- Season map-end podium uses **`%apex_top_season_clan_name/value_N%`**. Copy `docs/holograms/teams-top.yml` if that hologram is live.
+
+---
+
 ## 2026-08-31 — God apples are /shop only
 
 ### Changed
 - Enchanted golden apples (gods) come from **`/shop` only**. Kits, playtime, parkour crate, supply caches, and `/mobshop` no longer give them. Regular gapples stay on kits and loot.
 - Live server: kits / playtime / supply migrate on restart. Merge `crates.yml` so parkour's old god line becomes a Kill Key (leftover god lines pay a normal gapple until you do).
+
+---
+
+## 2026-08-31 — Reclaim on rank-up
+
+### Changed
+- **`/reclaim`** is per rank, per map. Serpent → APEX (or any rank-up) unlocks the **new pack** on the same map. Same rank stays one claim.
+- Staff: **`/reclaim reset <player>`**, **`/reclaim give <player> [pack]`**, **`/reclaim status <player>`**, **`/reclaim editor`** (same GUI as `/apexcore manage` → Reclaim). Claims from before this patch have no pack stored — those stay locked until a reset.
+
+---
+
+## 2026-08-31 — Who grinded this week
+
+### Changed
+- **`/team contributions`** is for the whole roster now (members, captains, leaders) — not leader-only. Opens on **this week**; hopper still flips to season. Own-team `/team info` name hover shows that player's week points; click Points to open the board.
+
+---
+
+## 2026-08-31 — Silvermites wait for the first hit
+
+### Changed
+- Silvermite pit mites no longer rush you on sight. Walk through freely; a mite only fights back after **you** hit it, and it will not bite bystanders who never swung.
+
+---
+
+## 2026-08-31 — Scheduled events fire on time
+
+### Fixed
+- Clock events (KoTH especially) could skip a slot after lag, or never run that same time again until a restart. Starts now catch up within two minutes, and retry during the minute if the server was just shy of 6 online.
+- Live server: **restart** (KoTH schedule is not hot-reloaded).
+
+---
+
+## 2026-08-31 — DTC two cores + weekly standings
+
+### Changed
+- **Destroy The Core** now has two cores. Each clock start (and `/dtc start`) picks one at random and will not repeat the last site while both are set. Staff: `/dtc setblock 1` / `/dtc setblock 2`, matching `setspawn` / `tp` / `start`.
+- Weekly spawn board copy uses `%apex_top_weekly_clan_*%` and `%apex_sprint_week%` so it shows this week's points, not season totals.
+
+---
+
+## 2026-08-31 — `/team leader`
+
+### Added
+- Team leaders can hand off the team with **`/team leader <player>`**. You drop to Captain. Leave still needs a transfer first.
 
 ---
 

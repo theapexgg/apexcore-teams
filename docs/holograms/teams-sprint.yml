@@ -2,10 +2,12 @@
 # Copy to: plugins/DecentHolograms/holograms/teams-sprint.yml
 # Requires PlaceholderAPI + ApexCore (%apex_*%)
 #
-# Live weekly standings. Pays Monday ($150 PayPal / $100 Gift Card / $50 Gift Card).
+# Live weekly standings (this sprint week — not season totals).
+# Pays Monday ($150 PayPal / $100 Gift Card / $50 Gift Card).
 # Map-end prizes live on /team top.
 #
-# Placeholders:
+# This week's sprint points (same as %apex_top_clan_*% after the Week 2 remap).
+# Season map-end podium uses %apex_top_season_clan_*% (docs/holograms/teams-top.yml).
 #   %apex_top_weekly_clan_name_N% / %apex_top_weekly_clan_value_N%
 #   %apex_sprint_week%  %apex_sprint_reset%
 # Pay dates hologram (beside this board): docs/holograms/teams-sprint-dates.yml
@@ -18,22 +20,18 @@ facing: 0.0
 down-origin: false
 pages:
 - lines:
-  - content: '&6&lWEEKLY &8» &b&lSPRINT'
+  - content: '&6&lTeam Standings &7(Week %apex_sprint_week%)'
     height: 0.42
-  - content: '&7Week &e%apex_sprint_week% &8· &f%apex_sprint_reset%'
-    height: 0.38
-  - content: '&6&l#1 &e&l%apex_top_weekly_clan_name_1%'
-    height: 0.36
-  - content: '&e%apex_top_weekly_clan_value_1% &7pts &8» &a$150 PayPal'
-    height: 0.42
-  - content: '&e&l#2 &f&l%apex_top_weekly_clan_name_2%'
-    height: 0.34
-  - content: '&f%apex_top_weekly_clan_value_2% &7pts &8» &a$100 Gift Card'
-    height: 0.40
-  - content: '&7#3 &f%apex_top_weekly_clan_name_3%'
+  - content: ' &f#1 &f&l%apex_top_weekly_clan_name_1% &8[&7&o%apex_top_weekly_clan_value_1% Pts&8]'
     height: 0.32
-  - content: '&7%apex_top_weekly_clan_value_3% pts &8» &a$50 Gift Card'
-    height: 0.40
-  - content: '&7Season prizes &8» &f/team top'
+  - content: ' &7#2 &7%apex_top_weekly_clan_name_2% &8[&7&o%apex_top_weekly_clan_value_2% Pts&8]'
+    height: 0.30
+  - content: ' &7#3 &7%apex_top_weekly_clan_name_3% &8[&7&o%apex_top_weekly_clan_value_3% Pts&8]'
+    height: 0.30
+  - content: ' &7#4 &7%apex_top_weekly_clan_name_4% &8[&7&o%apex_top_weekly_clan_value_4% Pts&8]'
+    height: 0.30
+  - content: ' &7#5 &7%apex_top_weekly_clan_name_5% &8[&7&o%apex_top_weekly_clan_value_5% Pts&8]'
+    height: 0.36
+  - content: '&7#1 &8» &a$150 PayPal &8· &7resets &f%apex_sprint_reset%'
     height: 0.28
   actions: {}

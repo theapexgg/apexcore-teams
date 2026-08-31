@@ -3,6 +3,7 @@
 # Requires PlaceholderAPI + ApexCore (%apex_*%)
 #
 # Season podium matches Team Top NPCs / /team top.
+# Use %apex_top_season_clan_*% here — %apex_top_clan_*% is this week's sprint.
 # Weekly sprint is the $150 Monday payout (#1 $110, #2 $40).
 # Map-end prizes sit on the season names ($600). Combined with sprints = $1,200.
 location: world:3994.500:184.500:4739.500
@@ -21,23 +22,23 @@ pages:
   - content: '&8&m                              '
     height: 0.28
 
-  - content: '&6&l#1 &e&l%apex_top_clan_name_1%'
+  - content: '&6&l#1 &e&l%apex_top_season_clan_name_1%'
     height: 0.36
-  - content: '&e%apex_top_clan_value_1% pts &8&l| &a$200 &7+ &a$150 credit'
+  - content: '&e%apex_top_season_clan_value_1% pts &8&l| &a$200 &7+ &a$150 credit'
     height: 0.28
   - content: '&8'
     height: 0.12
 
-  - content: '&e&l#2 &f%apex_top_clan_name_2%'
+  - content: '&e&l#2 &f%apex_top_season_clan_name_2%'
     height: 0.32
-  - content: '&f%apex_top_clan_value_2% pts &8&l| &a$75 &7+ &a$100 credit'
+  - content: '&f%apex_top_season_clan_value_2% pts &8&l| &a$75 &7+ &a$100 credit'
     height: 0.26
   - content: '&8'
     height: 0.12
 
-  - content: '&f&l#3 &f%apex_top_clan_name_3%'
+  - content: '&f&l#3 &f%apex_top_season_clan_name_3%'
     height: 0.32
-  - content: '&7%apex_top_clan_value_3% pts &8&l| &a$25 &7+ &a$50 credit'
+  - content: '&7%apex_top_season_clan_value_3% pts &8&l| &a$25 &7+ &a$50 credit'
     height: 0.26
 
   - content: '&8&m                              '
