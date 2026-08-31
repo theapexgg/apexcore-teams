@@ -477,7 +477,7 @@ public class CrateManager {
         for (String item : rawItems) {
             if (item.trim().isEmpty()) continue;
             if (item.equalsIgnoreCase("ENCHANTED_GOLDEN_APPLE")) {
-                processed.add("GOLDEN_APPLE " + globalAmount + " 1");
+                processed.add("GOLDEN_APPLE " + globalAmount);
             } else {
                 String[] parts = item.split(" ");
                 processed.add(parts.length == 1 ? item + " " + globalAmount : item);
@@ -1175,7 +1175,7 @@ public class CrateManager {
             String matName = args[0].toUpperCase();
             if (matName.equals("ENCHANTED_GOLDEN_APPLE")) {
                 int amt = args.length > 1 ? Integer.parseInt(args[1]) : 1;
-                return StackableItemUtil.createEnchantedGoldenApple(amt);
+                return StackableItemUtil.createGoldenApple(amt);
             }
 
             Material mat = Material.matchMaterial(matName);
@@ -1225,7 +1225,7 @@ public class CrateManager {
 
             if (!loreLines.isEmpty()) meta.setLore(loreLines);
             item.setItemMeta(meta);
-            return StackableItemUtil.normalize(item);
+            return StackableItemUtil.withoutEnchantedGoldenApple(StackableItemUtil.normalize(item));
 
         } catch (Exception e) {
             plugin.getLogger().warning("[Crates] parseItem failed for '" + str + "': " + e.getMessage());

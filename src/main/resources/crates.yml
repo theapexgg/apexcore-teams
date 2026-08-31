@@ -224,12 +224,11 @@ crates:
       preview-material: POTION 1 8201
       items:
       - POTION 1 8201
-    - name: '&d&lEnchanted Golden Apple'
+    - name: '&6&lKill Key'
       chance: 0.5
       broadcast: true
-      preview-material: GOLDEN_APPLE
-      items:
-      - GOLDEN_APPLE 1 1
+      commands:
+      - crate key %player% kill 1
     - name: '&f&lRename Token'
       chance: 3.5
       commands:

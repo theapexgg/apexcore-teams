@@ -204,7 +204,7 @@ profiles:
       strength8:
       - weight: 100
         entry: item:strength_potion_8min
-loot-seed: 3
+loot-seed: 4
 airdrop:
   presets:
     loot-1:
@@ -282,6 +282,6 @@ airdrop:
       - ENDER_PEARL 12-20
       - item:rare_combat_web:2
       - EXP_BOTTLE 18-28
-      - ENCHANTED_GOLDEN_APPLE 1
+      - item:supply_signal
       - chance: 40
         entry: item:crate_key:vote

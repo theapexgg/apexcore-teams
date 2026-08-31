@@ -78,7 +78,7 @@ public class SupplyCacheManager {
             "Strength 8:00", "Jackpot", "Lucky", "Uncommon", "Usable", "Junk"
     };
 
-    private static final int LOOT_SEED_VERSION = 3;
+    private static final int LOOT_SEED_VERSION = 4;
 
     private final ApexCore plugin;
     private final File supplyFile;
@@ -676,7 +676,7 @@ public class SupplyCacheManager {
         }
 
         if (matPart.equalsIgnoreCase("ENCHANTED_GOLDEN_APPLE")) {
-            return StackableItemUtil.createEnchantedGoldenApple(amount);
+            return StackableItemUtil.createGoldenApple(amount);
         }
 
         Material mat = Material.matchMaterial(matPart);

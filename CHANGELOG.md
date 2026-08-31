@@ -6,6 +6,14 @@ Player- and staff-facing notes for shipped changes. Newest first.
 
 ---
 
+## 2026-08-31 — God apples are /shop only
+
+### Changed
+- Enchanted golden apples (gods) come from **`/shop` only**. Kits, playtime, parkour crate, supply caches, and `/mobshop` no longer give them. Regular gapples stay on kits and loot.
+- Live server: kits / playtime / supply migrate on restart. Merge `crates.yml` so parkour's old god line becomes a Kill Key (leftover god lines pay a normal gapple until you do).
+
+---
+
 ## 2026-08-31 — Life Leech drains, no self-heal
 
 ### Changed

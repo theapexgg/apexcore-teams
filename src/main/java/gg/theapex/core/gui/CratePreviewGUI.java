@@ -140,17 +140,6 @@ public class CratePreviewGUI {
         // 1.8 setItemMeta drops baked skull GameProfiles — keep a copy to reapply.
         ItemStack skullProfileSource = item.getType() == Material.SKULL_ITEM ? item.clone() : null;
 
-        if (reward.getDisplayMaterial() == Material.GOLDEN_APPLE
-                && item.getType() == Material.GOLDEN_APPLE
-                && item.getDurability() == 0
-                && reward.getPreviewItem() == null) {
-            // Only force god-apple data when YAML asked for GOLDEN_APPLE preview and we have no rich stack.
-            String namePlain = ChatColor.stripColor(reward.getName() != null ? reward.getName() : "").toLowerCase(Locale.ROOT);
-            if (namePlain.contains("god")) {
-                item.setDurability((short) 1);
-            }
-        }
-
         if (!reward.getItems().isEmpty()) {
             applyItemStringEnchants(item, reward.getItems().get(0));
             applyItemStringAmount(item, reward.getItems().get(0), reward.getAmount());

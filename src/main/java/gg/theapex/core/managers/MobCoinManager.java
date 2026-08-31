@@ -732,9 +732,6 @@ public class MobCoinManager implements Listener {
                 60, "Regen IV + Str II + Resist III", items.createApexStim()));
         rotatingPool.add(new ShopEntry("Titan Stimulant x2",
                 40, "Strength II burst (3-5s)", stack(items.createTitanStimulant(), 2)));
-        rotatingPool.add(new ShopEntry("Enchanted Golden Apple",
-                2000, "Shop-approved enchanted gapple (combat use)",
-                gg.theapex.core.utils.StackableItemUtil.createApprovedGoldenApple(1, (short) 1, "mobshop")));
         rotatingPool.add(new ShopEntry("Ender Pearl x2",
                 40, "Mobility pearls", new ItemStack(Material.ENDER_PEARL, 2)));
         rotatingPool.add(new ShopEntry("Nether Star x5",

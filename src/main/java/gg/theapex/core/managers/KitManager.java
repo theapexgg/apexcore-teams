@@ -91,7 +91,7 @@ public class KitManager {
     };
 
     /** Bump when default/rank/special seed loadouts change so live kits.yml migrates. */
-    private static final int KIT_SEED_VERSION = 10;
+    private static final int KIT_SEED_VERSION = 11;
 
     private static final String[] REMOVED_MONTHLY_KIT_IDS = {
             "defaultmonthly", "warriormonthly", "vanguardmonthly", "serpentmonthly", "apexmonthly"
@@ -432,7 +432,7 @@ public class KitManager {
     // ==========================================================================
 
     // Ladder: full diamond (armor + sword) on every cadence, max P2U2.
-    // Paid weeklies spike util (pearls / Speed II / XP / heals); Serpent+ get sparse gods.
+    // Paid weeklies spike util (pearls / Speed II / XP / heals). God apples stay in /shop.
     // P3+ / P4U3 / P5U5 via anvil, shop, crates, events.
     // Monthly kits removed. 247 gear stays Starter-tagged (no anvil merge).
     private void seedDefaultKits() {
@@ -497,7 +497,7 @@ public class KitManager {
                         .weapon(weapon(Material.DIAMOND_SWORD, 3, 0, 0))
                         .bow(bow(3, 1, 0))
                         .extra(gapple(32), carrots(32), arrows(48), fishrod(), enderPearl(16), speed(2, 6),
-                                instantHeal(8), expBottle(64), godApple(1)));
+                                instantHeal(8), expBottle(64)));
 
         // ── Vanguard ──────────────────────────────────────────────────────────
         reg("vanguard247", "&dVanguard &7Default", "&7Diamond P1 U1 + Sharp II.\n&7Always-on rank kit.",
@@ -534,7 +534,7 @@ public class KitManager {
                         .weapon(weapon(Material.DIAMOND_SWORD, 3, 0, 0))
                         .bow(bow(4, 1, 0))
                         .extra(gapple(40), carrots(32), arrows(48), fishrod(), enderPearl(16), speed(2, 6),
-                                instantHeal(10), expBottle(64), godApple(2)));
+                                instantHeal(10), expBottle(64)));
 
         // ── Serpent ───────────────────────────────────────────────────────────
         reg("serpent247", "&aSerpent &7Default", "&7Diamond Prot II + Power III.\n&7Always-on rank kit.",
@@ -561,7 +561,7 @@ public class KitManager {
                         .extra(gapple(32), carrots(32), arrows(48), fishrod(), enderPearl(8), speed(2, 4),
                                 instantHeal(8), expBottle(32)));
 
-        reg("serpentweekly", "&aSerpent &7Weekly", "&7Full Diamond P2 U2 + gods.\n&7Cooldown: &e7 days&7.",
+        reg("serpentweekly", "&aSerpent &7Weekly", "&7Full Diamond P2 U2 + util dump.\n&7Cooldown: &e7 days&7.",
                 Material.DIAMOND_CHESTPLATE, 604800, "apex.donator.weekly", 0,
                 new KitLoadout()
                         .helm(armor(Material.DIAMOND_HELMET, 2, 2))
@@ -571,7 +571,7 @@ public class KitManager {
                         .weapon(weapon(Material.DIAMOND_SWORD, 3, 0, 0))
                         .bow(bow(4, 1, 1))
                         .extra(gapple(48), carrots(32), arrows(64), fishrod(), enderPearl(16), speed(2, 6),
-                                instantHeal(10), expBottle(64), godApple(4)));
+                                instantHeal(10), expBottle(64)));
 
         // ── Apex ──────────────────────────────────────────────────────────────
         reg("apex247", "&cAPEX &7Default", "&7Diamond P2 U1 + Sharp III.\n&7Always-on rank kit.",
@@ -599,7 +599,7 @@ public class KitManager {
                                 instantHeal(8), expBottle(40)));
 
         // Ceiling: full Diamond P2U2 + biggest util dump on long weekly CD.
-        reg("apexweekly", "&cAPEX &7Weekly", "&7Full Diamond P2 U2 + god dump.\n&7Cooldown: &e7 days&7.",
+        reg("apexweekly", "&cAPEX &7Weekly", "&7Full Diamond P2 U2 + util dump.\n&7Cooldown: &e7 days&7.",
                 Material.DIAMOND_SWORD, 604800, "apex.donator.weekly", 0,
                 new KitLoadout()
                         .helm(armor(Material.DIAMOND_HELMET, 2, 2))
@@ -609,7 +609,7 @@ public class KitManager {
                         .weapon(weapon(Material.DIAMOND_SWORD, 3, 0, 1))
                         .bow(bow(4, 2, 1))
                         .extra(gapple(48), carrots(48), arrows(64), fishrod(), enderPearl(16), speed(2, 8),
-                                instantHeal(12), expBottle(64), godApple(8), mysteryBook("Common")));
+                                instantHeal(12), expBottle(64), mysteryBook("Common")));
 
         // ── Special Kit (loadout voucher only — not in /kit menu) ─────────────
         // Capped at P2U2 — same diamond ceiling as weekly kits.
@@ -624,7 +624,7 @@ public class KitManager {
                         .weapon(specialWeapon(Material.DIAMOND_SWORD, 3, 2))
                         .bow(specialBow(4, 2, 2))
                         .extra(gapple(32), carrots(32), arrows(48), fishrod(), enderPearl(12), speed(2, 5),
-                                instantHeal(8), expBottle(48), godApple(2)));
+                                instantHeal(8), expBottle(48)));
 
         // ── Seasonal / exclusive special kits (P2U2 cap, long CD) ─────────────
         reg("easter", "&a&lEaster Kit", "&7Diamond P2 U2 seasonal.\n&7Cooldown: &e7 days&7.",
@@ -655,7 +655,7 @@ public class KitManager {
                         .weapon(weapon(Material.DIAMOND_SWORD, 3, 0, 0))
                         .bow(bow(4, 2, 2))
                         .extra(gapple(32), carrots(32), arrows(48), fishrod(), enderPearl(12), speed(2, 5),
-                                instantHeal(8), expBottle(48), godApple(2)));
+                                instantHeal(8), expBottle(48)));
     }
 
     /** One-call registration helper (seed / in-memory). */
@@ -1836,7 +1836,7 @@ public class KitManager {
         private static ItemStack[] cloneItemArray(ItemStack[] src) {
             ItemStack[] out = new ItemStack[src.length];
             for (int i = 0; i < src.length; i++) {
-                out[i] = src[i] == null ? null : src[i].clone();
+                out[i] = src[i] == null ? null : StackableItemUtil.withoutEnchantedGoldenApple(src[i].clone());
             }
             return out;
         }
@@ -1898,7 +1898,7 @@ public class KitManager {
 
         private static ItemStack prepareGive(ItemStack item, boolean tagStarter) {
             if (!hasItem(item)) return null;
-            ItemStack clone = item.clone();
+            ItemStack clone = StackableItemUtil.withoutEnchantedGoldenApple(item.clone());
             if (tagStarter && ItemSinkUtil.isDurableGear(clone)) {
                 ItemSinkUtil.applyStarterTag(clone);
             }
@@ -2063,12 +2063,11 @@ public class KitManager {
                 return;
             }
             if (item.getType() == Material.GOLDEN_APPLE) {
-                if (StackableItemUtil.isEnchantedGoldenApple(item)) {
-                    godAppleStacks.add(item.clone());
-                } else if (gappleOut[0] == null) {
-                    gappleOut[0] = item.clone();
+                ItemStack apple = StackableItemUtil.withoutEnchantedGoldenApple(item);
+                if (gappleOut[0] == null) {
+                    gappleOut[0] = apple.clone();
                 } else {
-                    godAppleStacks.add(item.clone());
+                    godAppleStacks.add(apple.clone());
                 }
                 return;
             }
@@ -2471,9 +2470,6 @@ public class KitManager {
     }
 
     private ItemStack gapple(int n)  { return StackableItemUtil.createGoldenApple(n); }
-    private ItemStack godApple(int n) {
-        return StackableItemUtil.createApprovedGoldenApple(n, (short) 1, "kit");
-    }
     private ItemStack mysteryBook(String tier) {
         return plugin.getItemManager().getMysteryBook(tier);
     }

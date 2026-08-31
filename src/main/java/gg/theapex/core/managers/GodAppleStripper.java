@@ -17,7 +17,7 @@ import java.util.Map;
 import java.util.UUID;
 
 /**
- * Removes unapproved enchanted golden apples (no shop/kit/mobshop tag) from
+ * Removes unapproved enchanted golden apples (no /shop tag) from
  * live inv, custom ender, player vaults, and jail/staff backups.
  */
 public class GodAppleStripper {

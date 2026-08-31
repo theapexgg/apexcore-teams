@@ -44,7 +44,7 @@ public class RetentionManager {
 
     private static final String FILE_NAME = "retention.yml";
     /** Bump when built-in daily/playtime tables change so live retention.yml migrates. */
-    private static final int RETENTION_SEED_VERSION = 3;
+    private static final int RETENTION_SEED_VERSION = 4;
     private static final Pattern TIME_TOKEN = Pattern.compile("(\\d+)\\s*([dhm])", Pattern.CASE_INSENSITIVE);
 
     /**
@@ -240,7 +240,7 @@ public class RetentionManager {
         DailyTier tier = getDailyTier(index);
         if (tier == null || item == null || item.getType() == Material.AIR) return false;
         if (tier.items.size() >= MAX_TIER_ITEMS) return false;
-        ItemStack stored = prepareStoredItem(item, "daily");
+        ItemStack stored = prepareStoredItem(item);
         tier.items.add(new ItemGrant(stored, 1, defaultItemLabel(stored, 1)));
         saveRetention();
         return true;
@@ -250,7 +250,7 @@ public class RetentionManager {
         PlaytimeTier tier = getPlaytimeTier(index);
         if (tier == null || item == null || item.getType() == Material.AIR) return false;
         if (tier.items.size() >= MAX_TIER_ITEMS) return false;
-        ItemStack stored = prepareStoredItem(item, "playtime");
+        ItemStack stored = prepareStoredItem(item);
         tier.items.add(new ItemGrant(stored, 1, defaultItemLabel(stored, 1)));
         saveRetention();
         return true;
@@ -582,12 +582,9 @@ public class RetentionManager {
         return seconds;
     }
 
-    private ItemStack prepareStoredItem(ItemStack item, String gappleSource) {
+    private ItemStack prepareStoredItem(ItemStack item) {
         ItemStack clone = item.clone();
-        if (StackableItemUtil.isEnchantedGoldenApple(clone)) {
-            return StackableItemUtil.createApprovedGoldenApple(clone.getAmount(), (short) 1, gappleSource);
-        }
-        return clone;
+        return StackableItemUtil.withoutEnchantedGoldenApple(clone);
     }
 
     public static String defaultItemLabel(ItemStack item, int giveCount) {
@@ -650,15 +647,15 @@ public class RetentionManager {
         playtimeTiers.add(playtime(432000, 4200, keys(key("kill", 1)),
                 grants(new ItemGrant(items.getMysteryBook("Legendary"), 1, "Mystery Book (Legendary)"))));
         playtimeTiers.add(playtime(604800, 5000, keys(key("spring", 1)),
-                grants(new ItemGrant(StackableItemUtil.createApprovedGoldenApple(1, (short) 1, "playtime"), 1, "Ench. Gapple x1"))));
+                grants(new ItemGrant(items.getSupplySignal(), 1, "Supply Signal x1"))));
         playtimeTiers.add(playtime(864000, 6500, keys(key("event", 1)),
                 grants(new ItemGrant(items.createApexStim(), 1, "Apex Stim x1"))));
         playtimeTiers.add(playtime(1209600, 8000, keys(key("apex", 1)),
-                grants(new ItemGrant(StackableItemUtil.createApprovedGoldenApple(2, (short) 1, "playtime"), 1, "Ench. Gapple x2"))));
+                grants(new ItemGrant(items.getRenameToken(), 1, "Rename Token x1"))));
         playtimeTiers.add(playtime(1814400, 10000, keys(key("event", 1)),
                 grants(new ItemGrant(items.getMysteryBook("Legendary"), 1, "Mystery Book (Legendary)"))));
         playtimeTiers.add(playtime(2592000, 12500, keys(key("apex", 1)),
-                grants(new ItemGrant(StackableItemUtil.createApprovedGoldenApple(2, (short) 1, "playtime"), 1, "Ench. Gapple x2"))));
+                grants(new ItemGrant(items.createApexStim(), 1, "Apex Stim x1"))));
     }
 
     private static DailyTier daily(double money, List<KeyGrant> keys, List<ItemGrant> items) {
@@ -853,7 +850,7 @@ public class RetentionManager {
 
         String keyExtras = grantKeyGrants(p, tier.keys);
         String moneyExtras = formatExtraMoneyExtras(tier.extraMoney);
-        String itemExtras = grantItemGrants(p, tier.items, "playtime");
+        String itemExtras = grantItemGrants(p, tier.items);
         data.addClaimedPlaytime(id);
 
         plugin.getPlayerDataManager().saveData(p.getUniqueId());
@@ -927,7 +924,7 @@ public class RetentionManager {
 
         plugin.getEconomyManager().deposit(p, tier.money, false);
         String keyExtras = grantKeyGrants(p, tier.keys);
-        String itemExtras = grantItemGrants(p, tier.items, "daily");
+        String itemExtras = grantItemGrants(p, tier.items);
 
         data.setDailyStreak(currentDay + 1);
         data.setLastDailyClaim(now);
@@ -989,21 +986,21 @@ public class RetentionManager {
         return " &8» &e+" + grant.amount + "x " + label + " Key" + (grant.amount > 1 ? "s" : "");
     }
 
-    private String grantItemGrants(Player p, List<ItemGrant> grants, String gappleSource) {
+    private String grantItemGrants(Player p, List<ItemGrant> grants) {
         if (grants == null || grants.isEmpty()) return "";
         StringBuilder extras = new StringBuilder();
         for (ItemGrant grant : grants) {
             if (grant == null) continue;
-            giveItemGrant(p, grant, gappleSource);
+            giveItemGrant(p, grant);
             extras.append(" &8» &b+").append(grant.loreLabel);
         }
         return extras.toString();
     }
 
-    private void giveItemGrant(Player p, ItemGrant grant, String gappleSource) {
+    private void giveItemGrant(Player p, ItemGrant grant) {
         if (grant == null || grant.item == null) return;
         if (grant.giveCount <= 1) {
-            ItemStack stack = prepareStoredItem(grant.item, gappleSource);
+            ItemStack stack = prepareStoredItem(grant.item);
             java.util.HashMap<Integer, ItemStack> overflow = p.getInventory().addItem(stack);
             for (ItemStack left : overflow.values()) {
                 p.getWorld().dropItemNaturally(p.getLocation(), left);
@@ -1011,7 +1008,7 @@ public class RetentionManager {
             return;
         }
 
-        ItemStack single = prepareStoredItem(grant.item, gappleSource);
+        ItemStack single = prepareStoredItem(grant.item);
         single.setAmount(1);
         for (int i = 0; i < grant.giveCount; i++) {
             int slot = p.getInventory().firstEmpty();

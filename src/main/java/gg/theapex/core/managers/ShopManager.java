@@ -431,6 +431,9 @@ public class ShopManager {
         int amount = intFrom(m.get("amount"), 1);
         if (amount < 1) amount = 1;
         int data = intFrom(m.get("data"), 0);
+        if (mat == Material.GOLDEN_APPLE && data == 1) {
+            return StackableItemUtil.createApprovedGoldenApple(amount, (short) 1, "shop");
+        }
         List<String> loreLines = stringList(m.get("lore"));
         boolean hideAttr = Boolean.TRUE.equals(m.get("hide-attributes"));
         if (StackableItemUtil.shouldStripShopDisplayMeta(mat, loreLines, hideAttr)) {

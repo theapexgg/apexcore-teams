@@ -49,6 +49,15 @@ public final class StackableItemUtil {
         return new ItemStack(Material.GOLDEN_APPLE, Math.max(1, amount), (short) 1);
     }
 
+    /**
+     * World grants (kits, crates, supply, quests) never include notch apples.
+     * {@code /shop} is the only player source.
+     */
+    public static ItemStack withoutEnchantedGoldenApple(ItemStack item) {
+        if (item == null || !isEnchantedGoldenApple(item)) return item;
+        return createGoldenApple(Math.max(1, item.getAmount()));
+    }
+
     public static ItemStack createApprovedGoldenApple(int amount, short data, String source) {
         ItemStack base = data == 1 ? createEnchantedGoldenApple(amount) : createGoldenApple(amount);
         try {
@@ -60,7 +69,7 @@ public final class StackableItemUtil {
         }
     }
 
-    /** Regular gapples are unrestricted; enchanted (notch) apples must come from shop, mobshop, kit, or retention. */
+    /** Regular gapples are unrestricted; enchanted (notch) apples must come from {@code /shop}. */
     public static boolean isApprovedGoldenApple(ItemStack item) {
         if (item == null || item.getType() != Material.GOLDEN_APPLE) return true;
         if (isRegularGoldenApple(item)) return true;
@@ -68,10 +77,7 @@ public final class StackableItemUtil {
             NBTItem nbt = new NBTItem(item);
             if (!nbt.hasKey(TAG_GAPPLE_SOURCE)) return false;
             String source = nbt.getString(TAG_GAPPLE_SOURCE);
-            return "shop".equalsIgnoreCase(source) || "mobshop".equalsIgnoreCase(source)
-                    || "kit".equalsIgnoreCase(source)
-                    || "playtime".equalsIgnoreCase(source)
-                    || "daily".equalsIgnoreCase(source);
+            return "shop".equalsIgnoreCase(source);
         } catch (Throwable ignored) {
             return false;
         }
