@@ -809,17 +809,10 @@ public class FishingManager {
             applyWear(armor);
             return applyGearLore(armor, "&d&l✦ &dDeep Salvage", "Reinforced by the deep.");
         } else if (roll == 7) {
-            ItemStack pot = new ItemStack(Material.POTION, 1, (short) 8233);
-            PotionMeta pm = (PotionMeta) pot.getItemMeta();
-            pm.setDisplayName(ChatUtil.color("&cStrength II &7(0:45)"));
-            List<String> lore = new ArrayList<>();
-            lore.add(ChatUtil.color("&8"));
-            lore.add(ChatUtil.color("&d&l✦ &dSuper Rare Find"));
-            lore.add(ChatUtil.color("&7Somehow still potent."));
-            lore.add(ChatUtil.color("&8"));
-            pm.setLore(lore);
-            pot.setItemMeta(pm);
-            return pot;
+            if (plugin.getItemManager() != null) {
+                return plugin.getItemManager().createStrengthIPotion8Min();
+            }
+            return getSuperRareFish();
         } else {
             return getSuperRareFish();
         }

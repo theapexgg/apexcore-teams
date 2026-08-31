@@ -6,6 +6,15 @@ Player- and staff-facing notes for shipped changes. Newest first.
 
 ---
 
+## 2026-08-31 — Strength II leftover
+
+### Fixed
+- Fishing no longer can mint vanilla **Strength II** (data 8233). That leftover table now gives **Strength I (8:00)** like the live specials.
+- Old Strength II bottles still in vaults drink as **Strength I** for the remaining duration.
+- The leftover melee `/1.30` Strength II combat nerf is actually gone (it only half-cut leftover pots and still scaled Sharp/crits).
+
+---
+
 ## 2026-08-31 — Playtime rewards worth claiming
 
 ### Changed

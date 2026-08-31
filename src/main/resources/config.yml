@@ -761,7 +761,6 @@ combat-balance:
     max-percent: 4.0
     full-set-multiplier: 1.1
   pvp-melee-damage-multiplier: 1.0
-  strength-2-damage-multiplier: 1.0
 enchanting:
   ce-on-vanilla-chance: 0.55
   recycle:

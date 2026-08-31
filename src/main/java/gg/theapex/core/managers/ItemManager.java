@@ -31,8 +31,10 @@ import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.inventory.meta.SkullMeta;
+import org.bukkit.potion.Potion;
 import org.bukkit.potion.PotionEffect;
 import org.bukkit.potion.PotionEffectType;
+import org.bukkit.potion.PotionType;
 
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
@@ -1703,6 +1705,19 @@ public class ItemManager implements Listener {
     }
 
     /**
+     * Leftover vanilla Strength II drinks (old fishing 8233 bottles) become Strength I
+     * after the vanilla effect applies. Stimulants are handled above.
+     */
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onVanillaStrengthTwoConsume(PlayerItemConsumeEvent e) {
+        ItemStack item = e.getItem();
+        if (!isVanillaStrengthTwoPotion(item)) return;
+
+        final Player p = e.getPlayer();
+        Bukkit.getScheduler().runTaskLater(plugin, () -> downgradeStrengthTwoToOne(p), 1L);
+    }
+
+    /**
      * Loadout vouchers are armor stands. Spawn {@code use}/{@code build} deny
      * cancels the click for players (staff bypass WorldGuard), and aiming at
      * NPCs/holograms fires entity-interact instead. Redeem through both.
@@ -2339,6 +2354,34 @@ public class ItemManager implements Listener {
         if (effect != null && effect.getDuration() > burstMaxTicks) {
             p.removePotionEffect(type);
         }
+    }
+
+    /** Vanilla drinkable Strength II (data 8233). Stimulants are not this. */
+    private boolean isVanillaStrengthTwoPotion(ItemStack item) {
+        if (item == null || item.getType() != Material.POTION) return false;
+        ItemMeta meta = item.hasItemMeta() ? item.getItemMeta() : null;
+        if (resolveSpecialPotionType(item, meta) != null) return false;
+        if (item.getDurability() == 8233) return true;
+        try {
+            Potion potion = Potion.fromItemStack(item);
+            return potion != null
+                    && potion.getType() == PotionType.STRENGTH
+                    && potion.getLevel() > 1;
+        } catch (Exception ignored) {
+            return false;
+        }
+    }
+
+    private void downgradeStrengthTwoToOne(Player p) {
+        if (p == null || !p.isOnline()) return;
+        PotionEffect effect = getCurrentEffect(p, PotionEffectType.INCREASE_DAMAGE);
+        if (effect == null || effect.getAmplifier() < 1) return;
+        p.removePotionEffect(PotionEffectType.INCREASE_DAMAGE);
+        p.addPotionEffect(new PotionEffect(
+                PotionEffectType.INCREASE_DAMAGE,
+                effect.getDuration(),
+                0,
+                effect.isAmbient()), true);
     }
 
     /**
