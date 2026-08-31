@@ -30,6 +30,9 @@ import org.bukkit.event.Listener;
 import org.bukkit.event.block.BlockBreakEvent;
 import org.bukkit.event.block.BlockPlaceEvent;
 import org.bukkit.event.block.Action;
+import org.bukkit.event.inventory.ClickType;
+import org.bukkit.event.inventory.InventoryAction;
+import org.bukkit.event.inventory.InventoryClickEvent;
 import org.bukkit.event.entity.EntityDamageByEntityEvent;
 import org.bukkit.event.entity.EntityDamageEvent;
 import org.bukkit.event.entity.PlayerDeathEvent;
@@ -1001,12 +1004,37 @@ public class DuelManager implements Listener {
         return parts.length >= 2 && parts[1].equals("view");
     }
 
-    @EventHandler
+    /** True for anyone who should not dump kit/own items onto the arena floor. */
+    private boolean shouldBlockItemDrops(Player player) {
+        return isSpectating(player) || isInDuel(player);
+    }
+
+    @EventHandler(priority = EventPriority.HIGH)
     public void onDrop(PlayerDropItemEvent e) {
         Player player = e.getPlayer();
-        if (isSpectating(player)) { e.setCancelled(true); return; }
-        DuelArena arena = getPlayerArena(player);
-        if (arena != null && arena.getState() != DuelState.FIGHTING) e.setCancelled(true);
+        if (!shouldBlockItemDrops(player)) return;
+        e.setCancelled(true);
+        player.updateInventory();
+    }
+
+    /** Q in an open inventory and click-outside drops bypass PlayerDropItemEvent on some 1.8 paths. */
+    @EventHandler(priority = EventPriority.HIGH)
+    public void onInventoryDrop(InventoryClickEvent e) {
+        if (!(e.getWhoClicked() instanceof Player)) return;
+        Player player = (Player) e.getWhoClicked();
+        if (!shouldBlockItemDrops(player)) return;
+
+        ClickType click = e.getClick();
+        InventoryAction action = e.getAction();
+        if (click == ClickType.DROP || click == ClickType.CONTROL_DROP
+                || action == InventoryAction.DROP_ALL_CURSOR
+                || action == InventoryAction.DROP_ONE_CURSOR
+                || action == InventoryAction.DROP_ALL_SLOT
+                || action == InventoryAction.DROP_ONE_SLOT
+                || e.getSlot() == -999) {
+            e.setCancelled(true);
+            player.updateInventory();
+        }
     }
 
     @EventHandler
@@ -1177,7 +1205,7 @@ public class DuelManager implements Listener {
 
     /**
      * Cancel ender pearl teleports that would leave the arena: countdown / looting,
-     * and pre-thrown pearls that land after FIGHTING starts (kit still on, drops allowed).
+     * and pre-thrown pearls that land after FIGHTING starts.
      */
     @EventHandler(priority = EventPriority.HIGH)
     public void onTeleport(PlayerTeleportEvent e) {

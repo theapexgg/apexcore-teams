@@ -6,6 +6,13 @@ Player- and staff-facing notes for shipped changes. Newest first.
 
 ---
 
+## 2026-08-31 — No dropping items in duels
+
+### Fixed
+- **Duels** — you cannot drop items during the fight (Q, inventory Q, click-outside). Drops were only blocked on countdown / loot before, so kits could hit the floor once the match started.
+
+---
+
 ## 2026-08-31 — MobShop editor + Enchant Removal
 
 ### Added
