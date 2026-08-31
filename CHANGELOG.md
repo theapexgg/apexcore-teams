@@ -6,6 +6,17 @@ Player- and staff-facing notes for shipped changes. Newest first.
 
 ---
 
+## 2026-08-31 — Playtime rewards worth claiming
+
+### Changed
+- `/playtime` every step now has a **crate key**. Early hours are Vote; Kill at 12h; Spring at 3d / 7d; Event at 10d / 21d; Apex at 14d / 30d.
+- Chase moved up: Titan Stim at **6h**, Rare book at **1d**, Legendary book at **5d**, 1 god apple at **7d**, Apex Stim at **10d**. 14d stays Apex key + 2 gods.
+- Track extends to **21d** (Event key + Legendary book) and **30d** (Apex key + 2 gods). Cash is **~$38.6k** through 14d (was ~$24.4k), **~$61k** for the full 30d track.
+- Hourly bonus: **3 MobCoins** (was 1) and **12** progression XP (was 8). Daily MobCoin cap 60 still binds AFK.
+- Live `retention.yml` migrates on `seed-version` **3** (restart or `/retention reset`). Already-claimed 1h–14d do not re-pay; 21d / 30d are new claims.
+
+---
+
 ## 2026-08-30 — Spring is a real set
 
 ### Changed

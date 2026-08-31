@@ -150,7 +150,7 @@ mobcoins:
   daily-earn-cap: 60
   pvp-kill-reward: 1
   death-penalty: 1
-  playtime-hourly-reward: 1
+  playtime-hourly-reward: 3
   event-participation-reward: 3
   per-mob:
     SILVERFISH:
@@ -577,7 +577,7 @@ progression-xp:
   fishing-catch: 2
   silvermite-kill: 3
   duel-win: 10
-  playtime-hour: 8
+  playtime-hour: 12
   pvp-theft-percent-min: 0.02
   pvp-theft-percent-max: 0.04
   pvp-theft-combat-tag-percent: 0.05

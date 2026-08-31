@@ -44,7 +44,7 @@ public class RetentionManager {
 
     private static final String FILE_NAME = "retention.yml";
     /** Bump when built-in daily/playtime tables change so live retention.yml migrates. */
-    private static final int RETENTION_SEED_VERSION = 2;
+    private static final int RETENTION_SEED_VERSION = 3;
     private static final Pattern TIME_TOKEN = Pattern.compile("(\\d+)\\s*([dhm])", Pattern.CASE_INSENSITIVE);
 
     /**
@@ -636,21 +636,28 @@ public class RetentionManager {
         dailyTiers.add(daily(1500, keys(key("kill", 1)),
                 grants(new ItemGrant(items.getMysteryBook("Rare"), 1, "Mystery Book (Rare)"))));
 
-        // Cash + keys + chase only (stim / Rare book / god apples). No pots, pearls, speed, gaps, webs.
-        // 11 milestones — Aug 22 filler times (2h/4h/8h/18h/4d/6d/12d) removed.
-        playtimeTiers.add(playtime(3600, 250, keys(), grants()));
-        playtimeTiers.add(playtime(10800, 500, keys(), grants()));
-        playtimeTiers.add(playtime(21600, 800, keys(), grants()));
-        playtimeTiers.add(playtime(43200, 1100, keys(key("vote", 1)), grants()));
-        playtimeTiers.add(playtime(86400, 1500, keys(),
+        // Cash + keys + chase only. No pots, pearls, speed, gaps, webs.
+        // 13 milestones — every step has a key; 21d/30d added. Seed 3.
+        playtimeTiers.add(playtime(3600, 400, keys(key("vote", 1)), grants()));
+        playtimeTiers.add(playtime(10800, 750, keys(key("vote", 1)), grants()));
+        playtimeTiers.add(playtime(21600, 1200, keys(key("vote", 1)),
                 grants(new ItemGrant(items.createTitanStimulant(), 1, "Titan Stimulant x1"))));
-        playtimeTiers.add(playtime(172800, 2000, keys(key("vote", 1)), grants()));
-        playtimeTiers.add(playtime(259200, 2400, keys(key("vote", 1)), grants()));
-        playtimeTiers.add(playtime(432000, 2800, keys(key("kill", 1)),
+        playtimeTiers.add(playtime(43200, 1800, keys(key("kill", 1)), grants()));
+        playtimeTiers.add(playtime(86400, 2200, keys(key("vote", 1)),
                 grants(new ItemGrant(items.getMysteryBook("Rare"), 1, "Mystery Book (Rare)"))));
-        playtimeTiers.add(playtime(604800, 3300, keys(key("spring", 1)), grants()));
-        playtimeTiers.add(playtime(864000, 4200, keys(key("kill", 1)), grants()));
-        playtimeTiers.add(playtime(1209600, 5500, keys(key("apex", 1)),
+        playtimeTiers.add(playtime(172800, 3000, keys(key("kill", 1)), grants()));
+        playtimeTiers.add(playtime(259200, 3600, keys(key("spring", 1)), grants()));
+        playtimeTiers.add(playtime(432000, 4200, keys(key("kill", 1)),
+                grants(new ItemGrant(items.getMysteryBook("Legendary"), 1, "Mystery Book (Legendary)"))));
+        playtimeTiers.add(playtime(604800, 5000, keys(key("spring", 1)),
+                grants(new ItemGrant(StackableItemUtil.createApprovedGoldenApple(1, (short) 1, "playtime"), 1, "Ench. Gapple x1"))));
+        playtimeTiers.add(playtime(864000, 6500, keys(key("event", 1)),
+                grants(new ItemGrant(items.createApexStim(), 1, "Apex Stim x1"))));
+        playtimeTiers.add(playtime(1209600, 8000, keys(key("apex", 1)),
+                grants(new ItemGrant(StackableItemUtil.createApprovedGoldenApple(2, (short) 1, "playtime"), 1, "Ench. Gapple x2"))));
+        playtimeTiers.add(playtime(1814400, 10000, keys(key("event", 1)),
+                grants(new ItemGrant(items.getMysteryBook("Legendary"), 1, "Mystery Book (Legendary)"))));
+        playtimeTiers.add(playtime(2592000, 12500, keys(key("apex", 1)),
                 grants(new ItemGrant(StackableItemUtil.createApprovedGoldenApple(2, (short) 1, "playtime"), 1, "Ench. Gapple x2"))));
     }
 
