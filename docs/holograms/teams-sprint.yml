@@ -3,11 +3,11 @@
 # Requires PlaceholderAPI + ApexCore (%apex_*%)
 #
 # Live weekly standings (this sprint week — not season totals).
-# Pays Monday ($150 PayPal / $100 Gift Card / $50 Gift Card).
-# Map-end prizes live on /team top.
+# Pays Monday: #1 $150 cash, #2 $100 credit, #3 $50 credit.
+# Season totals live on /team top (hopper). Money is weekly — not map-end.
 #
 # This week's sprint points (same as %apex_top_clan_*% after the Week 2 remap).
-# Season map-end podium uses %apex_top_season_clan_*% (docs/holograms/teams-top.yml).
+# Season totals: %apex_top_season_clan_*% (docs/holograms/teams-top.yml).
 #   %apex_top_weekly_clan_name_N% / %apex_top_weekly_clan_value_N%
 #   %apex_sprint_week%  %apex_sprint_reset%
 # Pay dates hologram (beside this board): docs/holograms/teams-sprint-dates.yml
@@ -32,6 +32,8 @@ pages:
     height: 0.30
   - content: ' &7#5 &7%apex_top_weekly_clan_name_5% &8[&7&o%apex_top_weekly_clan_value_5% Pts&8]'
     height: 0.36
-  - content: '&7#1 &8» &a$150 PayPal &8· &7resets &f%apex_sprint_reset%'
+  - content: '&7#1 &8» &a$150 cash &8· &7#2 &a$100 &8· &7#3 &a$50'
+    height: 0.28
+  - content: '&7Resets &f%apex_sprint_reset%'
     height: 0.28
   actions: {}

@@ -51,7 +51,7 @@ public class ClanTopGUI {
     private static final Map<UUID, Mode> LAST_MODE = new HashMap<>();
 
     public static void open(Player p) {
-        Mode mode = LAST_MODE.getOrDefault(p.getUniqueId(), Mode.SEASON);
+        Mode mode = LAST_MODE.getOrDefault(p.getUniqueId(), Mode.WEEKLY);
         open(p, mode);
     }
 
@@ -139,22 +139,22 @@ public class ClanTopGUI {
     private static void infoPanel(Inventory inv, Mode mode) {
         List<String> lore = new ArrayList<>();
         lore.add(ChatUtil.color(GuiTypography.DIV));
-        if (mode == Mode.WEEKLY) {
-            lore.add(ChatUtil.color("&b&lWeekly Sprint &8— &7$150 / Monday:"));
-            lore.add(ChatUtil.color("  &6#1 &8» &f$110"));
-            lore.add(ChatUtil.color("  &e#2 &8» &f$40"));
+        lore.add(ChatUtil.color("&6&lPrize Map &8— &7Season 3"));
+        lore.add(ChatUtil.color("&7Top 3 paid &fevery Monday&7."));
+        lore.add("");
+        lore.add(ChatUtil.color("  &6#1 &8» &f$150 cash"));
+        lore.add(ChatUtil.color("  &e#2 &8» &f$100 credit"));
+        lore.add(ChatUtil.color("  &7#3 &8» &f$50 credit"));
+        lore.add("");
+        lore.add(ChatUtil.color("&7Cash &8» &f$600 &7across 4 weeks"));
+        lore.add(ChatUtil.color("&7Credit &8» &f$600 &7(#2-#3)"));
+        lore.add(ChatUtil.color("&7Reset &8» &fMon 00:00 CEST"));
+        lore.add(ChatUtil.color("&7Roster &8» &f8-man"));
+        if (mode == Mode.SEASON) {
             lore.add("");
-            lore.add(ChatUtil.color("&7Total &8» &f$600 &7across 4 weeks"));
-            lore.add(ChatUtil.color("&7Reset &8» &fMon 00:00 CEST"));
-            lore.add(ChatUtil.color("&7Week 1 &8» &fSOTW Aug 21 – Aug 30"));
-        } else {
-            lore.add(ChatUtil.color("&6&lSeason 3 &8— &7Map end ($600):"));
-            lore.add(ChatUtil.color("  &6#1 &8» &f$200 + $150 credit"));
-            lore.add(ChatUtil.color("  &e#2 &8» &f$75 + $100 credit"));
-            lore.add(ChatUtil.color("  &7#3 &8» &f$25 + $50 credit"));
-            lore.add("");
+            lore.add(ChatUtil.color("&7Season board is totals."));
+            lore.add(ChatUtil.color("&7Money is the weekly board."));
             lore.add(ChatUtil.color("&7Map ends &8» &fMon Sep 21"));
-            lore.add(ChatUtil.color("&7Season + sprints &8» &f$1,200"));
         }
         lore.add("");
         lore.add(ChatUtil.color("&6Scoring"));
@@ -184,7 +184,7 @@ public class ClanTopGUI {
         lore.add(ChatUtil.color("&8  &7Most points this season"));
         lore.add("");
         lore.add(ChatUtil.color((mode == Mode.WEEKLY ? "&a> " : "&8> ") + "&bWeekly Team Leaderboard"));
-        lore.add(ChatUtil.color("&8  &7Most points this sprint " + ApexTypography.SEP_META + "&f$150/wk"));
+        lore.add(ChatUtil.color("&8  &7This sprint " + ApexTypography.SEP_META + "&f$150 / $100 / $50"));
         lore.add(ChatUtil.color(GuiTypography.DIV));
 
         ItemStack filter = new ItemBuilder(Material.HOPPER)
@@ -293,11 +293,12 @@ public class ClanTopGUI {
     }
 
     private enum RankStyle {
-        S1("&6&l", "&6&l#1 &8» &f$200 + $150 credit"),
-        S2("&f&l", "&f&l#2 &8» &f$75 + $100 credit"),
-        S3("&c&l", "&c&l#3 &8» &f$25 + $50 credit"),
-        W1("&6&l", "&6&lSprint #1 &8» &f$110"),
-        W2("&f&l", "&f&lSprint #2 &8» &f$40"),
+        S1("&6&l", null),
+        S2("&f&l", null),
+        S3("&c&l", null),
+        W1("&6&l", "&6&l#1 &8» &f$150 cash"),
+        W2("&f&l", "&f&l#2 &8» &f$100 credit"),
+        W3("&c&l", "&c&l#3 &8» &f$50 credit"),
         OTHER("&7&l", null);
 
         final String namePrefix;
@@ -312,6 +313,7 @@ public class ClanTopGUI {
             if (mode == Mode.WEEKLY) {
                 if (rank == 1) return W1;
                 if (rank == 2) return W2;
+                if (rank == 3) return W3;
                 return OTHER;
             }
             if (rank == 1) return S1;
