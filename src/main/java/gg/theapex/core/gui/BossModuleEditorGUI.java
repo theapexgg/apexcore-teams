@@ -93,7 +93,10 @@ public class BossModuleEditorGUI implements Listener {
                 .setName(def.isEnabled() ? "&aEnabled" : "&cDisabled")
                 .setLore("&eClick &7to toggle").build());
         inv.setItem(23, new ItemBuilder(Material.DIAMOND_CHESTPLATE).setName("&bStats").setLore("&7HP, zone, timeout").build());
-        inv.setItem(24, new ItemBuilder(Material.COMPASS).setName("&aSpawns").setLore("&7Pads + add at feet").build());
+        inv.setItem(24, new ItemBuilder(Material.COMPASS).setName("&aSpawns")
+                .setLore("&7Boss pads + player TP pads",
+                        "&8Boss pads: where the mob spawns",
+                        "&8Player TPs: /boss tp destinations").build());
         inv.setItem(25, new ItemBuilder(Material.WATCH).setName("&eSchedule").setLore("&7HH:mm slots").build());
         inv.setItem(29, new ItemBuilder(Material.BLAZE_POWDER).setName("&cAbilities").setLore("&7Toggle fight modules").build());
         inv.setItem(30, new ItemBuilder(Material.GOLD_INGOT).setName("&6Rewards").setLore("&7Team TP/Tokens overrides").build());
@@ -121,25 +124,52 @@ public class BossModuleEditorGUI implements Listener {
     private void openSpawns(Player p, BossDefinition def) {
         Inventory inv = Bukkit.createInventory(null, 54, SPAWNS_TITLE);
         fill(inv);
+
+        // Boss entity pads (top rows)
+        inv.setItem(4, new ItemBuilder(Material.IRON_SWORD)
+                .setName("&cBoss pads")
+                .setLore("&7Where the mob spawns").build());
         int slot = 10;
         List<Location> spawns = def.getSpawns();
         for (int i = 0; i < spawns.size(); i++) {
             Location loc = spawns.get(i);
-            if (slot >= 44) break;
+            if (slot >= 16) break;
             inv.setItem(slot++, new ItemBuilder(Material.MAP)
-                    .setName("&aPad #" + (i + 1))
+                    .setName("&aBoss pad #" + (i + 1))
                     .setLore(
                             "&7" + fmt(loc),
-                            "&eLeft &7set as primary (index 0)",
+                            "&eLeft &7set as primary",
                             "&cShift-Right &7remove"
                     ).build());
         }
-        inv.setItem(45, new ItemBuilder(Material.EMERALD)
-                .setName("&aAdd pad at your feet")
-                .setLore("&7Uses your current location").build());
+        inv.setItem(16, new ItemBuilder(Material.EMERALD)
+                .setName("&aAdd boss pad at feet")
+                .setLore("&7Entity spawn location").build());
+
+        // Player TP pads (lower rows)
+        inv.setItem(22, new ItemBuilder(Material.ENDER_PEARL)
+                .setName("&bPlayer TP pads")
+                .setLore("&7/boss tp + hub teleport",
+                        "&7Count: &f" + def.getPlayerSpawns().size()).build());
+        slot = 28;
+        List<Location> playerSpawns = def.getPlayerSpawns();
+        for (int i = 0; i < playerSpawns.size(); i++) {
+            Location loc = playerSpawns.get(i);
+            if (slot >= 34) break;
+            inv.setItem(slot++, new ItemBuilder(Material.EMPTY_MAP)
+                    .setName("&bPlayer TP #" + (i + 1))
+                    .setLore(
+                            "&7" + fmt(loc),
+                            "&cShift-Right &7remove"
+                    ).build());
+        }
+        inv.setItem(34, new ItemBuilder(Material.EYE_OF_ENDER)
+                .setName("&aAdd player TP at feet")
+                .setLore("&7Players land here via &f/boss tp").build());
+
         inv.setItem(49, new ItemBuilder(Material.COMPASS)
-                .setName("&eRotation index: &f" + def.getSpawnRotationIndex())
-                .setLore("&7Next spawn uses this pad", "&eClick &7to advance").build());
+                .setName("&eBoss pad rotation: &f" + def.getSpawnRotationIndex())
+                .setLore("&7Next boss spawn uses this pad", "&eClick &7to advance").build());
         inv.setItem(53, new ItemBuilder(Material.ARROW).setName("&7Back").build());
         p.openInventory(inv);
     }
@@ -358,12 +388,18 @@ public class BossModuleEditorGUI implements Listener {
     }
 
     private void handleSpawns(Player p, BossManager bm, BossDefinition def, InventoryClickEvent e) {
-        if (e.getSlot() == 45) {
+        int slot = e.getSlot();
+        if (slot == 16) {
             bm.addSpawnAtFeet(def, p.getLocation(), p);
             openSpawns(p, def);
             return;
         }
-        if (e.getSlot() == 49) {
+        if (slot == 34) {
+            bm.addPlayerSpawnAtFeet(def, p.getLocation(), p);
+            openSpawns(p, def);
+            return;
+        }
+        if (slot == 49) {
             if (!def.getSpawns().isEmpty()) {
                 def.setSpawnRotationIndex((def.getSpawnRotationIndex() + 1) % def.getSpawns().size());
                 bm.saveDefinition(def);
@@ -371,22 +407,37 @@ public class BossModuleEditorGUI implements Listener {
             openSpawns(p, def);
             return;
         }
-        if (e.getSlot() == 53) {
+        if (slot == 53) {
             openModule(p, def);
             return;
         }
-        // pads start at 10
-        int idx = indexFromSlot(e.getSlot(), def.getSpawns().size());
-        if (idx < 0) return;
-        if (e.getClick() == ClickType.SHIFT_RIGHT) {
-            def.getSpawns().remove(idx);
-            bm.saveDefinition(def);
-            openSpawns(p, def);
-        } else if (e.isLeftClick() && idx > 0) {
-            Location loc = def.getSpawns().remove(idx);
-            def.getSpawns().add(0, loc);
-            bm.saveDefinition(def);
-            openSpawns(p, def);
+
+        // Boss pads: slots 10-15
+        if (slot >= 10 && slot <= 15) {
+            int idx = slot - 10;
+            if (idx < 0 || idx >= def.getSpawns().size()) return;
+            if (e.getClick() == ClickType.SHIFT_RIGHT) {
+                def.getSpawns().remove(idx);
+                bm.saveDefinition(def);
+                openSpawns(p, def);
+            } else if (e.isLeftClick() && idx > 0) {
+                Location loc = def.getSpawns().remove(idx);
+                def.getSpawns().add(0, loc);
+                bm.saveDefinition(def);
+                openSpawns(p, def);
+            }
+            return;
+        }
+
+        // Player TP pads: slots 28-33
+        if (slot >= 28 && slot <= 33) {
+            int idx = slot - 28;
+            if (idx < 0 || idx >= def.getPlayerSpawns().size()) return;
+            if (e.getClick() == ClickType.SHIFT_RIGHT) {
+                def.getPlayerSpawns().remove(idx);
+                bm.saveDefinition(def);
+                openSpawns(p, def);
+            }
         }
     }
 

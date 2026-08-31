@@ -28,6 +28,8 @@ public class BossDefinition {
     private int kothCooldownMinutes;
     private final List<String> schedule = new ArrayList<String>();
     private final List<Location> spawns = new ArrayList<Location>();
+    /** Where players land via /boss tp or the hub teleport tile. */
+    private final List<Location> playerSpawns = new ArrayList<Location>();
     private int spawnRotationIndex;
 
     // Ability toggles
@@ -113,6 +115,7 @@ public class BossDefinition {
 
     public List<String> getSchedule() { return schedule; }
     public List<Location> getSpawns() { return spawns; }
+    public List<Location> getPlayerSpawns() { return playerSpawns; }
 
     public int getSpawnRotationIndex() { return spawnRotationIndex; }
     public void setSpawnRotationIndex(int spawnRotationIndex) {
@@ -131,6 +134,14 @@ public class BossDefinition {
         if (spawns.isEmpty()) return null;
         int idx = spawnRotationIndex % spawns.size();
         Location loc = spawns.get(idx);
+        return loc != null ? loc.clone() : null;
+    }
+
+    /** Random player TP pad, or null if none set. */
+    public Location randomPlayerSpawn() {
+        if (playerSpawns.isEmpty()) return null;
+        Location loc = playerSpawns.get(
+                java.util.concurrent.ThreadLocalRandom.current().nextInt(playerSpawns.size()));
         return loc != null ? loc.clone() : null;
     }
 

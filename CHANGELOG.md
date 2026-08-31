@@ -6,6 +6,47 @@ Player- and staff-facing notes for shipped changes. Newest first.
 
 ---
 
+## 2026-08-31 — MobShop editor + Enchant Removal
+
+### Added
+- **Enchant Removal Token** on `/mobshop` Weapons for **180 MobCoins**. Strip one CE or vanilla enchant, get it back as a book.
+- **`/mobshop editor`** (`apex.admin`) — Armor / Weapons / Util / Keys. Drop an item on an empty slot to add, left/right to change price, Q to remove. Saves `mobshop.yml`. Also `/mobshop reload` and `/mobshop rotate`.
+
+---
+
+## 2026-08-31 — Boss player TP pads
+
+### Added
+- **`/boss tp`** (and hub **Teleport** tile) — 5s stand-still warp to the live boss. Combat-tagged blocks it.
+- **Player TP pads** in `/boss edit` → Spawns. Separate from boss entity pads. Staff stand where fighters should land and click **Add player TP at feet**.
+
+### Changed
+- Boss announce hover points to `/boss tp`. If no player pads exist yet, TP falls back near the boss pad.
+
+---
+
+## 2026-08-31 — Anonymous nametags in FFA / Hunger Games
+
+### Changed
+- **FFA** and **Hunger Games** strip clan identity while the match runs: no clan tag, no green teammate colour, no Lunar GPS pins, no TAB clan suffix. Real IGNs stay. Staff mode still sees normal tags.
+- Lobby line: nametags are anonymous this match. Does not scramble skins or block Discord — just the in-world clan HUD.
+
+---
+
+## 2026-08-31 — /team top Monday prize map
+
+### Changed
+- **`/team top`** matches the Season 3 prize map: **$150 cash / $100 credit / $50 credit** every Monday. Opens on the weekly board. Season tab is totals only — no map-end cash. $600 cash and $600 credit across 4 weeks, 8-man roster, reset Monday 00:00 CEST.
+
+---
+
+## 2026-08-31 — Red Rover in /event admin
+
+### Added
+- **Red Rover** is on `/event admin` (host) and `/event manage` (map editor). Captain draft, then RED vs BLUE. Needs `team1` / `team2` / lobby / spectator plus a WorldGuard region, same as Sumo.
+
+---
+
 ## 2026-08-31 — Week 2 standings are this week's points
 
 ### Changed

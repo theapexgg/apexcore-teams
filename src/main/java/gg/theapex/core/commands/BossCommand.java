@@ -56,14 +56,22 @@ public class BossCommand implements CommandExecutor, TabCompleter {
 
         String sub = args[0].toLowerCase();
 
-        // Player-safe status
+        // Player-safe
         if (sub.equals("status") || sub.equals("info")) {
             sendStatus(sender, bm);
             return true;
         }
+        if (sub.equals("tp") || sub.equals("teleport") || sub.equals("join")) {
+            if (!(sender instanceof Player)) {
+                sender.sendMessage(PREFIX + cc("&cPlayers only."));
+                return true;
+            }
+            bm.teleportToActiveBoss((Player) sender);
+            return true;
+        }
 
         if (!isAdmin(sender)) {
-            sender.sendMessage(PREFIX + cc("&cNo permission."));
+            sender.sendMessage(PREFIX + cc("&cNo permission. Try &e/boss &7or &e/boss tp&c."));
             return true;
         }
 
@@ -154,10 +162,11 @@ public class BossCommand implements CommandExecutor, TabCompleter {
     private void sendAdminHelp(CommandSender s) {
         s.sendMessage(ApexTypography.channelLine("BOSS", "&7Admin commands"));
         s.sendMessage(cc("  &e/boss" + ApexTypography.SEP_META + "&7Player hub"));
+        s.sendMessage(cc("  &e/boss tp" + ApexTypography.SEP_META + "&7Teleport when live"));
         s.sendMessage(cc("  &e/boss edit" + ApexTypography.SEP_META + "&7Module editor"));
         s.sendMessage(cc("  &e/boss spawn <id>" + ApexTypography.SEP_META + "&7Spawn module"));
         s.sendMessage(cc("  &e/boss stop [reason]" + ApexTypography.SEP_META + "&7Force end (no rewards)"));
-        s.sendMessage(cc("  &e/boss setlocation <id>" + ApexTypography.SEP_META + "&7Set/replace pad #1"));
+        s.sendMessage(cc("  &e/boss setlocation <id>" + ApexTypography.SEP_META + "&7Set/replace boss pad #1"));
         s.sendMessage(cc("  &e/boss list" + ApexTypography.SEP_META + "&7List modules"));
         s.sendMessage(cc("  &e/boss reload" + ApexTypography.SEP_META + "&7Reload config"));
     }
@@ -165,7 +174,7 @@ public class BossCommand implements CommandExecutor, TabCompleter {
     @Override
     public List<String> onTabComplete(CommandSender sender, Command cmd, String alias, String[] args) {
         if (args.length == 1) {
-            List<String> base = new ArrayList<String>(Arrays.asList("status", "info"));
+            List<String> base = new ArrayList<String>(Arrays.asList("status", "info", "tp", "teleport", "join"));
             if (isAdmin(sender)) {
                 base.addAll(Arrays.asList("edit", "spawn", "stop", "setlocation", "reload", "list"));
             }

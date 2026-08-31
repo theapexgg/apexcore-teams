@@ -11,22 +11,29 @@ import gg.theapex.core.utils.ApexTheme;
 import gg.theapex.core.utils.ApexTypography;
 import gg.theapex.core.utils.ChatUtil;
 import org.bukkit.Bukkit;
+import org.bukkit.ChatColor;
 import org.bukkit.Location;
+import org.bukkit.Sound;
 import org.bukkit.World;
 import org.bukkit.command.CommandSender;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.entity.EntityType;
+import org.bukkit.entity.Player;
 import org.bukkit.scheduler.BukkitRunnable;
 import org.bukkit.scheduler.BukkitTask;
 
 import java.time.LocalTime;
 import java.time.ZoneId;
 import java.time.ZonedDateTime;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
+import java.util.concurrent.ThreadLocalRandom;
 
 /**
  * Owns boss module definitions, scheduling, and the active {@link BossEvent}.
@@ -43,6 +50,10 @@ public class BossManager {
     private BossEvent activeEvent;
     private BossDefinition activeDefinition;
     private BukkitTask scheduleTask;
+    private final Map<UUID, BukkitTask> pendingTeleports = new HashMap<UUID, BukkitTask>();
+    private ZonedDateTime lastScheduleCheck;
+    private String lastFiredKey = "";
+    private String lastAnnounceKey = "";
 
     private double eligibilityMinPercent = 1.0;
     private int eligibilityMinActiveSeconds = 90;
@@ -135,13 +146,28 @@ public class BossManager {
             plugin.getConfig().set(base + "team-rewards." + e.getKey() + ".team-tokens", e.getValue());
         }
 
-        // Spawns list
+        // Spawns list (boss entity pads)
         plugin.getConfig().set(base + "spawns", null);
         List<Location> spawns = def.getSpawns();
         for (int i = 0; i < spawns.size(); i++) {
             Location loc = spawns.get(i);
             if (loc == null || loc.getWorld() == null) continue;
             String p = base + "spawns." + i + ".";
+            plugin.getConfig().set(p + "world", loc.getWorld().getName());
+            plugin.getConfig().set(p + "x", loc.getX());
+            plugin.getConfig().set(p + "y", loc.getY());
+            plugin.getConfig().set(p + "z", loc.getZ());
+            plugin.getConfig().set(p + "yaw", (double) loc.getYaw());
+            plugin.getConfig().set(p + "pitch", (double) loc.getPitch());
+        }
+
+        // Player teleport pads (/boss tp + hub)
+        plugin.getConfig().set(base + "player-spawns", null);
+        List<Location> playerSpawns = def.getPlayerSpawns();
+        for (int i = 0; i < playerSpawns.size(); i++) {
+            Location loc = playerSpawns.get(i);
+            if (loc == null || loc.getWorld() == null) continue;
+            String p = base + "player-spawns." + i + ".";
             plugin.getConfig().set(p + "world", loc.getWorld().getName());
             plugin.getConfig().set(p + "x", loc.getX());
             plugin.getConfig().set(p + "y", loc.getY());
@@ -238,6 +264,15 @@ public class BossManager {
         } else if (sec.contains("spawn.world")) {
             Location legacy = loadLocation(sec.getConfigurationSection("spawn"));
             if (legacy != null) def.getSpawns().add(legacy);
+        }
+
+        def.getPlayerSpawns().clear();
+        ConfigurationSection playerSpawns = sec.getConfigurationSection("player-spawns");
+        if (playerSpawns != null) {
+            for (String key : playerSpawns.getKeys(false)) {
+                Location loc = loadLocation(playerSpawns.getConfigurationSection(key));
+                if (loc != null) def.getPlayerSpawns().add(loc);
+            }
         }
         return def;
     }
@@ -403,32 +438,61 @@ public class BossManager {
             scheduleTask.cancel();
             scheduleTask = null;
         }
+        lastScheduleCheck = null;
         scheduleTask = new BukkitRunnable() {
-            private String lastMinute = "";
             @Override public void run() {
-                LocalTime now = ZonedDateTime.now(scheduleZone()).toLocalTime();
-                String hhmm = String.format("%02d:%02d", now.getHour(), now.getMinute());
-                if (hhmm.equals(lastMinute)) return;
-                lastMinute = hhmm;
+                tickSchedule();
+            }
+        }.runTaskTimer(plugin, 20L, 20L);
+    }
 
-                for (BossDefinition def : definitions.values()) {
-                    if (!def.isEnabled()) continue;
-                    if (def.getSchedule().contains(hhmm)) {
-                        if (OnlinePopulation.allow(plugin, "BOSS")) {
-                            handleScheduledTrigger(def, hhmm);
-                        }
-                    }
-                    int warnSecs = def.getAnnounceWarningSeconds();
-                    if (warnSecs > 0) {
-                        LocalTime warnTime = now.plusSeconds(warnSecs);
-                        String warnHhmm = String.format("%02d:%02d", warnTime.getHour(), warnTime.getMinute());
-                        if (def.getSchedule().contains(warnHhmm) && OnlinePopulation.enough(plugin)) {
-                            broadcastPreAnnounce(def, warnSecs / 60);
-                        }
+    private void tickSchedule() {
+        ZoneId zone = scheduleZone();
+        ZonedDateTime now = ZonedDateTime.now(zone);
+        ZonedDateTime from = lastScheduleCheck;
+        lastScheduleCheck = now;
+        String hhmm = String.format("%02d:%02d", now.getHour(), now.getMinute());
+
+        for (BossDefinition def : definitions.values()) {
+            if (!def.isEnabled()) continue;
+
+            List<LocalTime> times = ContestDailyScheduler.parseTimes(def.getSchedule());
+            for (LocalTime slot : times) {
+                ZonedDateTime occ = ContestDailyScheduler.dueOccurrence(
+                        slot, zone, from, now, ContestDailyScheduler.CATCH_UP_MILLIS);
+                boolean inMinute = ContestDailyScheduler.inSlotMinute(slot, now);
+                if (occ == null && !inMinute) continue;
+
+                ZonedDateTime keyTime = occ != null ? occ : now;
+                String key = keyTime.toLocalDate() + "@" + def.getId() + "@" + slot;
+                if (key.equals(lastFiredKey)) continue;
+
+                if (activeEvent != null && activeEvent.isAlive()) {
+                    lastFiredKey = key;
+                    continue;
+                }
+                if (!OnlinePopulation.allow(plugin, "BOSS")) {
+                    return;
+                }
+                lastFiredKey = key;
+                handleScheduledTrigger(def, hhmm);
+                break;
+            }
+
+            int warnSecs = def.getAnnounceWarningSeconds();
+            if (warnSecs > 0 && OnlinePopulation.enough(plugin)) {
+                LocalTime warnTime = now.toLocalTime().plusSeconds(warnSecs)
+                        .truncatedTo(ChronoUnit.MINUTES);
+                String warnHhmm = String.format("%02d:%02d", warnTime.getHour(), warnTime.getMinute());
+                if (def.getSchedule().contains(warnHhmm)) {
+                    String announceKey = now.toLocalDate() + "@" + def.getId() + "@warn@" + warnHhmm;
+                    if (!announceKey.equals(lastAnnounceKey)) {
+                        lastAnnounceKey = announceKey;
+                        broadcastPreAnnounce(def, warnSecs / 60);
                     }
                 }
             }
-        }.runTaskTimer(plugin, 20L, 20L);
+        }
     }
 
     private void handleScheduledTrigger(BossDefinition def, String label) {
@@ -509,6 +573,10 @@ public class BossManager {
             scheduleTask.cancel();
             scheduleTask = null;
         }
+        for (BukkitTask task : pendingTeleports.values()) {
+            if (task != null) task.cancel();
+        }
+        pendingTeleports.clear();
         if (activeEvent != null && activeEvent.isAlive()) {
             try { activeEvent.forceEnd("Server shutdown"); } catch (Exception ignored) {}
         }
@@ -520,8 +588,17 @@ public class BossManager {
         if (def == null || loc == null) return;
         def.getSpawns().add(loc.clone());
         saveDefinition(def);
-        sender.sendMessage(PREFIX + ChatUtil.color("&aPad #" + def.getSpawns().size()
+        sender.sendMessage(PREFIX + ChatUtil.color("&aBoss pad #" + def.getSpawns().size()
                 + " saved for &e" + def.getPlainName()));
+    }
+
+    public void addPlayerSpawnAtFeet(BossDefinition def, Location loc, CommandSender sender) {
+        if (def == null || loc == null) return;
+        def.getPlayerSpawns().add(loc.clone());
+        saveDefinition(def);
+        sender.sendMessage(PREFIX + ChatUtil.color("&aPlayer TP #" + def.getPlayerSpawns().size()
+                + " saved for &e" + def.getPlainName()
+                + ApexTypography.SEP_META + "&7/boss tp uses these"));
     }
 
     public void setSpawnLocation(Location loc, String bossId, CommandSender sender) {
@@ -536,7 +613,103 @@ public class BossManager {
             def.getSpawns().set(0, loc.clone());
         }
         saveDefinition(def);
-        sender.sendMessage(PREFIX + ChatUtil.color("&aSpawn updated for &e" + def.getPlainName()));
+        sender.sendMessage(PREFIX + ChatUtil.color("&aBoss pad updated for &e" + def.getPlainName()));
+    }
+
+    /**
+     * 5s stand-still teleport to the live boss (player pads, else near boss pad).
+     * Blocked while combat tagged.
+     */
+    public void teleportToActiveBoss(Player player) {
+        if (player == null) return;
+        if (plugin.getCombatManager() != null && plugin.getCombatManager().blockCombatTeleport(player)) {
+            return;
+        }
+        if (!isActive() || activeDefinition == null || activeEvent == null) {
+            player.sendMessage(PREFIX + ChatUtil.color("&cNo boss is live right now."));
+            return;
+        }
+        Location dest = resolvePlayerTeleport(activeDefinition, activeEvent);
+        if (dest == null || dest.getWorld() == null) {
+            player.sendMessage(PREFIX + ChatUtil.color(
+                    "&cNo player TP pads. Staff: &e/boss edit &7→ Spawns → Add player TP."));
+            return;
+        }
+        startTeleportWarmup(player, dest, activeDefinition.getPlainName());
+    }
+
+    private Location resolvePlayerTeleport(BossDefinition def, BossEvent event) {
+        if (def == null) return null;
+        Location pad = def.randomPlayerSpawn();
+        if (pad != null) return pad;
+        // Fallback: near the live boss entity pad so Week 2 still works before staff set TPs
+        Location bossPad = null;
+        if (event != null && event.getBoss() != null) {
+            bossPad = event.getBoss().getLocation();
+        }
+        if (bossPad == null) bossPad = def.peekSpawn();
+        if (bossPad == null) return null;
+        double ox = ThreadLocalRandom.current().nextDouble() * 6.0 - 3.0;
+        double oz = ThreadLocalRandom.current().nextDouble() * 6.0 - 3.0;
+        return bossPad.clone().add(ox, 0, oz);
+    }
+
+    private void startTeleportWarmup(final Player player, final Location dest, final String label) {
+        cancelPendingTeleport(player);
+        player.sendMessage(ChatColor.YELLOW + "Teleporting to " + label + " in "
+                + ChatColor.RED + "5 seconds" + ChatColor.YELLOW + "... Do not move!");
+
+        final Location startLoc = player.getLocation();
+        final UUID uuid = player.getUniqueId();
+
+        BukkitTask task = new BukkitRunnable() {
+            int secondsLeft = 5;
+
+            @Override
+            public void run() {
+                if (!player.isOnline()) {
+                    pendingTeleports.remove(uuid);
+                    cancel();
+                    return;
+                }
+                if (startLoc.distanceSquared(player.getLocation()) > 0.1) {
+                    player.sendMessage(ChatColor.RED + "Teleport cancelled due to movement.");
+                    player.playSound(player.getLocation(), Sound.NOTE_BASS, 1f, 0.5f);
+                    pendingTeleports.remove(uuid);
+                    cancel();
+                    return;
+                }
+                if (plugin.getCombatManager() != null && plugin.getCombatManager().isTagged(player)) {
+                    pendingTeleports.remove(uuid);
+                    plugin.getCombatManager().sendCombatTeleportDenied(player);
+                    cancel();
+                    return;
+                }
+                if (!isActive()) {
+                    player.sendMessage(PREFIX + ChatUtil.color("&cBoss ended — teleport cancelled."));
+                    pendingTeleports.remove(uuid);
+                    cancel();
+                    return;
+                }
+                if (secondsLeft <= 0) {
+                    player.teleport(dest);
+                    player.playSound(player.getLocation(), Sound.ENDERMAN_TELEPORT, 1f, 1f);
+                    player.sendMessage(PREFIX + ChatUtil.color("&aTeleported to &e" + label + "&a."));
+                    pendingTeleports.remove(uuid);
+                    cancel();
+                    return;
+                }
+                secondsLeft--;
+            }
+        }.runTaskTimer(plugin, 0L, 20L);
+
+        pendingTeleports.put(uuid, task);
+    }
+
+    public void cancelPendingTeleport(Player player) {
+        if (player == null) return;
+        BukkitTask task = pendingTeleports.remove(player.getUniqueId());
+        if (task != null) task.cancel();
     }
 
     public boolean isInsideActiveBossZone(Location loc) {

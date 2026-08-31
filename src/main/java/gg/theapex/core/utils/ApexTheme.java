@@ -474,7 +474,7 @@ public final class ApexTheme {
             hover.append(flavorAmpersand);
         }
         if (hover.length() > 0) hover.append('\n');
-        hover.append(metaLine("Location", "&f/boss"));
+        hover.append(metaLine("Location", "&f/boss tp"));
         hover.append('\n').append(metaLine("Rewards", "Team Points + Tokens"));
         return hover.toString();
     }

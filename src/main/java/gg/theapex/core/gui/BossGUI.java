@@ -10,6 +10,7 @@ import gg.theapex.core.utils.ChatUtil;
 import gg.theapex.core.utils.GuiTypography;
 import gg.theapex.core.utils.ItemBuilder;
 import org.bukkit.Bukkit;
+import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.Sound;
 import org.bukkit.entity.Player;
@@ -75,8 +76,9 @@ public class BossGUI implements Listener {
         inv.setItem(20, buildLiveTile(bm, viewer));
         inv.setItem(22, buildTeamsTile(bm));
         inv.setItem(24, buildYouTile(bm, viewer));
+        inv.setItem(29, buildTeleportTile(bm));
         inv.setItem(31, buildScheduleTile(bm));
-        inv.setItem(40, buildModulesTile(bm));
+        inv.setItem(33, buildModulesTile(bm));
         inv.setItem(49, new ItemBuilder(Material.BOOK)
                 .setName("&eHow it works")
                 .setLore(
@@ -85,8 +87,8 @@ public class BossGUI implements Listener {
                         GuiTypography.bullet("Deal &a1%+ &7boss HP for &f90s+&7."),
                         GuiTypography.bullet("Top teams: &aTP&7, &bTokens&7, cash."),
                         GuiTypography.bullet("Top &f5 &7damage + kill share for you."),
+                        GuiTypography.bullet("Click &fTeleport &7or &f/boss tp &7when live."),
                         GuiTypography.bullet("Boss chips gear — webs, swarms, arrows."),
-                        GuiTypography.bullet("No last-hit. No ground loot."),
                         GuiTypography.DIV
                 ).build());
     }
@@ -119,9 +121,41 @@ public class BossGUI implements Listener {
         lore.add(GuiTypography.row("Health", ev.getBossHpPercentRounded() + "%"));
         lore.add(GuiTypography.row("Phase", "Phase " + (ev.getPhase().ordinal() + 1)));
         lore.add(GuiTypography.DIV);
-        lore.add(GuiTypography.note("Fight in the Warzone arena."));
+        lore.add(GuiTypography.note("Click &fTeleport &7or use &f/boss tp&7."));
         return new ItemBuilder(Material.NETHER_STAR)
                 .setName(def.getDisplayName())
+                .setLore(lore).build();
+    }
+
+    private ItemStack buildTeleportTile(BossManager bm) {
+        if (bm == null || !bm.isActive()) {
+            return new ItemBuilder(Material.BARRIER)
+                    .setName("&7Teleport")
+                    .setLore(
+                            GuiTypography.DIV,
+                            GuiTypography.note("Available when a boss is live."),
+                            GuiTypography.DIV
+                    ).build();
+        }
+        BossDefinition def = bm.getActiveDefinition();
+        int pads = def != null ? def.getPlayerSpawns().size() : 0;
+        Location hint = null;
+        if (def != null) {
+            hint = def.randomPlayerSpawn();
+            if (hint == null) hint = def.peekSpawn();
+        }
+        List<String> lore = new ArrayList<String>();
+        lore.add(GuiTypography.DIV);
+        lore.add(GuiTypography.note("&eClick &7to teleport (&f5s&7, stand still)."));
+        if (hint != null && hint.getWorld() != null) {
+            lore.add(GuiTypography.row("Coords",
+                    (int) hint.getX() + ", " + (int) hint.getY() + ", " + (int) hint.getZ()));
+        }
+        lore.add(GuiTypography.row("Pads", pads > 0 ? pads + " player TP" : "near boss (fallback)"));
+        lore.add(GuiTypography.DIV);
+        lore.add(GuiTypography.note("Or type &f/boss tp"));
+        return new ItemBuilder(Material.ENDER_PEARL)
+                .setName("&a&lTeleport to Boss")
                 .setLore(lore).build();
     }
 
@@ -212,6 +246,21 @@ public class BossGUI implements Listener {
         if (e.getView() == null || e.getView().getTitle() == null) return;
         if (!TITLE.equals(e.getView().getTitle())) return;
         e.setCancelled(true);
+        if (!(e.getWhoClicked() instanceof Player)) return;
+        if (e.getCurrentItem() == null || e.getCurrentItem().getType() == Material.AIR) return;
+
+        Player p = (Player) e.getWhoClicked();
+        int slot = e.getSlot();
+        if (slot == 29 || (slot == 20 && e.getCurrentItem().getType() == Material.NETHER_STAR)) {
+            BossManager bm = plugin.getBossManager();
+            if (bm == null || !bm.isActive()) {
+                p.sendMessage(BossManager.PREFIX + ChatUtil.color("&cNo boss is live."));
+                p.playSound(p.getLocation(), Sound.NOTE_BASS, 1f, 0.5f);
+                return;
+            }
+            p.closeInventory();
+            bm.teleportToActiveBoss(p);
+        }
     }
 
     private ItemStack pane(short data) {
