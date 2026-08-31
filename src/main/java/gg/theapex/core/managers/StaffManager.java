@@ -129,7 +129,7 @@ public class StaffManager {
         changed |= setStaffSlot(player, 3, null);
         changed |= setStaffSlot(player, 4, StaffItems.STAFF_MENU.build());
         changed |= setStaffSlot(player, 5, null);
-        changed |= setStaffSlot(player, 6, StaffItems.BETTER_VIEW.build());
+        changed |= setStaffSlot(player, 6, null);
         changed |= setStaffSlot(player, 7, StaffItems.RANDOM_TP.build());
         changed |= setStaffSlot(player, 8,
                 isVanished(player)
@@ -510,7 +510,7 @@ public class StaffManager {
     // Slot 3: Empty
     // Slot 4: Staff Menu (Nether Star)
     // Slot 5: Empty
-    // Slot 6: Better View (White Carpet)
+    // Slot 6: Empty
     // Slot 7: Random Teleport (Clock)
     // Slot 8: Vanish Enabled/Disabled (Dye)
 
@@ -520,7 +520,6 @@ public class StaffManager {
         player.getInventory().setItem(1, StaffItems.INVENTORY_VIEWER.build());
         player.getInventory().setItem(2, StaffItems.FREEZE.build());
         player.getInventory().setItem(4, StaffItems.STAFF_MENU.build());
-        player.getInventory().setItem(6, StaffItems.BETTER_VIEW.build());
         player.getInventory().setItem(7, StaffItems.RANDOM_TP.build());
         player.getInventory().setItem(8,
                 isVanished(player)

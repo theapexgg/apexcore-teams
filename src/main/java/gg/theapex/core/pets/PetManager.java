@@ -483,6 +483,9 @@ public class PetManager implements Listener {
                 // Remove the pet's effect
                 player.removePotionEffect(effectType);
 
+                // Minigame / duel / tournament already stripped PvP buffs — don't put them back.
+                if (isInTemporaryCombatMode(player)) return;
+
                 // ── Priority 1: restore the pre-pet effect if it still has time left ──
                 if (previousEffect != null) {
                     // Recalculate remaining duration: subtract how long the pet ran
@@ -518,6 +521,13 @@ public class PetManager implements Listener {
             if (effect.getType().equals(type)) return effect;
         }
         return null;
+    }
+
+    private boolean isInTemporaryCombatMode(Player player) {
+        if (player == null) return false;
+        if (plugin.getEventManager() != null && plugin.getEventManager().isPlayerInEvent(player)) return true;
+        if (plugin.getDuelManager() != null && plugin.getDuelManager().isInDuel(player)) return true;
+        return plugin.getTournamentManager() != null && plugin.getTournamentManager().isInTournament(player);
     }
 
     private boolean executeRhinoPet(Player player, int level) {

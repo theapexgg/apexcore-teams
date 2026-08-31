@@ -8,6 +8,7 @@ import gg.theapex.core.util.WeekendRewardBoost;
 import gg.theapex.core.events.*;
 import gg.theapex.core.listeners.EventListener;
 import gg.theapex.core.quests.QuestType;
+import gg.theapex.core.utils.AbsorptionUtil;
 import gg.theapex.core.utils.ActionBar;
 import gg.theapex.core.utils.ApexTheme;
 import gg.theapex.core.utils.BroadcastUtil;
@@ -114,7 +115,7 @@ public class EventManager {
     private volatile String nextScheduledMinigameMode = null;
 
     private static final String[] ALL_MINIGAME_MODES = {
-            "TDM", "FFA", "SUMO", "SPLEEF", "OITC", "BLOCKPARTY", "REDROVER"
+            "TDM", "FFA", "SUMO", "SPLEEF", "OITC", "BLOCKPARTY", "REDROVER", "RELIC", "HUNGERGAMES"
     };
 
     private static final int[] LMS_COUNTDOWN_MARKS = {60, 30, 15, 10, 5, 4, 3, 2, 1};
@@ -212,6 +213,8 @@ public class EventManager {
             case "OITC": return "One In The Chamber";
             case "BLOCKPARTY": return "Block Party";
             case "REDROVER": return "Red Rover";
+            case "RELIC": return "Relic";
+            case "HUNGERGAMES": return "Hunger Games";
             case "LMS": return "Last Man Standing";
             default: return "Minigame";
         }
@@ -229,6 +232,8 @@ public class EventManager {
                         plugin.getConfig().getInt("events.oitc.target_kills", 20));
             case "BLOCKPARTY": return new BlockPartyEvent(plugin, this, selectedMap);
             case "REDROVER": return new RedRoverEvent(plugin, this, selectedMap);
+            case "RELIC": return new RelicEvent(plugin, this, selectedMap);
+            case "HUNGERGAMES": return new HungerGamesEvent(plugin, this, selectedMap);
             default: return null;
         }
     }
@@ -533,6 +538,10 @@ public class EventManager {
             announceMinigameStarting();
         }
         plugin.getLogger().info("[EventManager] Starting event " + currentEvent.getName() + " on map " + currentEvent.getMapName());
+        for (UUID uuid : new HashSet<UUID>(players)) {
+            Player p = Bukkit.getPlayer(uuid);
+            if (p != null) stripEffectsForEventEntry(p);
+        }
         currentEvent.onStart();
 
         new BukkitRunnable() {
@@ -758,6 +767,7 @@ public class EventManager {
         p.getInventory().setArmorContents(null);
         p.setHealth(20);
         p.setFoodLevel(20);
+        stripEffectsForEventEntry(p);
 
         String map = currentEvent.getMapName();
         if (map != null) {
@@ -926,6 +936,7 @@ public class EventManager {
 
         savePreviousState(p);
         spectators.add(p.getUniqueId());
+        stripEffectsForEventEntry(p);
         p.setGameMode(GameMode.SPECTATOR);
         p.teleport(target.getLocation());
         p.sendMessage(ChatUtil.color("&6&lSPECTATE &8| &7Watching &f" + target.getName() + "&7."));
@@ -1167,11 +1178,33 @@ public class EventManager {
         return (Bukkit.getWorld("world") != null) ? Bukkit.getWorld("world").getSpawnLocation() : null;
     }
 
-    public void restorePlayer(Player p) {
-        // Clear any active potion effects gained during the event (e.g. Strength from FFA/TDM kit)
-        for (PotionEffect effect : p.getActivePotionEffects()) {
+    /**
+     * Strip PvP buffs when entering a minigame lobby, LMS, or spectator.
+     * Own-gear LMS gets AutoSpeed back from armor.
+     */
+    public void stripEffectsForEventEntry(Player p) {
+        if (p == null || !p.isOnline()) return;
+        removeAllPotionEffects(p);
+        p.setFireTicks(0);
+        AbsorptionUtil.clearAbsorptionHearts(p);
+        if (plugin.getItemManager() != null) {
+            plugin.getItemManager().clearStimulantState(p.getUniqueId());
+        }
+        if (plugin.getCombatEnchantListener() != null) {
+            plugin.getCombatEnchantListener().updatePassives(p);
+        }
+    }
+
+    private void removeAllPotionEffects(Player p) {
+        if (p == null) return;
+        for (PotionEffect effect : new ArrayList<PotionEffect>(p.getActivePotionEffects())) {
             p.removePotionEffect(effect.getType());
         }
+    }
+
+    public void restorePlayer(Player p) {
+        // Clear any active potion effects gained during the event (e.g. Strength from FFA/TDM kit)
+        removeAllPotionEffects(p);
         if (previousGamemodes.containsKey(p.getUniqueId())) p.setGameMode(previousGamemodes.remove(p.getUniqueId()));
 
         Integer savedExp = previousExp.remove(p.getUniqueId());

@@ -58,30 +58,6 @@ public class KothEvent extends GameEvent {
     private final Map<String, String> kothClanNames = new LinkedHashMap<>();
     private final Map<String, UUID> kothRepresentatives = new LinkedHashMap<>();
 
-    // --- CONQUEST State (single WorldGuard capture zone) ---
-    private List<String> conquestCapRegions = new ArrayList<>();
-    private final Map<String, Integer> conquestPoints       = new LinkedHashMap<>();
-    private final Map<String, String>  conquestFactionNames = new LinkedHashMap<>();
-    private final Map<String, Long>    conquestLastOnCap    = new HashMap<>();
-    private final Map<String, Integer> conquestIdleSecs     = new HashMap<>();
-
-    // Per-cap arrays — sized to conquestCapRegions.size() on start
-    private String[] capHolder;
-    private String[] capHolderName;
-    private int[]    capProgress;
-
-    // Config-driven values (loaded in onStart)
-    private int  conquestElapsedSeconds   = 0;
-    private int  conquestWinPoints        = 0;
-    private int  conquestCaptureSeconds   = 30;
-    private int  conquestDeathPenalty     = 5;
-    private long conquestIdleGraceMs      = 5 * 60 * 1000L;
-    private int  conquestIdleDeductEvery  = 60; // seconds per -1 deduction
-
-    // Legacy fields still used by handleConquestEnd rewards path
-    private Player conquestDominantPlayer = null;
-    private Clan   conquestCappingClan    = null;
-
     // --- CITADEL State (single WorldGuard hold zone, milestone floors) ---
     private final Map<String, Integer> citadelProgress      = new LinkedHashMap<>();
     private final Map<String, String>  citadelFactionNames  = new LinkedHashMap<>();
@@ -98,7 +74,7 @@ public class KothEvent extends GameEvent {
     private Player citadelDominantPlayer   = null;
     private Clan   citadelCappingClan      = null;
 
-    public enum KothType { STANDARD, CONQUEST, CITADEL }
+    public enum KothType { STANDARD, CITADEL }
     public enum KothStatus { IDLE, ACTIVE, CONTESTED, GRACE }
 
     private KothStatus kothStatus = KothStatus.IDLE;
@@ -119,11 +95,7 @@ public class KothEvent extends GameEvent {
         this.capStreakSeconds = 0;
         this.timer = maxTime;
 
-        if (type == KothType.CONQUEST) {
-            this.regionName = plugin.getKothManager().getConquestRegion();
-            this.displayName = plugin.getKothManager().getConquestDisplayName();
-            this.prefix = "&5&lCONQUEST &8» &r";
-        } else if (type == KothType.CITADEL) {
+        if (type == KothType.CITADEL) {
             this.regionName = plugin.getKothManager().getCitadelRegion();
             this.displayName = plugin.getKothManager().getCitadelDisplayName();
             this.prefix = "&6&lCITADEL &8» &r";
@@ -180,7 +152,6 @@ public class KothEvent extends GameEvent {
 
     @Override
     public String getName() {
-        if (type == KothType.CONQUEST) return "Conquest";
         if (type == KothType.CITADEL) return "Citadel";
         return "KoTH";
     }
@@ -219,40 +190,6 @@ public class KothEvent extends GameEvent {
             if (regionName == null || regionName.isEmpty()) {
                 BroadcastUtil.inline("&cCitadel has no zone configured — admins: &f/koth setup");
             }
-        } else if (type == KothType.CONQUEST) {
-            conquestCapRegions = new ArrayList<>(plugin.getKothManager().getConquestCapRegions());
-            if (conquestCapRegions.isEmpty() && regionName != null && !regionName.isEmpty()) {
-                conquestCapRegions.add(regionName);
-            }
-            conquestElapsedSeconds  = 0;
-            timer                   = maxTime;
-            conquestWinPoints       = plugin.getConfig().getInt("koth.conquest-win-points", 0);
-            conquestCaptureSeconds  = plugin.getConfig().getInt("koth.conquest-capture-seconds",  30);
-            conquestDeathPenalty    = plugin.getConfig().getInt("koth.conquest-death-penalty",     5);
-            int graceMin            = plugin.getConfig().getInt("koth.conquest-idle-grace-minutes",5);
-            conquestIdleGraceMs     = graceMin * 60 * 1000L;
-            int deductRate          = plugin.getConfig().getInt("koth.conquest-idle-deduct-per-minute", 1);
-            conquestIdleDeductEvery = deductRate > 0 ? (60 / deductRate) : 60;
-
-            int caps = Math.max(1, conquestCapRegions.size());
-            capHolder     = new String[caps];
-            capHolderName = new String[caps];
-            capProgress   = new int[caps];
-
-            conquestPoints.clear();
-            conquestFactionNames.clear();
-            conquestLastOnCap.clear();
-            conquestIdleSecs.clear();
-            conquestDominantPlayer = null;
-            conquestCappingClan    = null;
-
-            int durationMin = maxTime / 60;
-            ApexTheme.announceConquestStart(displayName, durationMin, conquestCapRegions.size(),
-                    conquestDeathPenalty, conquestWinPoints,
-                    plugin.getKothManager().getConquestRewards().formatBroadcastLine());
-            if (conquestCapRegions.isEmpty()) {
-                BroadcastUtil.inline("&cConquest has no zones configured — admins: &f/koth setup");
-            }
         } else {
             kothTimeHeld.clear();
             kothClanNames.clear();
@@ -281,12 +218,17 @@ public class KothEvent extends GameEvent {
         }
 
         String coordsChat = null;
-        if (km.isStartAnnounceChatCoords() && haveCoords) {
-            String template = km.getStartAnnounceCoordsLineTemplate();
-            if (template == null || template.trim().isEmpty()) {
-                template = ApexTypography.MUTED + "Coordinates" + ApexTypography.SEP_META + "&f{x}, {y}, {z}";
+        if (km.isStartAnnounceChatCoords()) {
+            boolean colosseum = hill == null || hill == KothHill.SNOW;
+            if (colosseum) {
+                coordsChat = "&7Coordinates: &f" + km.getColosseumStartCoords();
+            } else if (haveCoords) {
+                String template = km.getStartAnnounceCoordsLineTemplate();
+                if (template == null || template.trim().isEmpty()) {
+                    template = "&7Coordinates: &f{x} / {z}";
+                }
+                coordsChat = km.fillStartAnnounceTemplate(template, displayName, x, y, z);
             }
-            coordsChat = km.fillStartAnnounceTemplate(template, displayName, x, y, z);
         }
         KothHill rewardHill = hill != null ? hill : KothHill.SNOW;
         KothRewards.Set rewards = plugin.getKothManager().getRewardsForHill(rewardHill);
@@ -305,9 +247,7 @@ public class KothEvent extends GameEvent {
         this.state = GameState.ENDING;
         this.kothStatus = KothStatus.IDLE;
 
-        if (type == KothType.CONQUEST) {
-            handleConquestEnd(false);
-        } else if (type == KothType.CITADEL) {
+        if (type == KothType.CITADEL) {
             handleCitadelEnd();
         } else {
             handleStandardEnd();
@@ -460,132 +400,6 @@ public class KothEvent extends GameEvent {
     private String formatOgClock(int seconds) {
         int sec = Math.max(0, seconds);
         return (sec / 60) + ":" + String.format("%02d", sec % 60);
-    }
-
-    // ── CONQUEST END ─────────────────────────────────────────────────────────
-
-    private void handleConquestEnd(boolean naturalEnd) {
-        if (conquestPoints.isEmpty()) {
-            ApexTheme.announceConquestNoScore();
-            return;
-        }
-
-        List<Map.Entry<String, Integer>> sorted = new ArrayList<>(conquestPoints.entrySet());
-        sorted.sort((a, b) -> b.getValue() - a.getValue());
-
-        String winnerName = conquestFactionNames.getOrDefault(sorted.get(0).getKey(), "Unknown");
-        int winnerPts = sorted.get(0).getValue();
-
-        List<String> body = new ArrayList<>();
-        body.add("&f" + winnerName + " &7wins with &d" + winnerPts + " points");
-        body.add(null);
-        body.add("&7Standings");
-
-        KothRewards.Set rewards = plugin.getKothManager().getConquestRewards();
-        String[] placements = {"#1", "#2", "#3"};
-        String[] medals = {"&5#1", "&d#2", "&f#3"};
-        List<String> payoutLines = new ArrayList<>();
-
-        for (int rank = 0; rank < Math.min(3, sorted.size()); rank++) {
-            KothRewards.Tier tier = rewards.tier(rank);
-            double deposit = scaleEventReward(tier.getMoney());
-            double pts = scaleEventReward(tier.getClanPoints());
-            String clanKey   = sorted.get(rank).getKey();
-            String clanName  = conquestFactionNames.getOrDefault(clanKey, "Unknown");
-            int score = sorted.get(rank).getValue();
-
-            if (rank == 0) {
-                body.add(medals[rank] + " &f" + clanName + ApexTypography.SEP_META
-                        + "&5&lWINNER" + " &8· &d" + score + " points");
-            } else {
-                body.add(medals[rank] + " &f" + clanName + ApexTypography.SEP_META + "&d" + score + " points");
-            }
-
-            Clan clan = null;
-            String resolvedKey = clanKey.startsWith("CLAN_") ? clanKey.substring(5) : clanKey;
-            if (clanKey.startsWith("CLAN_")) {
-                clan = plugin.getClanManager().getClanById(resolvedKey);
-            }
-
-            Player rep = (rank == 0 && conquestDominantPlayer != null && conquestDominantPlayer.isOnline())
-                    ? conquestDominantPlayer : findClanRepresentative(clan);
-            List<Player> keyRecipients = resolvePresentRewardPlayers(clan, rep, regionName);
-            int keyAmount = keyRecipients.size();
-
-            if (clan != null) {
-                clan.deposit(deposit, "Conquest " + placements[rank]);
-                if (pts > 0) {
-                    plugin.getClanManager().modifyCompetitivePoints(clan, pts, true,
-                            "conquest-" + placements[rank].toLowerCase().replace(' ', '-'),
-                            rep != null ? rep.getName() : "system", "Conquest " + placements[rank]);
-                }
-                if (rank == 0) {
-                    clan.addKothWin();
-                    if (plugin.getTeamChallengeManager() != null) {
-                        plugin.getTeamChallengeManager().onEventProgress(clan, TeamChallengeType.KOTH_WINS);
-                    }
-                }
-                awardKothTokens(clan, rank, rep);
-                plugin.getClanManager().saveClan(clan);
-            } else if (rep != null) {
-                plugin.getEconomyManager().deposit(rep, deposit);
-            }
-
-            if (!keyRecipients.isEmpty()) {
-                for (Player recipient : keyRecipients) {
-                    plugin.getCrateManager().giveKey(recipient, tier.getKeyType(), 1);
-                }
-                if (rank == 0 && rep != null && rep.isOnline()) {
-                    int xp = scaleEventReward(plugin.getConfig().getInt("progression-xp.koth-capture", 180));
-                    plugin.getPlayerDataManager().addProgressionXp(rep, xp);
-                    awardScaledVanillaXp(rep, "vanilla-xp.koth-capture");
-                    VanillaXpUtil.giveBottles(plugin, rep, "koth-capture");
-                }
-            }
-
-            payoutLines.add(medals[rank] + " &f" + clanName + ApexTypography.SEP_META + "&a$"
-                    + String.format("%,.0f", deposit)
-                    + (keyAmount > 0 ? " &8+ &e" + keyAmount + (keyAmount == 1 ? " Key" : " Keys") : "")
-                    + (pts > 0 ? " &8+ &6" + (int) pts + " Team Points" : ""));
-        }
-
-        if (!payoutLines.isEmpty()) {
-            body.add(null);
-            body.add("&7Rewards:");
-            body.addAll(payoutLines);
-        }
-
-        ApexTheme.announceConquestWon(winnerName, winnerPts, body);
-
-        if (plugin.getCompetitiveQuestManager() != null) {
-            Set<UUID> countedParticipation = new HashSet<>();
-            for (Map.Entry<String, Integer> e : conquestPoints.entrySet()) {
-                if (e.getValue() <= 0) continue;
-                Player part = null;
-                String key = e.getKey();
-                if (key.startsWith("CLAN_")) {
-                    Clan c = plugin.getClanManager().getClanById(key.substring(5));
-                    part = findClanRepresentative(c);
-                } else if (key.startsWith("SOLO_")) {
-                    try {
-                        part = Bukkit.getPlayer(java.util.UUID.fromString(key.substring(5)));
-                    } catch (IllegalArgumentException ignored) { }
-                }
-                if (part == null || !part.isOnline()) continue;
-                if (!countedParticipation.add(part.getUniqueId())) continue;
-                plugin.getCompetitiveQuestManager().addProgress(part, QuestType.PARTICIPATE_EVENTS, 1);
-            }
-        }
-
-        List<String> topFactionKeys = new ArrayList<>();
-        for (int i = 0; i < Math.min(3, sorted.size()); i++) {
-            topFactionKeys.add(sorted.get(i).getKey());
-        }
-        creditKothPlacementQuests(topFactionKeys, true);
-
-        if (plugin.getClanTopCache() != null) {
-            Bukkit.getScheduler().runTaskAsynchronously(plugin, () -> plugin.getClanTopCache().run());
-        }
     }
 
     // ── STANDARD KOTH END — tiered #1 / #2 / #3 display, #1 capture payout ──
@@ -805,9 +619,6 @@ public class KothEvent extends GameEvent {
         }
 
         if (rank == 0) {
-            if (type == KothType.CONQUEST && conquestDominantPlayer != null && conquestDominantPlayer.isOnline()) {
-                return conquestDominantPlayer;
-            }
             if (type == KothType.CITADEL && citadelDominantPlayer != null && citadelDominantPlayer.isOnline()) {
                 return citadelDominantPlayer;
             }
@@ -940,9 +751,7 @@ public class KothEvent extends GameEvent {
     public void tick() {
         if (state != GameState.RUNNING) return;
 
-        if (type == KothType.CONQUEST) {
-            tickConquest();
-        } else if (type == KothType.CITADEL) {
+        if (type == KothType.CITADEL) {
             tickCitadel();
         } else {
             tickStandard();
@@ -1089,161 +898,6 @@ public class KothEvent extends GameEvent {
         }
 
         sendActionBarToPlayers(audience, ApexTheme.barCitadelOpen());
-    }
-
-    // -----------------------------------------------------------------------
-    // CONQUEST TICK — multi-cap zones, timed match (highest points wins)
-    // -----------------------------------------------------------------------
-    private void tickConquest() {
-        if (conquestCapRegions.isEmpty()) return;
-
-        conquestElapsedSeconds++;
-        timer = Math.max(0, maxTime - conquestElapsedSeconds);
-        if (conquestElapsedSeconds >= maxTime) {
-            plugin.getKothManager().stopKoth();
-            return;
-        }
-
-        long now = System.currentTimeMillis();
-        List<Player> allInAnyCap = new ArrayList<>();
-        Map<Player, Integer> playerCapIndex = new HashMap<>();
-
-        for (int i = 0; i < conquestCapRegions.size(); i++) {
-            String wgRegion = conquestCapRegions.get(i);
-            if (wgRegion == null || wgRegion.isEmpty()) continue;
-
-            Set<String> zone = new HashSet<>();
-            Map<String, String> resolvedNames = new HashMap<>();
-            List<Player> playersInZone = getPlayersInZone(wgRegion);
-            for (Player p : playersInZone) {
-                allInAnyCap.add(p);
-                if (!playerCapIndex.containsKey(p)) {
-                    playerCapIndex.put(p, i);
-                }
-                Clan clan = plugin.getClanManager().getClanByPlayer(p);
-                String key  = clan != null ? "CLAN_" + clan.getId() : "SOLO_" + p.getUniqueId();
-                String name = clan != null ? clan.getName() : p.getName();
-                zone.add(key);
-                resolvedNames.put(key, name);
-                conquestFactionNames.put(key, name);
-                conquestLastOnCap.put(key, now);
-            }
-
-            if (zone.size() > 1) {
-                capProgress[i] = 0;
-            } else if (zone.size() == 1) {
-                String holder = zone.iterator().next();
-                if (!holder.equals(capHolder[i])) {
-                    capHolder[i]     = holder;
-                    capHolderName[i] = resolvedNames.getOrDefault(holder, "Unknown");
-                    capProgress[i]   = 0;
-                }
-                capProgress[i]++;
-                if (capProgress[i] >= conquestCaptureSeconds) {
-                    conquestPoints.merge(holder, 1, Integer::sum);
-                    conquestFactionNames.put(holder, capHolderName[i]);
-                    capProgress[i] = 0;
-                    String capLabel = buildDisplayName(wgRegion);
-                    BroadcastUtil.inline("&5" + capHolderName[i] + " &7scored &d+1 &8— &d"
-                            + conquestPoints.get(holder) + " pts &8| &7" + capLabel);
-                }
-            }
-        }
-
-        for (String key : new HashSet<>(conquestPoints.keySet())) {
-            long lastOn  = conquestLastOnCap.getOrDefault(key, now);
-            long idleMs  = now - lastOn;
-            if (idleMs > conquestIdleGraceMs) {
-                int sec = conquestIdleSecs.getOrDefault(key, 0) + 1;
-                if (sec >= conquestIdleDeductEvery) {
-                    int pts = conquestPoints.getOrDefault(key, 0);
-                    if (pts > 0) {
-                        conquestPoints.put(key, pts - 1);
-                        sec = 0;
-                    }
-                }
-                conquestIdleSecs.put(key, sec);
-            } else {
-                conquestIdleSecs.put(key, 0);
-            }
-        }
-
-        if (conquestWinPoints > 0) {
-            for (Map.Entry<String, Integer> e : conquestPoints.entrySet()) {
-                if (e.getValue() >= conquestWinPoints) {
-                    plugin.getKothManager().stopKoth();
-                    return;
-                }
-            }
-        }
-
-        sendConquestMultiCapActionBars(allInAnyCap, playerCapIndex);
-    }
-
-    private void sendConquestMultiCapActionBars(List<Player> allInAnyCap, Map<Player, Integer> playerCapIndex) {
-        if (allInAnyCap.isEmpty()) return;
-
-        String primaryRegion = conquestCapRegions.get(0);
-        List<Player> audience = getActionBarAudience(primaryRegion, allInAnyCap);
-        if (audience.isEmpty()) return;
-
-        Map<Player, String> bars = new LinkedHashMap<>();
-        for (Player viewer : audience) {
-            Integer capIdx = playerCapIndex.get(viewer);
-            if (capIdx == null) {
-                bars.put(viewer, ApexTheme.barConquestOpen());
-                continue;
-            }
-            int i = capIdx;
-            String wgRegion = conquestCapRegions.get(i);
-            List<Player> capPlayers = getPlayersInZone(wgRegion);
-            Set<String> zone = new HashSet<>();
-            for (Player p : capPlayers) {
-                zone.add(factionKey(p));
-            }
-            if (zone.size() > 1) {
-                List<String> keys = new ArrayList<>(zone);
-                keys.sort((a, b) -> Integer.compare(
-                        conquestPoints.getOrDefault(b, 0),
-                        conquestPoints.getOrDefault(a, 0)));
-                String nameA = conquestFactionNames.getOrDefault(keys.get(0), "?");
-                String nameB = keys.size() > 1
-                        ? conquestFactionNames.getOrDefault(keys.get(1), "?") : nameA;
-                int ptsA = conquestPoints.getOrDefault(keys.get(0), 0);
-                int ptsB = keys.size() > 1 ? conquestPoints.getOrDefault(keys.get(1), 0) : 0;
-                bars.put(viewer, ApexTheme.barConquestContested(nameA, nameB, ptsA, ptsB));
-            } else if (zone.size() == 1) {
-                String holder = zone.iterator().next();
-                int pct = (capProgress[i] * 100) / Math.max(1, conquestCaptureSeconds);
-                String holderName = capHolderName[i] != null ? capHolderName[i]
-                        : conquestFactionNames.getOrDefault(holder, "Unknown");
-                String viewerKey = factionKey(viewer);
-                int viewerPts = conquestPoints.getOrDefault(viewerKey, 0);
-                bars.put(viewer, viewerKey.equals(holder)
-                        ? ApexTheme.barConquestFriendlyCapturing(holderName, pct, viewerPts)
-                        : ApexTheme.barConquestEnemyCapturing(holderName, pct, viewerPts));
-            } else {
-                bars.put(viewer, ApexTheme.barConquestOpen());
-            }
-        }
-        publishActionBars(bars);
-    }
-
-    /**
-     * Called by the death listener when a player dies during an active Conquest.
-     * Subtracts death-penalty points from the victim's faction, floored at 0.
-     */
-    public void notifyConquestDeath(Player victim) {
-        if (type != KothType.CONQUEST || state != GameState.RUNNING || conquestDeathPenalty <= 0) return;
-        Clan clan = plugin.getClanManager().getClanByPlayer(victim);
-        String key = clan != null ? "CLAN_" + clan.getId() : "SOLO_" + victim.getUniqueId();
-        if (!conquestPoints.containsKey(key)) return; // not a scoring faction yet
-        int current = conquestPoints.get(key);
-        if (current <= 0) return;
-        int newPts = Math.max(0, current - conquestDeathPenalty);
-        conquestPoints.put(key, newPts);
-        String name = conquestFactionNames.getOrDefault(key, victim.getName());
-        BroadcastUtil.inline("&c-" + conquestDeathPenalty + " pts &8— &f" + name + " &7(" + newPts + " pts)");
     }
 
     // -----------------------------------------------------------------------
@@ -1436,18 +1090,12 @@ public class KothEvent extends GameEvent {
 
     /**
      * True while this event is RUNNING and the player stands on a live capture
-     * zone (standard/Citadel hill, or any Conquest cap). Used by
+     * zone (standard KoTH or Citadel). Used by
      * CapKnockbackListener to stop Punch/KB from launching defenders off points.
      */
     public boolean isOnLiveCap(Player player) {
         if (player == null || getState() != GameState.RUNNING) return false;
         try {
-            if (type == KothType.CONQUEST) {
-                for (String region : conquestCapRegions) {
-                    if (isInWgRegion(player, region)) return true;
-                }
-                return false;
-            }
             return isInWgRegion(player, regionName);
         } catch (Exception ignored) {
             return false;
@@ -1569,44 +1217,6 @@ public class KothEvent extends GameEvent {
         return ApexTheme.barKothEnemyCapping(cappingName, timer);
     }
 
-    private void sendConquestContestedBars(List<Player> audience, Set<String> zoneFactions) {
-        List<String> keys = new ArrayList<>(zoneFactions);
-        keys.sort((a, b) -> Integer.compare(
-                conquestPoints.getOrDefault(b, 0),
-                conquestPoints.getOrDefault(a, 0)));
-
-        String nameA = conquestFactionNames.getOrDefault(keys.get(0), "?");
-        String nameB = keys.size() > 1
-                ? conquestFactionNames.getOrDefault(keys.get(1), "?")
-                : nameA;
-        int ptsA = conquestPoints.getOrDefault(keys.get(0), 0);
-        int ptsB = keys.size() > 1 ? conquestPoints.getOrDefault(keys.get(1), 0) : 0;
-
-        String bar = ApexTheme.barConquestContested(nameA, nameB, ptsA, ptsB);
-        sendActionBarToPlayers(audience, bar);
-    }
-
-    private void sendConquestCapturingBars(List<Player> audience, List<Player> playersInZone,
-                                           String holderKey, String holderName, int percent) {
-        Set<UUID> inZone = new HashSet<>();
-        for (Player p : playersInZone) inZone.add(p.getUniqueId());
-
-        Map<Player, String> bars = new LinkedHashMap<>();
-        for (Player viewer : audience) {
-            if (!inZone.contains(viewer.getUniqueId())) {
-                bars.put(viewer, ApexTheme.barConquestEnemyCapturing(holderName, percent,
-                        conquestPoints.getOrDefault(factionKey(viewer), 0)));
-                continue;
-            }
-            String viewerKey = factionKey(viewer);
-            int viewerPts = conquestPoints.getOrDefault(viewerKey, 0);
-            bars.put(viewer, viewerKey.equals(holderKey)
-                    ? ApexTheme.barConquestFriendlyCapturing(holderName, percent, viewerPts)
-                    : ApexTheme.barConquestEnemyCapturing(holderName, percent, viewerPts));
-        }
-        publishActionBars(bars);
-    }
-
     private String factionKey(Player player) {
         Clan clan = plugin.getClanManager().getClanByPlayer(player);
         return clan != null ? "CLAN_" + clan.getId() : "SOLO_" + player.getUniqueId();
@@ -1631,20 +1241,6 @@ public class KothEvent extends GameEvent {
     }
 
     private void clearZoneActionBars() {
-        if (type == KothType.CONQUEST) {
-            LinkedHashMap<UUID, Player> audience = new LinkedHashMap<>();
-            for (String wgRegion : conquestCapRegions) {
-                if (wgRegion == null || wgRegion.isEmpty()) continue;
-                List<Player> zonePlayers = getPlayersInZone(wgRegion);
-                for (Player p : getActionBarAudience(wgRegion, zonePlayers)) {
-                    audience.put(p.getUniqueId(), p);
-                }
-            }
-            for (Player p : audience.values()) {
-                ActionBar.send(p, "");
-            }
-            return;
-        }
         List<Player> zonePlayers = getPlayersInZone(regionName);
         List<Player> audience = getActionBarAudience(regionName, zonePlayers);
         for (Player p : audience) {
@@ -1675,12 +1271,10 @@ public class KothEvent extends GameEvent {
     // GETTERS
     // -----------------------------------------------------------------------
     public Clan getCapper() {
-        if (type == KothType.CONQUEST) return conquestCappingClan;
         if (type == KothType.CITADEL) return citadelCappingClan;
         return cappingClan;
     }
     public String getCapperName() {
-        if (type == KothType.CONQUEST) return "N/A";
         if (type == KothType.CITADEL) {
             if (citadelControllerKey == null) return "None";
             return citadelFactionNames.getOrDefault(citadelControllerKey, "None");
@@ -1688,7 +1282,6 @@ public class KothEvent extends GameEvent {
         return cappingName;
     }
     public Player getKing() {
-        if (type == KothType.CONQUEST) return conquestDominantPlayer;
         if (type == KothType.CITADEL) return citadelDominantPlayer;
         return dominantPlayer;
     }
@@ -1714,17 +1307,6 @@ public class KothEvent extends GameEvent {
     public String getDisplayName() { return displayName; }
     public KothStatus getKothStatus() { return kothStatus; }
     public KothType getType() { return type; }
-
-    // Conquest-specific getters for GUI/scoreboard
-    public Map<String, Integer> getConquestPoints()      { return conquestPoints; }
-    public Map<String, String>  getConquestFactionNames(){ return conquestFactionNames; }
-    public int  getConquestWinPoints()                   { return conquestWinPoints; }
-    public int  getConquestElapsedSeconds()              { return conquestElapsedSeconds; }
-    public int  getConquestTimeRemaining()               { return timer; }
-    public List<String> getConquestCapRegions()          { return conquestCapRegions; }
-    // Legacy aliases kept for any existing scoreboard code
-    public Map<String, Integer> getConquestTimeHeld()    { return conquestPoints; }
-    public Map<String, String>  getConquestClanNames()   { return conquestFactionNames; }
 
     // Citadel-specific getters for GUI/scoreboard
     public Map<String, Integer> getCitadelProgress()       { return citadelProgress; }

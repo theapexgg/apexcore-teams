@@ -52,7 +52,7 @@ koth:
   capture: "{detail}&7Capture: &f{time}"
   capture-empty: "{detail}&7Capture: &8---"
   at: "{detail}&7At: &f{x}&7, &f{y}&7, &f{z}"
-  # Citadel / Conquest: Time + top 3
+  # Citadel: Time + top 3
   time: "{detail}&7Time: &f{time}"
   entry: "{detail}&e#{rank}: &6{name} &7({value})"
   empty: "{detail}&7#{rank}: &8--- &7({value})"
@@ -63,6 +63,13 @@ hardpoint:
   at: "{detail}&7At: &f{x}&7, &f{y}&7, &f{z}"
   rotate: "{detail}&7Rotate: &e{time}"
   ends: "{detail}&7Ends: &e{time}"
+
+dtc:
+  header: "&6&lDTC"
+  lives: "{detail}&7Lives: {color}{health}&7/&f{max}"
+  at: "{detail}&7At: &f{x}&7, &f{y}&7, &f{z}"
+  top: "{detail}&7#1: &6{name} &8- &d{breaks}"
+  top-empty: "{detail}&7#1: &8---"
 
 kotl:
   header: "&e&lKing of the Ladder"
@@ -83,6 +90,27 @@ oitc:
   top: "{detail}&7#1: &e{name} &8- &c{kills}"
   top-empty: "{detail}&7#1: &8---"
   you: "{detail}&7You: &e{kills}&8/{target}"
+
+relic:
+  header: "&6&lRELIC"
+  target: "{detail}&7First to: &e{target}s"
+  time: "{detail}&7Time: &e{time}"
+  holder: "{detail}&7Holder: &6{name} &8- &e{seconds}s"
+  holder-empty: "{detail}&7Holder: &8---"
+  top: "{detail}&7#1: &e{name} &8- &e{seconds}s"
+  top-empty: "{detail}&7#1: &8---"
+  you: "{detail}&7You: &e{seconds}s"
+
+hungergames:
+  header: "&6&lHUNGER GAMES"
+  alive: "{detail}&7Alive: &f{alive}"
+  border: "{detail}&7Circle: &f{border}"
+  grace: "{detail}&7Grace"
+  time: "{detail}&7Time: &e{time}"
+  top: "{detail}&7#1: &e{name} &8- &c{kills}"
+  top-empty: "{detail}&7#1: &8---"
+  you-alive: "{detail}&7You: &e{kills} &7kills"
+  you-spectating: "{detail}&7You: &7Spectating"
 
 lms:
   header: "&6&lLMS"

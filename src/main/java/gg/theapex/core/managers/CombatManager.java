@@ -211,7 +211,7 @@ public class CombatManager implements Listener {
     }
 
     /**
-     * Blocks command/plugin teleports while combat-tagged. Ender pearls are allowed (pearl cooldown is separate).
+     * Blocks command/plugin teleports while combat-tagged. Ender pearls are allowed.
      */
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
     public void onTeleport(PlayerTeleportEvent e) {

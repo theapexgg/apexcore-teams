@@ -3,8 +3,8 @@ package gg.theapex.core.managers;
 import de.tr7zw.changeme.nbtapi.NBTItem;
 import gg.theapex.core.ApexCore;
 import gg.theapex.core.data.Clan;
+import gg.theapex.core.utils.ApexTheme;
 import gg.theapex.core.utils.ApexTypography;
-import gg.theapex.core.utils.BroadcastUtil;
 import org.bukkit.ChatColor;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
@@ -68,7 +68,7 @@ public class ClanBoosterManager {
 
         pointBoosters.put(clan.getId(), new ActiveBooster(
                 System.currentTimeMillis() + minutes * 60_000L, percent));
-        announce(player, clan, "&bTeam Point Booster", "&6+" + percent + "% team points", minutes);
+        ApexTheme.announceTeamPointBooster(clan.getName(), player.getName(), percent, minutes);
         return true;
     }
 
@@ -91,8 +91,7 @@ public class ClanBoosterManager {
 
         tokenBoosters.put(clan.getId(), new ActiveBooster(
                 System.currentTimeMillis() + minutes * 60_000L, mult));
-        announce(player, clan, "&bTeam Token Booster",
-                "&b" + formatMult(mult) + "x team tokens", minutes);
+        ApexTheme.announceTeamTokenBooster(clan.getName(), player.getName(), formatMult(mult), minutes);
         return true;
     }
 
@@ -132,12 +131,6 @@ public class ClanBoosterManager {
             return null;
         }
         return b;
-    }
-
-    private static void announce(Player player, Clan clan, String itemName, String effectAmpersand, int minutes) {
-        BroadcastUtil.inlineChannel("TEAM BOOSTER",
-                "&f" + player.getName() + " &7used a " + itemName + " &7for &f" + clan.getName()
-                        + "&7! " + effectAmpersand + " &7for &e" + minutes + "m");
     }
 
     private static void alreadyRunning(Player player, String kind, ActiveBooster current) {

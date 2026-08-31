@@ -38,6 +38,7 @@ public class NPCManager implements Listener {
     private static final double HEAD_NAME_ANCHOR = 0.90D;
     /** Extra Y between subtitle (lower) and title (upper) armor stands. */
     private static final double NAME_LINE_STEP = 0.30D;
+    private static final String PIPELINE_NAME = "apex_npc_injector";
 
     private final ApexCore plugin;
     private final Map<String, CustomNPC> npcs = new ConcurrentHashMap<>();
@@ -656,17 +657,25 @@ public class NPCManager implements Listener {
                 super.channelRead(ctx, packet);
             }
         };
-        ChannelPipeline pipeline = ((CraftPlayer) p).getHandle()
-                .playerConnection.networkManager.channel.pipeline();
-        if (pipeline.get("apex_npc_injector") == null)
-            pipeline.addBefore("packet_handler", "apex_npc_injector", handler);
+        try {
+            ChannelPipeline pipeline = ((CraftPlayer) p).getHandle()
+                    .playerConnection.networkManager.channel.pipeline();
+            if (pipeline.get(PIPELINE_NAME) == null)
+                pipeline.addBefore("packet_handler", PIPELINE_NAME, handler);
+        } catch (Throwable ignored) {
+            // Channel already closing / packet_handler gone
+        }
     }
 
     public void uninject(Player p) {
-        ChannelPipeline pipeline = ((CraftPlayer) p).getHandle()
-                .playerConnection.networkManager.channel.pipeline();
-        if (pipeline.get("apex_npc_injector") != null)
-            pipeline.remove("apex_npc_injector");
+        try {
+            ChannelPipeline pipeline = ((CraftPlayer) p).getHandle()
+                    .playerConnection.networkManager.channel.pipeline();
+            if (pipeline.get(PIPELINE_NAME) != null)
+                pipeline.remove(PIPELINE_NAME);
+        } catch (Throwable ignored) {
+            // Kick/disconnect already tore the pipeline down (get then remove is racy)
+        }
     }
 
     // -------------------------------------------------------------------------

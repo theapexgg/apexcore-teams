@@ -185,6 +185,35 @@ public final class ApexTheme {
         );
     }
 
+    // ── Team booster broadcasts (centered stack, outpost style) ───────────────
+
+    /** Team Point Booster popped — who used it on hover. */
+    public static void announceTeamPointBooster(String clanName, String playerName,
+                                                int percent, int minutes) {
+        BroadcastUtil.centeredStackHover(
+                "&6&lTEAM POINT BOOSTER",
+                teamBoosterHover(playerName),
+                "&6" + clanName + " &7has activated &f+" + percent + "% team points"
+                        + ApexTypography.SEP_META + "&e" + minutes + "m&7."
+        );
+    }
+
+    /** Team Token Booster popped — who used it on hover. */
+    public static void announceTeamTokenBooster(String clanName, String playerName,
+                                                String multiplierLabel, int minutes) {
+        BroadcastUtil.centeredStackHover(
+                "&6&lTEAM TOKEN BOOSTER",
+                teamBoosterHover(playerName),
+                "&6" + clanName + " &7has activated &b" + multiplierLabel + "x team tokens"
+                        + ApexTypography.SEP_META + "&e" + minutes + "m&7."
+        );
+    }
+
+    private static String teamBoosterHover(String playerName) {
+        if (playerName == null || playerName.trim().isEmpty()) return null;
+        return metaLine("Used by", playerName.trim());
+    }
+
     // ── Hardpoint chat broadcasts (centered stack, killstreak style) ─────────
 
     /** Zone rotate / first zone active. */
@@ -369,6 +398,13 @@ public final class ApexTheme {
                 + ApexTypography.SEP_META + "&7Rotates &e" + formatOgClock(rotateSeconds));
     }
 
+    /** Destroy The Core — nearby HUD. */
+    public static String barDtc(int health, int maxHealth, String healthColorAmpersand) {
+        String color = healthColorAmpersand != null ? healthColorAmpersand : "&a";
+        return ApexTypography.actionBar("DTC",
+                color + health + "&7/&f" + maxHealth);
+    }
+
     // ── Boss chat broadcasts (centered stack, killstreak / outpost style) ─────
 
     public static void announceBossIncoming(String displayName, String whenLabel) {
@@ -498,7 +534,8 @@ public final class ApexTheme {
     }
 
     /**
-     * Standard KoTH begin — centered stack; capture time, coords, and rewards on hover.
+     * Standard KoTH begin — centered stack; capture time and rewards on hover.
+     * Coordinates are a visible body line so players know where to go.
      */
     public static void announceKothStart(String displayName, int captureSeconds, String coordsLine,
                                          String rewardsLine) {
@@ -506,44 +543,20 @@ public final class ApexTheme {
         hover.append("&7Hold the hill uninterrupted to capture it");
         hover.append("\n").append(metaLine("Capture time", formatOgClock(captureSeconds)));
         hover.append("\n").append(metaLine("Location", "&cWarzone"));
-        if (coordsLine != null && !coordsLine.isEmpty()) {
-            hover.append("\n").append(coordsLine);
-        }
         if (rewardsLine != null && !rewardsLine.isEmpty()) {
             hover.append("\n\n").append(metaLine("Rewards", rewardsLine));
         }
         BroadcastUtil.centeredStackHover(
                 "&6&lKOTH",
                 hover.toString(),
-                "&f" + displayName + " &7is now live."
+                "&f" + displayName + " &7is now active.",
+                coordsLine
         );
     }
 
     /** Back-compat when rewards are omitted. */
     public static void announceKothStart(String displayName, int captureSeconds, String coordsLine) {
         announceKothStart(displayName, captureSeconds, coordsLine, null);
-    }
-
-    public static void announceConquestStart(String displayName, int durationMinutes, int zoneCount,
-                                             int deathPenalty, int instantWinPoints, String rewardsLine) {
-        StringBuilder hover = new StringBuilder();
-        hover.append("&7Score the most points before time runs out");
-        hover.append("\n").append(metaLine("Duration",
-                durationMinutes + (durationMinutes == 1 ? " minute" : " minutes")));
-        hover.append("\n").append(metaLine("Capture zones", String.valueOf(zoneCount)));
-        hover.append("\n").append(metaLine("On cap", "&a+1 point &7per tick"));
-        hover.append("\n").append(metaLine("Death penalty", "&c-" + deathPenalty + " points"));
-        if (instantWinPoints > 0) {
-            hover.append("\n").append(metaLine("Instant win", "&d" + instantWinPoints + " points"));
-        }
-        if (rewardsLine != null && !rewardsLine.isEmpty()) {
-            hover.append("\n\n").append(metaLine("Rewards", rewardsLine));
-        }
-        BroadcastUtil.centeredStackHover(
-                "&6&lCONQUEST",
-                hover.toString(),
-                "&f" + displayName + " &7is now live."
-        );
     }
 
     public static void announceCitadelStart(String displayName, int holdSeconds, String floorLabel,
@@ -561,7 +574,7 @@ public final class ApexTheme {
         BroadcastUtil.centeredStackHover(
                 "&6&lCITADEL",
                 hover.toString(),
-                "&f" + displayName + " &7is now live."
+                "&f" + displayName + " &7is now active."
         );
     }
 
@@ -609,21 +622,6 @@ public final class ApexTheme {
                     "&6" + winnerName + " &7leads as time expired."
             );
         }
-    }
-
-    public static void announceConquestNoScore() {
-        BroadcastUtil.centeredStack(
-                "&c&lCONQUEST ENDED",
-                "&7Nobody scored this round."
-        );
-    }
-
-    public static void announceConquestWon(String winnerName, int winnerPoints, List<String> hoverLines) {
-        BroadcastUtil.centeredStackHover(
-                "&6&lCONQUEST",
-                joinHoverLines(hoverLines),
-                "&6" + winnerName + " &7wins with &d" + winnerPoints + " &7points."
-        );
     }
 
     private static final String[] KOTH_MEDALS = {"&6#1", "&e#2", "&f#3"};
@@ -759,29 +757,6 @@ public final class ApexTheme {
             sb.append(" &8+ &6").append((int) clanPts).append(" Pts");
         }
         return sb.toString();
-    }
-
-    /** Viewer's faction is scoring a Conquest capture tick. */
-    public static String barConquestFriendlyCapturing(String factionName, int percent, int points) {
-        return ChatUtil.channel("CONQUEST") + ChatUtil.color("&a" + factionName + " capturing &8· &e"
-                + percent + "% &8· &d" + points + " pts");
-    }
-
-    /** Enemy faction is capturing Conquest zone. */
-    public static String barConquestEnemyCapturing(String enemyName, int percent, int viewerPoints) {
-        return ChatUtil.channel("CONQUEST") + ChatUtil.color("&c" + enemyName + " capturing &8· &e"
-                + percent + "% &8· &d" + viewerPoints + " pts");
-    }
-
-    /** Conquest zone contested by multiple factions. */
-    public static String barConquestContested(String nameA, String nameB, int ptsA, int ptsB) {
-        return ChatUtil.channel("CONQUEST") + ChatUtil.color("&cContested &8· &f" + nameA + " &7vs &f" + nameB
-                + " &8· &d" + ptsA + "&7–&d" + ptsB + " pts");
-    }
-
-    /** Conquest zone open — no factions present. */
-    public static String barConquestOpen() {
-        return ChatUtil.channel("CONQUEST") + ChatUtil.color("&7Zone open &8· &fstep on cap");
     }
 
     /** Viewer's faction is holding Citadel. */
@@ -1274,5 +1249,60 @@ public final class ApexTheme {
 
     public static void broadcastSupply(String bodyAmpersand) {
         broadcastChannel("SUPPLY", bodyAmpersand);
+    }
+
+    // ── Destroy The Core (walk-in world event) ──────────────────────────────
+
+    /**
+     * Walk-up warning — same stack as KoTH start; coords on a body line.
+     */
+    public static void announceDtcUpcoming(int warnMinutes, int lives, String coordsLine,
+                                           String rewardsLine) {
+        int minutes = Math.max(1, warnMinutes);
+        BroadcastUtil.centeredStackHover(
+                "&6&lDTC",
+                dtcEventHover(lives, rewardsLine),
+                "&fDestroy The Core &7starts in &e" + minutes
+                        + (minutes == 1 ? " minute" : " minutes") + "&7.",
+                coordsLine
+        );
+    }
+
+    /**
+     * DTC begin — centered stack like KoTH / Outpost; coords on a body line.
+     */
+    public static void announceDtcStart(int lives, String coordsLine, String rewardsLine) {
+        BroadcastUtil.centeredStackHover(
+                "&6&lDTC",
+                dtcEventHover(lives, rewardsLine),
+                "&fDestroy The Core &7is now active.",
+                coordsLine
+        );
+    }
+
+    /** Last break — one sentence like Outpost captured; standings on hover. */
+    public static void announceDtcComplete(String winnerName, String hoverAmpersand) {
+        BroadcastUtil.centeredStackHover(
+                "&a&lCORE DESTROYED",
+                hoverAmpersand,
+                "&6" + winnerName + " &7has destroyed the core."
+        );
+    }
+
+    public static void announceDtcCancelled() {
+        BroadcastUtil.centeredStack(
+                "&c&lDTC ENDED",
+                "&7Called off — no payouts.");
+    }
+
+    private static String dtcEventHover(int lives, String rewardsLine) {
+        StringBuilder hover = new StringBuilder();
+        hover.append("&7Fully break the core to remove each life");
+        hover.append("\n").append(metaLine("Lives", String.valueOf(Math.max(1, lives))));
+        hover.append("\n").append(metaLine("Location", "&cWarzone"));
+        if (rewardsLine != null && !rewardsLine.isEmpty()) {
+            hover.append("\n\n").append(metaLine("Rewards", rewardsLine));
+        }
+        return hover.toString();
     }
 }

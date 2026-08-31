@@ -40,14 +40,13 @@ Use on **staging Teams realm** before production. Tick boxes in order; note fail
 
 ---
 
-## 4. Citadel & Conquest
+## 4. Citadel
 
-- [ ] Weekend Citadel start: centered `CITADEL` / `{name} is now live.` Rules and rewards on hover
+- [ ] Weekend Citadel start: centered `CITADEL` / `{name} is now active.` Rules and rewards on hover
 - [ ] Milestone floors apply; contested pauses timer
 - [ ] Leave-floor snap + bleed after grace
 - [ ] 90m hard cap ends event
 - [ ] End: centered `CITADEL CAPTURED` / `{team} has captured the Citadel.` Standings + Team Points on hover
-- [ ] Conquest (admin start): centered `CONQUEST` stack; zones, death penalty, instant-win on hover
 - [ ] Cap regions: no KB velocity punch
 
 ---

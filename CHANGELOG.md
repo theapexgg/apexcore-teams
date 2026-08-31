@@ -2,7 +2,35 @@
 
 Player- and staff-facing notes for shipped changes. Newest first.
 
-**Process:** update this file before every push / PR that ships gameplay or visible behaviour. See the Cursor rule `changelogs-on-push` (to be added under `.cursor/rules/`) ÔÇö always include a Changelog section in the PR body.
+**Process:** update this file before every push / PR that ships gameplay or visible behaviour. See the Cursor rule `changelogs-on-push` (to be added under `.cursor/rules/`) — always include a Changelog section in the PR body.
+
+---
+
+## 2026-08-31 — `/parkour` from spawn
+
+### Changed
+- **`/parkour`** teleports immediately if you are in the spawn region. Out of spawn still has the 3s stand-still.
+
+---
+
+## 2026-08-31 — DTC on the clock
+
+### Added
+- **Destroy The Core** now auto-starts on the same Berlin clock as KoTH / Hardpoint: **01:30**, **05:30**, **10:00**, **16:00**. Three-minute walk-up, then it goes live. Skips if KoTH, Hardpoint, Target, or Bloodbath is already up (or fewer than 6 online).
+
+### Changed
+- Announces match KoTH / Outpost: gold `DTC` stack with coordinates, green `CORE DESTROYED` one-liner (top breaks on hover).
+- Live **sidebar** stays (lives, coords, top breaker) — same idea as KoTH / Hardpoint, not Target.
+- Payout is daily-hill: **$4,000 / 600 Team Points / 40 Tokens**. TAB shows the next slot when idle.
+- Live server: merge `dtc.schedule` / `dtc.timezone` / rewards into `plugins/ApexCore/config.yml` and reload.
+
+---
+
+## 2026-08-31 — Night vision removed
+
+### Removed
+- **`/nv`** (`/nightvision`, `/vision`) and the toggle that kept night vision on forever.
+- Staff-mode **Better View** carpet (hold-to-night-vision).
 
 ---
 
@@ -26,6 +54,47 @@ Player- and staff-facing notes for shipped changes. Newest first.
 
 ---
 
+## 2026-08-31 — Destroy The Core is walk-in
+
+### Changed
+- **Destroy The Core** is a free-roam Warzone event. Walk to the core when it goes live — `/dtc join` is gone.
+- Start announce shows coordinates. Nearby action bar (~80 blocks) and a sidebar (lives, coords, top breaker) while it is up. TAB shows **LIVE**.
+- Winner still takes the last break. Finish lists top 3 breakers. Team Tokens: **40** (`dtc-win`), same as daily KoTH.
+- `/dtc` is status. Staff still use `setblock` / `setspawn` / `start` / `stop` / `tp`.
+
+---
+
+## 2026-08-30 — Citadel stays, Conquest goes
+
+### Removed
+- **Conquest** as a game mode (calendar, `/koth` hub, editor start, admin `/koth start conquest`). Weekend event is **Citadel** only.
+- `/warp conquest`. Use `/warp citadel` (same landing). WorldGuard `conquest_zone` is unchanged — that is still the Citadel cap.
+
+### Changed
+- Citadel menu teleport uses `koth.citadel-spawn-points` (copied from the old Conquest list). Staff: `/koth setcitadelspawn add`.
+- Citadel keys still use crate id `conquest` so existing keys keep working.
+
+---
+
+## 2026-08-30 — AFK Pool actually pays
+
+### Changed
+- AFK Pool interval is **30 minutes** (`reward-seconds: 1800`). 59 minutes for four pearls or a $12 star was not worth sitting.
+- Common hits are fight supplies in real stacks: pearls x8, gaps x8, XP x32, Instant Health II x8, Combat Webs x8, Small Money Pouch.
+- Prize layer: Vote Key, Titan Stim, Rename Token, Kill Key, Rare book, Supply Signal, Medium Money Pouch. Legendary book stays rare (~1%).
+- Dropped nether stars from the table (warzone grind, not an AFK prize). Vote / Kill daily caps stay **2 / 1**.
+- Live `config.yml` reseeds on `afk-pool.seed-version` **1** (restart or `/afkpool reload`).
+
+---
+
+## 2026-08-30 — Relic + Hunger Games
+
+### Added
+- **Relic** — spawn minigame. Hold the nether-star Relic to score; first to 45s (or most hold at 4:00) wins. Iron kit, no pearls, OITC-style respawns. Reuses the FFA woods arena.
+- **Hunger Games** — loot last-standing minigame. Fist at drop, chests, grace, shrinking fake circle (does not touch the warzone WorldBorder). Hostable after staff set a bowl map + WorldGuard region. Not in the auto-wheel until a map exists.
+
+---
+
 ## 2026-08-30 — Spring is a real set
 
 ### Changed
@@ -38,7 +107,7 @@ Player- and staff-facing notes for shipped changes. Newest first.
 ## 2026-08-30 — Minigame effect strip
 
 ### Fixed
-- Joining a minigame (or LMS start) now clears Strength, Speed, gapple hearts, and other PvP buffs. `/nv` stays on.
+- Joining a minigame (or LMS start) now clears Strength, Speed, gapple hearts, and other PvP buffs.
 
 ---
 

@@ -10,7 +10,6 @@ import java.util.Locale;
  *   <li>{@link #SNOW} — standard KoTH hill ({@code koth.region}); config alias {@code colosseum}</li>
  *   <li>{@link #END} — second standard hill ({@code koth.end-region})</li>
  *   <li>{@link #DINOSAUR} — third standard hill ({@code koth.dinosaur-region}) with GUI teleport</li>
- *   <li>Conquest uses {@link KothEvent.KothType#CONQUEST} only (no hill)</li>
  *   <li>Citadel uses {@link KothEvent.KothType#CITADEL} only (single-zone hold, no hill)</li>
  * </ul>
  */

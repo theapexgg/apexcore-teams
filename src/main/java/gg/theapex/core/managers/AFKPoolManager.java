@@ -186,7 +186,8 @@ public final class AFKPoolManager implements Listener {
 
     public int getRewardSeconds() {
         return Math.max(
-                1, plugin.getConfig().getInt("afk-pool.reward-seconds", 3540));
+                1, plugin.getConfig().getInt("afk-pool.reward-seconds",
+                        AFKPoolRewardTable.DEFAULT_REWARD_SECONDS));
     }
 
     public void setRewardSeconds(int seconds) {
@@ -250,7 +251,7 @@ public final class AFKPoolManager implements Listener {
                 if (plugin.getConfig().getBoolean(
                         "afk-pool.messages.enter", true)) {
                     player.sendMessage(color(PREFIX + "&aTimer started! &7Stay in the water for &f"
-                            + rewardSeconds + " seconds &7to receive a reward."));
+                            + formatDuration(rewardSeconds) + " &7to receive a reward."));
                 }
             }
 
@@ -309,6 +310,19 @@ public final class AFKPoolManager implements Listener {
         int safeSeconds = Math.max(0, totalSeconds);
         return String.format(Locale.ENGLISH, "%02d:%02d",
                 safeSeconds / 60, safeSeconds % 60);
+    }
+
+    private String formatDuration(int totalSeconds) {
+        int remaining = Math.max(0, totalSeconds);
+        int hours = remaining / 3600;
+        remaining %= 3600;
+        int minutes = remaining / 60;
+        int seconds = remaining % 60;
+        if (hours > 0 && minutes > 0) return hours + "h " + minutes + "m";
+        if (hours > 0) return hours + "h";
+        if (minutes > 0 && seconds > 0) return minutes + "m " + seconds + "s";
+        if (minutes > 0) return minutes + "m";
+        return seconds + "s";
     }
 
     private void reward(Player player) {
@@ -405,22 +419,45 @@ public final class AFKPoolManager implements Listener {
             }
         }
 
-        if (reward.getType() == Material.POTION && plugin.getItemManager() != null) {
+        ItemManager items = plugin.getItemManager();
+        if (items == null) return reward;
+
+        int amount = Math.max(1, reward.getAmount());
+        if (reward.getType() == Material.POTION) {
+            if (plain.contains("instant health")) {
+                return items.createInstantHealthSplash(amount);
+            }
             if (plain.contains("titan stimulant")) {
-                ItemStack stim = plugin.getItemManager().createTitanStimulant();
-                stim.setAmount(Math.max(1, reward.getAmount()));
+                ItemStack stim = items.createTitanStimulant();
+                stim.setAmount(amount);
                 return stim;
             }
             if (plain.contains("rage serum")) {
-                ItemStack stim = plugin.getItemManager().createRageSerum();
-                stim.setAmount(Math.max(1, reward.getAmount()));
+                ItemStack stim = items.createRageSerum();
+                stim.setAmount(amount);
                 return stim;
             }
             if (plain.contains("apex stim")) {
-                ItemStack stim = plugin.getItemManager().createApexStim();
-                stim.setAmount(Math.max(1, reward.getAmount()));
+                ItemStack stim = items.createApexStim();
+                stim.setAmount(amount);
                 return stim;
             }
+        }
+        if (reward.getType() == Material.BOOK
+                && (plain.contains("enchantment book") || plain.contains("mystery book"))) {
+            if (plain.contains("legendary")) return items.getMysteryBook("Legendary");
+            if (plain.contains("rare")) return items.getMysteryBook("Rare");
+            return items.getMysteryBook("Common");
+        }
+        if (reward.getType() == Material.WEB
+                && (plain.equals("web") || plain.equals("combat web"))) {
+            return items.getCombatWeb(amount);
+        }
+        if (reward.getType() == Material.PAPER && plain.contains("rename token")) {
+            return items.getRenameToken();
+        }
+        if (reward.getType() == Material.REDSTONE_TORCH_ON && plain.contains("supply signal")) {
+            return items.getSupplySignal();
         }
 
         return reward;

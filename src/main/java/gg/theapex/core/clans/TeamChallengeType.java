@@ -26,7 +26,7 @@ public enum TeamChallengeType {
     /** Rare or better fish landed as a team. Fed from {@code FishingManager.handleCatch}. */
     RARE_FISH,
 
-    /** Clan placed #1 in a KoTH / Citadel / Conquest. */
+    /** Clan placed #1 in a KoTH / Citadel. */
     KOTH_WINS,
 
     /** Clan placed #1 in a Hardpoint. */

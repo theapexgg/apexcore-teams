@@ -2,7 +2,10 @@ package gg.theapex.core.managers;
 
 import gg.theapex.core.ApexCore;
 import gg.theapex.core.data.Clan;
-import gg.theapex.core.utils.BroadcastUtil;
+import gg.theapex.core.util.ContestDailyScheduler;
+import gg.theapex.core.util.OnlinePopulation;
+import gg.theapex.core.utils.ApexTheme;
+import gg.theapex.core.utils.ApexTypography;
 import gg.theapex.core.utils.ChatUtil;
 import gg.theapex.core.utils.TitleUtils;
 import org.bukkit.Bukkit;
@@ -10,6 +13,7 @@ import org.bukkit.Effect;
 import org.bukkit.GameMode;
 import org.bukkit.Location;
 import org.bukkit.Material;
+import org.bukkit.OfflinePlayer;
 import org.bukkit.Sound;
 import org.bukkit.World;
 import org.bukkit.block.Block;
@@ -27,7 +31,9 @@ import org.bukkit.event.block.BlockPlaceEvent;
 import org.bukkit.event.entity.EntityExplodeEvent;
 import org.bukkit.scheduler.BukkitTask;
 
+import java.time.ZoneId;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
@@ -44,7 +50,7 @@ import java.util.UUID;
  */
 public class DTCManager implements Listener {
 
-    private static final String PREFIX = "&5&lDTC &8� ";
+    private static final double ACTION_BAR_RANGE = 80.0D;
 
     private final ApexCore plugin;
     private final Map<UUID, Integer> damageByPlayer = new HashMap<>();
@@ -58,6 +64,11 @@ public class DTCManager implements Listener {
     private boolean active;
     private BukkitTask statusTask;
     private BukkitTask restoreTask;
+    private BukkitTask pendingStartTask;
+    private long pendingStartAtMs;
+    private int warningSeconds;
+    private List<String> scheduledTimes = new ArrayList<String>();
+    private ContestDailyScheduler dailyScheduler;
 
     public DTCManager(ApexCore plugin) {
         this.plugin = plugin;
@@ -66,11 +77,18 @@ public class DTCManager implements Listener {
     }
 
     public void reload() {
+        cancelPendingStart();
         FileConfiguration config = plugin.getConfig();
         this.maxHealth = Math.max(1,
                 config.getInt("dtc.max-health", 250));
         this.coreLocation = loadLocation("dtc.core", false);
         this.eventSpawn = loadLocation("dtc.spawn", true);
+        this.warningSeconds = Math.max(0,
+                config.getInt("dtc.warning-seconds", 180));
+        this.scheduledTimes = config.getStringList("dtc.schedule");
+        if (this.scheduledTimes == null) {
+            this.scheduledTimes = new ArrayList<String>();
+        }
 
         String materialName = config.getString(
                 "dtc.core.material", Material.OBSIDIAN.name());
@@ -81,6 +99,7 @@ public class DTCManager implements Listener {
         }
         this.coreData = (byte) config.getInt("dtc.core.data", 0);
         if (!active) this.health = maxHealth;
+        startScheduler();
     }
 
     public boolean isEnabled() {
@@ -121,12 +140,32 @@ public class DTCManager implements Listener {
 
     public double getMoneyReward() {
         return Math.max(0D,
-                plugin.getConfig().getDouble("dtc.rewards.money", 5000D));
+                plugin.getConfig().getDouble("dtc.rewards.money", 4000D));
     }
 
     public double getClanPointsReward() {
         return Math.max(0D, plugin.getConfig().getDouble(
-                "dtc.rewards.clan-points", 500D));
+                "dtc.rewards.clan-points", 600D));
+    }
+
+    public List<String> getScheduledTimes() {
+        return Collections.unmodifiableList(scheduledTimes);
+    }
+
+    /**
+     * Seconds until the next walk-up or live start. {@code 0} while active,
+     * {@link Long#MAX_VALUE} when nothing is scheduled.
+     */
+    public long getSecondsUntilNext() {
+        if (active) return 0L;
+        if (pendingStartTask != null && pendingStartAtMs > 0L) {
+            long sec = (pendingStartAtMs - System.currentTimeMillis() + 999L) / 1000L;
+            return Math.max(1L, sec);
+        }
+        if (dailyScheduler == null) return Long.MAX_VALUE;
+        long ms = dailyScheduler.millisUntilNext();
+        if (ms == Long.MAX_VALUE) return Long.MAX_VALUE;
+        return Math.max(0L, ms / 1000L);
     }
 
     public void setCore(Block block, Integer healthOverride) {
@@ -180,7 +219,16 @@ public class DTCManager implements Listener {
                 && plugin.getBloodbathManager().isActive()) {
             return "A Bloodbath is active. Stop it before starting DTC.";
         }
+        if (plugin.getKothManager() != null
+                && plugin.getKothManager().isRunning()) {
+            return "A KoTH is active. Stop it before starting DTC.";
+        }
+        if (plugin.getHardpointManager() != null
+                && plugin.getHardpointManager().isActive()) {
+            return "A Hardpoint is active. Stop it before starting DTC.";
+        }
 
+        cancelPendingStart();
         cancelRestoreTask();
         restoreCoreBlock();
         this.health = maxHealth;
@@ -188,21 +236,7 @@ public class DTCManager implements Listener {
         this.damageByPlayer.clear();
         startStatusTask();
 
-        String location = formatLocation(coreLocation);
-        String hover = "&5&lDestroy The Core\n\n"
-                + "&7Core: &f" + coreMaterial.name() + "\n"
-                + "&7Health: &f" + maxHealth + "\n"
-                + "&7Location: &f" + location + "\n\n"
-                + "&7Winner: &a$" + formatNumber(getMoneyReward())
-                + " &7+ &6" + formatNumber(getClanPointsReward())
-                + " Team Points";
-        BroadcastUtil.centeredStackHover(
-                "&5&lDESTROY THE CORE",
-                hover,
-                "&7The core is now vulnerable at &f" + location + "&7.",
-                "&7Fully break the core to remove each of its &d"
-                        + maxHealth + " lives&7.",
-                "&d&l/dtc join &7to enter the event");
+        ApexTheme.announceDtcStart(maxHealth, coordinatesLine(), rewardsLine());
         for (Player player : Bukkit.getOnlinePlayers()) {
             player.playSound(player.getLocation(),
                     Sound.WITHER_SPAWN, 0.8F, 1.3F);
@@ -211,6 +245,8 @@ public class DTCManager implements Listener {
     }
 
     public void stop(boolean announce) {
+        boolean wasPending = pendingStartTask != null;
+        cancelPendingStart();
         boolean wasActive = active;
         active = false;
         cancelStatusTask();
@@ -218,10 +254,8 @@ public class DTCManager implements Listener {
         health = maxHealth;
         damageByPlayer.clear();
         restoreCoreBlock();
-        if (announce && wasActive) {
-            BroadcastUtil.centeredStack(
-                    "&5&lDESTROY THE CORE",
-                    "&7The event was stopped by staff. No rewards were paid.");
+        if (announce && (wasActive || wasPending)) {
+            ApexTheme.announceDtcCancelled();
         }
     }
 
@@ -233,10 +267,16 @@ public class DTCManager implements Listener {
 
     public void shutdown() {
         active = false;
+        cancelPendingStart();
+        stopScheduler();
         cancelStatusTask();
         cancelRestoreTask();
         restoreCoreBlock();
         damageByPlayer.clear();
+    }
+
+    public boolean isPendingStart() {
+        return pendingStartTask != null;
     }
 
     public boolean teleportToEvent(Player player) {
@@ -258,8 +298,8 @@ public class DTCManager implements Listener {
             if (protectWhenInactive()) {
                 event.setCancelled(true);
                 TitleUtils.sendActionBar(event.getPlayer(),
-                        ChatUtil.color(PREFIX
-                                + "&7The core is not vulnerable."));
+                        ChatUtil.channel("DTC")
+                                + ChatUtil.color("&7The core is not vulnerable."));
             }
             return;
         }
@@ -273,8 +313,8 @@ public class DTCManager implements Listener {
         GameMode mode = player.getGameMode();
         if (mode != GameMode.SURVIVAL && mode != GameMode.ADVENTURE) {
             TitleUtils.sendActionBar(player,
-                    ChatUtil.color(PREFIX
-                            + "&cSurvival mode is required."));
+                    ChatUtil.channel("DTC")
+                            + ChatUtil.color("&cSurvival mode is required."));
             return;
         }
 
@@ -337,9 +377,8 @@ public class DTCManager implements Listener {
                             + (1F - ((float) health / maxHealth))));
         }
 
-        TitleUtils.sendActionBar(player, ChatUtil.color(
-                PREFIX + "&fCore Health: " + healthColor()
-                        + health + "&7/&f" + maxHealth));
+        TitleUtils.sendActionBar(player,
+                ApexTheme.barDtc(health, maxHealth, healthColor()));
 
         FileConfiguration config = plugin.getConfig();
         int announceEvery = Math.max(0, config.contains(
@@ -348,11 +387,12 @@ public class DTCManager implements Listener {
                 : config.getInt("dtc.announce-every-hits", 25));
         if (health > 0 && announceEvery > 0
                 && health % announceEvery == 0) {
-            Bukkit.broadcastMessage(ChatUtil.color(
-                    PREFIX + "&f" + player.getName()
-                            + " &7damaged the core &8 "
+            ApexTheme.broadcastChannel("DTC",
+                    "&f" + player.getName()
+                            + " &7damaged the core "
+                            + ApexTypography.SEP_META
                             + healthColor() + health + "&7/&f"
-                            + maxHealth + " &7lives remain."));
+                            + maxHealth + " &7lives remain.");
         }
 
         if (health <= 0) finish(player);
@@ -380,28 +420,58 @@ public class DTCManager implements Listener {
                             "Destroyed the DTC core");
         }
 
+        int awardedTokens = 0;
+        if (clan != null && plugin.getTeamTokenManager() != null) {
+            awardedTokens = plugin.getTeamTokenManager().awardFromConfig(
+                    clan, "dtc-win", winner.getName(),
+                    "Destroyed the DTC core");
+        }
+
         runRewardCommands(winner, clan);
 
         int winnerDamage = damageByPlayer.getOrDefault(
                 winner.getUniqueId(), 0);
-        List<String> body = new ArrayList<>();
-        body.add("&f" + winner.getName()
-                + " &7completed the final break and destroyed the core.");
-        if (clan != null) {
-            body.add("&7Team: &a" + clan.getName());
+        List<Map.Entry<UUID, Integer>> top = getTopDamage(3);
+
+        String reward = "&a$" + formatNumber(money);
+        if (appliedClanPoints > 0D) {
+            reward += " &7+ &6" + formatNumber(appliedClanPoints)
+                    + " Team Points";
         }
-        body.add("&7Damage: &d" + winnerDamage + " breaks");
-        body.add("&7Reward: &a$" + formatNumber(money)
-                + (appliedClanPoints > 0D
-                ? " &7+ &6" + formatNumber(appliedClanPoints)
-                + " Team Points" : ""));
-        BroadcastUtil.centeredStack(
-                "&5&lDESTROY THE CORE &8| &aComplete",
-                body.toArray(new String[0]));
+        if (awardedTokens > 0) {
+            reward += " &7+ &b" + awardedTokens + " Tokens";
+        }
+
+        StringBuilder hover = new StringBuilder();
+        hover.append("&7Top breaks");
+        if (!top.isEmpty()) {
+            int place = 1;
+            String[] medals = {"&6#1", "&e#2", "&f#3"};
+            for (Map.Entry<UUID, Integer> entry : top) {
+                OfflinePlayer op = Bukkit.getOfflinePlayer(entry.getKey());
+                String name = op.getName() == null ? "Unknown" : op.getName();
+                String medal = place <= medals.length
+                        ? medals[place - 1] : "&7#" + place;
+                hover.append('\n').append(medal).append(" &f").append(name)
+                        .append(ApexTypography.SEP_META).append("&d")
+                        .append(entry.getValue()).append(" breaks");
+                place++;
+            }
+        } else {
+            hover.append('\n').append("&7Nobody mined the core");
+        }
+        if (clan != null) {
+            hover.append("\n\n").append(ApexTheme.metaLine("Team", clan.getName()));
+        }
+        hover.append('\n').append(ApexTheme.metaLine("Finisher",
+                winner.getName() + " &8- &d" + winnerDamage + " breaks"));
+        hover.append("\n\n").append(ApexTheme.metaLine("Rewards", reward));
+
+        ApexTheme.announceDtcComplete(winner.getName(), hover.toString());
 
         for (Player online : Bukkit.getOnlinePlayers()) {
             TitleUtils.sendTitle(online,
-                    "&5&lCORE DESTROYED",
+                    "&a&lCORE DESTROYED",
                     "&f" + winner.getName() + " &7won the event",
                     10, 50, 10);
             online.playSound(online.getLocation(),
@@ -437,10 +507,9 @@ public class DTCManager implements Listener {
         cancelStatusTask();
         statusTask = Bukkit.getScheduler().runTaskTimer(plugin, () -> {
             if (!active || !hasCore()) return;
-            String bar = ChatUtil.color(PREFIX + "&fCore Health: "
-                    + healthColor() + health + "&7/&f" + maxHealth);
+            String bar = ApexTheme.barDtc(health, maxHealth, healthColor());
             for (Player player : Bukkit.getOnlinePlayers()) {
-                if (player.getWorld().equals(coreLocation.getWorld())) {
+                if (isNearCore(player)) {
                     TitleUtils.sendActionBar(player, bar);
                 }
             }
@@ -461,9 +530,135 @@ public class DTCManager implements Listener {
         }
     }
 
+    private void startScheduler() {
+        stopScheduler();
+        if (!isEnabled() || scheduledTimes.isEmpty()) return;
+        ZoneId zone = ContestDailyScheduler.parseZone(
+                plugin.getConfig().getString("dtc.timezone", "Europe/Berlin"));
+        dailyScheduler = new ContestDailyScheduler(
+                plugin,
+                zone,
+                ContestDailyScheduler.parseTimes(scheduledTimes),
+                new Runnable() {
+                    @Override
+                    public void run() {
+                        onScheduleSlot();
+                    }
+                });
+        dailyScheduler.start();
+    }
+
+    private void stopScheduler() {
+        if (dailyScheduler != null) {
+            dailyScheduler.stop();
+            dailyScheduler = null;
+        }
+    }
+
+    private void onScheduleSlot() {
+        if (active || pendingStartTask != null) return;
+        if (!OnlinePopulation.allow(plugin, "DTC")) return;
+        String conflict = scheduleConflict();
+        if (conflict != null) {
+            plugin.getLogger().info("[DTC] Skipped scheduled start — " + conflict);
+            return;
+        }
+        if (!hasCore() || !isEnabled()) {
+            plugin.getLogger().info("[DTC] Skipped scheduled start — core is not set.");
+            return;
+        }
+
+        int warn = warningSeconds;
+        if (warn <= 0) {
+            startFromSchedule();
+            return;
+        }
+        ApexTheme.announceDtcUpcoming(
+                Math.max(1, warn / 60),
+                maxHealth,
+                coordinatesLine(),
+                rewardsLine());
+        pendingStartAtMs = System.currentTimeMillis() + warn * 1000L;
+        pendingStartTask = Bukkit.getScheduler().runTaskLater(plugin, new Runnable() {
+            @Override
+            public void run() {
+                pendingStartTask = null;
+                pendingStartAtMs = 0L;
+                if (!OnlinePopulation.allow(plugin, "DTC")) return;
+                startFromSchedule();
+            }
+        }, 20L * warn);
+    }
+
+    private void startFromSchedule() {
+        String error = start();
+        if (error != null) {
+            plugin.getLogger().info("[DTC] Skipped scheduled start — " + error);
+        }
+    }
+
+    private String scheduleConflict() {
+        if (plugin.getTargetEventManager() != null
+                && plugin.getTargetEventManager().isActive()) {
+            return "Target is live.";
+        }
+        if (plugin.getBloodbathManager() != null
+                && plugin.getBloodbathManager().isActive()) {
+            return "Bloodbath is live.";
+        }
+        if (plugin.getKothManager() != null
+                && plugin.getKothManager().isRunning()) {
+            return "KoTH is live.";
+        }
+        if (plugin.getHardpointManager() != null
+                && plugin.getHardpointManager().isActive()) {
+            return "Hardpoint is live.";
+        }
+        return null;
+    }
+
+    private void cancelPendingStart() {
+        if (pendingStartTask != null) {
+            pendingStartTask.cancel();
+            pendingStartTask = null;
+        }
+        pendingStartAtMs = 0L;
+    }
+
+    private String coordinatesLine() {
+        if (!hasCore()) return ApexTheme.coordinatesLine(0, 0, 0);
+        return ApexTheme.coordinatesLine(
+                coreLocation.getBlockX(),
+                coreLocation.getBlockY(),
+                coreLocation.getBlockZ());
+    }
+
+    private String rewardsLine() {
+        String rewards = "&a$" + formatNumber(getMoneyReward())
+                + " &7+ &6" + formatNumber(getClanPointsReward())
+                + " Team Points";
+        int tokens = plugin.getTeamTokenManager() == null ? 0
+                : plugin.getTeamTokenManager().getConfiguredTokens("dtc-win");
+        if (tokens > 0) {
+            rewards += " &7+ &b" + tokens + " Tokens";
+        }
+        return rewards;
+    }
+
     private boolean protectWhenInactive() {
         return plugin.getConfig().getBoolean(
                 "dtc.protect-when-inactive", true);
+    }
+
+    private boolean isNearCore(Player player) {
+        if (player == null || !hasCore()) return false;
+        Location location = player.getLocation();
+        if (location.getWorld() == null
+                || !location.getWorld().equals(coreLocation.getWorld())) {
+            return false;
+        }
+        return location.distanceSquared(coreLocation)
+                <= ACTION_BAR_RANGE * ACTION_BAR_RANGE;
     }
 
     private boolean isCore(Block block) {
@@ -549,16 +744,6 @@ public class DTCManager implements Listener {
         if (ratio <= 0.25D) return "&c";
         if (ratio <= 0.60D) return "&e";
         return "&a";
-    }
-
-    private static String formatLocation(Location location) {
-        if (location == null || location.getWorld() == null) {
-            return "Not set";
-        }
-        return location.getWorld().getName() + " "
-                + location.getBlockX() + ", "
-                + location.getBlockY() + ", "
-                + location.getBlockZ();
     }
 
     private static String formatNumber(double number) {

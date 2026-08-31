@@ -9,7 +9,7 @@ import org.bukkit.entity.Player;
 
 /**
  * /cooldown — shows the player's active item/combat cooldowns
- * (god apple, enderpearl, combat tag).
+ * (god apple, combat tag). Pearl cooldown is handled by AzuriteSpigot.
  */
 public class CooldownCommand implements CommandExecutor {
 
@@ -29,12 +29,10 @@ public class CooldownCommand implements CommandExecutor {
 
         double godApple = plugin.getCooldownManager() != null
                 ? plugin.getCooldownManager().getGodAppleCooldown(p) : 0;
-        double pearl = plugin.getCooldownManager() != null
-                ? plugin.getCooldownManager().getPearlCooldown(p) : 0;
         long combatMs = plugin.getCombatManager() != null
                 ? plugin.getCombatManager().getTagRemainingMillis(p) : 0;
 
-        boolean any = godApple > 0 || pearl > 0 || combatMs > 0;
+        boolean any = godApple > 0 || combatMs > 0;
         p.sendMessage(ChatUtil.color("&6&lCOOLDOWNS"));
         if (!any) {
             p.sendMessage(ChatUtil.color(" &8- &aNo active cooldowns."));
@@ -42,9 +40,6 @@ public class CooldownCommand implements CommandExecutor {
         }
         if (godApple > 0) {
             p.sendMessage(ChatUtil.color(" &8- &7God Apple: &c" + format(godApple)));
-        }
-        if (pearl > 0) {
-            p.sendMessage(ChatUtil.color(" &8- &7Enderpearl: &e" + format(pearl)));
         }
         if (combatMs > 0) {
             p.sendMessage(ChatUtil.color(" &8- &7Combat tag: &c" + format(combatMs / 1000.0)));

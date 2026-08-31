@@ -398,9 +398,8 @@ public class PlayerDataManager {
                         data.getJailFlags().add(f);
                 }
 
-                // ── Apex+ & NightVision flags ──────────────────────────────
+                // ── Apex+ flag ─────────────────────────────────────────────
                 data.setApexPlus(doc.getBoolean("apexPlusPersisted", false));
-                data.setNightVisionEnabled(doc.getBoolean("nightVisionEnabled", false));
 
                 // Hot maps
                 tokensMap.put(uuid, doc.getInteger("tokens", 0));
@@ -662,7 +661,6 @@ public class PlayerDataManager {
 
         // Flags
         final boolean apexPlusPersistedSnap = data.isApexPlus();
-        final boolean nightVisionEnabledSnap = data.isNightVisionEnabled();
 
         Runnable saveTask = () -> {
             try {
@@ -726,7 +724,6 @@ public class PlayerDataManager {
                         .append("apexXp",          apexXp)
                         .append("apexPlus",        apexPlus)
                         .append("apexPlusPersisted", apexPlusPersistedSnap)
-                        .append("nightVisionEnabled", nightVisionEnabledSnap)
                         .append("playtimeSeconds", playtimeSeconds)
                         .append("dailyStreak",     dailyStreak)
                         .append("lastDailyClaim",  lastDailyClaim)

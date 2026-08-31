@@ -27,7 +27,7 @@ import java.util.Map;
 import java.util.UUID;
 
 /**
- * Admin GUI for KoTH and Conquest #1/#2/#3 rewards.
+ * Admin GUI for KoTH and Citadel #1/#2/#3 rewards.
  */
 public class KothRewardsGUI implements Listener {
 
@@ -39,9 +39,8 @@ public class KothRewardsGUI implements Listener {
 
     private static final int HUB_SNOW = 11;
     private static final int HUB_END = 13;
-    private static final int HUB_CONQUEST = 15;
-    private static final int HUB_CITADEL = 20;
-    private static final int HUB_DINOSAUR = 22;
+    private static final int HUB_DINOSAUR = 15;
+    private static final int HUB_CITADEL = 22;
     private static final int HUB_BACK = 40;
 
     private static final int[] TIER_SLOTS = {10, 13, 16};
@@ -102,14 +101,6 @@ public class KothRewardsGUI implements Listener {
                 "&8#3 &7" + km.getEndRewards().getThird().formatShort(),
                 "",
                 "&bClick to edit"));
-        inv.setItem(HUB_CONQUEST, icon(Material.NETHER_STAR, "&d&lConquest Rewards",
-                "&7Race-to-score Conquest payouts",
-                "",
-                "&8#1 &7" + km.getConquestRewards().getFirst().formatShort(),
-                "&8#2 &7" + km.getConquestRewards().getSecond().formatShort(),
-                "&8#3 &7" + km.getConquestRewards().getThird().formatShort(),
-                "",
-                "&dClick to edit"));
         inv.setItem(HUB_CITADEL, icon(Material.GOLD_BLOCK, "&6&lCitadel Rewards",
                 "&7Weekend Citadel hold payouts",
                 "",
@@ -187,8 +178,6 @@ public class KothRewardsGUI implements Listener {
         String modeLabel;
         if (session.mode == KothRewards.Mode.CITADEL) {
             modeLabel = "Citadel";
-        } else if (session.mode == KothRewards.Mode.CONQUEST) {
-            modeLabel = "Conquest";
         } else if (session.mode == KothRewards.Mode.END) {
             modeLabel = "End KoTH";
         } else if (session.mode == KothRewards.Mode.DINOSAUR) {
@@ -254,10 +243,6 @@ public class KothRewardsGUI implements Listener {
             openEditor(player, KothRewards.Mode.DINOSAUR);
             return;
         }
-        if (slot == HUB_CONQUEST) {
-            openEditor(player, KothRewards.Mode.CONQUEST);
-            return;
-        }
         if (slot == HUB_CITADEL) {
             openEditor(player, KothRewards.Mode.CITADEL);
         }
@@ -280,8 +265,6 @@ public class KothRewardsGUI implements Listener {
             String savedLabel;
             if (session.mode == KothRewards.Mode.CITADEL) {
                 savedLabel = "Citadel";
-            } else if (session.mode == KothRewards.Mode.CONQUEST) {
-                savedLabel = "Conquest";
             } else if (session.mode == KothRewards.Mode.END) {
                 savedLabel = "End KoTH";
             } else if (session.mode == KothRewards.Mode.DINOSAUR) {

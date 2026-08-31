@@ -62,7 +62,7 @@ public class ChatGameManager implements Listener {
             "Killstreak", "Leaderboard", "StatTrak", "Supply", "Envoy",
             "Sharpness", "Protection", "Blaze", "Sugar", "Strength",
             "Resistance", "Regeneration", "Poison", "Backpedal", "Crit",
-            "Hardpoint", "Citadel", "Conquest", "Bloodbath", "Airdrop"
+            "Hardpoint", "Citadel", "Bloodbath", "Airdrop"
     };
 
     // ── Math (mental math — no calculators needed) ─────────────────────────────

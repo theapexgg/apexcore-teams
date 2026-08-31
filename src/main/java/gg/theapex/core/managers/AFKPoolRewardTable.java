@@ -2,6 +2,7 @@ package gg.theapex.core.managers;
 
 import gg.theapex.core.ApexCore;
 import gg.theapex.core.crates.Crate;
+import gg.theapex.core.utils.StackableItemUtil;
 import org.bukkit.Material;
 import org.bukkit.inventory.ItemStack;
 
@@ -20,6 +21,10 @@ import java.util.concurrent.ThreadLocalRandom;
 public final class AFKPoolRewardTable {
 
     private static final String BASE = "afk-pool.reward-table";
+    private static final String SEED_PATH = "afk-pool.seed-version";
+    /** Bump to reseed live configs (timer + table). */
+    private static final int SEED_VERSION = 1;
+    public static final int DEFAULT_REWARD_SECONDS = 1800;
 
     public static final class Entry {
         private int weight;
@@ -100,8 +105,18 @@ public final class AFKPoolRewardTable {
         CrateManager crates = plugin.getCrateManager();
         if (crates == null) return;
 
+        int version = plugin.getConfig().getInt(SEED_PATH, 0);
+        List<Map<?, ?>> raw = plugin.getConfig().getMapList(BASE + ".entries");
+        if (raw.isEmpty() || version < SEED_VERSION) {
+            plugin.getLogger().info("[AFK Pool] Migrating seed-version " + version
+                    + " -> " + SEED_VERSION);
+            seedDefaults();
+            save();
+            return;
+        }
+
         boolean migrated = false;
-        for (Map<?, ?> map : plugin.getConfig().getMapList(BASE + ".entries")) {
+        for (Map<?, ?> map : raw) {
             Object weightObject = map.get("weight");
             int weight = weightObject instanceof Number ? ((Number) weightObject).intValue() : 1;
 
@@ -136,9 +151,66 @@ public final class AFKPoolRewardTable {
             plugin.getConfig().set(BASE + ".chance-percent", null);
             migrated = true;
         }
+        if (entries.isEmpty()) {
+            seedDefaults();
+            save();
+            return;
+        }
         if (migrated) {
             save();
         }
+    }
+
+    /**
+     * Fight supplies in real stacks as the common hits; pouches / keys / books as the prize
+     * layer. Vote and Kill keys stay daily-capped in {@link AFKPoolManager}.
+     */
+    private void seedDefaults() {
+        entries.clear();
+        plugin.getConfig().set("afk-pool.reward-seconds", DEFAULT_REWARD_SECONDS);
+
+        ItemManager items = plugin.getItemManager();
+        MoneyPouchManager pouches = plugin.getMoneyPouchManager();
+        CrateManager crates = plugin.getCrateManager();
+
+        entries.add(new Entry(30, StackableItemUtil.createVanillaStack(Material.ENDER_PEARL, 8)));
+        entries.add(new Entry(24, StackableItemUtil.createVanillaStack(Material.GOLDEN_APPLE, 8)));
+        entries.add(new Entry(22, StackableItemUtil.createVanillaStack(Material.EXP_BOTTLE, 32)));
+        if (items != null) {
+            entries.add(new Entry(20, items.createInstantHealthSplash(8)));
+        }
+        addPouch(pouches, "small", 20);
+        if (items != null) {
+            entries.add(new Entry(14, items.getCombatWeb(8)));
+            entries.add(new Entry(12, items.getMysteryBook("Common")));
+        }
+        addKey(crates, "vote", 12);
+        if (items != null) {
+            entries.add(new Entry(10, items.createTitanStimulant()));
+            entries.add(new Entry(8, items.getRenameToken()));
+        }
+        addKey(crates, "kill", 8);
+        if (items != null) {
+            entries.add(new Entry(6, items.getMysteryBook("Rare")));
+            entries.add(new Entry(6, items.getSupplySignal()));
+        }
+        addPouch(pouches, "medium", 6);
+        if (items != null) {
+            entries.add(new Entry(2, items.getMysteryBook("Legendary")));
+        }
+    }
+
+    private void addPouch(MoneyPouchManager pouches, String tier, int weight) {
+        if (pouches == null) return;
+        ItemStack pouch = pouches.createPouch(tier);
+        if (pouch != null && pouch.getType() != Material.AIR) {
+            entries.add(new Entry(weight, pouch));
+        }
+    }
+
+    private void addKey(CrateManager crates, String crateId, int weight) {
+        if (crates == null || crates.getCrate(crateId) == null) return;
+        entries.add(new Entry(weight, crateId, 1));
     }
 
     public void save() {
@@ -160,6 +232,7 @@ public final class AFKPoolRewardTable {
 
         plugin.getConfig().set(BASE + ".entries", serialized);
         plugin.getConfig().set(BASE + ".chance-percent", null);
+        plugin.getConfig().set(SEED_PATH, SEED_VERSION);
         plugin.saveConfig();
     }
 

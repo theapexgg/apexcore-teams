@@ -93,13 +93,13 @@ public final class GuideGUI implements Listener {
         EVENTS("Events", "&6", Material.BEACON,
                 new String[] {
                         "&7KoTH, Hardpoint, Boss, Supply.",
-                        "&7Watch chat."
+                        "&7Minigames: Relic, Hunger Games."
                 },
                 new String[] {
                         "&7When chat says it's live:",
                         "&e/koth",
                         "&e/boss &7team damage war",
-                        "&e/event",
+                        "&e/event &7Relic, HG, OITC",
                         "&e/tournament"
                 },
                 "/koth", "/boss"),

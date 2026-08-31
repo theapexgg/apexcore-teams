@@ -4,10 +4,13 @@ import gg.theapex.core.ApexCore;
 import gg.theapex.core.data.Clan;
 import gg.theapex.core.util.ContestDailyScheduler;
 
+import java.time.Instant;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
+import java.util.Locale;
 
 /**
  * Season 3 weekly sprint windows for Team Top weekly points.
@@ -18,7 +21,9 @@ import java.time.format.DateTimeParseException;
 public class TeamSprintManager {
 
     private static final long WEEK_MS = 7L * 24L * 60L * 60L * 1000L;
+    private static final int MAX_PAYOUTS = 8;
     private static final DateTimeFormatter LOCAL = DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm");
+    private static final DateTimeFormatter PAY_DAY = DateTimeFormatter.ofPattern("d MMM", Locale.ENGLISH);
 
     private final ApexCore plugin;
 
@@ -66,6 +71,60 @@ public class TeamSprintManager {
         if (now < firstReset) return firstReset;
         long weeks = (now - firstReset) / WEEK_MS;
         return firstReset + (weeks + 1L) * WEEK_MS;
+    }
+
+    /**
+     * Mondays from {@code first-reset} through {@code season.map-end-date} (inclusive).
+     * Season 3 is 31 Aug, 7 Sep, 14 Sep, 21 Sep.
+     */
+    public int getPayoutCount() {
+        long first = getFirstResetMs();
+        long end = getMapEndMs();
+        if (first <= 0L) return 0;
+        if (end < first) return 1;
+        int n = 1 + (int) ((end - first) / WEEK_MS);
+        if (n < 1) return 1;
+        return n > MAX_PAYOUTS ? MAX_PAYOUTS : n;
+    }
+
+    /** Instant of payout {@code index} (1-based), or {@code 0} if out of range. */
+    public long getPayoutMs(int index) {
+        if (index < 1 || index > getPayoutCount()) return 0L;
+        return getFirstResetMs() + (index - 1L) * WEEK_MS;
+    }
+
+    /**
+     * Hologram line for payout {@code index} (1-based). Past Mondays are struck;
+     * the next one is yellow; later ones are muted. Out-of-range is a single space
+     * so DecentHolograms can hide the line.
+     */
+    public String formatPayoutHoloLine(int index) {
+        long payAt = getPayoutMs(index);
+        if (payAt <= 0L) return " ";
+        String date = Instant.ofEpochMilli(payAt).atZone(getZone()).toLocalDate().format(PAY_DAY);
+        long now = System.currentTimeMillis();
+        if (now >= payAt) {
+            return "&8&m" + date;
+        }
+        long previous = index <= 1 ? Long.MIN_VALUE : getPayoutMs(index - 1);
+        if (index == 1 || now >= previous) {
+            return "&e" + date;
+        }
+        return "&7" + date;
+    }
+
+    /** Map-end midnight in the sprint timezone. */
+    public long getMapEndMs() {
+        String raw = plugin.getConfig().getString("season.map-end-date", "2026-09-21");
+        if (raw == null || raw.trim().isEmpty()) raw = "2026-09-21";
+        try {
+            LocalDate end = LocalDate.parse(raw.trim());
+            return end.atStartOfDay(getZone()).toInstant().toEpochMilli();
+        } catch (DateTimeParseException ex) {
+            plugin.getLogger().warning("[TeamSprint] Bad season.map-end-date: " + raw
+                    + " (expected yyyy-MM-dd). Using 2026-09-21.");
+            return LocalDate.of(2026, 9, 21).atStartOfDay(getZone()).toInstant().toEpochMilli();
+        }
     }
 
     /** Short remaining time for holograms / TAB, e.g. {@code 2d 4h}. */

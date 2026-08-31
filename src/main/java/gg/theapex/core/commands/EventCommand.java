@@ -125,7 +125,7 @@ public class EventCommand implements CommandExecutor, TabCompleter {
 
                 String mode = args[1].toUpperCase();
 
-                if (mode.equals("SUMO") || mode.equals("SPLEEF") || mode.equals("BLOCKPARTY") || mode.equals("REDROVER")) {
+                if (mode.equals("SUMO") || mode.equals("SPLEEF") || mode.equals("BLOCKPARTY") || mode.equals("REDROVER") || mode.equals("HUNGERGAMES")) {
                     if (args.length < 5) {
                         p.sendMessage(ChatUtil.color("&8&m+-------------&6&l REGION EVENT SETUP &8&m-------------+"));
                         p.sendMessage(ChatUtil.color(" &eUsage: /event setlocation " + mode + " <Map> <Region> <Type>"));
@@ -246,6 +246,8 @@ public class EventCommand implements CommandExecutor, TabCompleter {
         List<String> required = new ArrayList<>();
         if (mode.equals("TDM")) required.addAll(Arrays.asList("team1", "team2", "lobby", "spectator"));
         else if (mode.equals("FFA") || mode.equals("OITC")) required.addAll(Arrays.asList("l1", "l2", "l3", "l4", "lobby", "spectator"));
+        else if (mode.equals("RELIC")) required.addAll(Arrays.asList("l1", "l2", "l3", "l4", "relic", "lobby", "spectator"));
+        else if (mode.equals("HUNGERGAMES")) required.addAll(Arrays.asList("l1", "l2", "l3", "l4", "center", "lobby", "spectator"));
         else if (mode.equals("LMS")) required.addAll(Arrays.asList("l1", "l2", "l3", "l4", "center", "lobby", "spectator"));
         else if (mode.equals("SUMO")) required.addAll(Arrays.asList("team1", "team2", "lobby", "spectator"));
         else if (mode.equals("SPLEEF") || mode.equals("BLOCKPARTY")) required.addAll(Arrays.asList("l1", "l2", "l3", "l4", "lobby", "spectator"));
@@ -258,7 +260,7 @@ public class EventCommand implements CommandExecutor, TabCompleter {
         p.sendMessage(ChatUtil.color("&8&m+---------------- &6&lEVENT REVIEW &8&m----------------+"));
         p.sendMessage(ChatUtil.color("&7Mode: &f" + mode + " &8| &7Map: &f" + map));
 
-        if (mode.equals("SUMO") || mode.equals("SPLEEF") || mode.equals("BLOCKPARTY")) {
+        if (mode.equals("SUMO") || mode.equals("SPLEEF") || mode.equals("BLOCKPARTY") || mode.equals("HUNGERGAMES")) {
             String region = plugin.getConfig().getString("events." + mode.toLowerCase() + ".regions." + map);
             p.sendMessage(ChatUtil.color("&7Region link: " + (region == null ? "&cMissing" : "&a" + region)));
             if (mode.equals("SPLEEF")) {
@@ -288,10 +290,10 @@ public class EventCommand implements CommandExecutor, TabCompleter {
 
     private void sendSetLocationHelp(Player p) {
         p.sendMessage(ChatUtil.color("&8&m----------&6&l MAP SETUP &8&m----------"));
-        p.sendMessage(ChatUtil.color(" &6Standard (TDM/FFA/OITC/LMS):"));
+        p.sendMessage(ChatUtil.color(" &6Standard (TDM/FFA/OITC/Relic/LMS):"));
         p.sendMessage(ChatUtil.color(" &e/event setlocation <Mode> <Map> <Type>"));
         p.sendMessage(ChatUtil.color(""));
-        p.sendMessage(ChatUtil.color(" &6Region Events (Sumo/Spleef/BlockParty/RedRover):"));
+        p.sendMessage(ChatUtil.color(" &6Region Events (Sumo/Spleef/BlockParty/RedRover/HungerGames):"));
         p.sendMessage(ChatUtil.color(" &e/event setlocation <Mode> <Map> <Region> <Type>"));
         p.sendMessage(ChatUtil.color("&8&m----------------------------------"));
     }
@@ -327,7 +329,7 @@ public class EventCommand implements CommandExecutor, TabCompleter {
         }
 
         if (args.length == 2 && args[0].equalsIgnoreCase("review")) {
-            return StringUtil.copyPartialMatches(args[1], Arrays.asList("TDM", "FFA", "SUMO", "SPLEEF", "BLOCKPARTY", "OITC", "REDROVER", "LMS"), new ArrayList<>());
+            return StringUtil.copyPartialMatches(args[1], Arrays.asList("TDM", "FFA", "SUMO", "SPLEEF", "BLOCKPARTY", "OITC", "REDROVER", "RELIC", "HUNGERGAMES", "LMS"), new ArrayList<>());
         }
 
         if (args.length == 3 && args[0].equalsIgnoreCase("review")) {
@@ -337,7 +339,7 @@ public class EventCommand implements CommandExecutor, TabCompleter {
         }
 
         if (args.length == 2 && args[0].equalsIgnoreCase("setlocation")) {
-            return StringUtil.copyPartialMatches(args[1], Arrays.asList("TDM", "FFA", "SUMO", "SPLEEF", "BLOCKPARTY", "OITC", "REDROVER", "LMS"), new ArrayList<>());
+            return StringUtil.copyPartialMatches(args[1], Arrays.asList("TDM", "FFA", "SUMO", "SPLEEF", "BLOCKPARTY", "OITC", "REDROVER", "RELIC", "HUNGERGAMES", "LMS"), new ArrayList<>());
         }
 
         if (args.length == 3 && args[0].equalsIgnoreCase("setlocation")) {
@@ -349,7 +351,7 @@ public class EventCommand implements CommandExecutor, TabCompleter {
         if (args.length == 4 && args[0].equalsIgnoreCase("setlocation")) {
             String mode = args[1].toUpperCase();
 
-            if (mode.equals("SUMO") || mode.equals("SPLEEF") || mode.equals("BLOCKPARTY")) {
+            if (mode.equals("SUMO") || mode.equals("SPLEEF") || mode.equals("BLOCKPARTY") || mode.equals("HUNGERGAMES")) {
                 if (Bukkit.getPluginManager().getPlugin("WorldGuard") != null) {
                     try {
                         return StringUtil.copyPartialMatches(args[3],
@@ -363,6 +365,7 @@ public class EventCommand implements CommandExecutor, TabCompleter {
             List<String> nodes = new ArrayList<>();
             if (mode.equals("TDM")) nodes.addAll(Arrays.asList("team1", "team2", "lobby", "spectator"));
             else if (mode.equals("FFA") || mode.equals("OITC")) nodes.addAll(Arrays.asList("L1", "L2", "L3", "L4", "lobby", "spectator"));
+            else if (mode.equals("RELIC")) nodes.addAll(Arrays.asList("L1", "L2", "L3", "L4", "relic", "lobby", "spectator"));
             else if (mode.equals("LMS")) nodes.addAll(Arrays.asList("L1", "L2", "L3", "L4", "center", "lobby", "spectator"));
             return StringUtil.copyPartialMatches(args[3], nodes, new ArrayList<>());
         }
@@ -375,6 +378,8 @@ public class EventCommand implements CommandExecutor, TabCompleter {
                 return StringUtil.copyPartialMatches(args[4], Arrays.asList("L1", "L2", "L3", "L4", "lobby", "spectator", "floor"), new ArrayList<>());
             } else if (mode.equals("BLOCKPARTY")) {
                 return StringUtil.copyPartialMatches(args[4], Arrays.asList("L1", "L2", "L3", "L4", "lobby", "spectator"), new ArrayList<>());
+            } else if (mode.equals("HUNGERGAMES")) {
+                return StringUtil.copyPartialMatches(args[4], Arrays.asList("L1", "L2", "L3", "L4", "L5", "L6", "L7", "L8", "center", "lobby", "spectator"), new ArrayList<>());
             }
         }
 

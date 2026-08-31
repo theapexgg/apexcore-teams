@@ -139,6 +139,25 @@ public final class ScoreboardConfig {
         put("oitc.top-empty", "{detail}&7#1: &8---");
         put("oitc.you", "{detail}&7You: &e{kills}&8/{target}");
 
+        put("relic.header", "&6&lRELIC");
+        put("relic.target", "{detail}&7First to: &e{target}s");
+        put("relic.time", "{detail}&7Time: &e{time}");
+        put("relic.holder", "{detail}&7Holder: &6{name} &8- &e{seconds}s");
+        put("relic.holder-empty", "{detail}&7Holder: &8---");
+        put("relic.top", "{detail}&7#1: &e{name} &8- &e{seconds}s");
+        put("relic.top-empty", "{detail}&7#1: &8---");
+        put("relic.you", "{detail}&7You: &e{seconds}s");
+
+        put("hungergames.header", "&6&lHUNGER GAMES");
+        put("hungergames.alive", "{detail}&7Alive: &f{alive}");
+        put("hungergames.border", "{detail}&7Circle: &f{border}");
+        put("hungergames.grace", "{detail}&7Grace");
+        put("hungergames.time", "{detail}&7Time: &e{time}");
+        put("hungergames.top", "{detail}&7#1: &e{name} &8- &c{kills}");
+        put("hungergames.top-empty", "{detail}&7#1: &8---");
+        put("hungergames.you-alive", "{detail}&7You: &e{kills} &7kills");
+        put("hungergames.you-spectating", "{detail}&7You: &7Spectating");
+
         put("lms.header", "&6&lLMS");
         put("lms.alive", "{detail}&7Alive: &f{alive}");
         put("lms.border", "{detail}&7Border: &f{border}");

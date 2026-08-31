@@ -7,10 +7,10 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.ThreadLocalRandom;
 
-/** Config-backed #1 / #2 / #3 payout tables for standard KoTH, Conquest, and Citadel. */
+/** Config-backed #1 / #2 / #3 payout tables for standard KoTH and Citadel. */
 public final class KothRewards {
 
-    public enum Mode { SNOW, END, DINOSAUR, CONQUEST, CITADEL }
+    public enum Mode { SNOW, END, DINOSAUR, CITADEL }
 
     private static final String[] KEY_TYPE_CYCLE = {"koth", "conquest", "event", "basic", "rare"};
 
@@ -131,43 +131,37 @@ public final class KothRewards {
         }
 
         public static Set defaultsSnow(double firstMoney) {
+            double first = firstMoney > 0 ? firstMoney : 4000;
             return new Set(
-                    new Tier(firstMoney, 3, 5, 1500, "koth"),
-                    new Tier(firstMoney * 0.5, 2, 2, 0, "koth"),
-                    new Tier(firstMoney * 0.25, 1, 2, 0, "koth")
+                    new Tier(first, 2, 2, 600, "koth"),
+                    new Tier(Math.round(first * 0.45), 1, 1, 225, "koth"),
+                    new Tier(Math.round(first * 0.22), 1, 1, 125, "koth")
             );
         }
 
         public static Set defaultsEnd(double firstMoney) {
+            double first = firstMoney > 0 ? firstMoney : 4500;
             return new Set(
-                    new Tier(firstMoney, 3, 5, 2250, "koth"),
-                    new Tier(firstMoney * 0.5, 2, 2, 0, "koth"),
-                    new Tier(firstMoney * 0.25, 1, 2, 0, "koth")
+                    new Tier(first, 4, 4, 600, "koth"),
+                    new Tier(Math.round(first * 0.67), 2, 2, 225, "koth"),
+                    new Tier(Math.round(first * 0.20), 1, 1, 125, "koth")
             );
         }
 
         public static Set defaultsDinosaur(double firstMoney) {
+            double first = firstMoney > 0 ? firstMoney : 7000;
             return new Set(
-                    new Tier(firstMoney, 3, 5, 2750, "koth"),
-                    new Tier(firstMoney * 0.5, 2, 2, 400, "koth"),
-                    new Tier(firstMoney * 0.25, 1, 2, 225, "koth")
-            );
-        }
-
-        /** S3: Conquest is admin-run only and pays like Citadel — no $20k jackpot. */
-        public static Set defaultsConquest() {
-            return new Set(
-                    new Tier(8000, 3, 4, 2000, "conquest"),
-                    new Tier(4000, 2, 2, 800, "conquest"),
-                    new Tier(2000, 1, 1, 400, "conquest")
+                    new Tier(first, 3, 3, 1200, "koth"),
+                    new Tier(Math.round(first * 0.43), 2, 2, 450, "koth"),
+                    new Tier(Math.round(first * 0.21), 1, 1, 225, "koth")
             );
         }
 
         public static Set defaultsCitadel() {
             return new Set(
-                    new Tier(8000, 3, 4, 2000, "conquest"),
-                    new Tier(4000, 2, 2, 800, "conquest"),
-                    new Tier(2000, 1, 1, 400, "conquest")
+                    new Tier(12000, 4, 4, 3000, "conquest"),
+                    new Tier(6000, 2, 2, 1200, "conquest"),
+                    new Tier(3000, 1, 1, 600, "conquest")
             );
         }
 

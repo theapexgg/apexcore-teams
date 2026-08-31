@@ -163,7 +163,6 @@ public class PlayerData {
     private boolean  hasPlayed          = false;
     private boolean  onboardingComplete = false;
     private int      joinNumber         = 0;
-    private boolean  nightVisionEnabled = false;
     private Location lastLocation;
 
     // ── Inventory serialization ─────────────────────────────────────────────
@@ -478,8 +477,6 @@ public class PlayerData {
     public void     setOnboardingComplete(boolean v){ onboardingComplete = v; }
     public int      getJoinNumber()                 { return joinNumber; }
     public void     setJoinNumber(int v)            { joinNumber = Math.max(0, v); }
-    public boolean  isNightVisionEnabled()          { return nightVisionEnabled; }
-    public void     setNightVisionEnabled(boolean v){ nightVisionEnabled = v; }
     public Location getLastLocation()               { return lastLocation; }
     public void     setLastLocation(Location l)     { lastLocation = l; }
 

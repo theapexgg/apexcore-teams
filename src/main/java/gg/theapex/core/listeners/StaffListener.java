@@ -98,8 +98,7 @@ public class StaffListener implements Listener {
 
         if (hand.isSimilar(StaffItems.ZOOM.build())
                 || hand.isSimilar(StaffItems.INVENTORY_VIEWER.build())
-                || hand.isSimilar(StaffItems.FREEZE.build())
-                || hand.isSimilar(StaffItems.BETTER_VIEW.build())) {
+                || hand.isSimilar(StaffItems.FREEZE.build())) {
             return;
         }
 
@@ -143,22 +142,6 @@ public class StaffListener implements Listener {
         if (hand.isSimilar(StaffItems.INVENTORY_VIEWER.build())) {
             e.setCancelled(true);
             openTargetInventoryView(staff, target);
-        }
-    }
-
-    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
-    public void onPoolStyleItemHeld(PlayerItemHeldEvent e) {
-        Player staff = e.getPlayer();
-        if (!staffManager.isInStaffMode(staff)) return;
-
-        ItemStack selected = staff.getInventory().getItem(e.getNewSlot());
-        if (selected != null
-                && selected.isSimilar(StaffItems.BETTER_VIEW.build())) {
-            staff.addPotionEffect(new PotionEffect(
-                    PotionEffectType.NIGHT_VISION,
-                    Integer.MAX_VALUE, 255, false, false));
-        } else {
-            staff.removePotionEffect(PotionEffectType.NIGHT_VISION);
         }
     }
 

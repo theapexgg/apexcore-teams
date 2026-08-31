@@ -14,6 +14,8 @@ import org.bukkit.event.Listener;
 import org.bukkit.event.player.AsyncPlayerPreLoginEvent;
 import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
+import org.bukkit.potion.PotionEffect;
+import org.bukkit.potion.PotionEffectType;
 
 import java.text.NumberFormat;
 import java.util.Locale;
@@ -89,6 +91,7 @@ public class JoinListener implements Listener {
         }
 
         HiddenItemLore.sanitizePlayer(p);
+        stripLegacyNightVision(p);
 
         // First-login — starter kit + welcome (see hasPlayed + Mongo returning cache).
         PlayerData data = plugin.getPlayerDataManager().getData(uuid);
@@ -261,5 +264,19 @@ public class JoinListener implements Listener {
         }
         plugin.getPlayerDataManager().unloadData(uuid);
         plugin.getBackManager().unload(uuid);
+    }
+
+    /**
+     * Drop leftover {@code /nv} / staff Better View (very long duration).
+     * Vanilla night-vision potions are at most 8 minutes.
+     */
+    public static void stripLegacyNightVision(Player player) {
+        if (player == null || !player.isOnline()) return;
+        for (PotionEffect effect : player.getActivePotionEffects()) {
+            if (effect.getType().equals(PotionEffectType.NIGHT_VISION) && effect.getDuration() > 20 * 60 * 10) {
+                player.removePotionEffect(PotionEffectType.NIGHT_VISION);
+                return;
+            }
+        }
     }
 }

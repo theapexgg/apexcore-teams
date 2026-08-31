@@ -20,7 +20,7 @@ import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * Kills the "yeet the defender off the point" meta: while a player stands on a
- * live capture zone (running KoTH / Conquest / Citadel, any outpost, active
+ * live capture zone (running KoTH / Citadel, any outpost, active
  * Hardpoint), the Knockback enchant and Punch arrow extra knockback are
  * stripped before the server calculates velocity — only vanilla base-hit
  * knockback applies. Normal hits are completely untouched.

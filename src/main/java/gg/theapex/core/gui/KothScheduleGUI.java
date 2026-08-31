@@ -28,7 +28,7 @@ import java.util.Map;
 import java.util.UUID;
 
 /**
- * Interactive KoTH / Conquest schedule editor (times, days, event type).
+ * Interactive KoTH / Citadel schedule editor (times, days, event type).
  */
 public class KothScheduleGUI implements Listener {
 
@@ -142,9 +142,6 @@ public class KothScheduleGUI implements Listener {
         if (draft.getType() == KothEvent.KothType.CITADEL) {
             typeMat = Material.GOLD_BLOCK;
             typeColor = "&6";
-        } else if (draft.getType() == KothEvent.KothType.CONQUEST) {
-            typeMat = Material.NETHER_STAR;
-            typeColor = "&d";
         } else if (draft.getHill() == gg.theapex.core.managers.KothHill.END) {
             typeMat = Material.ENDER_STONE;
             typeColor = "&b";
@@ -154,7 +151,7 @@ public class KothScheduleGUI implements Listener {
         }
         inv.setItem(EDIT_EVENT_TYPE, icon(typeMat, typeColor + "&l" + draft.eventLabel(),
                 "&7Click to cycle event type",
-                "&8» &eSnow &8→ &bEnd &8→ &2Dinosaur &8→ &dConquest &8→ &6Citadel"));
+                "&8» &eSnow &8→ &bEnd &8→ &2Dinosaur &8→ &6Citadel"));
 
         if (session.index >= 0) {
             inv.setItem(EDIT_DELETE, icon(Material.LAVA_BUCKET, "&c&lDelete",
@@ -286,7 +283,6 @@ public class KothScheduleGUI implements Listener {
         String time = schedule.getTime().format(fmt);
         String typeTag;
         if (schedule.getType() == KothEvent.KothType.CITADEL) typeTag = "&6[Citadel]";
-        else if (schedule.getType() == KothEvent.KothType.CONQUEST) typeTag = "&d[Conquest]";
         else typeTag = schedule.getHill().scheduleTag();
         KothScheduleDraft draft = KothScheduleDraft.fromSchedule(schedule);
         return icon(Material.WATCH, "&e&l" + time + " &8#" + (index + 1),

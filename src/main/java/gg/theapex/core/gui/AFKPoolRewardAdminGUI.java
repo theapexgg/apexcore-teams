@@ -116,7 +116,8 @@ public final class AFKPoolRewardAdminGUI implements Listener {
 
         if (slot == INFO_SLOT) {
             ApexCore plugin = ApexCore.getInstance();
-            int seconds = Math.max(1, plugin.getConfig().getInt("afk-pool.reward-seconds", 3540));
+            int seconds = Math.max(1, plugin.getConfig().getInt("afk-pool.reward-seconds",
+                    AFKPoolRewardTable.DEFAULT_REWARD_SECONDS));
             if (click == ClickType.LEFT) seconds += 60;
             else if (click == ClickType.RIGHT) seconds = Math.max(60, seconds - 60);
             else if (click == ClickType.SHIFT_LEFT) seconds += 300;
@@ -199,7 +200,7 @@ public final class AFKPoolRewardAdminGUI implements Listener {
         if (meta == null) return item;
 
         int seconds = Math.max(1, ApexCore.getInstance().getConfig()
-                .getInt("afk-pool.reward-seconds", 3540));
+                .getInt("afk-pool.reward-seconds", AFKPoolRewardTable.DEFAULT_REWARD_SECONDS));
 
         meta.setDisplayName(color("&b&lReward Interval"));
         List<String> lore = new ArrayList<String>();

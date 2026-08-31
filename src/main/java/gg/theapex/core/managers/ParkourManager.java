@@ -8,6 +8,7 @@ import gg.theapex.core.ApexCore;
 import gg.theapex.core.data.PlayerData;
 import gg.theapex.core.utils.BroadcastUtil;
 import gg.theapex.core.utils.ChatUtil;
+import gg.theapex.core.utils.SpawnRegionUtil;
 import gg.theapex.core.utils.TitleUtils;
 import org.bson.Document;
 import org.bukkit.Bukkit;
@@ -113,6 +114,11 @@ public class ParkourManager implements Listener, CommandExecutor {
             return true;
         }
 
+        if (SpawnRegionUtil.isInSpawn(p)) {
+            warpToParkour(p, start, course);
+            return true;
+        }
+
         p.sendMessage(ChatColor.GRAY + "Teleporting to Parkour in " + ChatColor.GREEN + "3 seconds" + ChatColor.GRAY + "... Don't move!");
 
         final Location origin = p.getLocation();
@@ -140,14 +146,18 @@ public class ParkourManager implements Listener, CommandExecutor {
                 return;
             }
 
-            p.teleport(start);
-            p.sendMessage(ChatColor.GREEN + "You have warped to the Parkour!");
-            p.sendMessage(ChatUtil.color("&e&lPARKOUR &8» &7Course &f" + warpCourse + "/" + arenaCount()
-                    + "&7. " + remainingLine(p)));
-            p.playSound(p.getLocation(), Sound.ENDERMAN_TELEPORT, 1f, 1f);
+            warpToParkour(p, start, warpCourse);
         }, 60L);
 
         return true;
+    }
+
+    private void warpToParkour(Player p, Location start, int course) {
+        p.teleport(start);
+        p.sendMessage(ChatColor.GREEN + "You have warped to the Parkour!");
+        p.sendMessage(ChatUtil.color("&e&lPARKOUR &8» &7Course &f" + course + "/" + arenaCount()
+                + "&7. " + remainingLine(p)));
+        p.playSound(p.getLocation(), Sound.ENDERMAN_TELEPORT, 1f, 1f);
     }
 
     /** Duel / event / tournament spectate, or leftover SPECTATOR gamemode. */

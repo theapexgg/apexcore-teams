@@ -42,6 +42,8 @@ public class EventManageGUI implements Listener {
         inv.setItem(23, createItem(Material.BOW, "&c&lOITC Editor", "&7Configure OITC Spawns"));
         inv.setItem(24, createItem(Material.WOOL, "&d&lBLOCK PARTY Editor", (short) 6, "&7Configure Colors"));
         inv.setItem(25, createItem(Material.GOLD_SWORD, "&6&lLMS Editor", "&7Configure Warzone LMS"));
+        inv.setItem(28, createItem(Material.NETHER_STAR, "&6&lRELIC Editor", "&7Configure Relic Arena"));
+        inv.setItem(29, createItem(Material.CHEST, "&6&lHUNGER GAMES Editor", "&7Configure HG Bowl"));
 
         p.openInventory(inv);
         p.playSound(p.getLocation(), Sound.CHEST_OPEN, 1f, 1f);
@@ -73,6 +75,10 @@ public class EventManageGUI implements Listener {
 
         if (mode.equalsIgnoreCase("LMS")) {
             required = new String[]{"L1", "L2", "L3", "L4", "center", "lobby", "spectator"};
+        } else if (mode.equalsIgnoreCase("RELIC")) {
+            required = new String[]{"L1", "L2", "L3", "L4", "relic", "lobby", "spectator"};
+        } else if (mode.equalsIgnoreCase("HUNGERGAMES")) {
+            required = new String[]{"L1", "L2", "L3", "L4", "center", "lobby", "spectator"};
         } else if (mode.equalsIgnoreCase("FFA") || mode.equalsIgnoreCase("SPLEEF") || mode.equalsIgnoreCase("OITC") || mode.equalsIgnoreCase("BLOCKPARTY")) {
             required = new String[]{"L1", "L2", "L3", "L4", "lobby", "spectator"};
         } else {
@@ -86,7 +92,7 @@ public class EventManageGUI implements Listener {
                     "&7Status: " + (isSet ? "&a&lSET" : "&c&lNOT SET"), "", isSet ? "&4&nShift-Click to Delete" : "&8Waiting..."));
         }
 
-        if (mode.equalsIgnoreCase("SUMO") || mode.equalsIgnoreCase("SPLEEF") || mode.equalsIgnoreCase("BLOCKPARTY")) {
+        if (mode.equalsIgnoreCase("SUMO") || mode.equalsIgnoreCase("SPLEEF") || mode.equalsIgnoreCase("BLOCKPARTY") || mode.equalsIgnoreCase("HUNGERGAMES")) {
             boolean regionSet = plugin.getConfig().contains("events." + mode.toLowerCase() + ".regions." + map);
             Material mat = regionSet ? Material.EMERALD_BLOCK : Material.REDSTONE_BLOCK;
             pointItems.add(createItem(mat, "&b&lREGION LINK", "&7Status: " + (regionSet ? "&a&lLINKED" : "&c&lUNLINKED"), "", "&7Use /event setlocation ... region"));
@@ -97,7 +103,8 @@ public class EventManageGUI implements Listener {
         if (size == 4) dynamicSlots = new int[]{20, 21, 23, 24};
         else if (size == 5) dynamicSlots = new int[]{20, 21, 22, 23, 24};
         else if (size == 6) dynamicSlots = new int[]{19, 20, 21, 23, 24, 25};
-        else dynamicSlots = new int[]{19, 20, 21, 22, 23, 24, 25};
+        else if (size == 7) dynamicSlots = new int[]{19, 20, 21, 22, 23, 24, 25};
+        else dynamicSlots = new int[]{19, 20, 21, 22, 23, 24, 25, 28};
 
         for (int i = 0; i < size; i++) {
             inv.setItem(dynamicSlots[i], pointItems.get(i));
@@ -130,6 +137,8 @@ public class EventManageGUI implements Listener {
             else if (item.getType() == Material.BOW) openMapSelect(p, "OITC");
             else if (item.getType() == Material.WOOL) openMapSelect(p, "BLOCKPARTY");
             else if (item.getType() == Material.GOLD_SWORD) openMapSelect(p, "LMS");
+            else if (item.getType() == Material.NETHER_STAR) openMapSelect(p, "RELIC");
+            else if (item.getType() == Material.CHEST) openMapSelect(p, "HUNGERGAMES");
         }
         else if (plainTitle.contains("Database:")) {
             String mode = plainTitle.replace("» Database: ", "").trim();

@@ -363,11 +363,11 @@ public class BloodbathManager implements Listener {
     }
 
     private List<Integer> moneyPodium() {
-        return podiumList("bloodbath.rewards.money", 2500, 1500, 800);
+        return podiumList("bloodbath.rewards.money", 3750, 2250, 1200);
     }
 
     private List<Integer> pointsPodium() {
-        return podiumList("bloodbath.rewards.clan-points", 100, 60, 35);
+        return podiumList("bloodbath.rewards.clan-points", 150, 90, 55);
     }
 
     private List<Integer> podiumList(String path, int first, int second, int third) {

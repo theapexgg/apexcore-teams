@@ -15,7 +15,7 @@ import java.util.Comparator;
 import java.util.List;
 
 /**
- * WorldGuard helpers for KoTH / Conquest admin setup (1.8 WG 6.x).
+ * WorldGuard helpers for KoTH / Citadel admin setup (1.8 WG 6.x).
  */
 public final class KothRegionUtil {
 

@@ -265,6 +265,8 @@ public class StatsGUI {
         l.add(kv ("TDM Kills",   String.valueOf(tdmKills)));
         l.add(kv ("OITC Kills",  String.valueOf(oitcKills)));
         l.add(kv ("Sumo Wins",   String.valueOf(sumoWins)));
+        l.add(kv ("Relic Wins",  String.valueOf(sm.getStat(uuid, "relic_wins"))));
+        l.add(kv ("HG Wins",     String.valueOf(sm.getStat(uuid, "hungergames_wins"))));
         l.add("");
         l.add(kvc("Bounties",    C_ACCENT, String.valueOf(data.getBountiesClaimedCount())));
         l.add(kvc("Bounty $",    C_POS,    "$" + MONEY_DF.format(data.getTotalBountyEarned())));

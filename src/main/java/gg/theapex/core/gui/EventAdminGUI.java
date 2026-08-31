@@ -73,6 +73,8 @@ public class EventAdminGUI implements Listener {
             inv.setItem(23, createItem(Material.BOW, "&c&lOITC", true, "&8One In The Chamber", "", "&7One shot bow kills.", "&7Configurable limits.", "", "&e» Click to config"));
             inv.setItem(24, createItem(Material.WOOL, "&d&lBLOCK PARTY", true, (short) 6, "&8Color matching", "", "&7Stand on the right color.", "", "&e» Click to config"));
             inv.setItem(25, createItem(Material.GOLD_SWORD, "&6&lLMS", true, "&8Last Man Standing", "", "&7Server-wide warzone event.", "&7All online &8| &7own gear &8| &7real drops", "", "&e» Click to start"));
+            inv.setItem(28, createItem(Material.NETHER_STAR, "&6&lRELIC", true, "&8Keep-away", "", "&7Hold the Relic to score.", "", "&e» Click to config"));
+            inv.setItem(29, createItem(Material.CHEST, "&6&lHUNGER GAMES", true, "&8Loot last standing", "", "&7Chests, shrinking circle.", "", "&e» Click to config"));
         }
 
         boolean autoOn = manager.isAutoScheduleEnabled();
@@ -177,6 +179,8 @@ public class EventAdminGUI implements Listener {
             else if (type == Material.BOW) openConfig(p, "OITC");
             else if (type == Material.WOOL) openConfig(p, "BLOCKPARTY");
             else if (type == Material.GOLD_SWORD) openConfig(p, "LMS");
+            else if (type == Material.NETHER_STAR) openConfig(p, "RELIC");
+            else if (type == Material.CHEST) openConfig(p, "HUNGERGAMES");
             else if (type == Material.TNT && e.isShiftClick()) { manager.endEvent("Terminated by Admin"); p.closeInventory(); }
             else if (type == Material.EMERALD && slot == 29) { plugin.getQueueManager().forceStart(); p.closeInventory(); }
             else if (type == Material.BEACON && slot == 31 && !(manager.getCurrentEvent() instanceof LMSEvent)) {
@@ -257,6 +261,12 @@ public class EventAdminGUI implements Listener {
                 } else if (session.type.equalsIgnoreCase("OITC")) {
                     event = new OITCEvent(plugin, manager, session.map, session.targetKills);
                     msg = "&6&lAPEX &8» &fOne In The Chamber initialized.";
+                } else if (session.type.equalsIgnoreCase("RELIC")) {
+                    event = new RelicEvent(plugin, manager, session.map);
+                    msg = "&6&lAPEX &8» &fRelic initialized.";
+                } else if (session.type.equalsIgnoreCase("HUNGERGAMES")) {
+                    event = new HungerGamesEvent(plugin, manager, session.map);
+                    msg = "&6&lAPEX &8» &fHunger Games initialized.";
                 } else {
                     event = new SumoEvent(plugin, manager, session.map);
                     msg = "&6&lAPEX &8» &fSumo Tournament initialized.";

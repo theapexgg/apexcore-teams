@@ -95,7 +95,7 @@ public class TargetEventManager implements Listener {
     private static final int TARGET_TIER_3_MAX = 1250;
     private static final int TARGET_TIER_4_MIN = 1250;
     private static final int TARGET_TIER_4_MAX = 1500;
-    private static final int DEFAULT_CLAN_POINTS = 150;
+    private static final int DEFAULT_CLAN_POINTS = 225;
 
     // Consecutive streaks (in-memory; restart resets them, which is fine for a
     // ~35-minute event cadence). Lifetime targetProgress still drives bounty tiers.
@@ -572,17 +572,17 @@ public class TargetEventManager implements Listener {
 
     /** Extra team points on top of the base payout, keyed by consecutive wins. */
     private int streakBonusPoints(int streak) {
-        if (streak >= 4) return 150;
-        if (streak == 3) return 100;
-        if (streak == 2) return 50;
+        if (streak >= 4) return 225;
+        if (streak == 3) return 150;
+        if (streak == 2) return 75;
         return 0;
     }
 
     /** Extra team tokens on top of the base payout, keyed by consecutive wins. */
     private int streakBonusTokens(int streak) {
-        if (streak >= 4) return 30;
-        if (streak == 3) return 20;
-        if (streak == 2) return 10;
+        if (streak >= 4) return 45;
+        if (streak == 3) return 30;
+        if (streak == 2) return 15;
         return 0;
     }
 

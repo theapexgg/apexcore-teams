@@ -22,6 +22,8 @@ public class EventListener implements Listener {
      * Global death hook — delegates to the active event's onPlayerDeath().
      *
      * Routing logic per event:
+     *  - RelicEvent:     unlimited respawns; Relic drop handled in onDeath
+     *  - HungerGamesEvent: FFA-style elimination; onDeath in the event class
      *  - TDMEvent:       onPlayerDeath is a no-op (respawn is handled by its own @EventHandler onDeath)
      *  - FFAEvent:       onPlayerDeath is a no-op; FFAEvent.onDeath handles elimination + win.
      *  - SpleefEvent:    onPlayerDeath calls eliminate() which calls leaveEvent internally

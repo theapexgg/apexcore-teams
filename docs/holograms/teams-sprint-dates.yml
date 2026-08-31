@@ -1,0 +1,28 @@
+# DecentHolograms — Weekly sprint pay dates (place beside teams-sprint.yml)
+# Copy to: plugins/DecentHolograms/holograms/teams-sprint-dates.yml
+# Requires PlaceholderAPI + ApexCore (%apex_*%)
+#
+# Mondays from first-reset through map end: 31 Aug, then +7 / +7 / +7.
+# Past dates strike through (%apex_sprint_pay_N%). Next Monday is yellow.
+#
+# Nudge X/Z so it sits beside the weekly standings board.
+location: world:3997.500:184.950:4739.500
+enabled: true
+display-range: 48
+update-range: 48
+update-interval: 1000
+facing: 0.0
+down-origin: false
+pages:
+- lines:
+  - content: '&7Pay dates'
+    height: 0.36
+  - content: '%apex_sprint_pay_1%'
+    height: 0.28
+  - content: '%apex_sprint_pay_2%'
+    height: 0.28
+  - content: '%apex_sprint_pay_3%'
+    height: 0.28
+  - content: '%apex_sprint_pay_4%'
+    height: 0.30
+  actions: {}

@@ -248,25 +248,25 @@ public class BloodbathEventManager implements Listener {
 
     private static double defaultMoney(int rank) {
         switch (rank) {
-            case 0: return 1500;
-            case 1: return 750;
-            default: return 400;
+            case 0: return 3750;
+            case 1: return 2250;
+            default: return 1200;
         }
     }
 
     private static int defaultTp(int rank) {
         switch (rank) {
             case 0: return 150;
-            case 1: return 75;
-            default: return 40;
+            case 1: return 90;
+            default: return 55;
         }
     }
 
     private static int defaultTokens(int rank) {
         switch (rank) {
-            case 0: return 25;
-            case 1: return 15;
-            default: return 10;
+            case 0: return 40;
+            case 1: return 25;
+            default: return 12;
         }
     }
 

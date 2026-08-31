@@ -3,7 +3,6 @@ package gg.theapex.core.commands;
 import gg.theapex.core.ApexCore;
 import gg.theapex.core.managers.DTCManager;
 import gg.theapex.core.utils.ChatUtil;
-import gg.theapex.core.utils.SpawnRegionUtil;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
 import org.bukkit.Material;
@@ -26,7 +25,6 @@ import java.util.UUID;
 
 public class DTCCommand implements CommandExecutor, TabCompleter {
 
-    private static final String PREFIX = "&5&lDTC &8� ";
     private static final String ADMIN_PERMISSION = "apex.dtc.admin";
 
     private final ApexCore plugin;
@@ -51,43 +49,12 @@ public class DTCCommand implements CommandExecutor, TabCompleter {
             return true;
         }
 
-        String sub = args[0].toLowerCase(Locale.ROOT);
-        if (sub.equals("join")) {
-            if (!(sender instanceof Player)) {
-                message(sender, "&cOnly players can join the event.");
-                return true;
-            }
-            Player player = (Player) sender;
-            if (!manager.isActive()) {
-                message(sender, "&cThere is no active DTC event.");
-                return true;
-            }
-            if (!manager.hasSpawn()) {
-                message(sender, "&cThe DTC join spawn has not been configured.");
-                return true;
-            }
-            if (plugin.getCombatManager() != null
-                    && plugin.getCombatManager().isTagged(player)) {
-                message(sender, "&cYou cannot join while in combat.");
-                return true;
-            }
-            if (!SpawnRegionUtil.isInSpawn(player)) {
-                message(sender, "&cYou must be at spawn to use /dtc join.");
-                return true;
-            }
-            if (!manager.teleportToEvent(player)) {
-                message(sender, "&cThe DTC spawn world is not loaded.");
-            } else {
-                message(sender, "&7Teleported to &fDestroy The Core&7.");
-            }
-            return true;
-        }
-
         if (!sender.hasPermission(ADMIN_PERMISSION)) {
             message(sender, "&cYou do not have permission.");
             return true;
         }
 
+        String sub = args[0].toLowerCase(Locale.ROOT);
         switch (sub) {
             case "help":
                 sendAdminHelp(sender);
@@ -107,7 +74,7 @@ public class DTCCommand implements CommandExecutor, TabCompleter {
                 start(sender);
                 return true;
             case "stop":
-                if (!manager.isActive()) {
+                if (!manager.isActive() && !manager.isPendingStart()) {
                     message(sender, "&cThere is no active DTC event.");
                 } else {
                     manager.stop(true);
@@ -126,7 +93,7 @@ public class DTCCommand implements CommandExecutor, TabCompleter {
                 } else if (!manager.teleportToEvent((Player) sender)) {
                     message(sender, "&cNo loaded DTC core/spawn is configured.");
                 } else {
-                    message(sender, "&7Teleported to the DTC arena.");
+                    message(sender, "&7Teleported to the DTC lookout.");
                 }
                 return true;
             case "reload":
@@ -182,12 +149,12 @@ public class DTCCommand implements CommandExecutor, TabCompleter {
 
     private void setSpawn(CommandSender sender) {
         if (!(sender instanceof Player)) {
-            message(sender, "&cOnly players can set the event spawn.");
+            message(sender, "&cOnly players can set the staff teleport.");
             return;
         }
         Player player = (Player) sender;
         manager.setEventSpawn(player.getLocation());
-        message(sender, "&aDTC join spawn set to your current location.");
+        message(sender, "&aDTC staff teleport set to your current location.");
     }
 
     private void setHealth(CommandSender sender, String[] args) {
@@ -232,8 +199,7 @@ public class DTCCommand implements CommandExecutor, TabCompleter {
     private void sendStatus(CommandSender sender) {
         sender.sendMessage(ChatUtil.color("&8&m----------------------------------------"));
         sender.sendMessage(ChatUtil.color("&5&lDESTROY THE CORE"));
-        sender.sendMessage(ChatUtil.color("&7Status: "
-                + (manager.isActive() ? "&a&lACTIVE" : "&c&lINACTIVE")));
+        sender.sendMessage(ChatUtil.color("&7Status: " + statusLabel()));
         sender.sendMessage(ChatUtil.color("&7Core: "
                 + formatCore()));
         sender.sendMessage(ChatUtil.color("&7Lives: &f"
@@ -241,7 +207,14 @@ public class DTCCommand implements CommandExecutor, TabCompleter {
         sender.sendMessage(ChatUtil.color("&7Reward: &a$"
                 + formatNumber(manager.getMoneyReward())
                 + " &7+ &6" + formatNumber(manager.getClanPointsReward())
-                + " Team Points"));
+                + " Team Points"
+                + tokenRewardSuffix()));
+        if (!manager.isActive()) {
+            long next = manager.getSecondsUntilNext();
+            if (next != Long.MAX_VALUE) {
+                sender.sendMessage(ChatUtil.color("&7Next: &e" + formatEta(next)));
+            }
+        }
 
         if (manager.isActive()) {
             List<Map.Entry<UUID, Integer>> top = manager.getTopDamage(3);
@@ -258,8 +231,6 @@ public class DTCCommand implements CommandExecutor, TabCompleter {
                             + entry.getValue() + " breaks"));
                 }
             }
-            sender.sendMessage(ChatUtil.color(
-                    "&d/dtc join &7to enter the event."));
         }
 
         if (sender.hasPermission(ADMIN_PERMISSION)) {
@@ -267,6 +238,31 @@ public class DTCCommand implements CommandExecutor, TabCompleter {
                     "&8Admin: &f/dtc help"));
         }
         sender.sendMessage(ChatUtil.color("&8&m----------------------------------------"));
+    }
+
+    private String statusLabel() {
+        if (manager.isActive()) return "&a&lACTIVE";
+        if (manager.isPendingStart()) return "&e&lSTARTING";
+        return "&c&lINACTIVE";
+    }
+
+    private static String formatEta(long seconds) {
+        if (seconds <= 0L) return "now";
+        long hours = seconds / 3600L;
+        long minutes = (seconds % 3600L) / 60L;
+        if (hours > 0L) {
+            if (minutes > 0L) return hours + "h " + minutes + "m";
+            return hours + "h";
+        }
+        if (minutes > 0L) return minutes + "m";
+        return "<1m";
+    }
+
+    private String tokenRewardSuffix() {
+        if (plugin.getTeamTokenManager() == null) return "";
+        int tokens = plugin.getTeamTokenManager().getConfiguredTokens("dtc-win");
+        if (tokens <= 0) return "";
+        return " &7+ &b" + tokens + " Tokens";
     }
 
     private String formatCore() {
@@ -287,7 +283,7 @@ public class DTCCommand implements CommandExecutor, TabCompleter {
         sender.sendMessage(ChatUtil.color(
                 "&d/dtc setblock [lives] &8- &7Claim the block you look at"));
         sender.sendMessage(ChatUtil.color(
-                "&d/dtc setspawn &8- &7Set the /dtc join location"));
+                "&d/dtc setspawn &8- &7Staff teleport lookout"));
         sender.sendMessage(ChatUtil.color(
                 "&d/dtc sethealth <lives> &8- &7Change core durability"));
         sender.sendMessage(ChatUtil.color(
@@ -297,7 +293,7 @@ public class DTCCommand implements CommandExecutor, TabCompleter {
         sender.sendMessage(ChatUtil.color(
                 "&d/dtc reset &8- &7Restore the block and all lives"));
         sender.sendMessage(ChatUtil.color(
-                "&d/dtc tp &8- &7Teleport to the arena"));
+                "&d/dtc tp &8- &7Teleport to the lookout or core"));
         sender.sendMessage(ChatUtil.color(
                 "&d/dtc reload &8- &7Reload DTC settings"));
         sender.sendMessage(ChatUtil.color("&8&m----------------------------------------"));
@@ -311,7 +307,7 @@ public class DTCCommand implements CommandExecutor, TabCompleter {
     }
 
     private void message(CommandSender sender, String message) {
-        sender.sendMessage(ChatUtil.color(PREFIX + message));
+        sender.sendMessage(ChatUtil.channel("DTC") + ChatUtil.color(message));
     }
 
     @Override
@@ -319,7 +315,7 @@ public class DTCCommand implements CommandExecutor, TabCompleter {
                                       String alias, String[] args) {
         if (args.length == 1) {
             List<String> options = new ArrayList<>(
-                    Arrays.asList("status", "join"));
+                    Collections.singletonList("status"));
             if (sender.hasPermission(ADMIN_PERMISSION)) {
                 options.addAll(Arrays.asList("help", "setblock", "setcore", "setspawn",
                         "sethealth", "start", "stop", "reset", "tp",

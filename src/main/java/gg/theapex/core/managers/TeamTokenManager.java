@@ -242,6 +242,9 @@ public class TeamTokenManager {
         if (lower.startsWith("koth")) {
             return "KoTH" + pretty.substring(4);
         }
+        if (lower.startsWith("dtc")) {
+            return "DTC" + pretty.substring(3);
+        }
         if (lower.startsWith("streak ")) {
             return pretty.substring(7) + " killstreak";
         }

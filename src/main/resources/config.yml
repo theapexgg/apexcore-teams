@@ -3,19 +3,29 @@
 
 dtc:
   enabled: true
+  # Clock: Europe/Berlin. Overnight = NA evening (ET/PT). Same as KoTH / Hardpoint.
+  timezone: Europe/Berlin
+  # Walk-up warning before a scheduled start (Hardpoint uses 180).
+  warning-seconds: 180
+  schedule:
+  - '01:30'
+  - '05:30'
+  - '10:00'
+  - '16:00'
   # A life is removed only after the core block is fully mined.
   max-health: 250
   announce-every-breaks: 25
   protect-when-inactive: true
   restore-delay-seconds: 5
   rewards:
-    money: 5000
-    clan-points: 500
+    # Daily KoTH #1 territory: cash + TP, plus 40 Tokens (dtc-win).
+    money: 4000
+    clan-points: 600
     # Console commands support %player%, %uuid%, and %clan%.
     commands: []
   # Filled automatically by /dtc setblock [lives].
   core: {}
-  # Filled automatically by /dtc setspawn.
+  # Staff teleport lookout. Filled automatically by /dtc setspawn.
   spawn: {}
 
 events:
@@ -63,6 +73,55 @@ events:
     min_players: 3
     target_kills: 10
     max-spawn-points: 12
+  relic:
+    min_players: 5
+    max_players: 24
+    target-seconds: 45
+    duration-seconds: 240
+    pickup-delay-ticks: 40
+    return-seconds: 12
+    slowness-amplifier: 0
+  hungergames:
+    min_players: 4
+    max_players: 24
+    grace-seconds: 18
+    duration-seconds: 420
+    start-radius: 80
+    final-radius: 12
+    shrink:
+      delay-seconds: 108
+      interval-seconds: 20
+      radius-step: 10
+    outside-border:
+      damage: 2.0
+    regions: {}
+    loot:
+      slots-min: 3
+      slots-max: 6
+      items:
+      - { material: WOOD_SWORD, weight: 20 }
+      - { material: STONE_SWORD, weight: 12 }
+      - { material: IRON_SWORD, weight: 6 }
+      - { material: WOOD_HELMET, weight: 10 }
+      - { material: WOOD_CHESTPLATE, weight: 10 }
+      - { material: WOOD_LEGGINGS, weight: 10 }
+      - { material: WOOD_BOOTS, weight: 10 }
+      - { material: LEATHER_HELMET, weight: 8 }
+      - { material: LEATHER_CHESTPLATE, weight: 8 }
+      - { material: IRON_HELMET, weight: 5 }
+      - { material: IRON_CHESTPLATE, weight: 4 }
+      - { material: IRON_LEGGINGS, weight: 4 }
+      - { material: IRON_BOOTS, weight: 4 }
+      - { material: DIAMOND_SWORD, weight: 1, diamond: true }
+      - { material: DIAMOND_HELMET, weight: 1, diamond: true }
+      - { material: BOW, weight: 8 }
+      - { material: ARROW, amount: 8, weight: 10 }
+      - { material: FISHING_ROD, weight: 6 }
+      - { material: GOLDEN_APPLE, amount: 1, weight: 4 }
+      - { material: BREAD, amount: 8, weight: 16 }
+      - { material: COOKED_BEEF, amount: 8, weight: 12 }
+      - { material: WEB, amount: 2, weight: 5 }
+      - { material: SNOW_BALL, amount: 8, weight: 6 }
   fishingcontest:
     enabled: true
     duration: 300
@@ -201,6 +260,7 @@ team-tokens:
   history-limit: 200
   rewards:
     koth-win: 40
+    dtc-win: 40
     koth-second: 15
     koth-third: 10
     citadel-win: 100
@@ -501,7 +561,9 @@ kits:
     check-interval-seconds: 60
 afk-pool:
   enabled: true
-  reward-seconds: 3540
+  seed-version: 1
+  # One weighted reward every 30 minutes while standing in the water.
+  reward-seconds: 1800
   daily-key-caps:
     vote: 2
     kill: 1
@@ -513,34 +575,37 @@ afk-pool:
     leave: true
   reward-table:
     entries:
-    - weight: 50
-      item: ENDER_PEARL 4
-    - weight: 40
-      item: NETHER_STAR 1 name:&6&lNether_Star lore:&7You_can_sell_this_valuable_star|&7at_the_&eStar_Merchant&7!
-    - weight: 15
-      item: NETHER_STAR 2 name:&6&lNether_Star lore:&7You_can_sell_this_valuable_star|&7at_the_&eStar_Merchant&7!
-    - weight: 25
-      item: EXP_BOTTLE 16
+    - weight: 30
+      item: ENDER_PEARL 8
+    - weight: 24
+      item: GOLDEN_APPLE 8
+    - weight: 22
+      item: EXP_BOTTLE 32
     - weight: 20
-      item: WEB 2 name:&cCombat_Web lore:&7Place_anywhere_to_temporarily|&7trap_enemies.
+      item: POTION:16421 8 name:&c&lInstant_Health_II
+    - weight: 20
+      item: ENDER_CHEST 1 name:&a&lSmall_Money_Pouch
+    - weight: 14
+      item: WEB 8 name:&cWeb lore:&7Right-click_to_place.|&72s_delay._Lasts_3s.
     - weight: 12
       item: BOOK 1 name:&f&lCommon_Enchantment_Book lore:&7Right-Click_to_reveal_a_random|&7Common_tier_enchantment.
+    - weight: 12
+      crate-key: vote
+      amount: 1
+    - weight: 10
+      item: POTION:8201 1 name:&6&lTitan_Stimulant
     - weight: 8
       item: PAPER 1 name:&b&lRename_Token lore:&7Right-click_to_rename_your_held_item.|&7Supports_color_codes_(&e,_&a,_etc).
     - weight: 8
-      item: ENDER_CHEST 1 name:&a&lSmall_Money_Pouch lore:&8&mÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇ|__&7A_sealed_&5ender_pouch_&7holding|__&7mystery_currency._Open_it_to|__&7reveal_your_balance_reward.|&a|_&7Small_tier_&8-_&aquick_cash_drops||__&7Possible_payout:|__&a&l$250_&8┬╗_&a&l$1,000||__&7Result_&emay_broadcast_&7to_chat.|&8&mÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇ|__&eRight-click_&7to_open|
-        DURABILITY:1
-    - weight: 8
-      crate-key: vote
-      amount: 1
-    - weight: 6
-      item: REDSTONE_TORCH_ON 1 name:&6&lSupply_Signal lore:&7Place_on_open_ground_in_the_warzone.|&7Calls_a_supply_cache_ÔÇö_you_get_7s_first_claim.
-    - weight: 6
-      item: BOOK 1 name:&b&lRare_Enchantment_Book lore:&7Right-Click_to_reveal_a_random|&7Rare_tier_enchantment.
-    - weight: 5
       crate-key: kill
       amount: 1
-    - weight: 1
+    - weight: 6
+      item: BOOK 1 name:&b&lRare_Enchantment_Book lore:&7Right-Click_to_reveal_a_random|&7Rare_tier_enchantment.
+    - weight: 6
+      item: REDSTONE_TORCH_ON 1 name:&6&lSupply_Signal lore:&7Place_on_open_ground_in_the_warzone.|&7Calls_a_supply_cache_-_you_get_7s_first_claim.
+    - weight: 6
+      item: ENDER_CHEST 1 name:&e&lMedium_Money_Pouch
+    - weight: 2
       item: BOOK 1 name:&6&lLegendary_Enchantment_Book lore:&7Right-Click_to_reveal_a_random|&7Legendary_tier_enchantment.
 progression-xp:
   global-grant-multiplier: 1.0
@@ -934,20 +999,20 @@ koth:
   dinosaur-region: koth_dinosaur_cap
   dinosaur-display-name: Dinosaur KoTH
   dinosaur-spawn-points: []
-  conquest-display-name: Conquest
-  conquest-region: end_koth_zone
   start-announce:
     title: '&6&lKOTH HAS BEGUN'
     subtitle: '&f{name} &8| &7{x}, {y}, {z}'
     chat-coords: true
     coords-line: ''
-  conquest-duration-minutes: 25
-  conquest-win-points: 250
-  conquest-capture-seconds: 30
-  conquest-death-penalty: 5
-  conquest-idle-grace-minutes: 5
-  conquest-idle-deduct-per-minute: 1
-  conquest-spawn-points:
+  citadel-display-name: Citadel
+  citadel-region: conquest_zone
+  citadel-win-seconds: 720
+  citadel-milestones:
+  - 180
+  - 420
+  citadel-bleed-grace-seconds: 90
+  citadel-event-max-minutes: 90
+  citadel-spawn-points:
   - world:792.5:33.0:2177.5:90.0:0.0
   - world:613.5:33.0:2357.5:-180.0:0.0
   - world:434.5:33.0:2176.5:-94.0:0.0
@@ -958,15 +1023,6 @@ koth:
   - world:794.650020637449:55.0:1999.3184044485058:90.59137:8.850024
   - world:638.8805542528332:55.0:1820.1304910425333:0.7406616:5.40001
   - world:433.783587175789:55.0:1997.9839069416687:-90.308685:-3.44996
-  citadel-display-name: Citadel
-  citadel-region: conquest_zone
-  citadel-win-seconds: 720
-  citadel-milestones:
-  - 180
-  - 420
-  citadel-bleed-grace-seconds: 90
-  citadel-event-max-minutes: 90
-  citadel-spawn-points: []
   capture-time: 300
   # Seconds a team can step off cap before the consecutive streak resets (pearl/jump/WG flicker).
   empty-grace-seconds: 3
@@ -1036,25 +1092,6 @@ koth:
         max-keys: 1
         clan-points: 150
         key-type: koth
-    conquest:
-      first:
-        money: 8500.0
-        min-keys: 4
-        max-keys: 6
-        clan-points: 2000.0
-        key-type: conquest
-      second:
-        money: 4000.0
-        min-keys: 2
-        max-keys: 2
-        clan-points: 800.0
-        key-type: conquest
-      third:
-        money: 2000.0
-        min-keys: 1
-        max-keys: 1
-        clan-points: 400.0
-        key-type: conquest
     citadel:
       first:
         money: 8000
@@ -1215,8 +1252,6 @@ koth:
     - SATURDAY
     - SUNDAY
     hill: end
-  conquest-caps:
-  - conquest_zone
   auto-start: false
   auto-interval-minutes: 45
 hardpoint:

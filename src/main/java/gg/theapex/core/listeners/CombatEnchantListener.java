@@ -4,6 +4,8 @@ import de.tr7zw.changeme.nbtapi.NBTItem;
 import gg.theapex.core.ApexCore;
 import gg.theapex.core.enums.ApexEnchant;
 import gg.theapex.core.events.OITCEvent;
+import gg.theapex.core.events.RelicEvent;
+import gg.theapex.core.events.HungerGamesEvent;
 import gg.theapex.core.managers.CombatManager;
 import gg.theapex.core.sets.SetBonus;
 import gg.theapex.core.utils.ChatUtil;
@@ -160,7 +162,10 @@ public class CombatEnchantListener implements Listener {
         if (attacker == null || attacker.equals(victim)) return;
         if (plugin.getEventManager() != null
                 && plugin.getEventManager().isEventRunning()
-                && plugin.getEventManager().getCurrentEvent() instanceof OITCEvent
+                && plugin.getEventManager().getCurrentEvent() != null
+                && (plugin.getEventManager().getCurrentEvent() instanceof OITCEvent
+                || plugin.getEventManager().getCurrentEvent() instanceof RelicEvent
+                || plugin.getEventManager().getCurrentEvent() instanceof HungerGamesEvent)
                 && (plugin.getEventManager().isPlayerInEvent(attacker)
                 || plugin.getEventManager().isPlayerInEvent(victim))) {
             return;

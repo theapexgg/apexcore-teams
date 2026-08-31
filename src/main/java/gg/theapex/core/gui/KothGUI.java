@@ -240,7 +240,6 @@ public class KothGUI implements Listener {
                 }
             });
             for (KothManager.KothSchedule s : sorted) {
-                if (s.getType() == KothEvent.KothType.CONQUEST) continue;
                 String tag;
                 if (s.getType() == KothEvent.KothType.CITADEL) {
                     tag = "&6[Citadel]";
@@ -270,12 +269,7 @@ public class KothGUI implements Listener {
         Map<String, String> names;
         boolean asMmSs;
         String suffix;
-        if (ev.getType() == KothEvent.KothType.CONQUEST) {
-            scores = ev.getConquestPoints();
-            names = ev.getConquestFactionNames();
-            asMmSs = false;
-            suffix = " pts";
-        } else if (ev.getType() == KothEvent.KothType.CITADEL) {
+        if (ev.getType() == KothEvent.KothType.CITADEL) {
             scores = ev.getCitadelProgress();
             names = ev.getCitadelFactionNames();
             asMmSs = true;
@@ -311,7 +305,7 @@ public class KothGUI implements Listener {
 
         lore.add(DIVIDER);
 
-        Material icon = ev.getType() == KothEvent.KothType.CONQUEST ? Material.DIAMOND : Material.GOLD_INGOT;
+        Material icon = Material.GOLD_INGOT;
         return new ItemBuilder(icon)
                 .setName("&6&lLive Standings")
                 .setLore(loreLines(lore))
@@ -425,7 +419,6 @@ public class KothGUI implements Listener {
                 }
             });
             for (KothManager.KothSchedule s : sorted) {
-                if (s.getType() == KothEvent.KothType.CONQUEST) continue;
                 String tag;
                 if (s.getType() == KothEvent.KothType.CITADEL) tag = "&6[Citadel]";
                 else tag = s.getHill().scheduleTag();

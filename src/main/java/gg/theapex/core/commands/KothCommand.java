@@ -81,9 +81,7 @@ public class KothCommand implements CommandExecutor {
                 KothEvent.KothType type = KothEvent.KothType.STANDARD;
                 KothHill hill = KothHill.SNOW;
                 if (args.length > 1) {
-                    if (args[1].equalsIgnoreCase("conquest")) {
-                        type = KothEvent.KothType.CONQUEST;
-                    } else if (args[1].equalsIgnoreCase("citadel")) {
+                    if (args[1].equalsIgnoreCase("citadel")) {
                         type = KothEvent.KothType.CITADEL;
                     } else {
                         hill = KothHill.fromConfig(args[1]);
@@ -92,7 +90,6 @@ public class KothCommand implements CommandExecutor {
                 plugin.getKothManager().startEvent(type, hill);
                 String eventLabel;
                 if (type == KothEvent.KothType.CITADEL) eventLabel = "CITADEL";
-                else if (type == KothEvent.KothType.CONQUEST) eventLabel = "CONQUEST";
                 else eventLabel = hill.name() + " KoTH";
                 sender.sendMessage(c("&a✓ Force-started &e" + eventLabel + "&a!"));
                 break;
@@ -107,25 +104,25 @@ public class KothCommand implements CommandExecutor {
                 sender.sendMessage(c("&c✗ Stopped active KoTH."));
                 break;
 
-            // /koth setregion <snow|end|dinosaur|conquest|koth> [regionName]
+            // /koth setregion <snow|end|dinosaur|citadel|koth> [regionName]
             // /koth setregion <regionName>   (backwards-compat — sets snow region)
             case "setregion":
                 if (!checkPerm(sender)) return true;
                 if (args.length < 2) {
-                    sender.sendMessage(c("&cUsage: /koth setregion <snow|end|dinosaur|conquest> [region]"));
+                    sender.sendMessage(c("&cUsage: /koth setregion <snow|end|dinosaur|citadel> [region]"));
                     sender.sendMessage(c("&7Omit region while standing in the cap to use WG at your feet."));
                     return true;
                 }
                 String zone = args[1].toLowerCase();
                 KothManager kmSet = plugin.getKothManager();
-                if (zone.equals("conquest")) {
+                if (zone.equals("citadel")) {
                     if (args.length >= 3) {
-                        kmSet.setConquestRegion(args[2]);
-                        sender.sendMessage(c("&a✓ Conquest region set to &f" + args[2]));
+                        kmSet.setCitadelRegion(args[2]);
+                        sender.sendMessage(c("&a✓ Citadel region set to &f" + args[2]));
                     } else if (sender instanceof Player) {
-                        kmSet.setConquestRegionFromFeet((Player) sender);
+                        kmSet.setCitadelRegionFromFeet((Player) sender);
                     } else {
-                        sender.sendMessage(c("&cUsage: /koth setregion conquest <region>"));
+                        sender.sendMessage(c("&cUsage: /koth setregion citadel <region>"));
                     }
                 } else if (zone.equals("end")) {
                     if (args.length >= 3) {
@@ -160,73 +157,14 @@ public class KothCommand implements CommandExecutor {
                 }
                 break;
 
-            case "setconquestspawn":
+            case "setcitadelspawn":
                 if (!checkPerm(sender)) return true;
-                handleConquestSpawn(sender, args, false);
+                handleCitadelSpawn(sender, args);
                 break;
 
             case "setdinosaurspawn":
                 if (!checkPerm(sender)) return true;
                 handleDinosaurSpawn(sender, args);
-                break;
-
-            // /koth setspawn — deprecated alias for Conquest menu TP spawns
-            case "setspawn":
-                if (!checkPerm(sender)) return true;
-                handleConquestSpawn(sender, args, true);
-                break;
-
-            // /koth setcap <add|clear|list|remove <#>>
-            case "setcap":
-                if (!checkPerm(sender)) return true;
-                if (!(sender instanceof Player)) {
-                    sender.sendMessage(c("&cPlayers only."));
-                    return true;
-                }
-                Player capPlayer = (Player) sender;
-                KothManager kmCap = plugin.getKothManager();
-                String capSub = args.length > 1 ? args[1].toLowerCase() : "help";
-                switch (capSub) {
-                    case "add":
-                        kmCap.addConquestCapFromFeet(capPlayer);
-                        break;
-                    case "clear":
-                        kmCap.clearConquestCaps();
-                        capPlayer.sendMessage(c("&c✗ Cleared all small Conquest caps (&7main zone unchanged&c)."));
-                        break;
-                    case "remove":
-                        if (args.length < 3) {
-                            capPlayer.sendMessage(c("&cUsage: &f/koth setcap remove <#> &7(see &f/koth setcap list&7)"));
-                            break;
-                        }
-                        try {
-                            int n = Integer.parseInt(args[2]);
-                            List<String> caps = kmCap.getConquestCaps();
-                            if (n < 1 || n > caps.size()) {
-                                capPlayer.sendMessage(c("&cInvalid index. You have &f" + caps.size() + " &csmall caps."));
-                                break;
-                            }
-                            String removed = caps.get(n - 1);
-                            kmCap.removeConquestCap(n);
-                            capPlayer.sendMessage(c("&a✓ Removed Conquest cap &f#" + n + " &8(" + removed + "&8)&a."));
-                        } catch (NumberFormatException ex) {
-                            capPlayer.sendMessage(c("&cInvalid number."));
-                        }
-                        break;
-                    case "list":
-                        capPlayer.sendMessage(c("&5&lConquest caps &8(" + kmCap.getConquestCapRegions().size() + " scoring zones):"));
-                        capPlayer.sendMessage(c("  &8Main &7— &f" + kmCap.getConquestRegion()));
-                        List<String> smallCaps = kmCap.getConquestCaps();
-                        for (int i = 0; i < smallCaps.size(); i++) {
-                            capPlayer.sendMessage(c("  &8#" + (i + 1) + " &7— &f" + smallCaps.get(i)));
-                        }
-                        if (smallCaps.isEmpty()) {
-                            capPlayer.sendMessage(c("  &7No small caps — use &f/koth setcap add &7or setup GUI."));
-                        }
-                        break;
-                    default:
-                        capPlayer.sendMessage(c("&7Usage: &f/koth setcap <add|clear|list|remove <#>>"));
-                }
                 break;
 
             case "setup":
@@ -367,13 +305,11 @@ public class KothCommand implements CommandExecutor {
             if (koth.getKothStatus() == KothEvent.KothStatus.CONTESTED) status = "&c&lCONTESTED";
             else if (koth.getKothStatus() == KothEvent.KothStatus.GRACE) status = "&e&lGRACE PERIOD";
 
-            boolean conq = koth.getType() == KothEvent.KothType.CONQUEST;
             boolean citadel = koth.getType() == KothEvent.KothType.CITADEL;
             String modeName;
             if (citadel) modeName = "&6&lCitadel";
-            else if (conq) modeName = "&d&lConquest";
             else modeName = "&e&lKing of the Hill";
-            String label = citadel ? "Zone" : (conq ? "Zone" : "KoTH");
+            String label = citadel ? "Zone" : "KoTH";
 
             sender.sendMessage(c(" &7Mode    &8\u00BB " + modeName));
             sender.sendMessage(c(" &7" + label + "    &8\u00BB &f" + koth.getDisplayName()));
@@ -386,16 +322,6 @@ public class KothCommand implements CommandExecutor {
                 sender.sendMessage(c(" &7Holding &8\u00BB &6" + koth.getCitadelControllerName()));
                 sender.sendMessage(c(" &7To win  &8\u00BB &f" + formatKothSecs(koth.getCitadelTimeRemaining())));
                 sender.sendMessage(c(" &7Top     &8\u00BB &e" + formatKothSecs(topHold)));
-            } else if (conq) {
-                int topPts = koth.getConquestPoints().values().stream()
-                        .mapToInt(Integer::intValue).max().orElse(0);
-                String leader = koth.getConquestPoints().entrySet().stream()
-                        .max(java.util.Map.Entry.comparingByValue())
-                        .map(e -> koth.getConquestFactionNames().getOrDefault(e.getKey(), "?"))
-                        .orElse("None");
-                sender.sendMessage(c(" &7Time    &8\u00BB &f" + formatKothSecs(koth.getConquestTimeRemaining()) + " &7left"));
-                sender.sendMessage(c(" &7Leader  &8\u00BB &d" + leader + " &8(" + topPts + " &7pts&8)"));
-                sender.sendMessage(c(" &7Caps     &8\u00BB &f" + koth.getConquestCapRegions().size() + " &7zones"));
             } else {
                 String capper = "None".equalsIgnoreCase(koth.getCapperName()) ? "&7None" : "&6" + koth.getCapperName();
                 sender.sendMessage(c(" &7Capping &8\u00BB " + capper));
@@ -430,22 +356,18 @@ public class KothCommand implements CommandExecutor {
         sender.sendMessage(c(" &7Snow Region:     &f" + km.getKothRegion()));
         sender.sendMessage(c(" &7End Region:       &f" + km.getEndRegion()));
         sender.sendMessage(c(" &7Dinosaur Region: &f" + km.getDinosaurRegion()));
-        sender.sendMessage(c(" &7Conquest Main:   &f" + km.getConquestRegion()));
-        sender.sendMessage(c(" &7Conquest Caps:   &f" + km.getConquestCapRegions().size()
-                + " &7(" + km.getConquestCaps().size() + " small + main)"));
-        sender.sendMessage(c(" &7Conquest Time:   &f" + km.getConquestDurationMinutes() + " min"));
-        sender.sendMessage(c(" &7Conquest Spawns: &f" + km.getConquestSpawnPoints().size() + " configured"));
+        sender.sendMessage(c(" &7Citadel Region:  &f" + km.getCitadelRegion()));
+        sender.sendMessage(c(" &7Citadel Spawns:  &f" + km.getCitadelSpawnPoints().size() + " configured"));
         sender.sendMessage(c(" &7Dinosaur Spawns: &f" + km.getDinosaurSpawnPoints().size() + " configured"));
         sender.sendMessage(c(" &7KoTH Capture:    &f" + km.getCaptureTimeSeconds() + " sec"));
         sender.sendMessage(c(" &7Event Running:   " + (km.isRunning() ? "&a✓ Yes" : "&c✗ No")));
         sender.sendMessage(c(""));
         sender.sendMessage(c("&eAdmin Commands:"));
-        sender.sendMessage(c("  &f/koth start [snow|end|dinosaur|conquest] &8— &7Force-start"));
+        sender.sendMessage(c("  &f/koth start [snow|end|dinosaur|citadel] &8— &7Force-start"));
         sender.sendMessage(c("  &f/koth stop               &8— &7Force-stop current event"));
-        sender.sendMessage(c("  &f/koth setregion <snow|end|dinosaur|conquest> [region]"));
-        sender.sendMessage(c("  &f/koth setconquestspawn add|clear|list|remove <#>"));
+        sender.sendMessage(c("  &f/koth setregion <snow|end|dinosaur|citadel> [region]"));
+        sender.sendMessage(c("  &f/koth setcitadelspawn add|clear|list|remove <#>"));
         sender.sendMessage(c("  &f/koth setdinosaurspawn add|clear|list|remove <#>"));
-        sender.sendMessage(c("  &f/koth setcap add|clear|list|remove <#>"));
         sender.sendMessage(c("  &f/koth editor             &8— &7Interactive editor (zones, names, timing, start/stop)"));
         sender.sendMessage(c("  &f/koth where              &8— &7WG regions at feet"));
         sender.sendMessage(c("  &f/koth schedule gui        &8— &7Edit auto-start times"));
@@ -470,7 +392,6 @@ public class KothCommand implements CommandExecutor {
                 String time = schedule.getTime().format(DateTimeFormatter.ofPattern("HH:mm"));
                 String typeCol;
                 if (schedule.getType() == KothEvent.KothType.CITADEL) typeCol = "&6[Citadel]";
-                else if (schedule.getType() == KothEvent.KothType.CONQUEST) typeCol = "&d[Conquest]";
                 else typeCol = schedule.getHill().scheduleTag();
                 sender.sendMessage(c(" &f" + time + " &8\u00BB " + typeCol + " &7" + getDayDisplay(schedule)));
             });
@@ -561,48 +482,45 @@ public class KothCommand implements CommandExecutor {
         }
     }
 
-    private void handleConquestSpawn(CommandSender sender, String[] args, boolean deprecatedAlias) {
+    private void handleCitadelSpawn(CommandSender sender, String[] args) {
         if (!(sender instanceof Player)) {
             sender.sendMessage(c("&cPlayers only."));
             return;
-        }
-        if (deprecatedAlias) {
-            sender.sendMessage(c("&7Tip: &f/koth setconquestspawn &7is the Conquest-only spawn command."));
         }
         Player sp = (Player) sender;
         KothManager km = plugin.getKothManager();
         String spawnSub = args.length > 1 ? args[1].toLowerCase() : "help";
         switch (spawnSub) {
             case "add":
-                km.addConquestSpawnPoint(sp.getLocation());
-                sp.sendMessage(c("&a✓ Added Conquest spawn &8(#"
-                        + km.getConquestSpawnPoints().size() + "&8) &aat your location."));
+                km.addCitadelSpawnPoint(sp.getLocation());
+                sp.sendMessage(c("&a✓ Added Citadel spawn &8(#"
+                        + km.getCitadelSpawnPoints().size() + "&8) &aat your location."));
                 break;
             case "clear":
-                km.clearConquestSpawnPoints();
-                sp.sendMessage(c("&c✗ Cleared all Conquest spawn points."));
+                km.clearCitadelSpawnPoints();
+                sp.sendMessage(c("&c✗ Cleared all Citadel spawn points."));
                 break;
             case "remove":
                 if (args.length < 3) {
-                    sp.sendMessage(c("&cUsage: &f/koth setconquestspawn remove <#> &7(see list)"));
+                    sp.sendMessage(c("&cUsage: &f/koth setcitadelspawn remove <#> &7(see list)"));
                     break;
                 }
                 try {
                     int n = Integer.parseInt(args[2]);
-                    List<Location> ptsR = km.getConquestSpawnPoints();
+                    List<Location> ptsR = km.getCitadelSpawnPoints();
                     if (n < 1 || n > ptsR.size()) {
                         sp.sendMessage(c("&cInvalid index. You have &f" + ptsR.size() + " &cspawns."));
                         break;
                     }
-                    km.removeConquestSpawnPoint(n);
-                    sp.sendMessage(c("&a✓ Removed Conquest spawn &f#" + n + "&a."));
+                    km.removeCitadelSpawnPoint(n);
+                    sp.sendMessage(c("&a✓ Removed Citadel spawn &f#" + n + "&a."));
                 } catch (NumberFormatException ex) {
                     sp.sendMessage(c("&cInvalid number."));
                 }
                 break;
             case "list":
-                List<Location> pts = km.getConquestSpawnPoints();
-                sp.sendMessage(c("&5&lConquest Spawns &8(" + pts.size() + " configured):"));
+                List<Location> pts = km.getCitadelSpawnPoints();
+                sp.sendMessage(c("&6&lCitadel Spawns &8(" + pts.size() + " configured):"));
                 for (int i = 0; i < pts.size(); i++) {
                     Location l = pts.get(i);
                     sp.sendMessage(c("  &8#" + (i + 1) + " &7" + l.getWorld().getName()
@@ -610,7 +528,7 @@ public class KothCommand implements CommandExecutor {
                 }
                 break;
             default:
-                sp.sendMessage(c("&7Usage: &f/koth setconquestspawn <add|clear|list|remove <#>>"));
+                sp.sendMessage(c("&7Usage: &f/koth setcitadelspawn <add|clear|list|remove <#>>"));
         }
     }
 

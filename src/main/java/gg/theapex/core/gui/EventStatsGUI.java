@@ -101,6 +101,18 @@ public class EventStatsGUI implements Listener {
                 "&8Color matching records", "",
                 " &8» &7BP Wins: &f" + bpWins));
 
+        int relicWins = stats.getStat(uuid, "relic_wins");
+        inv.setItem(25, createItem(Material.NETHER_STAR, "&6&lRelic",
+                "&8Keep-away hold records", "",
+                " &8» &7Relic Wins: &f" + relicWins));
+
+        int hgKills = stats.getStat(uuid, "hungergames_kills");
+        int hgWins = stats.getStat(uuid, "hungergames_wins");
+        inv.setItem(28, createItem(Material.CHEST, "&6&lHunger Games",
+                "&8Loot last-standing records", "",
+                " &8» &7Kills: &f" + hgKills,
+                " &8» &7Wins: &f" + hgWins));
+
         inv.setItem(40, createItem(Material.BOOK, "&6&lDATA INFO",
                 "&7Stats are updated in real-time",
                 "&7after every event conclusion."));

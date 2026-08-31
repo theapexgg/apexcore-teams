@@ -659,6 +659,8 @@ public class ApexCore extends JavaPlugin {
                 Bukkit.getScheduler().runTaskAsynchronously(this, load);
             }
 
+            JoinListener.stripLegacyNightVision(p);
+
             if (jailManager.isJailed(p)) {
                 p.kickPlayer(ChatUtil.color("&c&lJAIL SYSTEM &8» &7Server reloaded. Please rejoin to continue your labor."));
             }
@@ -699,7 +701,6 @@ public class ApexCore extends JavaPlugin {
                 consumablePacketListener,
                 new CombatMechanicsListener(this),
                 new DeathRollbackListener(this),
-                new NightVisionListener(this),
                 new DonorFlightListener(this),
                 new TradeListener(this),
                 new TagsGUIListener(this),
@@ -825,7 +826,6 @@ public class ApexCore extends JavaPlugin {
         if (chatListener != null) {
             reg("apexshowcase", chatListener);
         }
-        reg("nightvision", new NightVisionCommand(this));
         reg("kit", new KitCommand(this));
         DuelCommand duelCommand = new DuelCommand(this);
         reg("duel", duelCommand);

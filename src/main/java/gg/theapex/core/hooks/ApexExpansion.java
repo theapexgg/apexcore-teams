@@ -12,6 +12,7 @@ import gg.theapex.core.hardpoint.HardpointEvent;
 import gg.theapex.core.managers.BloodbathEventManager;
 import gg.theapex.core.managers.BloodbathManager;
 import gg.theapex.core.managers.ClanManager;
+import gg.theapex.core.managers.DTCManager;
 import gg.theapex.core.managers.EventManager;
 import gg.theapex.core.managers.FishingManager;
 import gg.theapex.core.managers.GrindingMobManager;
@@ -168,6 +169,7 @@ public class ApexExpansion extends PlaceholderExpansion {
         // ------------------------------------------------------------------ //
         //  sprint_* — Season 3 weekly Team Top windows                         //
         //  %apex_sprint_week%  %apex_sprint_reset%  %apex_sprint_countdown%    //
+        //  %apex_sprint_pay_1% … %apex_sprint_pay_4%  (struck after that Monday) //
         // ------------------------------------------------------------------ //
         if (params.equalsIgnoreCase("sprint_week")
                 || params.equalsIgnoreCase("weekly_week")) {
@@ -184,6 +186,16 @@ public class ApexExpansion extends PlaceholderExpansion {
         }
         if (params.equalsIgnoreCase("sprint_countdown")) {
             return formatSprintResetCountdown();
+        }
+        if (lowerParams.startsWith("sprint_pay_")) {
+            TeamSprintManager sprint = plugin.getTeamSprintManager();
+            if (sprint == null) return " ";
+            try {
+                int n = Integer.parseInt(lowerParams.substring("sprint_pay_".length()));
+                return ChatColor.translateAlternateColorCodes('&', sprint.formatPayoutHoloLine(n));
+            } catch (NumberFormatException e) {
+                return " ";
+            }
         }
 
         // ------------------------------------------------------------------ //
@@ -239,30 +251,11 @@ public class ApexExpansion extends PlaceholderExpansion {
         }
 
 // ------------------------------------------------------------------ //
-//  koth_* / conquest_* / citadel_*                                     //
+//  koth_* / citadel_*                                                  //
 // ------------------------------------------------------------------ //
-        if (params.equalsIgnoreCase("conquest_next")) {
-            return ChatColor.translateAlternateColorCodes('&',
-                    plugin.getKothManager().getNextEventFormatted(KothEvent.KothType.CONQUEST));
-        }
         if (params.equalsIgnoreCase("citadel_next")) {
             return ChatColor.translateAlternateColorCodes('&',
                     plugin.getKothManager().getNextEventFormatted(KothEvent.KothType.CITADEL));
-        }
-        if (params.equalsIgnoreCase("conquest_progress_bar")) {
-            try {
-                KothManager km = plugin.getKothManager();
-                if (km == null || !km.isRunning()) return emptyKothBar();
-                KothEvent koth = km.getActiveKoth();
-                if (koth == null || koth.getType() != KothEvent.KothType.CONQUEST)
-                    return emptyKothBar();
-                int maxTime = Math.max(koth.getMaxTime(), 60);
-                int remaining = koth.getConquestTimeRemaining();
-                int elapsed = Math.max(0, maxTime - remaining);
-                return ChatColor.translateAlternateColorCodes('&', "&8[" + buildBar(elapsed, maxTime) + "&8]");
-            } catch (Exception e) {
-                return emptyKothBar();
-            }
         }
         if (params.equalsIgnoreCase("citadel_progress_bar")) {
             return citadelProgressBar();
@@ -1245,10 +1238,6 @@ public class ApexExpansion extends PlaceholderExpansion {
 
         if (km != null) {
             rows.add(new UpcomingEventRow(3, "Citadel", km.getSecondsUntilNext(KothEvent.KothType.CITADEL)));
-            long conquestSec = km.getSecondsUntilNext(KothEvent.KothType.CONQUEST);
-            if (conquestSec != Long.MAX_VALUE) {
-                rows.add(new UpcomingEventRow(9, "Conquest", conquestSec));
-            }
         }
 
         if (plugin.getBossManager() != null) {
@@ -1284,6 +1273,14 @@ public class ApexExpansion extends PlaceholderExpansion {
         }
 
         addTargetBloodbathRow(rows);
+
+        DTCManager dtc = plugin.getDTCManager();
+        if (dtc != null && dtc.isEnabled()) {
+            long sec = dtc.isActive() ? 0L : dtc.getSecondsUntilNext();
+            if (dtc.isActive() || sec != Long.MAX_VALUE) {
+                rows.add(new UpcomingEventRow(9, "Destroy The Core", sec));
+            }
+        }
 
         LockedAirdropManager lockedDrop = plugin.getLockedAirdropManager();
         if (lockedDrop != null) {

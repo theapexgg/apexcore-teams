@@ -15,17 +15,18 @@ import java.util.List;
 import java.util.stream.Collectors;
 
 /**
- * /cooldownadmin - manage player cooldowns (pearl, godapple, combat, generic).
+ * /cooldownadmin - manage player cooldowns (godapple, combat, generic).
+ * Pearl cooldown is handled by AzuriteSpigot.
  * Usage:
- *   /cooldownadmin <player> <pearl|godapple|combat|generic> clear
- *   /cooldownadmin <player> <pearl|godapple|combat|generic> set <seconds>
+ *   /cooldownadmin <player> <godapple|combat|generic> clear
+ *   /cooldownadmin <player> <godapple|combat|generic> set <seconds>
  *   /cooldownadmin <player> generic clear <identifier>
  *   /cooldownadmin <player> generic set <identifier> <seconds>
  *   /cooldownadmin <player> view
  */
 public class CooldownAdminCommand implements CommandExecutor, TabCompleter {
 
-    private static final List<String> TYPES = Arrays.asList("pearl", "godapple", "combat", "generic");
+    private static final List<String> TYPES = Arrays.asList("godapple", "combat", "generic");
 
     private final ApexCore plugin;
 
@@ -66,9 +67,6 @@ public class CooldownAdminCommand implements CommandExecutor, TabCompleter {
         String action = args[2].toLowerCase();
 
         switch (type) {
-            case "pearl":
-                handlePearl(sender, target, action, args);
-                break;
             case "godapple":
                 handleGodApple(sender, target, action, args);
                 break;
@@ -79,28 +77,10 @@ public class CooldownAdminCommand implements CommandExecutor, TabCompleter {
                 handleGeneric(sender, target, action, args);
                 break;
             default:
-                sender.sendMessage(ChatUtil.color("&cUnknown type: &e" + type + "&c. Use pearl, godapple, combat, or generic."));
+                sender.sendMessage(ChatUtil.color("&cUnknown type: &e" + type + "&c. Use godapple, combat, or generic."));
                 return true;
         }
         return true;
-    }
-
-    private void handlePearl(CommandSender sender, Player target, String action, String[] args) {
-        if (action.equals("clear")) {
-            plugin.getCooldownManager().clearPearlCooldown(target);
-            sender.sendMessage(ChatUtil.color("&aCleared pearl cooldown for &e" + target.getName() + "&a."));
-        } else if (action.equals("set")) {
-            if (args.length < 4) {
-                sender.sendMessage(ChatUtil.color("&cUsage: /cooldownadmin <player> pearl set <seconds>"));
-                return;
-            }
-            int seconds = parseSeconds(args[3], sender);
-            if (seconds < 0) return;
-            plugin.getCooldownManager().setPearlCooldown(target, seconds);
-            sender.sendMessage(ChatUtil.color("&aSet pearl cooldown to &e" + seconds + "s&a for &e" + target.getName() + "&a."));
-        } else {
-            sender.sendMessage(ChatUtil.color("&cUse clear or set."));
-        }
     }
 
     private void handleGodApple(CommandSender sender, Player target, String action, String[] args) {
@@ -164,21 +144,17 @@ public class CooldownAdminCommand implements CommandExecutor, TabCompleter {
     }
 
     private void viewCooldowns(CommandSender sender, Player target) {
-        double pearl = plugin.getCooldownManager().getPearlCooldown(target);
         double godApple = plugin.getCooldownManager().getGodAppleCooldown(target);
         long combatMs = plugin.getCombatManager().getTagRemainingMillis(target);
 
         sender.sendMessage(ChatUtil.color("&6&lCOOLDOWNS &8» &e" + target.getName()));
-        if (pearl > 0) {
-            sender.sendMessage(ChatUtil.color(" &8- &7Enderpearl: &e" + format(pearl)));
-        }
         if (godApple > 0) {
             sender.sendMessage(ChatUtil.color(" &8- &7God Apple: &c" + format(godApple)));
         }
         if (combatMs > 0) {
             sender.sendMessage(ChatUtil.color(" &8- &7Combat tag: &c" + format(combatMs / 1000.0)));
         }
-        if (pearl <= 0 && godApple <= 0 && combatMs <= 0) {
+        if (godApple <= 0 && combatMs <= 0) {
             sender.sendMessage(ChatUtil.color(" &8- &aNo active cooldowns."));
         }
     }
@@ -201,8 +177,8 @@ public class CooldownAdminCommand implements CommandExecutor, TabCompleter {
         sender.sendMessage(ChatUtil.color("&6&lCOOLDOWN ADMIN"));
         sender.sendMessage(ChatUtil.color("&7Usage:"));
         sender.sendMessage(ChatUtil.color("&8- &e/cda <player> view"));
-        sender.sendMessage(ChatUtil.color("&8- &e/cda <player> <pearl|godapple|combat> clear"));
-        sender.sendMessage(ChatUtil.color("&8- &e/cda <player> <pearl|godapple|combat> set <seconds>"));
+        sender.sendMessage(ChatUtil.color("&8- &e/cda <player> <godapple|combat> clear"));
+        sender.sendMessage(ChatUtil.color("&8- &e/cda <player> <godapple|combat> set <seconds>"));
         sender.sendMessage(ChatUtil.color("&8- &e/cda <player> generic clear <identifier>"));
         sender.sendMessage(ChatUtil.color("&8- &e/cda <player> generic set <identifier> <seconds>"));
     }

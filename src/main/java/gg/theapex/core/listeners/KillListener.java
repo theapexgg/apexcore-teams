@@ -3,9 +3,7 @@ package gg.theapex.core.listeners;
 import gg.theapex.core.ApexCore;
 import gg.theapex.core.data.Clan;
 import gg.theapex.core.data.PlayerData;
-import gg.theapex.core.events.KothEvent;
 import gg.theapex.core.managers.EventManager;
-import gg.theapex.core.managers.KothManager;
 import gg.theapex.core.sets.SetBonus;
 import gg.theapex.core.quests.QuestType;
 import gg.theapex.core.utils.ApexTheme;
@@ -181,15 +179,6 @@ public class KillListener implements Listener {
         boolean inTournament = plugin.getTournamentManager() != null && plugin.getTournamentManager().isFighting(victim);
 
         if (!inDuel && !inTournament) {
-            // Conquest death penalty
-            KothManager km = plugin.getKothManager();
-            if (km != null && km.getActiveKoth() instanceof KothEvent) {
-                KothEvent kothEvent = (KothEvent) km.getActiveKoth();
-                if (kothEvent.getType() == KothEvent.KothType.CONQUEST) {
-                    kothEvent.notifyConquestDeath(victim);
-                }
-            }
-
             handleExperiencePreserve(victim, event);
             handleVictim(victim);
             if (plugin.getMobCoinManager() != null) {

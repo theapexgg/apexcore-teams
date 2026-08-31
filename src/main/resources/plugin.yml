@@ -62,8 +62,8 @@ commands:
     aliases: [cooldowns, cd]
 
   cooldownadmin:
-    description: Admin command to clear or set player cooldowns (pearl, godapple, combat, generic)
-    usage: /cooldownadmin <player> <pearl|godapple|combat|generic|view> [clear|set] [seconds|identifier]
+    description: Admin command to clear or set player cooldowns (godapple, combat, generic)
+    usage: /cooldownadmin <player> <godapple|combat|generic|view> [clear|set] [seconds|identifier]
     aliases: [cda, cdadmin]
     permission: apex.admin.cooldown
 
@@ -196,11 +196,6 @@ commands:
     usage: /<command> [clear|edit|give|voucher|reload|list|info]
     aliases: [tags]
 
-  nightvision:
-    description: Toggle permanent night vision
-    usage: /<command>
-    aliases: [nv, vision]
-
   chat:
     description: Chat controls
     usage: /chat <lock|unlock|clear|slow>
@@ -311,7 +306,7 @@ commands:
 
   dtc:
     description: Destroy The Core event status and administration
-    usage: /dtc [status|join|setblock|setcore|setspawn|sethealth|start|stop|reset|tp|reload]
+    usage: /dtc [status|setblock|setcore|setspawn|sethealth|start|stop|reset|tp|reload]
     aliases: [destroythecore]
 
   forceairdrop:
@@ -367,7 +362,7 @@ commands:
     usage: /<command>
 
   stats:
-    description: View player statistics and leaderboards
+    description: View player statistics in chat, or /stats top for leaderboards
     usage: /<command> [player|top]
     aliases: [s, stat]
 

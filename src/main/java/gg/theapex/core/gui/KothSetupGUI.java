@@ -31,10 +31,10 @@ import java.util.UUID;
  * Interactive KoTH editor ({@code /koth editor} / {@code /koth setup}).
  *
  * One hub for everything KoTH:
- *  - Live controls — start Snow / End / Dinosaur / Conquest / Citadel, stop the active event, live status.
- *  - Zones — WG capture zones, Conquest caps, Citadel zone, menu-TP spawns.
+ *  - Live controls — start Snow / End / Dinosaur / Citadel, stop the active event, live status.
+ *  - Zones — WG capture zones, Citadel zone, menu-TP spawns.
  *  - Names — player-facing labels used in titles, chat, and the scoreboard.
- *  - Timing — capture time, Conquest duration, uncaptured auto-cancel.
+ *  - Timing — capture time, uncaptured auto-cancel.
  *  - Sub-editors — schedule and rewards GUIs.
  */
 public class KothSetupGUI implements Listener {
@@ -52,21 +52,17 @@ public class KothSetupGUI implements Listener {
     private static final int SLOT_DINOSAUR_REGION = 11;
     private static final int SLOT_END_REGION = 12;
     private static final int SLOT_CITADEL_REGION = 13;
-    private static final int SLOT_CONQUEST_REGION = 14;
-    private static final int SLOT_ADD_CONQUEST_CAP = 15;
-    private static final int SLOT_ADD_SPAWN = 16;
+    private static final int SLOT_ADD_CITADEL_SPAWN = 14;
+    private static final int SLOT_ADD_DINOSAUR_SPAWN = 15;
 
-    // Row 2 — lists + dino spawn
-    private static final int SLOT_ADD_DINOSAUR_SPAWN = 19;
-    private static final int SLOT_LIST_REGIONS = 20;
-    private static final int SLOT_LIST_CAPS = 22;
-    private static final int SLOT_LIST_SPAWNS = 24;
-    private static final int SLOT_RENAME = 25;
+    // Row 2 — lists
+    private static final int SLOT_LIST_REGIONS = 19;
+    private static final int SLOT_LIST_SPAWNS = 21;
+    private static final int SLOT_RENAME = 22;
 
     // Row 3 — timing + sub-editors
     private static final int SLOT_CAPTURE_TIME = 28;
     private static final int SLOT_REWARDS = 29;
-    private static final int SLOT_CONQUEST_DURATION = 30;
     private static final int SLOT_SCHEDULE = 31;
     private static final int SLOT_AUTO_CANCEL = 32;
     private static final int SLOT_START_ANNOUNCE = 33;
@@ -75,33 +71,31 @@ public class KothSetupGUI implements Listener {
     private static final int SLOT_START_SNOW = 37;
     private static final int SLOT_START_END = 38;
     private static final int SLOT_START_DINOSAUR = 39;
-    private static final int SLOT_START_CONQUEST = 40;
-    private static final int SLOT_START_CITADEL = 41;
-    private static final int SLOT_STOP = 42;
+    private static final int SLOT_START_CITADEL = 40;
+    private static final int SLOT_STOP = 41;
 
     private static final int[] CONTENT_SLOTS = {
             SLOT_STATUS,
             SLOT_KOTH_REGION, SLOT_DINOSAUR_REGION, SLOT_END_REGION, SLOT_CITADEL_REGION,
-            SLOT_CONQUEST_REGION, SLOT_ADD_CONQUEST_CAP, SLOT_ADD_SPAWN,
-            SLOT_ADD_DINOSAUR_SPAWN, SLOT_LIST_REGIONS, SLOT_LIST_CAPS, SLOT_LIST_SPAWNS, SLOT_RENAME,
-            SLOT_CAPTURE_TIME, SLOT_REWARDS, SLOT_CONQUEST_DURATION, SLOT_SCHEDULE, SLOT_AUTO_CANCEL,
+            SLOT_ADD_CITADEL_SPAWN, SLOT_ADD_DINOSAUR_SPAWN,
+            SLOT_LIST_REGIONS, SLOT_LIST_SPAWNS, SLOT_RENAME,
+            SLOT_CAPTURE_TIME, SLOT_REWARDS, SLOT_SCHEDULE, SLOT_AUTO_CANCEL,
             SLOT_START_ANNOUNCE,
-            SLOT_START_SNOW, SLOT_START_END, SLOT_START_DINOSAUR, SLOT_START_CONQUEST, SLOT_START_CITADEL, SLOT_STOP
+            SLOT_START_SNOW, SLOT_START_END, SLOT_START_DINOSAUR, SLOT_START_CITADEL, SLOT_STOP
     };
 
     private static final int NAMES_SIZE = 27;
     private static final int SLOT_NAME_SNOW = 10;
     private static final int SLOT_NAME_END = 11;
     private static final int SLOT_NAME_DINOSAUR = 12;
-    private static final int SLOT_NAME_CONQUEST = 13;
-    private static final int SLOT_NAME_CITADEL = 14;
+    private static final int SLOT_NAME_CITADEL = 13;
     private static final int SLOT_NAMES_BACK = 22;
 
     private static final int DISPLAY_NAME_MAX_STRIPPED = 32;
 
     private enum AwaitingInput {
         TITLE, SUBTITLE, COORDS_LINE,
-        NAME_SNOW, NAME_END, NAME_DINOSAUR, NAME_CONQUEST, NAME_CITADEL
+        NAME_SNOW, NAME_END, NAME_DINOSAUR, NAME_CITADEL
     }
 
     private final Map<UUID, AwaitingInput> awaiting = new HashMap<>();
@@ -145,22 +139,10 @@ public class KothSetupGUI implements Listener {
                 "&7Win: &e" + formatSeconds(km.getCitadelWinSeconds()),
                 "",
                 "&6Click &7— stand inside the Citadel poly."));
-        inv.setItem(SLOT_CONQUEST_REGION, icon(Material.NETHER_STAR, "&5&lSet Conquest main zone",
-                "&7Big / center capture zone at your feet",
-                "&7saved as &fkoth.conquest-region&7.",
-                "&7Current: &f" + km.getConquestRegion(),
-                "",
-                "&dClick &7— stand in the main Conquest zone."));
-        inv.setItem(SLOT_ADD_CONQUEST_CAP, icon(Material.QUARTZ_BLOCK, "&d&lAdd Conquest cap",
-                "&7Adds a &fsmall cap zone &7at your feet",
-                "&7to &fkoth.conquest-caps&7 (scores +1 like main).",
-                "&7Current caps: &f" + km.getConquestCaps().size(),
-                "",
-                "&dClick &7— stand in a small cap zone."));
-        inv.setItem(SLOT_ADD_SPAWN, icon(Material.EMERALD, "&a&lAdd Conquest spawn",
-                "&7Conquest &fmenu teleport &7only",
-                "&7(&8not used by Snow/End KoTH&7).",
-                "&7Current: &f" + km.getConquestSpawnPoints().size(),
+        inv.setItem(SLOT_ADD_CITADEL_SPAWN, icon(Material.EMERALD, "&a&lAdd Citadel spawn",
+                "&7Citadel &fmenu teleport &7only",
+                "&7when Citadel is live.",
+                "&7Current: &f" + km.getCitadelSpawnPoints().size(),
                 "",
                 "&aClick"));
         inv.setItem(SLOT_ADD_DINOSAUR_SPAWN, icon(Material.SLIME_BALL, "&2&lAdd Dinosaur spawn",
@@ -176,14 +158,9 @@ public class KothSetupGUI implements Listener {
                 "&7over your feet block (&esorted by priority&7).",
                 "",
                 "&eClick"));
-        inv.setItem(SLOT_LIST_CAPS, icon(Material.BOOK_AND_QUILL, "&5&lList Conquest caps",
-                "&7Main zone + small caps for scoring.",
-                "&7Remove small caps: &f/koth setcap remove <#>",
-                "",
-                "&eClick"));
         inv.setItem(SLOT_LIST_SPAWNS, icon(Material.BOOK, "&6&lList menu TP spawns",
-                "&7Conquest + Dinosaur landing points.",
-                "&f/koth setconquestspawn &7| &fsetdinosaurspawn",
+                "&7Citadel + Dinosaur landing points.",
+                "&f/koth setcitadelspawn &7| &fsetdinosaurspawn",
                 "",
                 "&eClick"));
         inv.setItem(SLOT_RENAME, icon(Material.NAME_TAG, "&e&lRename events",
@@ -192,7 +169,6 @@ public class KothSetupGUI implements Listener {
                 "&7Snow: &f" + km.getDisplayNameForHill(KothHill.SNOW),
                 "&7End: &f" + km.getDisplayNameForHill(KothHill.END),
                 "&7Dinosaur: &f" + km.getDisplayNameForHill(KothHill.DINOSAUR),
-                "&7Conquest: &f" + km.getConquestDisplayName(),
                 "&7Citadel: &f" + km.getCitadelDisplayName(),
                 "",
                 "&eClick to edit"));
@@ -205,12 +181,6 @@ public class KothSetupGUI implements Listener {
                 "",
                 "&eLeft/Right: &7±30s",
                 "&eShift ±: &7±60s"));
-        inv.setItem(SLOT_CONQUEST_DURATION, icon(Material.REDSTONE_COMPARATOR, "&5&lConquest duration",
-                "&7Total length of a timed Conquest match.",
-                "&7Current: &d" + km.getConquestDurationMinutes() + "m",
-                "",
-                "&eLeft/Right: &7±5 min",
-                "&eShift ±: &7±1 min"));
         int autoCancel = km.getAutoCancelMinutes();
         inv.setItem(SLOT_AUTO_CANCEL, icon(Material.REDSTONE_TORCH_ON, "&c&lAuto-cancel timeout",
                 "&7Cancels an uncaptured standard KoTH",
@@ -223,12 +193,12 @@ public class KothSetupGUI implements Listener {
         // ── Sub-editors ──────────────────────────────────────────────────────
         inv.setItem(SLOT_SCHEDULE, icon(Material.WATCH, "&e&lEdit schedule",
                 "&7Add, edit, or remove auto-start times",
-                "&7for Snow, End, Dinosaur, Conquest, Citadel.",
+                "&7for Snow, End, Dinosaur, and Citadel.",
                 "",
                 "&aClick"));
         inv.setItem(SLOT_REWARDS, icon(Material.GOLD_INGOT, "&6&lEdit rewards",
                 "&7Configure #1 / #2 / #3 payouts",
-                "&7for KoTH, Conquest, and Citadel.",
+                "&7for KoTH and Citadel.",
                 "",
                 "&aClick"));
         String coordsTpl = km.getStartAnnounceCoordsLineTemplate();
@@ -259,11 +229,6 @@ public class KothSetupGUI implements Listener {
                 "&7Force-starts &f" + km.getDisplayNameForHill(KothHill.DINOSAUR) + "&7.",
                 "",
                 "&aClick to start"));
-        inv.setItem(SLOT_START_CONQUEST, icon(Material.NETHER_STAR, "&5&lStart Conquest",
-                "&7Force-starts a timed Conquest match",
-                "&7(&d" + km.getConquestDurationMinutes() + "m&7).",
-                "",
-                "&aClick to start"));
         inv.setItem(SLOT_START_CITADEL, icon(Material.GOLD_BLOCK, "&6&lStart Citadel",
                 "&7Force-starts the Citadel hold event",
                 "&7(win at &e" + formatSeconds(km.getCitadelWinSeconds()) + "&7).",
@@ -291,8 +256,6 @@ public class KothSetupGUI implements Listener {
                 nameLore(km.getDisplayNameForHill(KothHill.END), km.getRawDisplayNameForHill(KothHill.END))));
         inv.setItem(SLOT_NAME_DINOSAUR, icon(Material.BONE, "&2&lDinosaur KoTH",
                 nameLore(km.getDisplayNameForHill(KothHill.DINOSAUR), km.getRawDisplayNameForHill(KothHill.DINOSAUR))));
-        inv.setItem(SLOT_NAME_CONQUEST, icon(Material.NETHER_STAR, "&5&lConquest",
-                nameLore(km.getConquestDisplayName(), km.getRawConquestDisplayName())));
         inv.setItem(SLOT_NAME_CITADEL, icon(Material.GOLD_BLOCK, "&6&lCitadel",
                 nameLore(km.getCitadelDisplayName(), km.getRawCitadelDisplayName())));
         inv.setItem(SLOT_NAMES_BACK, icon(Material.ARROW, "&7&lBack",
@@ -326,9 +289,7 @@ public class KothSetupGUI implements Listener {
         }
         List<String> lore = new ArrayList<>();
         lore.add("&7Event: &f" + active.getDisplayName());
-        if (active.getType() == KothEvent.KothType.CONQUEST) {
-            lore.add("&7Mode: &dConquest &8(&7timed&8)");
-        } else if (active.getType() == KothEvent.KothType.CITADEL) {
+        if (active.getType() == KothEvent.KothType.CITADEL) {
             lore.add("&7Mode: &6Citadel &8(&7hold&8)");
             lore.add("&7Holding: &f" + active.getCitadelControllerName());
             lore.add("&7To win: &e" + formatSeconds(active.getCitadelTimeRemaining()));
@@ -433,19 +394,11 @@ public class KothSetupGUI implements Listener {
                 p.closeInventory();
                 sound(p, km.setCitadelRegionFromFeet(p));
                 return;
-            case SLOT_CONQUEST_REGION:
+            case SLOT_ADD_CITADEL_SPAWN:
                 p.closeInventory();
-                sound(p, km.setConquestRegionFromFeet(p));
-                return;
-            case SLOT_ADD_CONQUEST_CAP:
-                p.closeInventory();
-                sound(p, km.addConquestCapFromFeet(p));
-                return;
-            case SLOT_ADD_SPAWN:
-                p.closeInventory();
-                km.addConquestSpawnPoint(p.getLocation());
-                p.sendMessage(ChatColor.GREEN + "✓ Added Conquest spawn #"
-                        + km.getConquestSpawnPoints().size() + " at your location.");
+                km.addCitadelSpawnPoint(p.getLocation());
+                p.sendMessage(ChatColor.GREEN + "✓ Added Citadel spawn #"
+                        + km.getCitadelSpawnPoints().size() + " at your location.");
                 p.playSound(p.getLocation(), Sound.ORB_PICKUP, 0.6f, 1.2f);
                 return;
             case SLOT_ADD_DINOSAUR_SPAWN:
@@ -459,9 +412,6 @@ public class KothSetupGUI implements Listener {
             // ── Lists ─────────────────────────────────────────────────────────
             case SLOT_LIST_REGIONS:
                 listRegions(p);
-                return;
-            case SLOT_LIST_CAPS:
-                listCaps(p, km);
                 return;
             case SLOT_LIST_SPAWNS:
                 listSpawns(p, km);
@@ -477,16 +427,6 @@ public class KothSetupGUI implements Listener {
                 km.setCaptureTimeSeconds(km.getCaptureTimeSeconds() + delta);
                 p.sendMessage(ChatColor.GRAY + "Capture time: " + ChatColor.YELLOW
                         + formatSeconds(km.getCaptureTimeSeconds()));
-                p.playSound(p.getLocation(), Sound.CLICK, 0.5f, 1.3f);
-                open(p);
-                return;
-            }
-            case SLOT_CONQUEST_DURATION: {
-                int delta = adjustAmount(click, 5, 1);
-                if (delta == 0) return;
-                km.setConquestDurationMinutes(km.getConquestDurationMinutes() + delta);
-                p.sendMessage(ChatColor.GRAY + "Conquest duration: " + ChatColor.LIGHT_PURPLE
-                        + km.getConquestDurationMinutes() + "m");
                 p.playSound(p.getLocation(), Sound.CLICK, 0.5f, 1.3f);
                 open(p);
                 return;
@@ -557,9 +497,6 @@ public class KothSetupGUI implements Listener {
             case SLOT_START_DINOSAUR:
                 startFromEditor(p, km, KothEvent.KothType.STANDARD, KothHill.DINOSAUR);
                 return;
-            case SLOT_START_CONQUEST:
-                startFromEditor(p, km, KothEvent.KothType.CONQUEST, null);
-                return;
             case SLOT_START_CITADEL:
                 startFromEditor(p, km, KothEvent.KothType.CITADEL, null);
                 return;
@@ -583,7 +520,6 @@ public class KothSetupGUI implements Listener {
         km.startEvent(type, hill);
         String label;
         if (type == KothEvent.KothType.CITADEL) label = "CITADEL";
-        else if (type == KothEvent.KothType.CONQUEST) label = "CONQUEST";
         else label = km.getDisplayNameForHill(hill != null ? hill : KothHill.SNOW);
         p.sendMessage(ChatColor.GREEN + "✓ Force-started " + ChatColor.YELLOW + label + ChatColor.GREEN + "!");
         p.playSound(p.getLocation(), Sound.LEVEL_UP, 0.5f, 1.4f);
@@ -617,9 +553,6 @@ public class KothSetupGUI implements Listener {
                 return;
             case SLOT_NAME_DINOSAUR:
                 promptRename(p, AwaitingInput.NAME_DINOSAUR, "Dinosaur KoTH", km.getRawDisplayNameForHill(KothHill.DINOSAUR));
-                return;
-            case SLOT_NAME_CONQUEST:
-                promptRename(p, AwaitingInput.NAME_CONQUEST, "Conquest", km.getRawConquestDisplayName());
                 return;
             case SLOT_NAME_CITADEL:
                 promptRename(p, AwaitingInput.NAME_CITADEL, "Citadel", km.getRawCitadelDisplayName());
@@ -711,7 +644,6 @@ public class KothSetupGUI implements Listener {
         return type == AwaitingInput.NAME_SNOW
                 || type == AwaitingInput.NAME_END
                 || type == AwaitingInput.NAME_DINOSAUR
-                || type == AwaitingInput.NAME_CONQUEST
                 || type == AwaitingInput.NAME_CITADEL;
     }
 
@@ -744,9 +676,6 @@ public class KothSetupGUI implements Listener {
             case NAME_DINOSAUR:
                 km.setDisplayNameForHill(KothHill.DINOSAUR, stored);
                 break;
-            case NAME_CONQUEST:
-                km.setConquestDisplayName(stored);
-                break;
             case NAME_CITADEL:
                 km.setCitadelDisplayName(stored);
                 break;
@@ -754,8 +683,7 @@ public class KothSetupGUI implements Listener {
                 return false;
         }
         String shown;
-        if (type == AwaitingInput.NAME_CONQUEST) shown = km.getConquestDisplayName();
-        else if (type == AwaitingInput.NAME_CITADEL) shown = km.getCitadelDisplayName();
+        if (type == AwaitingInput.NAME_CITADEL) shown = km.getCitadelDisplayName();
         else if (type == AwaitingInput.NAME_END) shown = km.getDisplayNameForHill(KothHill.END);
         else if (type == AwaitingInput.NAME_DINOSAUR) shown = km.getDisplayNameForHill(KothHill.DINOSAUR);
         else shown = km.getDisplayNameForHill(KothHill.SNOW);
@@ -777,30 +705,16 @@ public class KothSetupGUI implements Listener {
         p.playSound(p.getLocation(), Sound.CLICK, 0.5f, 1.2f);
     }
 
-    private void listCaps(Player p, KothManager km) {
-        p.sendMessage(ChatColor.LIGHT_PURPLE + "Conquest scoring zones ("
-                + km.getConquestCapRegions().size() + "):");
-        p.sendMessage(ChatColor.GRAY + "  Main: " + ChatColor.WHITE + km.getConquestRegion());
-        List<String> caps = km.getConquestCaps();
-        for (int i = 0; i < caps.size(); i++) {
-            p.sendMessage(ChatColor.GRAY + "  #" + (i + 1) + " " + ChatColor.WHITE + caps.get(i));
-        }
-        if (caps.isEmpty()) {
-            p.sendMessage(ChatColor.DARK_GRAY + "  Add small caps via quartz block or /koth setcap add");
-        }
-        p.playSound(p.getLocation(), Sound.CLICK, 0.5f, 1.2f);
-    }
-
     private void listSpawns(Player p, KothManager km) {
-        List<org.bukkit.Location> conquestPts = km.getConquestSpawnPoints();
-        p.sendMessage(ChatColor.GOLD + "Conquest menu TP spawns (" + conquestPts.size() + "):");
-        for (int i = 0; i < conquestPts.size(); i++) {
-            org.bukkit.Location l = conquestPts.get(i);
+        List<org.bukkit.Location> citadelPts = km.getCitadelSpawnPoints();
+        p.sendMessage(ChatColor.GOLD + "Citadel menu TP spawns (" + citadelPts.size() + "):");
+        for (int i = 0; i < citadelPts.size(); i++) {
+            org.bukkit.Location l = citadelPts.get(i);
             p.sendMessage(ChatColor.GRAY + "  #" + (i + 1) + " " + ChatColor.WHITE + l.getWorld().getName()
                     + " " + Math.round(l.getX()) + " " + Math.round(l.getY()) + " " + Math.round(l.getZ()));
         }
-        if (conquestPts.isEmpty()) {
-            p.sendMessage(ChatColor.DARK_GRAY + "  Use emerald in this menu or /koth setconquestspawn add");
+        if (citadelPts.isEmpty()) {
+            p.sendMessage(ChatColor.DARK_GRAY + "  Use emerald in this menu or /koth setcitadelspawn add");
         }
         List<org.bukkit.Location> dinoPts = km.getDinosaurSpawnPoints();
         p.sendMessage(ChatColor.DARK_GREEN + "Dinosaur KoTH menu TP spawns (" + dinoPts.size() + "):");

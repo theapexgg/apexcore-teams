@@ -29,13 +29,6 @@ public enum StaffItems {
                     "&7freeze or unfreeze them."
             )),
 
-    BETTER_VIEW(new ItemBuilder(Material.CARPET, 1, (short) 0)
-            .setName("&b&lBetter View")
-            .setLore(
-                    "&7Hold this item to enable",
-                    "&7a clearer view of the area."
-            )),
-
     RANDOM_TP(new ItemBuilder(Material.WATCH)
             .setName("&d&lRandom Teleport")
             .setLore(
