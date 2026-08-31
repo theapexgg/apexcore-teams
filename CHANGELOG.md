@@ -6,6 +6,14 @@ Player- and staff-facing notes for shipped changes. Newest first.
 
 ---
 
+## 2026-08-31 — Life Leech drains, no self-heal
+
+### Changed
+- **Life Leech** takes that HP off the enemy on proc. It does not heal you.
+- Same amounts (I 0.3 / II 0.5 half-hearts). Gear lore: drains health from enemies you hit.
+
+---
+
 ## 2026-08-31 — `/parkour` from spawn
 
 ### Changed

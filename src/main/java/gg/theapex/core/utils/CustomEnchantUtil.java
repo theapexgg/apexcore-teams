@@ -57,7 +57,7 @@ public final class CustomEnchantUtil {
      * Life Leech II
      * Poison III
      *
-     * * Steals a small amount of health from
+     * * Drains a small amount of health from
      *   enemies you hit.
      * * Has a chance to poison enemies on hit.
      * </pre>

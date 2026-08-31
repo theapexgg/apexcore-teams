@@ -786,8 +786,8 @@ combat-balance:
   life-leech:
     proc-chance-base: 0.025
     proc-chance-per-level: 0.01
-    heal-half-hearts-level-1: 0.3
-    heal-half-hearts-level-2: 0.5
+    drain-half-hearts-level-1: 0.3
+    drain-half-hearts-level-2: 0.5
     cooldown-ms: 4000
   plasma:
     proc-chance-base: 0.02

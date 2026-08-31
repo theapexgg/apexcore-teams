@@ -42,7 +42,7 @@ public enum ApexEnchant {
     // TIER 3: LEGENDARY
     // ===================================
     LIFE_LEECH("Life Leech", "life_leech", 2, EnchantType.WEAPON, EnchantRarity.LEGENDARY,
-            "Steals a small amount of health from enemies you hit.", 16),
+            "Drains a small amount of health from enemies you hit.", 16),
     PLASMA("Plasma", "plasma", 2, EnchantType.WEAPON, EnchantRarity.LEGENDARY,
             "Has a rare chance to deal bonus damage on hit (armor still applies).", 12),
     THUNDERSTRIKE("Thunderstrike", "thunderstrike", 3, EnchantType.WEAPON, EnchantRarity.LEGENDARY,
@@ -150,7 +150,7 @@ public enum ApexEnchant {
         int safeLevel = Math.min(level, maxLevel);
         switch (this) {
             // WEAPON
-            case LIFE_LEECH:    return safeLevel == 1 ? 0.3 : 0.5; // half-hearts leeched
+            case LIFE_LEECH:    return safeLevel == 1 ? 0.3 : 0.5; // half-hearts drained from target
             case PLASMA:        return safeLevel == 1 ? 0.5 : 0.75; // bonus dmg half-hearts (armor applies)
             case THUNDERSTRIKE: return safeLevel * 15;   // slow ticks
             case EXECUTE:       return 0;                // retired

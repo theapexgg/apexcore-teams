@@ -53,4 +53,18 @@ public final class DamageUtil {
         if (event == null || factor == 1.0D) return;
         setBaseDamage(event, event.getDamage() * factor);
     }
+
+    /**
+     * Adds {@code extra} to BASE only — does not rescale ARMOR/MAGIC.
+     * On Carbon/Azurite (frozen modifiers) that is post-armor health loss.
+     */
+    public static void addUnscaledBaseDamage(EntityDamageEvent event, double extra) {
+        if (event == null || extra == 0.0D) return;
+        try {
+            double base = event.getDamage(EntityDamageEvent.DamageModifier.BASE);
+            event.setDamage(EntityDamageEvent.DamageModifier.BASE, base + extra);
+        } catch (IllegalArgumentException ex) {
+            event.setDamage(event.getDamage() + extra);
+        }
+    }
 }

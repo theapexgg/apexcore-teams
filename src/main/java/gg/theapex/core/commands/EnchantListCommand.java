@@ -542,7 +542,7 @@ public class EnchantListCommand implements CommandExecutor, Listener, TabComplet
     private static String getEffectSummary(ApexEnchant e) {
         switch (e) {
             case LIFE_LEECH:
-                return valueByLevel(e, lvl -> hearts(e.getValue(lvl))) + " hearts healed";
+                return valueByLevel(e, lvl -> hearts(e.getValue(lvl))) + " hearts drained";
             case PLASMA:
                 return valueByLevel(e, lvl -> hearts(e.getValue(lvl))) + " bonus hearts (armor applies)";
             case EXECUTE:

@@ -68,8 +68,8 @@ public class CombatEnchantListener implements Listener {
     private long plasmaCooldownMs = 8000L;
     private double lifeLeechProcChanceBase = 0.025D;
     private double lifeLeechProcChancePerLevel = 0.01D;
-    private double lifeLeechHealLevel1 = 0.3D;
-    private double lifeLeechHealLevel2 = 0.5D;
+    private double lifeLeechDrainLevel1 = 0.3D;
+    private double lifeLeechDrainLevel2 = 0.5D;
     private long lifeLeechCooldownMs = 4000L;
     private double poisonProcChanceBase = 0.06D;
     private double poisonProcChancePerLevel = 0.015D;
@@ -175,6 +175,7 @@ public class CombatEnchantListener implements Listener {
         double finalDamage = e.getDamage();
         double vanillaBaseDamage = finalDamage;
         int weaponDamageBonus = 0;
+        double lifeLeechDrain = 0.0D;
 
         // ═══════════════════════════════════════════════════════════════════
         // MELEE ENCHANTS (skip when fist — armor CEs still run below)
@@ -191,14 +192,16 @@ public class CombatEnchantListener implements Listener {
                 finalDamage *= (1.0 + weaponDamageBonus / 100.0D);
             }
 
-            // ── LIFE LEECH ──────────────────────────────────────────────────
+            // ── LIFE LEECH (siphon from target — no self-heal) ──────────────
             int leech = getEnchantLevel(weapon, ApexEnchant.LIFE_LEECH);
             if (leech > 0 && !onCooldown(attacker, "leech")) {
                 double chance = lifeLeechProcChanceBase + leech * lifeLeechProcChancePerLevel;
                 if (roll(chance)) {
-                    double halfHearts = leech == 1 ? lifeLeechHealLevel1 : lifeLeechHealLevel2;
-                    healSafe(attacker, halfHearts);
-                    attacker.playSound(attacker.getLocation(), Sound.ORB_PICKUP, 0.6f, 1.6f);
+                    lifeLeechDrain = leech == 1 ? lifeLeechDrainLevel1 : lifeLeechDrainLevel2;
+                    attacker.playSound(attacker.getLocation(), Sound.WITHER_HURT, 0.45f, 1.8f);
+                    victim.getWorld().spigot().playEffect(
+                            victim.getLocation().add(0, 1.0, 0),
+                            Effect.CRIT, 0, 0, 0.3f, 0.4f, 0.3f, 0.05f, 12, 30);
                     setCooldown(attacker, "leech", lifeLeechCooldownMs);
                     notifyEnchantProc(attacker, "&6Used Life Leech");
                 }
@@ -451,6 +454,9 @@ public class CombatEnchantListener implements Listener {
         // Scale BASE + ARMOR/MAGIC/… so percent bonuses never leak as true damage on
         // AzuriteSpigot, which freezes modifiers when only aggregate setDamage(double) is used.
         DamageUtil.setBaseDamage(e, finalDamage);
+        if (lifeLeechDrain > 0.0D) {
+            DamageUtil.addUnscaledBaseDamage(e, lifeLeechDrain);
+        }
         maybeSendCombatDebug(attacker, victim, vanillaBaseDamage, finalDamage, weaponDamageBonus, isBow, e);
     }
 
@@ -729,10 +735,6 @@ public class CombatEnchantListener implements Listener {
         }
     }
 
-    private void healSafe(Player p, double halfHearts) {
-        p.setHealth(Math.min(p.getMaxHealth(), p.getHealth() + halfHearts));
-    }
-
     // ─────────────────────────────────────────────────────────────────────────
     // COOLDOWN HELPERS
     // ─────────────────────────────────────────────────────────────────────────
@@ -875,8 +877,10 @@ public class CombatEnchantListener implements Listener {
         plasmaCooldownMs = plugin.getConfig().getLong(root + "plasma.cooldown-ms", 8000L);
         lifeLeechProcChanceBase = plugin.getConfig().getDouble(root + "life-leech.proc-chance-base", 0.025D);
         lifeLeechProcChancePerLevel = plugin.getConfig().getDouble(root + "life-leech.proc-chance-per-level", 0.01D);
-        lifeLeechHealLevel1 = plugin.getConfig().getDouble(root + "life-leech.heal-half-hearts-level-1", 0.3D);
-        lifeLeechHealLevel2 = plugin.getConfig().getDouble(root + "life-leech.heal-half-hearts-level-2", 0.5D);
+        lifeLeechDrainLevel1 = plugin.getConfig().getDouble(root + "life-leech.drain-half-hearts-level-1",
+                plugin.getConfig().getDouble(root + "life-leech.heal-half-hearts-level-1", 0.3D));
+        lifeLeechDrainLevel2 = plugin.getConfig().getDouble(root + "life-leech.drain-half-hearts-level-2",
+                plugin.getConfig().getDouble(root + "life-leech.heal-half-hearts-level-2", 0.5D));
         lifeLeechCooldownMs = plugin.getConfig().getLong(root + "life-leech.cooldown-ms", 4000L);
         poisonProcChanceBase = plugin.getConfig().getDouble(root + "poison.proc-chance-base", 0.06D);
         poisonProcChancePerLevel = plugin.getConfig().getDouble(root + "poison.proc-chance-per-level", 0.015D);
