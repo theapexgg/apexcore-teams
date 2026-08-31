@@ -61,31 +61,26 @@ public enum PetType {
             case LION:    return level == 1 ? 3  : (level == 2 ? 4  : 5);
             case RHINO:   return 30;
             case CHEETAH: return level == 1 ? 5  : (level == 2 ? 7  : 9);
-            case CAGE:    return level == 1 ? 6  : (level == 2 ? 8  : 10);
+            case CAGE:    return level == 1 ? 4  : (level == 2 ? 5  : 6);
             default:      return 5;
         }
     }
 
     public int getCageDurationTicks(int level) {
-        switch (level) {
-            case 1:  return 120;
-            case 2:  return 160;
-            case 3:  return 200;
-            default: return 120;
-        }
+        return getDurationSeconds(level) * 20;
     }
 
     /**
      * S3 pass: pets are clutch buttons, not rotation staples. Upgrades improve
-     * duration/hearts — never the cooldown — except Cage, which sharpens slightly.
-     * Lion is retired (activation refused in PetManager); value kept for old items.
+     * duration/hearts — never the cooldown. Lion is retired (activation refused
+     * in PetManager); value kept for old items.
      */
     public int getCooldownSeconds(int level) {
         switch (this) {
             case LION:    return 120;
             case RHINO:   return 300;
             case CHEETAH: return 180;
-            case CAGE:    return level == 1 ? 150 : (level == 2 ? 165 : 270);
+            case CAGE:    return 90;
             default:      return 120;
         }
     }
@@ -115,7 +110,7 @@ public enum PetType {
             case LION:    return "&7Grants &cStrength I &7for &f" + getDurationSeconds(level) + "s";
             case RHINO:   return "&7Grants &6Absorption &7(" + (level == 1 ? "3" : level == 2 ? "4" : "5") + " golden hearts)";
             case CHEETAH: return "&7Grants &aSpeed III &7for &f" + getDurationSeconds(level) + "s";
-            case CAGE:    return "&7Traps last-hit enemy in a &fcage";
+            case CAGE:    return "&7Traps last-hit enemy in a &fcage &7for &f" + getDurationSeconds(level) + "s";
             default:      return "";
         }
     }

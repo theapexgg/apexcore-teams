@@ -6,6 +6,13 @@ Player- and staff-facing notes for shipped changes. Newest first.
 
 ---
 
+## 2026-09-01 — Cage pet: shorter trap, faster cooldown
+
+### Changed
+- **Cage pet** lock is **4s / 5s / 6s** (was 6 / 8 / 10). Cooldown is **90s** at every level (was 150 / 165 / 270).
+
+---
+
 ## 2026-08-31 — DTC hologram placeholders
 
 ### Added
