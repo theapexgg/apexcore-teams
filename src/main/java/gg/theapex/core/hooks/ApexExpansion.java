@@ -348,6 +348,13 @@ public class ApexExpansion extends PlaceholderExpansion {
         }
 
         // ------------------------------------------------------------------ //
+        //  dtc_*  (core holos: %apex_dtc_next%, %apex_dtc_progress_bar_1%, …)  //
+        // ------------------------------------------------------------------ //
+        if (lowerParams.startsWith("dtc_")) {
+            return resolveDtcPlaceholder(lowerParams);
+        }
+
+        // ------------------------------------------------------------------ //
         //  repair_*  (anvil holos — pairs with &7Next fix: &l%apex_repair_status%) //
         // ------------------------------------------------------------------ //
         if (params.equalsIgnoreCase("repair_free_left")) {
@@ -943,6 +950,118 @@ public class ApexExpansion extends PlaceholderExpansion {
 
     private String emptyKothBar() {
         return ChatColor.translateAlternateColorCodes('&', "&8[&7::::::::::::::::::::&8]");
+    }
+
+    /**
+     * Destroy The Core hologram placeholders. Site suffix {@code _1} / {@code _2}
+     * is for the board sitting on that core; no suffix is the live event.
+     */
+    private String resolveDtcPlaceholder(String lowerParams) {
+        DTCManager dtc = plugin.getDTCManager();
+        if (dtc == null || !dtc.isEnabled()) {
+            if (lowerParams.contains("progress_bar")) return emptyKothBar();
+            if (lowerParams.contains("lives") || lowerParams.contains("top")
+                    || lowerParams.contains("site")) {
+                return "&8---";
+            }
+            return "&7Disabled";
+        }
+
+        int site = dtcSiteSuffix(lowerParams);
+        String key = site > 0
+                ? lowerParams.substring(0, lowerParams.length() - 2)
+                : lowerParams;
+
+        if (key.equals("dtc_next")) return dtcNextLine(dtc, site);
+        if (key.equals("dtc_status")) return dtcStatusLine(dtc, site);
+        if (key.equals("dtc_lives")) return dtcLivesLine(dtc, site);
+        if (key.equals("dtc_progress_bar")) return dtcProgressBar(dtc, site);
+        if (key.equals("dtc_top")) return dtcTopLine(dtc, site);
+        if (key.equals("dtc_site")) {
+            if (!dtc.isActive() && !dtc.isPendingStart()) return "&8---";
+            int id = dtc.getActiveSiteId();
+            return id >= 1 ? String.valueOf(id) : "&8---";
+        }
+        return null;
+    }
+
+    /** {@code dtc_status_1} → 1, {@code dtc_next} → 0. */
+    private static int dtcSiteSuffix(String lowerParams) {
+        if (lowerParams.length() < 2) return 0;
+        char last = lowerParams.charAt(lowerParams.length() - 1);
+        if (last != '1' && last != '2') return 0;
+        if (lowerParams.charAt(lowerParams.length() - 2) != '_') return 0;
+        return last - '0';
+    }
+
+    private boolean dtcSiteIsFocus(DTCManager dtc, int site) {
+        if (site <= 0) return true;
+        int active = dtc.getActiveSiteId();
+        if (active != site) return false;
+        return dtc.isActive() || dtc.isPendingStart();
+    }
+
+    private String dtcNextLine(DTCManager dtc, int site) {
+        if (site > 0) {
+            if (dtc.isActive() && dtc.getActiveSiteId() == site) return "&aACTIVE NOW";
+            if (dtc.isPendingStart() && dtc.getActiveSiteId() == site) {
+                return formatEtaFromSeconds(dtc.getSecondsUntilNext());
+            }
+            if (dtc.isActive() || dtc.isPendingStart()) return "&7Dormant";
+        } else if (dtc.isActive()) {
+            return "&aACTIVE NOW";
+        }
+        return formatEtaFromSeconds(dtc.getSecondsUntilNext());
+    }
+
+    private String dtcStatusLine(DTCManager dtc, int site) {
+        if (site > 0) {
+            if (dtc.isActive() && dtc.getActiveSiteId() == site) return "&a&lActive";
+            if (dtc.isPendingStart() && dtc.getActiveSiteId() == site) return "&eStarting";
+            if (dtc.isActive() || dtc.isPendingStart()) return "&7Dormant";
+            return "&7Inactive";
+        }
+        if (dtc.isActive()) return "&a&lLive";
+        if (dtc.isPendingStart()) return "&eStarting";
+        return "&7Inactive";
+    }
+
+    private String dtcLivesLine(DTCManager dtc, int site) {
+        if (!dtc.isActive() || !dtcSiteIsFocus(dtc, site)) return "&8---";
+        int max = Math.max(1, dtc.getMaxHealth());
+        int health = Math.max(0, dtc.getHealth());
+        return dtcHealthColor(health, max) + health + "&7/&f" + max;
+    }
+
+    private String dtcProgressBar(DTCManager dtc, int site) {
+        if (!dtc.isActive() || !dtcSiteIsFocus(dtc, site)) return emptyKothBar();
+        int max = Math.max(1, dtc.getMaxHealth());
+        int health = Math.max(0, dtc.getHealth());
+        int filled = Math.max(0, Math.min(20, (int) ((double) health / max * 20)));
+        String color = dtcHealthColor(health, max);
+        StringBuilder sb = new StringBuilder("&8[").append(color);
+        for (int i = 0; i < filled; i++) sb.append(":");
+        sb.append("&7");
+        for (int i = filled; i < 20; i++) sb.append(":");
+        sb.append("&8]");
+        return ChatColor.translateAlternateColorCodes('&', sb.toString());
+    }
+
+    private String dtcTopLine(DTCManager dtc, int site) {
+        if (!dtc.isActive() || !dtcSiteIsFocus(dtc, site)) return "&8---";
+        List<Map.Entry<UUID, Integer>> top = dtc.getTopDamage(1);
+        if (top.isEmpty()) return "&8---";
+        OfflinePlayer op = Bukkit.getOfflinePlayer(top.get(0).getKey());
+        String name = op.getName();
+        if (name == null || name.isEmpty()) return "&8---";
+        return "&6" + name + " &8- &d" + top.get(0).getValue();
+    }
+
+    private static String dtcHealthColor(int health, int max) {
+        double ratio = max <= 0 ? 0D : (double) health / max;
+        if (ratio <= 0.25D) return "&c";
+        if (ratio <= 0.60D) return "&e";
+        return "&a";
     }
 
     /**

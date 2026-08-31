@@ -6,6 +6,13 @@ Player- and staff-facing notes for shipped changes. Newest first.
 
 ---
 
+## 2026-08-31 — DTC hologram placeholders
+
+### Added
+- Destroy The Core hologram placeholders, same idea as KoTH / Hardpoint. `%apex_dtc_next%`, `%apex_dtc_status%`, `%apex_dtc_lives%`, `%apex_dtc_progress_bar%`, `%apex_dtc_top%`. Per-core boards: add `_1` / `_2`. Paste `docs/holograms/dtc-1.yml` and `dtc-2.yml`, then `/dh movehere` on each core.
+
+---
+
 ## 2026-08-31 — DTC HUD while you fight
 
 ### Fixed
