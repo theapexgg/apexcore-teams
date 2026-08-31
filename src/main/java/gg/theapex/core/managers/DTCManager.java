@@ -377,8 +377,7 @@ public class DTCManager implements Listener {
                             + (1F - ((float) health / maxHealth))));
         }
 
-        TitleUtils.sendActionBar(player,
-                ApexTheme.barDtc(health, maxHealth, healthColor()));
+        TitleUtils.sendActionBar(player, actionBarText());
 
         FileConfiguration config = plugin.getConfig();
         int announceEvery = Math.max(0, config.contains(
@@ -507,7 +506,7 @@ public class DTCManager implements Listener {
         cancelStatusTask();
         statusTask = Bukkit.getScheduler().runTaskTimer(plugin, () -> {
             if (!active || !hasCore()) return;
-            String bar = ApexTheme.barDtc(health, maxHealth, healthColor());
+            String bar = actionBarText();
             for (Player player : Bukkit.getOnlinePlayers()) {
                 if (isNearCore(player)) {
                     TitleUtils.sendActionBar(player, bar);
@@ -737,6 +736,18 @@ public class DTCManager implements Listener {
             return new ArrayList<>(entries.subList(0, limit));
         }
         return entries;
+    }
+
+    private String actionBarText() {
+        String topName = null;
+        List<Map.Entry<UUID, Integer>> top = getTopDamage(1);
+        if (!top.isEmpty()) {
+            OfflinePlayer op = Bukkit.getOfflinePlayer(top.get(0).getKey());
+            if (op.getName() != null && !op.getName().isEmpty()) {
+                topName = op.getName();
+            }
+        }
+        return ApexTheme.barDtc(health, maxHealth, healthColor(), topName);
     }
 
     private String healthColor() {

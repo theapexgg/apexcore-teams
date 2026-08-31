@@ -6,6 +6,14 @@ Player- and staff-facing notes for shipped changes. Newest first.
 
 ---
 
+## 2026-08-31 — DTC HUD while you fight
+
+### Fixed
+- **Destroy The Core** stays on the sidebar when you are combat tagged — lives, coords, and top breaker. Combat timer stays as one line.
+- Nearby action bar matches KoTH: `DTC » 187/250 lives · #1 Name` (or `mine the core` before the first break).
+
+---
+
 ## 2026-08-31 — No dropping items in duels
 
 ### Fixed

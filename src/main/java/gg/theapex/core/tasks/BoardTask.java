@@ -185,6 +185,7 @@ public class BoardTask extends BukkitRunnable {
 
         String dateStr = formatBoardDate(new Date());
         boolean combatSidebar = plugin.getCombatManager() != null && plugin.getCombatManager().isTagged(player);
+        boolean dtcLive = plugin.getDTCManager() != null && plugin.getDTCManager().isActive();
         Outpost cappingOutpost = plugin.getOutpostManager().getPlayerCappingOutpost(player);
         boolean compactPlayer = requiresCompactPlayerStats(player, currentEventSnapshot, cappingOutpost);
 
@@ -200,7 +201,8 @@ public class BoardTask extends BukkitRunnable {
         lines.add("&1 ");
 
         lines.add(layout.format("player.name", "player", player.getName()));
-        if (combatSidebar) {
+        // Combat HUD replaces the team block. Keep Destroy The Core visible while tagged.
+        if (combatSidebar && !dtcLive) {
             double godAppleSeconds = plugin.getCooldownManager().getGodAppleCooldown(player);
             long combatTagMillis = plugin.getCombatManager().getTagRemainingMillis(player);
 
@@ -231,10 +233,17 @@ public class BoardTask extends BukkitRunnable {
         if (compactPlayer) {
             lines.add(layout.format("player.kills", "kills", killsS));
             lines.add(layout.format("player.kdr", "kdr", kdrS));
-            lines.add(layout.format("player.killstreak", "streak", streakS));
-            if (godAppleIdleSeconds > 0.0D) {
-                lines.add(layout.format("player.god-apple",
-                        "value", formatActionbarStyleSeconds(godAppleIdleSeconds)));
+            if (combatSidebar && dtcLive) {
+                // Stay inside the 15-line cap: combat timer instead of streak / god apple.
+                lines.add(layout.format("combat.combat-tag",
+                        "value", formatActionbarStyleSeconds(
+                                plugin.getCombatManager().getTagRemainingMillis(player) / 1000.0D)));
+            } else {
+                lines.add(layout.format("player.killstreak", "streak", streakS));
+                if (godAppleIdleSeconds > 0.0D) {
+                    lines.add(layout.format("player.god-apple",
+                            "value", formatActionbarStyleSeconds(godAppleIdleSeconds)));
+                }
             }
         } else {
             lines.add(layout.format("player.kills", "kills", killsS));

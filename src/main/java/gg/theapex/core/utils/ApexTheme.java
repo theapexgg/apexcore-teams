@@ -398,11 +398,20 @@ public final class ApexTheme {
                 + ApexTypography.SEP_META + "&7Rotates &e" + formatOgClock(rotateSeconds));
     }
 
-    /** Destroy The Core — nearby HUD. */
+    /** Destroy The Core — nearby HUD, same channel style as KoTH. */
     public static String barDtc(int health, int maxHealth, String healthColorAmpersand) {
+        return barDtc(health, maxHealth, healthColorAmpersand, null);
+    }
+
+    public static String barDtc(int health, int maxHealth, String healthColorAmpersand, String topName) {
         String color = healthColorAmpersand != null ? healthColorAmpersand : "&a";
-        return ApexTypography.actionBar("DTC",
-                color + health + "&7/&f" + maxHealth);
+        String lives = color + Math.max(0, health) + "&7/&f" + Math.max(1, maxHealth) + " lives";
+        if (topName != null && !topName.isEmpty()) {
+            return ChatUtil.channel("DTC") + ChatUtil.color(
+                    lives + ApexTypography.SEP_META + "&7#1 &6" + topName);
+        }
+        return ChatUtil.channel("DTC") + ChatUtil.color(
+                lives + ApexTypography.SEP_META + "&fmine the core");
     }
 
     // ── Boss chat broadcasts (centered stack, killstreak / outpost style) ─────

@@ -31,6 +31,7 @@ public final class ScoreboardConfig {
         }
         config = YamlConfiguration.loadConfiguration(file);
         migrateIpFooterToVoteParty(file);
+        migrateMissingDtcKeys(file);
     }
 
     public String title() {
@@ -122,6 +123,12 @@ public final class ScoreboardConfig {
         put("hardpoint.at", "{detail}&7At: &f{x}&7, &f{y}&7, &f{z}");
         put("hardpoint.rotate", "{detail}&7Rotate: &e{time}");
         put("hardpoint.ends", "{detail}&7Ends: &e{time}");
+
+        put("dtc.header", "&6&lDTC");
+        put("dtc.lives", "{detail}&7Lives: {color}{health}&7/&f{max}");
+        put("dtc.at", "{detail}&7At: &f{x}&7, &f{y}&7, &f{z}");
+        put("dtc.top", "{detail}&7#1: &6{name} &8- &d{breaks}");
+        put("dtc.top-empty", "{detail}&7#1: &8---");
 
         put("kotl.header", "&e&lKing of the Ladder");
         put("kotl.time", "{detail}&7Time: &e{time}");
@@ -228,6 +235,22 @@ public final class ScoreboardConfig {
 
     private void put(String path, String value) {
         defaults.put(path, value);
+    }
+
+    /** Live scoreboard.yml from before DTC still gets the sidebar keys. */
+    private void migrateMissingDtcKeys(File file) {
+        if (config == null) return;
+        if (config.getString("dtc.header") != null) return;
+        config.set("dtc.header", defaults.get("dtc.header"));
+        config.set("dtc.lives", defaults.get("dtc.lives"));
+        config.set("dtc.at", defaults.get("dtc.at"));
+        config.set("dtc.top", defaults.get("dtc.top"));
+        config.set("dtc.top-empty", defaults.get("dtc.top-empty"));
+        try {
+            config.save(file);
+        } catch (IOException e) {
+            plugin.getLogger().warning("Could not add DTC lines to scoreboard.yml: " + e.getMessage());
+        }
     }
 
     /** Swap the old IP footer on disk so live scoreboard.yml picks up VoteParty without a manual edit. */
