@@ -6,6 +6,19 @@ Player- and staff-facing notes for shipped changes. Newest first.
 
 ---
 
+## 2026-09-01 — Season 3 Team Bundles (Small / Medium / Large / Tailored)
+
+### Changed
+- Verified-team starter is no longer one flat pack. Staff give **small**, **medium**, **large**, or **tailored** (`/team admin bundles give <team> <id>`).
+- **Small** — leader 30d Vanguard, 4 Vote + 1 Spring, Small Pouch.
+- **Medium** — leader 30d APEX, 1 Vanguard nametag, 1 APEX + 2 Spring + 4 Vote, Medium Pouch.
+- **Large** — leader 30d APEX, 2 Vanguard nametags, Team Token Booster, 2 APEX + 4 Spring + 8 Vote, Large Pouch.
+- **Tailored** — empty template. Edit rewards in the GUI before giving.
+- Bundle items now accept `item <giveitem id> [qty]` (vault deposit). Lore uses Apex `»` lists (no strikethrough rails). Claim still needs 75% of the roster online.
+- Live server: merge `team-bundles` into `plugins/ApexCore/config.yml` and `/team admin bundles reload`. Old `season3` items in vaults will not claim.
+
+---
+
 ## 2026-09-01 — Cage pet: shorter trap, faster cooldown
 
 ### Changed

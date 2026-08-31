@@ -189,6 +189,15 @@ public class GiveItemCommand implements CommandExecutor, TabCompleter {
         return item != null ? item.clone() : null;
     }
 
+    /** Fresh giveitem stack for vault / bundle payouts (rolled pouches, not previews). */
+    public ItemStack createItem(String itemId) {
+        if (itemId == null || itemId.trim().isEmpty()) {
+            return null;
+        }
+        ItemStack item = resolveItem(itemId.toLowerCase().trim());
+        return item != null ? item.clone() : null;
+    }
+
     /**
      * Gives an item to a player without admin permission checks or chat feedback.
      * Used by crate rewards and other automated payouts.

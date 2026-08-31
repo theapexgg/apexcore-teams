@@ -64,21 +64,71 @@ public class TeamBundleManager {
     }
 
     private void loadDefaultBundles() {
+        bundles.put("small", new BundleDefinition(
+                "small",
+                "&a&lTEAM BUNDLE &8» &aSMALL",
+                defaultLore("&7Scout pack &8· &fVanguard 30d &8· &fkeys &8· &fSmall Pouch"),
+                defaultRewards(
+                        "money_pouch small 1",
+                        "key vote 4",
+                        "key spring 1",
+                        "command lp user %leader% parent addtemp vanguard 30d",
+                        "message &aSMALL &7claimed &8» &7check the vault."
+                )
+        ));
+        bundles.put("medium", new BundleDefinition(
+                "medium",
+                "&e&lTEAM BUNDLE &8» &eMEDIUM",
+                defaultLore("&7Vanguard pack &8· &fAPEX 30d &8· &fVanguard tag &8· &fMedium Pouch"),
+                defaultRewards(
+                        "money_pouch medium 1",
+                        "item redeemvanguard 1",
+                        "key apex 1",
+                        "key spring 2",
+                        "key vote 4",
+                        "command lp user %leader% parent addtemp apex 30d",
+                        "message &eMEDIUM &7claimed &8» &7check the vault."
+                )
+        ));
+        bundles.put("large", new BundleDefinition(
+                "large",
+                "&6&lTEAM BUNDLE &8» &6LARGE",
+                defaultLore("&7Warlord pack &8· &fAPEX 30d &8· &f2 Vanguard tags &8· &fLarge Pouch"),
+                defaultRewards(
+                        "money_pouch large 1",
+                        "item redeemvanguard 2",
+                        "item team_token_booster 1",
+                        "key apex 2",
+                        "key spring 4",
+                        "key vote 8",
+                        "command lp user %leader% parent addtemp apex 30d",
+                        "message &6LARGE &7claimed &8» &7check the vault."
+                )
+        ));
+        bundles.put("tailored", new BundleDefinition(
+                "tailored",
+                "&d&lTEAM BUNDLE &8» &dTAILORED",
+                defaultLore("&7Staff-built for this roster."),
+                defaultRewards(
+                        "message &dTAILORED &7claimed &8» &7check the vault."
+                )
+        ));
+    }
+
+    private static List<String> defaultLore(String summaryLine) {
         List<String> lore = new ArrayList<String>();
         lore.add("&7Click in the &fteam vault &7to claim.");
         lore.add("&7Requires &e75%&7 of roster online.");
         lore.add("&7One claim per team.");
+        lore.add("");
+        lore.add(summaryLine);
+        return lore;
+    }
+
+    private static List<String> defaultRewards(String... lines) {
         List<String> rewards = new ArrayList<String>();
-        rewards.add("money_pouch medium 1");
-        rewards.add("key vote 8");
-        rewards.add("key apex 2");
-        rewards.add("command lp user %leader% parent addtemp apex 30d");
-        bundles.put("season3", new BundleDefinition(
-                "season3",
-                "&d&lSeason 3 Team Bundle",
-                lore,
-                rewards
-        ));
+        Collections.addAll(rewards, lines);
+        return rewards;
     }
 
     private BundleDefinition loadDefinition(String id, ConfigurationSection section) {
@@ -159,16 +209,18 @@ public class TeamBundleManager {
         ItemMeta meta = item.getItemMeta();
         meta.setDisplayName(ChatUtil.color(def.getDisplayName()));
         List<String> lore = new ArrayList<String>();
-        lore.add(ChatUtil.color("&8&m─────────────────"));
         for (String line : def.getLore()) {
             lore.add(ChatUtil.color(line));
         }
         lore.add("");
-        lore.add(ChatUtil.color("&7Rewards:"));
+        lore.add(ChatUtil.color("&7Rewards"));
         for (String reward : def.getRewards()) {
-            lore.add(ChatUtil.color("&8• &f" + summarizeReward(reward)));
+            if (isHiddenReward(reward)) {
+                continue;
+            }
+            lore.add(ChatUtil.color("&8» &f" + summarizeReward(reward)));
         }
-        lore.add(ChatUtil.color("&8&m─────────────────"));
+        lore.add("");
         lore.add(ChatUtil.color("&eClick in team vault &7to claim"));
         meta.setLore(lore);
         meta.addEnchant(org.bukkit.enchantments.Enchantment.DURABILITY, 1, true);
@@ -179,6 +231,14 @@ public class TeamBundleManager {
         nbt.setString("apex_item_type", NBT_TYPE);
         nbt.setString(NBT_BUNDLE_ID, def.getId());
         return nbt.getItem();
+    }
+
+    private static boolean isHiddenReward(String raw) {
+        if (raw == null) {
+            return true;
+        }
+        String type = raw.trim().split("\\s+")[0].toLowerCase(Locale.ROOT);
+        return type.equals("message") || type.equals("broadcast");
     }
 
     public String summarizeReward(String raw) {
@@ -194,6 +254,11 @@ public class TeamBundleManager {
         if ((type.equals("key") || type.equals("keys")) && parts.length >= 2) {
             int amount = parts.length >= 3 ? parseInt(parts[2], 1) : 1;
             return amount + "x " + parts[1].toUpperCase(Locale.ROOT) + " Key";
+        }
+        if (type.equals("item") && parts.length >= 2) {
+            int amount = parts.length >= 3 ? parseInt(parts[2], 1) : 1;
+            String label = summarizeItemId(parts[1]);
+            return amount + "x " + label;
         }
         if (type.equals("command") && parts.length >= 2) {
             return "Command: " + joinFrom(parts, 1);
@@ -233,7 +298,7 @@ public class TeamBundleManager {
         String where = leftovers.isEmpty()
                 ? "team vault"
                 : "pending rewards (vault full)";
-        clan.broadcast(ApexTheme.prefix("&dBundle &8» &7In the &f" + where + "&7."));
+        clan.broadcast(ApexTheme.prefix("&dBundle in the &f" + where + "&7."));
         if (admin != null) {
             admin.sendMessage(ApexTheme.prefix("&aGave &f" + def.getId()
                     + " &ato &f" + clan.getName() + " &7(" + where + ")."));
@@ -359,6 +424,23 @@ public class TeamBundleManager {
                 } else {
                     plugin.getLogger().warning("[TeamBundle] Unknown crate key: " + crateId);
                 }
+            } else if (type.equals("item") && parts.length >= 2) {
+                String itemId = parts[1].toLowerCase(Locale.ROOT);
+                int amount = parts.length >= 3 ? Math.max(1, parseInt(parts[2], 1)) : 1;
+                gg.theapex.core.commands.GiveItemCommand give = plugin.getGiveItemCommand();
+                if (give == null) {
+                    plugin.getLogger().warning("[TeamBundle] GiveItem is not loaded for: " + itemId);
+                } else {
+                    for (int i = 0; i < amount; i++) {
+                        ItemStack stack = give.createItem(itemId);
+                        if (stack != null) {
+                            vaultItems.add(stack);
+                        } else {
+                            plugin.getLogger().warning("[TeamBundle] Unknown item: " + itemId);
+                            break;
+                        }
+                    }
+                }
             } else if (type.equals("command") && parts.length >= 2) {
                 String cmd = applyPlaceholders(joinFrom(parts, 1), claimer, clan, leaderName);
                 if (cmd.startsWith("/")) {
@@ -474,6 +556,19 @@ public class TeamBundleManager {
             sb.append(parts[i]);
         }
         return sb.toString();
+    }
+
+    private String summarizeItemId(String itemId) {
+        if (plugin.getGiveItemCommand() != null) {
+            ItemStack preview = plugin.getGiveItemCommand().createItem(itemId);
+            if (preview != null && preview.hasItemMeta() && preview.getItemMeta().hasDisplayName()) {
+                String name = ChatColor.stripColor(preview.getItemMeta().getDisplayName());
+                if (name != null && !name.isEmpty()) {
+                    return name;
+                }
+            }
+        }
+        return itemId;
     }
 
     private static String capitalize(String s) {

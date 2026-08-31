@@ -893,25 +893,70 @@ money-pouches:
       broadcast-framed: true
       broadcast-message: '&f%player% &7received &a&l$%amount% &7from a &6&lLarge Money
         Pouch&7!'
+# Staff: /team admin bundles give <team> <small|medium|large|tailored>
+# One pick per verified team. Edit tailored rewards in the GUI before giving.
 team-bundles:
   enabled: true
   min-online-percent: 75
   claim-requires-withdraw-perm: true
   bundles:
-    season3:
-      display-name: '&d&lSeason 3 Team Bundle'
+    small:
+      display-name: '&a&lTEAM BUNDLE &8» &aSMALL'
       lore:
       - '&7Click in the &fteam vault &7to claim.'
       - '&7Requires &e75%&7 of roster online.'
       - '&7One claim per team.'
       - ''
-      - '&81├ù Top Rank (Leader) ┬À Keys ┬À Medium Pouch'
+      - '&7Scout pack &8· &fVanguard 30d &8· &fkeys &8· &fSmall Pouch'
+      rewards:
+      - money_pouch small 1
+      - key vote 4
+      - key spring 1
+      - command lp user %leader% parent addtemp vanguard 30d
+      - message &aSMALL &7claimed &8» &7check the vault.
+    medium:
+      display-name: '&e&lTEAM BUNDLE &8» &eMEDIUM'
+      lore:
+      - '&7Click in the &fteam vault &7to claim.'
+      - '&7Requires &e75%&7 of roster online.'
+      - '&7One claim per team.'
+      - ''
+      - '&7Vanguard pack &8· &fAPEX 30d &8· &fVanguard tag &8· &fMedium Pouch'
       rewards:
       - money_pouch medium 1
-      - key vote 8
-      - key apex 2
+      - item redeemvanguard 1
+      - key apex 1
+      - key spring 2
+      - key vote 4
       - command lp user %leader% parent addtemp apex 30d
-      - message &dSeason 3 Team Bundle &7claimed ÔÇö check the vault!
+      - message &eMEDIUM &7claimed &8» &7check the vault.
+    large:
+      display-name: '&6&lTEAM BUNDLE &8» &6LARGE'
+      lore:
+      - '&7Click in the &fteam vault &7to claim.'
+      - '&7Requires &e75%&7 of roster online.'
+      - '&7One claim per team.'
+      - ''
+      - '&7Warlord pack &8· &fAPEX 30d &8· &f2 Vanguard tags &8· &fLarge Pouch'
+      rewards:
+      - money_pouch large 1
+      - item redeemvanguard 2
+      - item team_token_booster 1
+      - key apex 2
+      - key spring 4
+      - key vote 8
+      - command lp user %leader% parent addtemp apex 30d
+      - message &6LARGE &7claimed &8» &7check the vault.
+    tailored:
+      display-name: '&d&lTEAM BUNDLE &8» &dTAILORED'
+      lore:
+      - '&7Click in the &fteam vault &7to claim.'
+      - '&7Requires &e75%&7 of roster online.'
+      - '&7One claim per team.'
+      - ''
+      - '&7Staff-built for this roster.'
+      rewards:
+      - message &dTAILORED &7claimed &8» &7check the vault.
 silvermite:
   nether-star-drop-chance-percent: 15.0
   stack-size-min: 5

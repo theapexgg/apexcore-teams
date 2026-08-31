@@ -176,6 +176,7 @@ public final class TeamBundlesAdminGUI implements Listener {
                 "&7Formats:",
                 "&fmoney_pouch <tier> [qty]",
                 "&fkey <crate> [qty]",
+                "&fitem <giveitem id> [qty]",
                 "&fcommand <console cmd>",
                 "&fbroadcast <msg>",
                 "&fmessage <team msg>",
@@ -345,7 +346,7 @@ public final class TeamBundlesAdminGUI implements Listener {
             beginAwait(player, bundleId, Awaiting.ADD_REWARD);
             player.closeInventory();
             player.sendMessage(ApexTheme.prefix("&eType a reward line, or &ccancel&e."));
-            player.sendMessage(ChatColor.GRAY + "Examples: money_pouch medium 1 | key vote 8 | command lp user %leader% ...");
+            player.sendMessage(ChatColor.GRAY + "Examples: money_pouch medium 1 | key spring 2 | item redeemvanguard 1 | command lp user %leader% ...");
             return;
         }
         if (slot == 30) {
