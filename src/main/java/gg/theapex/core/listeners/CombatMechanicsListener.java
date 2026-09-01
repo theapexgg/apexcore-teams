@@ -28,7 +28,8 @@ public class CombatMechanicsListener implements Listener {
      *
      *   Armor (PvP melee, applied manually — Unbreaking does not reduce loss):
      *            sword 1 on every piece. Axes 2 on half the worn pieces, 1 on the rest
-     *            (~1.5x swords). Vanilla 1.8 damage/4 is zeroed so it cannot stack.
+     *            (~1.5x swords). Drip Axe is sword-rate — it does not extra-shred.
+     *            Vanilla 1.8 damage/4 is zeroed so it cannot stack.
      *   Armor (PvP projectile): 1 per hit.
      *   Armor (Silvermites): 1 per piece, 50% chance per bite (light grind tax).
      *   Weapons: 1 per connecting swing vs a player.
@@ -225,6 +226,9 @@ public class CombatMechanicsListener implements Listener {
         ItemStack hand = attacker.getItemInHand();
         if (hand == null || hand.getType() == Material.AIR) return 0;
         if (!isAxe(hand.getType())) return ARMOR_LOSS_SWORD_PER_HIT;
+        if (plugin.getItemManager() != null && plugin.getItemManager().isImmortalSynergyAxe(hand)) {
+            return ARMOR_LOSS_SWORD_PER_HIT;
+        }
 
         ItemStack[] armor = victim.getInventory().getArmorContents();
         Material[] worn = new Material[4];

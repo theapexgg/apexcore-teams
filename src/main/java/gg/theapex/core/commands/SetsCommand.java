@@ -100,7 +100,7 @@ public class SetsCommand implements CommandExecutor, Listener {
             inv.setItem(15, withCatalogFooter(items.createCorsairsCleave(),
                     "&7+2% PvP damage &8| &7Stacks with Arsenal."));
             inv.setItem(24, withCatalogFooter(items.createWarlordsFury(),
-                    "&7+5% PvP damage &8| &7Stacks with Drip."));
+                    "&7+2% PvP &8| &7No Drip stack, no extra shred."));
             inv.setItem(25, withCatalogFooter(items.createBlackbeardSword(),
                     "&7+2% PvP damage &8| &7Stacks with Arsenal."));
             inv.setItem(33, withCatalogFooter(items.createImmortalSword(),
@@ -119,7 +119,8 @@ public class SetsCommand implements CommandExecutor, Listener {
                 "",
                 "&7Synergy swords/axes add their &f+%",
                 "&7on top when you also wear the",
-                "&7matching set (see weapon lore)."));
+                "&7matching set (see weapon lore).",
+                "&7Drip Axe does not stack."));
 
         player.openInventory(inv);
         player.playSound(player.getLocation(), Sound.CLICK, 0.5f, 1.1f);

@@ -384,7 +384,7 @@ public class CombatEnchantListener implements Listener {
                 if (vt == SetBonus.SetType.PVP_TAKEN_REDUCTION || vt == SetBonus.SetType.PVP_TUNING_MIRROR) {
                     boolean immortalOffenseMode = vt == SetBonus.SetType.PVP_TUNING_MIRROR
                             && victimArmorSet == SetBonus.IMMORTAL
-                            && plugin.getItemManager().isImmortalSynergyWeapon(victim.getItemInHand());
+                            && plugin.getItemManager().isImmortalSynergyBlade(victim.getItemInHand());
                     if (!immortalOffenseMode) {
                         setDrPct = Math.min(
                                 plugin.getSetBonusManager().getEffectiveMultiplier(victim),
@@ -427,9 +427,13 @@ public class CombatEnchantListener implements Listener {
                 if (type == SetBonus.SetType.PVP_DAMAGE || type == SetBonus.SetType.PVP_DAMAGE_COINS) {
                     rawSetMultiplier = plugin.getSetBonusManager().getEffectiveMultiplier(attacker);
                 } else if (type == SetBonus.SetType.PVP_TUNING_MIRROR) {
-                    rawSetMultiplier = Math.min(
-                            plugin.getSetBonusManager().getEffectiveMultiplier(attacker),
-                            plugin.getSetBonusManager().getDrCapMultiplier());
+                    if (plugin.getItemManager().isImmortalSynergyAxe(attacker.getItemInHand())) {
+                        rawSetMultiplier = 0.0D;
+                    } else {
+                        rawSetMultiplier = Math.min(
+                                plugin.getSetBonusManager().getEffectiveMultiplier(attacker),
+                                plugin.getSetBonusManager().getDrCapMultiplier());
+                    }
                 }
                 if (rawSetMultiplier > 0.0D) {
                     double weaponBonusMultiplier = weaponDamageBonus / 100.0D;
@@ -523,27 +527,36 @@ public class CombatEnchantListener implements Listener {
     }
 
     private int getWeaponDamageBonus(ItemStack weapon) {
+        int bonus = 0;
         try {
             NBTItem nbt = new NBTItem(weapon);
             if (nbt.hasKey("apex_pvp_damage_bonus")) {
-                int bonus = nbt.getInteger("apex_pvp_damage_bonus");
-                if (bonus > 0) return Math.min(weaponDamageCapPercent, bonus);
+                bonus = nbt.getInteger("apex_pvp_damage_bonus");
             }
         } catch (Throwable ignored) {}
 
-        if (!weapon.hasItemMeta() || !weapon.getItemMeta().hasLore()) return 0;
-        for (String line : weapon.getItemMeta().getLore()) {
-            String stripped = ChatColor.stripColor(line);
-            if (stripped == null || (!stripped.contains("PvP Damage") && !stripped.contains("Damage Increase"))) continue;
-            try {
-                String digits = stripped.replaceAll(".*?(\\d+)%.*", "$1");
-                int bonus = Integer.parseInt(digits);
-                return (bonus > 0) ? Math.min(weaponDamageCapPercent, bonus) : 0;
-            } catch (Exception ignored) {
-                return 0;
+        if (bonus <= 0 && weapon.hasItemMeta() && weapon.getItemMeta().hasLore()) {
+            for (String line : weapon.getItemMeta().getLore()) {
+                String stripped = ChatColor.stripColor(line);
+                if (stripped == null || (!stripped.contains("PvP Damage") && !stripped.contains("Damage Increase"))) continue;
+                try {
+                    String digits = stripped.replaceAll(".*?(\\d+)%.*", "$1");
+                    bonus = Integer.parseInt(digits);
+                    break;
+                } catch (Exception ignored) {
+                    bonus = 0;
+                    break;
+                }
             }
         }
-        return 0;
+
+        if (bonus <= 0) return 0;
+        bonus = Math.min(weaponDamageCapPercent, bonus);
+        if (plugin.getItemManager().isImmortalSynergyAxe(weapon)) {
+            int dripAxeCap = plugin.getConfig().getInt("combat-balance.synergy-weapons.immortal-percent", 2);
+            bonus = Math.min(bonus, Math.max(0, dripAxeCap));
+        }
+        return bonus;
     }
 
     private double getCappedSetDamageMultiplier(double weaponBonusMultiplier, double rawSetMultiplier) {
@@ -812,7 +825,7 @@ public class CombatEnchantListener implements Listener {
         if (set == null) return false;
         if (set.getType() == SetBonus.SetType.PVP_TAKEN_REDUCTION) return true;
         return set == SetBonus.IMMORTAL
-                && !plugin.getItemManager().isImmortalSynergyWeapon(player.getItemInHand());
+                && !plugin.getItemManager().isImmortalSynergyBlade(player.getItemInHand());
     }
 
     private int getBootsEnchant(Player p, ApexEnchant enchant) {

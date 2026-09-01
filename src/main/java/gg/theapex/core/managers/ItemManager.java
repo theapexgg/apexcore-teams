@@ -467,18 +467,21 @@ public class ItemManager implements Listener {
         if (synergy == null) return item;
 
         String typeName = item.getType().name();
+        boolean axe = typeName.endsWith("_AXE") && !typeName.endsWith("_PICKAXE");
         ItemStack fresh;
         if (synergy == SetBonus.BLACKBEARD) {
-            fresh = typeName.endsWith("_AXE") ? createCorsairsCleave() : createBlackbeardSword();
+            fresh = axe ? createCorsairsCleave() : createBlackbeardSword();
         } else if (synergy == SetBonus.IMMORTAL) {
-            fresh = typeName.endsWith("_AXE") ? createWarlordsFury() : createImmortalSword();
+            fresh = axe ? createWarlordsFury() : createImmortalSword();
         } else if (synergy == SetBonus.ARMANDO) {
             fresh = createArmandosSword();
         } else {
             return item;
         }
 
-        if (sameStrippedName(item, fresh)) return item;
+        if (sameStrippedName(item, fresh) && readPvpDamageBonus(item) == readPvpDamageBonus(fresh)) {
+            return item;
+        }
 
         ItemStack merged = mergeDonorOntoUpgradedSetPiece(fresh, item);
         merged.setAmount(item.getAmount());
@@ -524,6 +527,17 @@ public class ItemManager implements Listener {
         String left = a.getItemMeta().hasDisplayName() ? ChatColor.stripColor(a.getItemMeta().getDisplayName()) : "";
         String right = b.getItemMeta().hasDisplayName() ? ChatColor.stripColor(b.getItemMeta().getDisplayName()) : "";
         return left != null && left.equals(right);
+    }
+
+    private int readPvpDamageBonus(ItemStack item) {
+        if (item == null) return 0;
+        try {
+            NBTItem nbt = new NBTItem(item);
+            if (nbt.hasKey("apex_pvp_damage_bonus")) {
+                return nbt.getInteger("apex_pvp_damage_bonus");
+            }
+        } catch (Throwable ignored) { }
+        return 0;
     }
 
     public ItemStack createHead(String owner) {
@@ -1535,6 +1549,16 @@ public class ItemManager implements Listener {
         return readSynergySet(item) == SetBonus.IMMORTAL;
     }
 
+    public boolean isImmortalSynergyAxe(ItemStack item) {
+        if (item == null) return false;
+        String n = item.getType().name();
+        return n.endsWith("_AXE") && !n.endsWith("_PICKAXE") && isImmortalSynergyWeapon(item);
+    }
+
+    public boolean isImmortalSynergyBlade(ItemStack item) {
+        return item != null && item.getType().name().endsWith("_SWORD") && isImmortalSynergyWeapon(item);
+    }
+
     public boolean isTitanSynergyWeapon(ItemStack item) {
         return readSynergySet(item) == SetBonus.ARMANDO;
     }
@@ -1572,19 +1596,20 @@ public class ItemManager implements Listener {
         int pct = plugin.getConfig().getInt("combat-balance.synergy-weapons.blackbeard-percent", 2);
         return createSetSynergyDamageAxe(
                 SetBonus.BLACKBEARD.getPrimaryColor() + "&lArsenal Axe",
-                SetBonus.BLACKBEARD.getAccentColor(), pct, SetBonus.BLACKBEARD);
+                SetBonus.BLACKBEARD.getAccentColor(), pct, SetBonus.BLACKBEARD, true);
     }
 
-    /** Sharp 5 axe — Drip synergy; capped at weapon damage cap. */
+    /** Sharp 5 axe — Drip themed; does not stack with the Drip set. */
     public ItemStack createWarlordsFury() {
-        int pct = Math.min(5, getWeaponDamageCapPercent());
+        int pct = plugin.getConfig().getInt("combat-balance.synergy-weapons.immortal-percent", 2);
         return createSetSynergyDamageAxe(
                 SetBonus.IMMORTAL.getPrimaryColor() + "&lDrip Axe",
-                SetBonus.IMMORTAL.getAccentColor(), pct, SetBonus.IMMORTAL);
+                SetBonus.IMMORTAL.getAccentColor(), pct, SetBonus.IMMORTAL, false);
     }
 
     private ItemStack createSetSynergyDamageAxe(String displayName, String accentColor,
-                                                int percentBonus, SetBonus synergySet) {
+                                                int percentBonus, SetBonus synergySet,
+                                                boolean stacksWithSet) {
         percentBonus = Math.min(getWeaponDamageCapPercent(), Math.max(0, percentBonus));
         ItemStack axe = new ItemStack(Material.DIAMOND_AXE);
         axe.addUnsafeEnchantment(org.bukkit.enchantments.Enchantment.DAMAGE_ALL, 5);
@@ -1600,8 +1625,9 @@ public class ItemManager implements Listener {
                 accentColor + "+" + percentBonus + "% &7Damage Increase"));
         lore.add("");
         lore.add(ChatColor.GRAY + "Synergy:");
-        lore.add(ChatColor.translateAlternateColorCodes('&',
-                accentColor + "Stacks with " + synergySet.getName()));
+        lore.add(ChatColor.translateAlternateColorCodes('&', stacksWithSet
+                ? accentColor + "Stacks with " + synergySet.getName()
+                : accentColor + "Does not stack with " + synergySet.getName()));
         lore.add(ChatColor.DARK_GRAY + "" + ChatColor.STRIKETHROUGH + "------------------------");
         meta.setLore(lore);
         axe.setItemMeta(meta);

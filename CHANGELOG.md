@@ -6,6 +6,13 @@ Player- and staff-facing notes for shipped changes. Newest first.
 
 ---
 
+## 2026-09-01 — Drip Axe does not stack
+
+### Changed
+- **Drip Axe** is standalone. It no longer stacks with Drip set damage, sits at **+2%** (was +5%), and shreds armor at **sword rate**. Drip Blade still stacks. Live axes recap on hit; lore restyles on join.
+
+---
+
 ## 2026-09-01 — Spawn P3/P4 mix floor
 
 ### Changed
