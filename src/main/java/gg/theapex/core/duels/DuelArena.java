@@ -86,13 +86,22 @@ public class DuelArena {
         firstBase.saveState();
         secondBase.saveState();
 
+        CombatManager combat = core.getCombatManager();
         firstBase.getPlayers().forEach(p -> {
             im.saveInventoryOnly(p); // backup only — does NOT clear
+            if (combat != null) {
+                combat.clearTag(p);
+                combat.allowNextTeleport(p);
+            }
             p.teleport(firstBase.getSpawnLocation());
             preparePlayer(p);
         });
         secondBase.getPlayers().forEach(p -> {
             im.saveInventoryOnly(p); // backup only — does NOT clear
+            if (combat != null) {
+                combat.clearTag(p);
+                combat.allowNextTeleport(p);
+            }
             p.teleport(secondBase.getSpawnLocation());
             preparePlayer(p);
         });

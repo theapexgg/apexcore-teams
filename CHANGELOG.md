@@ -6,6 +6,13 @@ Player- and staff-facing notes for shipped changes. Newest first.
 
 ---
 
+## 2026-09-01 — Duels do not combat tag
+
+### Fixed
+- **Duels** no longer apply KitPvP combat tag. Hits in the arena do not lock commands, overlay the combat sidebar, or block spawn after the fight. You still cannot send or accept a duel while tagged in the warzone.
+
+---
+
 ## 2026-09-01 — Playtime 3d+ actually pays
 
 ### Changed
