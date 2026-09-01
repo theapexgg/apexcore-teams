@@ -12,6 +12,7 @@ import gg.theapex.core.crates.Crate;
 import gg.theapex.core.data.Clan;
 import gg.theapex.core.data.Outpost;
 import gg.theapex.core.data.Outpost.*;
+import gg.theapex.core.util.OnlinePopulation;
 import gg.theapex.core.utils.ApexTheme;
 import gg.theapex.core.utils.ChatUtil;
 import gg.theapex.core.utils.TitleUtils;
@@ -288,6 +289,11 @@ public class OutpostManager {
             long last = soloOutpostHintThrottle.getOrDefault(p.getUniqueId(), 0L);
             if (now - last < interval) continue;
             soloOutpostHintThrottle.put(p.getUniqueId(), now);
+            if (isPopulationClosed(op)) {
+                TitleUtils.sendActionBar(p, ApexTheme.barOutpostClosed(
+                        op.getDisplayName(), getPopulationMinOnline(op)));
+                continue;
+            }
             TitleUtils.sendActionBar(p, ChatUtil.color("&eJoin a team to capture &f" + op.getDisplayName()));
         }
     }
@@ -379,6 +385,10 @@ public class OutpostManager {
     }
 
     private void tickOutpost(Outpost outpost, Map<UUID, List<Player>> byClan, Map<UUID, Clan> clanLookup) {
+        if (isPopulationClosed(outpost)) {
+            tickPopulationClosed(outpost, byClan);
+            return;
+        }
         if (tickMaxHold(outpost)) return;
 
         Long lockUntil = outpostLocks.get(outpost.getId());
@@ -534,6 +544,35 @@ public class OutpostManager {
                     outpost.setCapper(null);
                     capperCache.remove(outpost.getId());
                 }
+            }
+        }
+    }
+
+    /**
+     * Drip (and any site with {@code min-online}) stays dead until the server is busy enough
+     * that the Team Points ticker is a fight, not a night-shift farm.
+     */
+    private void tickPopulationClosed(Outpost outpost, Map<UUID, List<Player>> byClan) {
+        if (outpost.getController() != null) {
+            neutralizeOutpost(outpost, "&7Need &f" + getPopulationMinOnline(outpost) + " &7online.");
+        } else if (outpost.getCapper() != null || outpost.getCapTimer() > 0) {
+            outpost.resetCap();
+            outpost.setCapper(null);
+            capperCache.remove(outpost.getId());
+        }
+        if (byClan == null || byClan.isEmpty()) return;
+
+        long now = System.currentTimeMillis();
+        long throttleMs = plugin.getConfig().getLong("outposts.lock-actionbar-interval-ms", 4000L);
+        if (throttleMs < 1500L) throttleMs = 1500L;
+        String bar = ApexTheme.barOutpostClosed(outpost.getDisplayName(), getPopulationMinOnline(outpost));
+        for (List<Player> players : byClan.values()) {
+            for (Player pl : players) {
+                String tKey = outpost.getId() + ":closed:" + pl.getUniqueId();
+                Long last = lockActionbarThrottle.get(tKey);
+                if (last != null && now - last < throttleMs) continue;
+                lockActionbarThrottle.put(tKey, now);
+                TitleUtils.sendActionBar(pl, bar);
             }
         }
     }
@@ -782,6 +821,7 @@ public class OutpostManager {
                 }
                 Clan owner = controllerCache.get("drip");
                 if (owner == null) return;
+                if (isPopulationClosed(drip)) return;
                 double dripTp = plugin.getConfig().getDouble("outposts.drip.periodic-team-points", 8.0);
                 if (dripTp > 0) {
                     plugin.getClanManager().modifyCompetitivePoints(owner, dripTp, false,
@@ -2228,6 +2268,10 @@ public class OutpostManager {
         String id = resolveOutpostIdKey(rawId);
         Outpost op = getOutpost(id);
         if (op == null) return holoRow(ChatColor.GRAY + "Unknown");
+        if (isPopulationClosed(op)) {
+            return holoRow(ChatColor.RED + "Closed " + ChatColor.DARK_GRAY + "· "
+                    + ChatColor.GRAY + "need " + getPopulationMinOnline(op) + " online");
+        }
 
         Clan owner = getOutpostOwner(id);
         if (owner != null) {
@@ -2265,6 +2309,12 @@ public class OutpostManager {
      * {@code Locked » 12m 4s} while sealed, else a single space.
      */
     public String getControlPointLockLine(String rawId) {
+        Outpost op = getOutpost(resolveOutpostIdKey(rawId));
+        if (isPopulationClosed(op)) {
+            return ChatColor.RED.toString() + ChatColor.BOLD + "Closed"
+                    + ChatColor.DARK_GRAY + " » "
+                    + ChatColor.GRAY + "need " + getPopulationMinOnline(op) + " online";
+        }
         long remainSec = getLockRemainingSeconds(rawId);
         if (remainSec <= 0L) return " ";
         return ChatColor.RED.toString() + ChatColor.BOLD + "Locked"
@@ -2275,6 +2325,10 @@ public class OutpostManager {
     /** %apex_outpost_holo_lock_<id>% — post-capture lock, else remaining max-hold, else blank. */
     public String getHoloLockLine(String rawId) {
         String id = resolveOutpostIdKey(rawId);
+        Outpost op = getOutpost(id);
+        if (isPopulationClosed(op)) {
+            return " ";
+        }
         long remainSec = getLockRemainingSeconds(id);
         if (remainSec > 0L) {
             return holoRow(ChatColor.RED.toString() + ChatColor.BOLD + "Locked"
@@ -2357,6 +2411,9 @@ public class OutpostManager {
         Outpost op = getOutpost(id);
         if (op == null || op.getReward(OutpostRewardType.CLAN_POINTS_DRIP) == null) {
             return holoRow(ChatColor.GRAY + "—");
+        }
+        if (isPopulationClosed(op)) {
+            return holoRow(ChatColor.GRAY + "Need " + getPopulationMinOnline(op) + " online");
         }
 
         String amt = getClanPointsDripNextAmountColored(id);
@@ -2524,6 +2581,10 @@ public class OutpostManager {
         if (op == null) return ChatColor.GRAY + "·";
 
         String name = op.getDisplayName();
+        if (isPopulationClosed(op)) {
+            return ChatColor.GRAY + name + ChatColor.DARK_GRAY + " » " + ChatColor.RED + "Closed";
+        }
+
         Clan owner = getOutpostOwner(id);
         ChatColor nameColor = ChatColor.WHITE;
         String status;
@@ -2551,6 +2612,7 @@ public class OutpostManager {
     public String getStatus(String id) {
         Outpost op = getOutpost(id);
         if (op == null) return "Unknown";
+        if (isPopulationClosed(op)) return ChatColor.RED + "Closed";
 
         Clan owner = getOutpostOwner(id);
         if (owner != null) return ChatColor.GREEN + "Secured";
@@ -2586,6 +2648,7 @@ public class OutpostManager {
     public Outpost getPlayerCappingOutpost(Player p) {
         Outpost standingIn = findOutpostCovering(p);
         if (standingIn == null) return null;
+        if (isPopulationClosed(standingIn)) return null;
 
         Clan clan = plugin.getClanManager().getClanByPlayer(p);
         if (clan == null) return null;
@@ -2819,6 +2882,26 @@ public class OutpostManager {
 
     public Clan getOutpostOwner(String outpostId) {
         return controllerCache.get(outpostId.toLowerCase());
+    }
+
+    /**
+     * Sites with {@code min-online} (Drip) stay closed until that many players are on.
+     * {@code 0} in config disables the gate.
+     */
+    public boolean isPopulationClosed(String rawId) {
+        return isPopulationClosed(getOutpost(resolveOutpostIdKey(rawId)));
+    }
+
+    public boolean isPopulationClosed(Outpost op) {
+        int min = getPopulationMinOnline(op);
+        if (min < 1) return false;
+        return OnlinePopulation.online() < min;
+    }
+
+    public int getPopulationMinOnline(Outpost op) {
+        if (op == null) return 0;
+        if (!"drip".equalsIgnoreCase(op.getId())) return 0;
+        return Math.max(0, plugin.getConfig().getInt("outposts.drip.min-online", 5));
     }
 
     public void setOutpostRegion(String id, String regionName, Location center) {
@@ -3153,6 +3236,7 @@ public class OutpostManager {
         String id = resolveOutpostIdKey(rawId);
         Outpost op = getOutpost(id);
         if (op == null) return "&7?";
+        if (isPopulationClosed(op)) return "&7—";
         RewardConfig cfg = op.getReward(OutpostRewardType.CLAN_POINTS_DRIP);
         if (cfg == null) return "&7—";
         Map<OutpostRewardType, Long> times = nextRewardTimes.get(id);

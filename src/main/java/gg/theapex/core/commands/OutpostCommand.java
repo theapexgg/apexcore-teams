@@ -111,7 +111,10 @@ public class OutpostCommand implements CommandExecutor, TabCompleter {
 
             String owner = "None";
             String color = "&7";
-            if (op.getController() != null) {
+            if (plugin.getOutpostManager().isPopulationClosed(op)) {
+                owner = "Closed";
+                color = "&c";
+            } else if (op.getController() != null) {
                 Clan ownerClan = plugin.getOutpostManager().getOutpostOwner(op.getId());
                 if (ownerClan != null) {
                     owner = ownerClan.getName();

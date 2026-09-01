@@ -81,6 +81,12 @@ public final class ApexTheme {
         return ChatUtil.channel("OUTPOST") + ChatUtil.color("&7Need a team to cap &e" + outpostName);
     }
 
+    /** Site closed until enough players are online (Drip low-pop gate). */
+    public static String barOutpostClosed(String outpostName, int minOnline) {
+        return ChatUtil.channel("OUTPOST") + ChatUtil.color("&f" + outpostName
+                + " &8· &cClosed &7need " + Math.max(1, minOnline) + " online");
+    }
+
     private static String outpostVerbColor(String verb) {
         if (verb == null) return "&7";
         switch (verb) {

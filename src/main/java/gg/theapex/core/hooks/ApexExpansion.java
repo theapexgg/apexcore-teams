@@ -460,6 +460,7 @@ public class ApexExpansion extends PlaceholderExpansion {
 
             if (params.startsWith("outpost_owner_")) {
                 String outpostId = om.resolveOutpostIdKey(params.substring(14));
+                if (om.isPopulationClosed(outpostId)) return "&cClosed";
                 Clan owner = om.getOutpostOwner(outpostId);
                 if (owner == null) return "&aUncontrolled";
                 return "&fControlled by " + owner.getName();

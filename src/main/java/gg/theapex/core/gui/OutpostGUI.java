@@ -143,7 +143,11 @@ public class OutpostGUI {
         lore.add("");
         lore.add(RULE);
 
-        if (contested && owner == null) {
+        if (plugin.getOutpostManager().isPopulationClosed(op)) {
+            int min = plugin.getOutpostManager().getPopulationMinOnline(op);
+            lore.add(c("&7Status &8» &c&lCLOSED"));
+            lore.add(c("&7Need &f" + min + " &7online to capture"));
+        } else if (contested && owner == null) {
             lore.add(c("&7Status &8» &e&lCAPTURING"));
             lore.add(c("&7Progress &8» " + progressBar(pct)));
         } else if (contested) {
@@ -171,7 +175,8 @@ public class OutpostGUI {
         lore.add(ChatColor.DARK_GRAY + op.getId());
 
         String prefix;
-        if (isYours) prefix = "&a&l";
+        if (plugin.getOutpostManager().isPopulationClosed(op)) prefix = "&c&l";
+        else if (isYours) prefix = "&a&l";
         else if (secured) prefix = "&c&l";
         else if (contested) prefix = "&e&l";
         else prefix = "&7&l";
@@ -180,7 +185,7 @@ public class OutpostGUI {
                 .setName(prefix + op.getDisplayName())
                 .setLore(lore)
                 .addItemFlag(ItemFlag.HIDE_ATTRIBUTES);
-        if (owner != null) {
+        if (owner != null && !plugin.getOutpostManager().isPopulationClosed(op)) {
             builder.addGlow();
         }
         return builder.build();
@@ -214,7 +219,7 @@ public class OutpostGUI {
             case "mint":
                 return c("&8Kill money &8· &7coin multiplier");
             case "drip":
-                return c("&8Points drip &8· &7always open");
+                return c("&8Points drip &8· &75+ online");
             default:
                 return null;
         }

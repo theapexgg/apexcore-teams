@@ -6,6 +6,13 @@ Player- and staff-facing notes for shipped changes. Newest first.
 
 ---
 
+## 2026-09-01 — Drip closed at low pop
+
+### Changed
+- **The Drip** stays closed until **5 players** are online (`outposts.drip.min-online`). The Team Points ticker cannot be farmed on a quiet server. Holos, `/outpost`, TAB, and the plate say Closed. Arsenal / Mint / Forge / Shrine stay up.
+
+---
+
 ## 2026-09-01 — Drip Axe does not stack
 
 ### Changed

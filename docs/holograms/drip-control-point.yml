@@ -1,5 +1,6 @@
 # DecentHolograms — In-world Drip Outpost control point
-# Same layout as Arsenal. Drip has no post-capture lock, so the lock line stays blank.
+# Same layout as Arsenal. Drip has no post-capture lock, so the lock line stays blank
+# unless the site is closed for low population (need 5 online).
 # Requires PlaceholderAPI + ApexCore (%apex_*%)
 location: world:3994.500:65.500:4653.500
 enabled: true

@@ -1497,6 +1497,8 @@ outposts:
   drip:
     name: The Drip
     max-hold-minutes: 45
+    # Lockless Team Points ticker. Closed below this many online (0 = always on).
+    min-online: 5
     capture-team-points: 8
     periodic-team-points: 8
     capture-points: 75
