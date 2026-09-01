@@ -44,7 +44,7 @@ public class RetentionManager {
 
     private static final String FILE_NAME = "retention.yml";
     /** Bump when built-in daily/playtime tables change so live retention.yml migrates. */
-    private static final int RETENTION_SEED_VERSION = 4;
+    private static final int RETENTION_SEED_VERSION = 5;
     private static final Pattern TIME_TOKEN = Pattern.compile("(\\d+)\\s*([dhm])", Pattern.CASE_INSENSITIVE);
 
     /**
@@ -633,29 +633,37 @@ public class RetentionManager {
         dailyTiers.add(daily(1500, keys(key("kill", 1)),
                 grants(new ItemGrant(items.getMysteryBook("Rare"), 1, "Mystery Book (Rare)"))));
 
-        // Cash + keys + chase only. No pots, pearls, speed, gaps, webs.
-        // 13 milestones — every step has a key; 21d/30d added. Seed 3.
-        playtimeTiers.add(playtime(3600, 400, keys(key("vote", 1)), grants()));
-        playtimeTiers.add(playtime(10800, 750, keys(key("vote", 1)), grants()));
-        playtimeTiers.add(playtime(21600, 1200, keys(key("vote", 1)),
+        // Cash + keys + chase only. No pots, pearls, speed, gaps, webs. No gods (shop only).
+        // 16 milestones — 4d / 6d / 9d fill the long gaps; 3d+ cash and keys punch up. Seed 5.
+        playtimeTiers.add(playtime(3600, 500, keys(key("vote", 1)), grants()));
+        playtimeTiers.add(playtime(10800, 900, keys(key("vote", 1)), grants()));
+        playtimeTiers.add(playtime(21600, 1500, keys(key("vote", 1)),
                 grants(new ItemGrant(items.createTitanStimulant(), 1, "Titan Stimulant x1"))));
-        playtimeTiers.add(playtime(43200, 1800, keys(key("kill", 1)), grants()));
-        playtimeTiers.add(playtime(86400, 2200, keys(key("vote", 1)),
+        playtimeTiers.add(playtime(43200, 2200, keys(key("kill", 1)), grants()));
+        playtimeTiers.add(playtime(86400, 2800, keys(key("vote", 1)),
                 grants(new ItemGrant(items.getMysteryBook("Rare"), 1, "Mystery Book (Rare)"))));
-        playtimeTiers.add(playtime(172800, 3000, keys(key("kill", 1)), grants()));
-        playtimeTiers.add(playtime(259200, 3600, keys(key("spring", 1)), grants()));
-        playtimeTiers.add(playtime(432000, 4200, keys(key("kill", 1)),
+        playtimeTiers.add(playtime(172800, 4000, keys(key("kill", 1)), grants()));
+        playtimeTiers.add(playtime(259200, 6000, keys(key("spring", 1), key("kill", 1)),
+                grants(new ItemGrant(items.createTitanStimulant(), 1, "Titan Stimulant x1"))));
+        playtimeTiers.add(playtime(345600, 7500, keys(key("kill", 2)),
+                grants(new ItemGrant(items.getMysteryBook("Rare"), 1, "Mystery Book (Rare)"))));
+        playtimeTiers.add(playtime(432000, 9000, keys(key("spring", 1)),
                 grants(new ItemGrant(items.getMysteryBook("Legendary"), 1, "Mystery Book (Legendary)"))));
-        playtimeTiers.add(playtime(604800, 5000, keys(key("spring", 1)),
+        playtimeTiers.add(playtime(518400, 11000, keys(key("event", 1)),
+                grants(new ItemGrant(items.createTitanStimulant(), 2, "Titan Stimulant x2"))));
+        playtimeTiers.add(playtime(604800, 13000, keys(key("event", 1)),
                 grants(new ItemGrant(items.getSupplySignal(), 1, "Supply Signal x1"))));
-        playtimeTiers.add(playtime(864000, 6500, keys(key("event", 1)),
-                grants(new ItemGrant(items.createApexStim(), 1, "Apex Stim x1"))));
-        playtimeTiers.add(playtime(1209600, 8000, keys(key("apex", 1)),
-                grants(new ItemGrant(items.getRenameToken(), 1, "Rename Token x1"))));
-        playtimeTiers.add(playtime(1814400, 10000, keys(key("event", 1)),
+        playtimeTiers.add(playtime(777600, 16000, keys(key("apex", 1)),
                 grants(new ItemGrant(items.getMysteryBook("Legendary"), 1, "Mystery Book (Legendary)"))));
-        playtimeTiers.add(playtime(2592000, 12500, keys(key("apex", 1)),
+        playtimeTiers.add(playtime(864000, 18000, keys(key("event", 2)),
                 grants(new ItemGrant(items.createApexStim(), 1, "Apex Stim x1"))));
+        playtimeTiers.add(playtime(1209600, 22000, keys(key("apex", 2)),
+                grants(new ItemGrant(items.getRenameToken(), 1, "Rename Token x1"))));
+        playtimeTiers.add(playtime(1814400, 28000, keys(key("event", 1), key("apex", 1)),
+                grants(new ItemGrant(items.getMysteryBook("Legendary"), 1, "Mystery Book (Legendary)"),
+                        new ItemGrant(items.createApexStim(), 1, "Apex Stim x1"))));
+        playtimeTiers.add(playtime(2592000, 40000, keys(key("apex", 2)),
+                grants(new ItemGrant(items.createApexStim(), 2, "Apex Stim x2"))));
     }
 
     private static DailyTier daily(double money, List<KeyGrant> keys, List<ItemGrant> items) {

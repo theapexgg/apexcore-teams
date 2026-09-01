@@ -6,6 +6,24 @@ Player- and staff-facing notes for shipped changes. Newest first.
 
 ---
 
+## 2026-09-01 — Playtime 3d+ actually pays
+
+### Changed
+- **`/playtime`** long steps are the payday. 3d is **$6k + Spring + Kill + Titan** (was $3.6k + Spring only). Event key moves to **6d** so a ~5h/day map can still hit it. Apex key moves to **9d**.
+- New claims at **4d** (2 Kill + Rare book), **6d** (Event + 2 Titan), **9d** (Apex + Legendary). 5d / 7d / 10d / 14d / 21d / 30d cash and keys go up with the hours.
+- 30d is **$40k + 2 Apex keys + 2 Apex Stim**. Still no gods, pots, pearls, or kits on the track.
+- Cash is **~$34k** through 5d (was ~$17k), **~$58k** through 7d, **~$114k** through 14d, **~$182k** for the full 30d track.
+- Live `retention.yml` migrates on `seed-version` **5** (restart or `/retention reset`). Already-claimed 1h–2d / 3d / 5d / 7d / 10d / 14d / 21d / 30d do not re-pay; 4d / 6d / 9d are new.
+
+---
+
+## 2026-09-01 — /tags clear drops the nametag
+
+### Fixed
+- **`/tags clear`** (and **None** in `/tags`) actually unequips. It used to set a `default` tag that does not exist, so the word stayed on chat and the Lunar nametag. Clear now wipes the equipped tag, saves it, and refreshes the nametag immediately.
+
+---
+
 ## 2026-09-01 — KoTH Team Points
 
 ### Changed
