@@ -80,7 +80,8 @@ public enum PetType {
             case LION:    return 120;
             case RHINO:   return 300;
             case CHEETAH: return 180;
-            case CAGE:    return 90;
+            // Behind god apple (105s) so a recast cannot land while their god is still down.
+            case CAGE:    return 120;
             default:      return 120;
         }
     }

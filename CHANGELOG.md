@@ -6,6 +6,13 @@ Player- and staff-facing notes for shipped changes. Newest first.
 
 ---
 
+## 2026-09-02 — Cage pet cooldown behind god
+
+### Changed
+- **Cage pet** cooldown is **120s** (was 90). Trap stays 4s / 5s / 6s. Recast can no longer land while the victim's god apple is still on cooldown (105s).
+
+---
+
 ## 2026-09-01 — Drip closed at low pop
 
 ### Changed
