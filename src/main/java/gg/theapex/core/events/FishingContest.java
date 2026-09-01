@@ -29,9 +29,9 @@ public class FishingContest {
     /** Quiet timing warnings only. */
     private static final int[] ANNOUNCE_AT = {60, 10};
 
-    /** Event-tier defaults — rare daily slots; prize must beat a strong sell session. */
+    /** Cash stays event-tier so a slot beats a strong sell session. Team Points stay under Hardpoint. */
     private static final double[] DEFAULT_REWARDS = {2500.0, 1500.0, 900.0, 500.0, 300.0};
-    private static final double[] DEFAULT_CLAN_POINT_REWARDS = {1000.0, 650.0, 400.0, 250.0, 150.0};
+    private static final double[] DEFAULT_CLAN_POINT_REWARDS = {200.0, 120.0, 75.0, 45.0, 25.0};
 
     private static final int TITLE_FADE_IN = 5;
     private static final int TITLE_STAY = 40;

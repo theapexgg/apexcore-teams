@@ -29,9 +29,9 @@ public class SilverfishContest {
     /** Quiet timing warnings only (was spammy at 5 marks). */
     private static final int[] ANNOUNCE_AT = {60, 10};
 
-    /** Event-tier defaults — rare slots; slightly under fishing (pit is easier to farm). */
+    /** Cash stays event-tier; Team Points sit under fishing (pit is easier to farm). */
     private static final double[] DEFAULT_REWARDS = {2000.0, 1200.0, 700.0, 400.0, 250.0};
-    private static final double[] DEFAULT_CLAN_POINT_REWARDS = {800.0, 500.0, 325.0, 200.0, 125.0};
+    private static final double[] DEFAULT_CLAN_POINT_REWARDS = {150.0, 90.0, 55.0, 35.0, 20.0};
 
     private static final int TITLE_FADE_IN = 5;
     private static final int TITLE_STAY = 40;

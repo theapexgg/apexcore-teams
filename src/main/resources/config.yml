@@ -138,12 +138,13 @@ events:
     - 900
     - 500
     - 300
+    # Safe PvE — keep under Hardpoint / daily KoTH. Cash is the show-up prize.
     placement-clan-points:
-    - 1000
-    - 650
-    - 400
-    - 250
-    - 150
+    - 200
+    - 120
+    - 75
+    - 45
+    - 25
   silverfishcontest:
     enabled: true
     duration: 600
@@ -160,12 +161,13 @@ events:
     - 700
     - 400
     - 250
+    # Pit is easier than fishing — slightly under that contest.
     placement-clan-points:
-    - 800
-    - 500
-    - 325
-    - 200
-    - 125
+    - 150
+    - 90
+    - 55
+    - 35
+    - 20
   kotl:
     random-region: ''
     random-world: ''

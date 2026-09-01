@@ -6,6 +6,13 @@ Player- and staff-facing notes for shipped changes. Newest first.
 
 ---
 
+## 2026-09-01 — Contest Team Points
+
+### Changed
+- **Fishing / Silverfish contests** — Team Points dropped so safe PvE cannot outrun KoTH. Fishing is **200 / 120 / 75 / 45 / 25** (was 1000 / 650 / 400 / 250 / 150). Silverfish is **150 / 90 / 55 / 35 / 20** (was 800 / 500 / 325 / 200 / 125). Cash is unchanged. Live server: merge `events.fishingcontest.placement-clan-points` and `events.silverfishcontest.placement-clan-points`.
+
+---
+
 ## 2026-09-01 — Season 3 Team Bundles (Small / Medium / Large / Tailored)
 
 ### Changed

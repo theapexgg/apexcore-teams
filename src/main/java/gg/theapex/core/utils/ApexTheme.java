@@ -1096,7 +1096,7 @@ public final class ApexTheme {
         return Math.min(n, CONTEST_MEDALS.length);
     }
 
-    /** e.g. {@code » 1st Place: $2,500 and 1,000 Team Points} */
+    /** e.g. {@code » 1st Place: $2,500 and 200 Team Points} */
     private static String formatContestPlacementPrize(int index, double[] cashRewards, double[] clanPointRewards) {
         boolean hasCash = cashRewards != null && index < cashRewards.length && cashRewards[index] > 0;
         boolean hasPts = clanPointRewards != null && index < clanPointRewards.length && clanPointRewards[index] > 0;
