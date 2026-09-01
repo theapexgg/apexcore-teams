@@ -6,6 +6,13 @@ Player- and staff-facing notes for shipped changes. Newest first.
 
 ---
 
+## 2026-09-01 — Offline unban lands at spawn
+
+### Fixed
+- **Jail** — `/unban` / `/unjail` while they are offline now sends them to spawn on the next join. They used to log back in at their last jail logout.
+
+---
+
 ## 2026-09-01 — Duels do not combat tag
 
 ### Fixed

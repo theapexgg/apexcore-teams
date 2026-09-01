@@ -25,6 +25,7 @@ import org.bukkit.event.player.PlayerItemDamageEvent;
 import org.bukkit.event.player.PlayerRespawnEvent;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.scheduler.BukkitRunnable;
+import org.spigotmc.event.player.PlayerSpawnLocationEvent;
 
 public class JailListener implements Listener {
 
@@ -146,6 +147,13 @@ public class JailListener implements Listener {
         if (manager.isJailed(e.getPlayer()) && !manager.getGlobalFlag("pickup-items")) {
             e.setCancelled(true);
         }
+    }
+
+    @EventHandler(priority = EventPriority.HIGHEST)
+    public void onSpawnLoc(PlayerSpawnLocationEvent e) {
+        if (!plugin.getPlayerDataManager().hasPlayedBefore(e.getPlayer().getUniqueId())) return;
+        Location override = manager.resolveJoinSpawnOverride(e.getPlayer().getUniqueId(), e.getSpawnLocation());
+        if (override != null) e.setSpawnLocation(override);
     }
 
     @EventHandler

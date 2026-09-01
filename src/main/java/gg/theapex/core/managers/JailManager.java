@@ -35,6 +35,8 @@ public class JailManager {
 
     // jailedPlayers = players who are explicitly in the jail system (not just banned)
     private final Set<UUID> jailedPlayers = new HashSet<>();
+    /** Offline unjail/unban: last loc is still jail until they join — send to spawn then. */
+    private final Set<UUID> pendingReleaseTeleport = new HashSet<>();
 
     private final Map<UUID, Integer> blocksMined    = new HashMap<>();
     private final Map<UUID, Integer> blocksRequired  = new HashMap<>();
@@ -599,7 +601,8 @@ public class JailManager {
         clearJailState(u);
 
         Player p = Bukkit.getPlayer(u);
-        if (p != null) {
+        if (p != null && p.isOnline()) {
+            pendingReleaseTeleport.remove(u);
             if (wasJailed || hasPendingInventoryRestore(u)) {
                 p.getInventory().clear();
                 restoreInventory(p);
@@ -607,8 +610,10 @@ public class JailManager {
             stripJailPickaxes(p);
             if (wasJailed) {
                 p.sendMessage(ChatUtil.color("&a&lFREEDOM! &aYou have been released from jail."));
-                p.teleport(p.getWorld().getSpawnLocation());
+                teleportReleasedPlayerToSpawn(p);
             }
+        } else {
+            pendingReleaseTeleport.add(u);
         }
         saveData();
     }
@@ -650,16 +655,24 @@ public class JailManager {
             if (jailedPlayers.contains(u)) {
                 unjailPlayer(u);
             } else {
-                // Not jailed (e.g. released while offline) — restore any pending backup and
-                // always scrub leftover jail pickaxes from the persisted inventory.
+                // Released while offline: last logout is still jail. Restore gear and send to spawn.
                 new BukkitRunnable() {
                     @Override
                     public void run() {
                         if (!p.isOnline() || isJailed(u)) return;
-                        if (hasPendingInventoryRestore(u)) {
+                        boolean restore = hasPendingInventoryRestore(u);
+                        boolean pending = pendingReleaseTeleport.remove(u);
+                        if (restore) {
                             restoreInventory(p);
                         }
                         stripJailPickaxes(p);
+                        if (pending || restore || isInJailArea(p.getLocation())) {
+                            teleportReleasedPlayerToSpawn(p);
+                            if (pending || restore) {
+                                p.sendMessage(ChatUtil.color("&a&lFREEDOM! &aYou have been released from jail."));
+                            }
+                        }
+                        if (pending) saveData();
                     }
                 }.runTaskLater(plugin, 1L);
             }
@@ -735,6 +748,74 @@ public class JailManager {
             combat.allowNextTeleport(p);
         }
         p.teleport(dest);
+    }
+
+    /**
+     * Join spawn override: banned players land in jail; offline releases land at /spawn
+     * instead of their last jail logout. Null means keep vanilla last-location.
+     */
+    public Location resolveJoinSpawnOverride(UUID u, Location current) {
+        if (u == null) return null;
+        Punishment active = plugin.getPunishmentManager().getActivePunishment(u, Punishment.Type.BAN);
+        if (active != null) {
+            return resolveJailLocation();
+        }
+        if (jailedPlayers.contains(u)
+                || pendingReleaseTeleport.contains(u)
+                || hasPendingInventoryRestore(u)
+                || isInJailArea(current)) {
+            return resolvePluginSpawn();
+        }
+        return null;
+    }
+
+    private void teleportReleasedPlayerToSpawn(Player p) {
+        if (p == null || !p.isOnline()) return;
+        CombatManager combat = plugin.getCombatManager();
+        if (combat != null) {
+            combat.clearTag(p);
+            combat.allowNextTeleport(p);
+        }
+        Location spawn = resolvePluginSpawn();
+        if (spawn != null) {
+            p.teleport(spawn);
+            return;
+        }
+        if (plugin.getSpawnManager() != null) {
+            plugin.getSpawnManager().teleportToSpawnDirect(p);
+        } else {
+            p.teleport(p.getWorld().getSpawnLocation());
+        }
+    }
+
+    private Location resolvePluginSpawn() {
+        if (plugin.getSpawnManager() != null) {
+            Location spawn = plugin.getSpawnManager().getSpawnLocation();
+            if (spawn != null && spawn.getWorld() != null) return spawn;
+        }
+        if (!Bukkit.getWorlds().isEmpty()) {
+            return Bukkit.getWorlds().get(0).getSpawnLocation();
+        }
+        return null;
+    }
+
+    /** True if this logout/join point is the jail compound (mine or around jail spawn). */
+    private boolean isInJailArea(Location loc) {
+        if (loc == null || loc.getWorld() == null) return false;
+        Location jail = resolveJailLocation();
+        if (jail == null || jail.getWorld() == null) return false;
+        if (!loc.getWorld().equals(jail.getWorld())) return false;
+
+        Location spawn = resolvePluginSpawn();
+        if (spawn != null && spawn.getWorld() != null && !spawn.getWorld().equals(jail.getWorld())) {
+            return true;
+        }
+
+        if (isInsideMine(loc)) return true;
+
+        double dx = loc.getX() - jail.getX();
+        double dz = loc.getZ() - jail.getZ();
+        return (dx * dx) + (dz * dz) <= 48.0 * 48.0;
     }
 
     // ─────────────────────────────────────────────
@@ -995,6 +1076,11 @@ public class JailManager {
             try { jailedPlayers.add(UUID.fromString(s)); } catch (Exception ignored) {}
         }
 
+        pendingReleaseTeleport.clear();
+        for (String s : jailConfig.getStringList("pending-release")) {
+            try { pendingReleaseTeleport.add(UUID.fromString(s)); } catch (Exception ignored) {}
+        }
+
         if (jailConfig.contains("flags")) {
             for (String k : jailConfig.getConfigurationSection("flags").getKeys(false)) {
                 flags.put(k, jailConfig.getBoolean("flags." + k));
@@ -1055,6 +1141,10 @@ public class JailManager {
         List<String> list = new ArrayList<>();
         for (UUID u : jailedPlayers) list.add(u.toString());
         fresh.set("players", list);
+
+        List<String> pending = new ArrayList<>();
+        for (UUID u : pendingReleaseTeleport) pending.add(u.toString());
+        fresh.set("pending-release", pending);
 
         saveLoc(fresh, "location", jailLocation);
         saveLoc(fresh, "mine-pos1", minePos1);
