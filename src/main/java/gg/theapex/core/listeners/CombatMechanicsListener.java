@@ -27,7 +27,8 @@ public class CombatMechanicsListener implements Listener {
      * Durability model — KitPvP drain, tuned for multi-fight sessions:
      *
      *   Armor (PvP melee, applied manually — Unbreaking does not reduce loss):
-     *            sword 1 / axe 2 on every piece (set or not). Matches /sets copy: 2x shred.
+     *            sword 1 on every piece. Axes 2 on half the worn pieces, 1 on the rest
+     *            (~1.5x swords). Vanilla 1.8 damage/4 is zeroed so it cannot stack.
      *   Armor (PvP projectile): 1 per hit.
      *   Armor (Silvermites): 1 per piece, 50% chance per bite (light grind tax).
      *   Weapons: 1 per connecting swing vs a player.
@@ -74,7 +75,7 @@ public class CombatMechanicsListener implements Listener {
         int loss;
         if (attacker != null) {
             if (cause == EntityDamageEvent.DamageCause.ENTITY_ATTACK) {
-                loss = resolveArmorLoss(attacker);
+                loss = resolveArmorLoss(attacker, victim, e.getItem().getType());
                 if (loss <= 0) { e.setDamage(0); return; }
             } else {
                 loss = ARMOR_LOSS_PROJECTILE_PER_HIT;
@@ -211,13 +212,41 @@ public class CombatMechanicsListener implements Listener {
     }
 
     private boolean isAxe(Material m) {
-        return m != null && m.name().endsWith("_AXE");
+        if (m == null) return false;
+        String n = m.name();
+        return n.endsWith("_AXE") && !n.endsWith("_PICKAXE");
     }
 
-    private int resolveArmorLoss(Player attacker) {
+    /**
+     * Sword: 1 per piece. Axe: 2 on half the worn pieces (stable for this tick's
+     * four armor events), 1 on the rest. Full set is 6 dura vs a sword's 4.
+     */
+    private int resolveArmorLoss(Player attacker, Player victim, Material hitType) {
         ItemStack hand = attacker.getItemInHand();
         if (hand == null || hand.getType() == Material.AIR) return 0;
-        return isAxe(hand.getType()) ? ARMOR_LOSS_AXE_PER_HIT : ARMOR_LOSS_SWORD_PER_HIT;
+        if (!isAxe(hand.getType())) return ARMOR_LOSS_SWORD_PER_HIT;
+
+        ItemStack[] armor = victim.getInventory().getArmorContents();
+        Material[] worn = new Material[4];
+        int wornCount = 0;
+        for (int i = 0; i < armor.length; i++) {
+            ItemStack piece = armor[i];
+            if (piece == null || piece.getType() == Material.AIR || !isArmor(piece.getType())) continue;
+            worn[wornCount++] = piece.getType();
+        }
+        if (wornCount == 0) return ARMOR_LOSS_SWORD_PER_HIT;
+
+        int extraCount = Math.max(1, wornCount / 2);
+        int seed = attacker.getUniqueId().hashCode()
+                ^ victim.getUniqueId().hashCode()
+                ^ (int) victim.getWorld().getFullTime();
+        int start = Math.floorMod(seed, wornCount);
+        for (int k = 0; k < extraCount; k++) {
+            if (worn[Math.floorMod(start + k, wornCount)] == hitType) {
+                return ARMOR_LOSS_AXE_PER_HIT;
+            }
+        }
+        return ARMOR_LOSS_SWORD_PER_HIT;
     }
 
     private void applyArmorDurabilityNextTick(Player victim, Material type, int loss) {

@@ -6,6 +6,13 @@ Player- and staff-facing notes for shipped changes. Newest first.
 
 ---
 
+## 2026-09-01 — Axe armor shred nerf
+
+### Changed
+- **Axes** — armor drain is no longer 2 on every piece. Half the worn pieces take **2**, the rest take **1** (~1.5x swords). Unbreaking still does not reduce PvP drain.
+
+---
+
 ## 2026-09-01 — Offline unban lands at spawn
 
 ### Fixed

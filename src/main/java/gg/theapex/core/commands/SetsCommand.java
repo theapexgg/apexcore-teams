@@ -70,7 +70,7 @@ public class SetsCommand implements CommandExecutor, Listener {
                 "&7standalone synergy weapons.",
                 "&8",
                 "&8┃ &7Wear &f4 matching &7pieces to activate.",
-                "&8┃ &7Axes shred armor &c2x &7faster than swords.",
+                "&8┃ &7Axes chip extra armor dura.",
                 "&8"));
 
         inv.setItem(10, sectionLabel(Material.DIAMOND_SWORD, "&c&lPvP Damage Sets"));
