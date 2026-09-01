@@ -989,9 +989,9 @@ fishing:
     - weight: 16
       item: GOLDEN_APPLE 4
     - weight: 16
-      item: DIAMOND_CHESTPLATE:290 1 PROTECTION_ENVIRONMENTAL:2
+      item: DIAMOND_CHESTPLATE:290 1 PROTECTION_ENVIRONMENTAL:3 DURABILITY:3
     - weight: 12
-      item: DIAMOND_LEGGINGS:272 1 PROTECTION_ENVIRONMENTAL:2
+      item: DIAMOND_LEGGINGS:272 1 PROTECTION_ENVIRONMENTAL:3 DURABILITY:3
     - weight: 10
       item: DIAMOND_SWORD:859 1 DAMAGE_ALL:2
     - weight: 8
@@ -1001,7 +1001,7 @@ fishing:
     - weight: 8
       item: DIAMOND_BOOTS:215 1 DEPTH_STRIDER:2
     chance-percent: 0.8
-    seed-version: 3
+    seed-version: 4
 spawn:
   world: world
   x: -1026.5

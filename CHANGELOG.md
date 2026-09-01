@@ -6,14 +6,13 @@ Player- and staff-facing notes for shipped changes. Newest first.
 
 ---
 
-## 2026-09-01 — Team Top hologram + payout dates
+## 2026-09-01 — Spawn P3/P4 mix floor
 
 ### Changed
-- Spawn **Team Top** hologram (`docs/holograms/teams-top.yml`) drops the strike rails; Apex `»` / `·` layout.
-- Sprint payout lines use full month names. Paid Mondays strike through; remaining dates are `next >` with the soonest in yellow (`%apex_sprint_pay_N%`).
-
-### Added
-- Companion **payout dates** hologram beside Team Top (`docs/holograms/teams-top-dates.yml`). Paste at `3997.5 184.5 4739.5`. Needs the new JAR.
+- Spawn / `/kit` is no longer P1/P2. Respawn is **P3 mix**; weeklies are **P3/P4 mix** (chest/legs P4U3). First join is diamond **P3U3 + Sharp III**. 247 stays Starter-tagged. `kits.yml` seed-version **12**.
+- **MobShop** sells finished P3U3 and P4U3 pieces. Prot I/II books are gone. Prot IV book is **100** MobCoins.
+- Supply scraps are **70% P3 / 30% P4** (Unb III). Fishing rare worn armor is Prot III (seed **4**).
+- **Set upgrade** mints **P4U3**. Pieces that are already Prot V stay P5. Arsenal +5% and axe shred are unchanged.
 
 ---
 

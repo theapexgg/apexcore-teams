@@ -668,10 +668,27 @@ public class MobCoinManager implements Listener {
         ItemManager items = plugin.getItemManager();
 
         // ═══════════════════════════════════════════════════════════════════
-        //  TAB 1: ARMOR — S3: raw materials, not finished gear. You buy clean
-        //  diamond + Prot/Unb books and anvil your own set; no shortcut to P3U3
-        //  or Arsenal P4U3 (those come from grind, crates, and the anvil).
+        //  TAB 1: ARMOR — finished P3U3 / P4U3 mix so spawn is not a book grind.
+        //  Clean diamond stays for anvil work. Prot I/II books are gone.
+        //  Named special sets stay crates/events, not this tab.
         // ═══════════════════════════════════════════════════════════════════
+        essentialEntries.add(new ShopEntry("P3U3 Helmet",
+                35, "Finished Prot III Unb III", items.createP3U3Armor(Material.DIAMOND_HELMET)));
+        essentialEntries.add(new ShopEntry("P3U3 Chestplate",
+                55, "Finished Prot III Unb III", items.createP3U3Armor(Material.DIAMOND_CHESTPLATE)));
+        essentialEntries.add(new ShopEntry("P3U3 Leggings",
+                45, "Finished Prot III Unb III", items.createP3U3Armor(Material.DIAMOND_LEGGINGS)));
+        essentialEntries.add(new ShopEntry("P3U3 Boots",
+                35, "Finished Prot III Unb III", items.createP3U3Armor(Material.DIAMOND_BOOTS)));
+        essentialEntries.add(new ShopEntry("P4U3 Helmet",
+                70, "Finished Prot IV Unb III", items.createP4U3Armor(Material.DIAMOND_HELMET)));
+        essentialEntries.add(new ShopEntry("P4U3 Chestplate",
+                110, "Finished Prot IV Unb III", items.createP4U3Armor(Material.DIAMOND_CHESTPLATE)));
+        essentialEntries.add(new ShopEntry("P4U3 Leggings",
+                90, "Finished Prot IV Unb III", items.createP4U3Armor(Material.DIAMOND_LEGGINGS)));
+        essentialEntries.add(new ShopEntry("P4U3 Boots",
+                70, "Finished Prot IV Unb III", items.createP4U3Armor(Material.DIAMOND_BOOTS)));
+
         essentialEntries.add(new ShopEntry("Diamond Helmet",
                 25, "Clean diamond — enchant it yourself", new ItemStack(Material.DIAMOND_HELMET)));
         essentialEntries.add(new ShopEntry("Diamond Chestplate",
@@ -681,14 +698,10 @@ public class MobCoinManager implements Listener {
         essentialEntries.add(new ShopEntry("Diamond Boots",
                 25, "Clean diamond — enchant it yourself", new ItemStack(Material.DIAMOND_BOOTS)));
 
-        essentialEntries.add(new ShopEntry("Protection I Book",
-                20, "Anvil onto any armor piece", vanillaBook(org.bukkit.enchantments.Enchantment.PROTECTION_ENVIRONMENTAL, 1, "&fProtection I Book")));
-        essentialEntries.add(new ShopEntry("Protection II Book",
-                45, "Anvil onto any armor piece", vanillaBook(org.bukkit.enchantments.Enchantment.PROTECTION_ENVIRONMENTAL, 2, "&fProtection II Book")));
         essentialEntries.add(new ShopEntry("Protection III Book",
                 90, "Anvil onto any armor piece", vanillaBook(org.bukkit.enchantments.Enchantment.PROTECTION_ENVIRONMENTAL, 3, "&bProtection III Book")));
         essentialEntries.add(new ShopEntry("Protection IV Book",
-                240, "The expensive one — anvil onto armor", vanillaBook(org.bukkit.enchantments.Enchantment.PROTECTION_ENVIRONMENTAL, 4, "&dProtection IV Book")));
+                100, "Anvil onto armor — bump a P3 piece", vanillaBook(org.bukkit.enchantments.Enchantment.PROTECTION_ENVIRONMENTAL, 4, "&dProtection IV Book")));
         essentialEntries.add(new ShopEntry("Unbreaking III Book",
                 60, "Anvil onto armor or weapons", vanillaBook(org.bukkit.enchantments.Enchantment.DURABILITY, 3, "&fUnbreaking III Book")));
         essentialEntries.add(new ShopEntry("XP Bottle x16",

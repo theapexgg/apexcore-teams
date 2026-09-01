@@ -9,14 +9,14 @@ Companion to `minecraft-1.8.9.mdc`. CarbonSpigot 1.8.9 / Java 8 only.
 
 ## Kit ladder invariants
 
-- **247 / daily / weekly:** full diamond (armor + sword) on every cadence, **max Protection II Unbreaking II**
+- **247 / daily / weekly:** full diamond (armor + sword) on every cadence. Spawn / 247 is **P3 mix**; weeklies are **P3/P4 mix** (chest/legs often P4U3). Kit ceiling is **P4U3 mix**, not P5
 - **No iron gear in seeded kits** — armor and swords are diamond; Sharp scales by rank / cooldown
 - **No monthly kits** — do not re-add `*monthly` seed IDs
 - Prefer normal golden apples + golden carrots on kits; enchanted golden apples (god apples) are **`/shop` only**
 - XP bottles + ender pearls scale on every cadence (247 / daily / weekly)
-- **P3+ not from `/kit`** — grind / shop / anvil / crates / events
-- World loot ceiling unchanged: **P4U3**, **P4U3 special sets**, **P5U5**, **P5U5 special sets**
-- 247 / default gear stays **Starter-tagged** (no anvil merge toward P4)
+- **P5 not from `/kit` or set upgrade** — existing Prot V stays; new upgrade output is P4U3. Named special sets stay crates/events (usually P4U3)
+- World loot: **P3/P4 mix scraps**, **P4U3**, **P4U3 special sets**, leftover **P5U5** as trophy
+- 247 / default gear stays **Starter-tagged** (no anvil merge toward P5)
 - Live `kits.yml` migrates via `seed-version` in `KitManager` — bump when loadouts change
 
 ## Economy

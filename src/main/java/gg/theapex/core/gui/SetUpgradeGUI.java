@@ -303,7 +303,7 @@ public class SetUpgradeGUI implements Listener {
 
         // Deduct cost and create upgraded piece
         plugin.getEconomyManager().withdraw(player, cost);
-        ItemStack upgraded = plugin.getItemManager().createSetPiece(set, input.getType(), targetLevel);
+        ItemStack upgraded = plugin.getItemManager().createUpgradedSetPiece(set, input.getType(), targetLevel, input);
         upgraded.setDurability(input.getDurability());
         upgraded = plugin.getItemManager().mergeDonorOntoUpgradedSetPiece(upgraded, input);
 

@@ -783,16 +783,17 @@ public class SupplyCacheManager {
         return key;
     }
 
+    /** 70% Prot III / 30% Prot IV, Unbreaking III — mix-floor scraps, not P1 scraps. */
     private ItemStack createDiamondPiece(Random random) {
         Material[] armor = {
                 Material.DIAMOND_HELMET, Material.DIAMOND_CHESTPLATE,
                 Material.DIAMOND_LEGGINGS, Material.DIAMOND_BOOTS
         };
         Material type = armor[random.nextInt(armor.length)];
-        int prot = random.nextInt(100) < 20 ? 2 : 1;
+        int prot = random.nextInt(100) < 30 ? 4 : 3;
         ItemStack piece = new ItemStack(type);
         piece.addUnsafeEnchantment(Enchantment.PROTECTION_ENVIRONMENTAL, prot);
-        piece.addUnsafeEnchantment(Enchantment.DURABILITY, prot);
+        piece.addUnsafeEnchantment(Enchantment.DURABILITY, 3);
         ItemMeta meta = piece.getItemMeta();
         meta.setDisplayName(color("&bSupply " + armorPieceLabel(type)));
         piece.setItemMeta(meta);

@@ -169,6 +169,24 @@ public class ItemManager implements Listener {
         return createSetPieceInternal(set, armorType, level, 5, 5);
     }
 
+    /**
+     * Set-upgrade output. New pieces mint P4U3. A donor that is already Prot V keeps Prot V
+     * (and its Unbreaking) so live P5 is not stripped.
+     */
+    public ItemStack createUpgradedSetPiece(SetBonus set, Material armorType, int level, ItemStack donor) {
+        int prot = 4;
+        int unb = 3;
+        if (donor != null) {
+            int donorProt = donor.getEnchantmentLevel(Enchantment.PROTECTION_ENVIRONMENTAL);
+            int donorUnb = donor.getEnchantmentLevel(Enchantment.DURABILITY);
+            if (donorProt >= 5) {
+                prot = donorProt;
+                unb = Math.max(3, donorUnb);
+            }
+        }
+        return createSetPieceInternal(set, armorType, level, prot, unb);
+    }
+
     /** Standard spawn tier — Protection IV / Unbreaking III. */
     public ItemStack createSetPieceP4U3(SetBonus set, Material armorType) {
         return createSetPieceP4U3(set, armorType, 1);
@@ -273,7 +291,7 @@ public class ItemManager implements Listener {
     /**
      * {@link gg.theapex.core.gui.SetUpgradeGUI}: donor retains Apex custom enchants (lore lines read by
      * {@link gg.theapex.core.listeners.CombatEnchantListener#getEnchantLevel}) and vanilla enchant extras.
-     * Protection V / Unbreaking V from {@link #createSetPiece} are authoritative — weaker donor values are ignored.
+     * Protection / Unbreaking come from {@link #createUpgradedSetPiece} (P4U3 unless donor is already P5).
      */
     public ItemStack mergeDonorOntoUpgradedSetPiece(ItemStack upgraded, ItemStack donor) {
         if (upgraded == null || donor == null) return upgraded;
@@ -1346,27 +1364,26 @@ public class ItemManager implements Listener {
         return createP4U3Armor(piece);
     }
 
+    public ItemStack createP3U3Armor(Material type) {
+        return namedProtArmor(type, 3, 3, "&bDiamond ");
+    }
+
     public ItemStack createP4U3Armor(Material type) {
-        ItemStack piece = new ItemStack(type);
-        piece.addUnsafeEnchantment(Enchantment.PROTECTION_ENVIRONMENTAL, 4);
-        piece.addUnsafeEnchantment(Enchantment.DURABILITY, 3);
-        ItemMeta meta = piece.getItemMeta();
-        if (meta != null) {
-            meta.setDisplayName(ChatColor.translateAlternateColorCodes('&',
-                    "&bDiamond " + armorPieceLabel(type)));
-            piece.setItemMeta(meta);
-        }
-        return piece;
+        return namedProtArmor(type, 4, 3, "&bDiamond ");
     }
 
     public ItemStack createP5U5Armor(Material type) {
+        return namedProtArmor(type, 5, 5, "&b&lDiamond ");
+    }
+
+    private ItemStack namedProtArmor(Material type, int prot, int unb, String namePrefix) {
         ItemStack piece = new ItemStack(type);
-        piece.addUnsafeEnchantment(Enchantment.PROTECTION_ENVIRONMENTAL, 5);
-        piece.addUnsafeEnchantment(Enchantment.DURABILITY, 5);
+        piece.addUnsafeEnchantment(Enchantment.PROTECTION_ENVIRONMENTAL, prot);
+        piece.addUnsafeEnchantment(Enchantment.DURABILITY, unb);
         ItemMeta meta = piece.getItemMeta();
         if (meta != null) {
             meta.setDisplayName(ChatColor.translateAlternateColorCodes('&',
-                    "&b&lDiamond " + armorPieceLabel(type)));
+                    namePrefix + armorPieceLabel(type)));
             piece.setItemMeta(meta);
         }
         return piece;

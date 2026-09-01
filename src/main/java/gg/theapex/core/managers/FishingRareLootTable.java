@@ -21,8 +21,8 @@ public class FishingRareLootTable {
 
     private static final String BASE = "fishing.rare-loot";
     private static final double DEFAULT_CHANCE_PERCENT = 0.8;
-    /** Bump to reseed live configs. Season 3 = 3 (no P3+/Sharp IV+). */
-    private static final int SEED_VERSION = 3;
+    /** Bump to reseed live configs. P3 worn armor matches the mix floor. */
+    private static final int SEED_VERSION = 4;
 
     public static final class Entry {
         private int weight;
@@ -92,18 +92,15 @@ public class FishingRareLootTable {
     }
 
     /**
-     * Season 3 rare pulls: at or under weekly-kit power (Prot II / Sharp II),
-     * usually worn. Diamonds and apples for anvil/pots — not a P4 printer.
+     * Rare pulls sit on the mix floor (Prot III worn), not P4 printers.
      */
     private void seedDefaults() {
         entries.clear();
         plugin.getConfig().set(BASE + ".chance-percent", DEFAULT_CHANCE_PERCENT);
         entries.add(new Entry(22, new ItemStack(Material.DIAMOND, 3)));
         entries.add(new Entry(16, new ItemStack(Material.GOLDEN_APPLE, 4)));
-        entries.add(new Entry(16, damaged(enchanted(Material.DIAMOND_CHESTPLATE,
-                Enchantment.PROTECTION_ENVIRONMENTAL, 2), 0.55)));
-        entries.add(new Entry(12, damaged(enchanted(Material.DIAMOND_LEGGINGS,
-                Enchantment.PROTECTION_ENVIRONMENTAL, 2), 0.55)));
+        entries.add(new Entry(16, damaged(enchantedArmor(Material.DIAMOND_CHESTPLATE, 3, 3), 0.55)));
+        entries.add(new Entry(12, damaged(enchantedArmor(Material.DIAMOND_LEGGINGS, 3, 3), 0.55)));
         entries.add(new Entry(10, damaged(enchanted(Material.DIAMOND_SWORD,
                 Enchantment.DAMAGE_ALL, 2), 0.55)));
         entries.add(new Entry(8, damaged(enchanted(Material.DIAMOND_AXE,
@@ -112,6 +109,13 @@ public class FishingRareLootTable {
                 Enchantment.ARROW_KNOCKBACK, 1), 0.5)));
         entries.add(new Entry(8, damaged(enchanted(Material.DIAMOND_BOOTS,
                 Enchantment.DEPTH_STRIDER, 2), 0.5)));
+    }
+
+    private static ItemStack enchantedArmor(Material mat, int prot, int unb) {
+        ItemStack item = new ItemStack(mat);
+        item.addUnsafeEnchantment(Enchantment.PROTECTION_ENVIRONMENTAL, prot);
+        item.addUnsafeEnchantment(Enchantment.DURABILITY, unb);
+        return item;
     }
 
     private static ItemStack enchanted(Material mat, Enchantment ench, int level) {

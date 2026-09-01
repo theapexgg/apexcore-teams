@@ -218,8 +218,8 @@ public final class OnboardingGUI implements Listener {
                 };
             case GEAR:
                 return new String[] {
-                        "&7You spawned in diamond. No enchants.",
-                        "&7Die once and &e/kit &7is iron."
+                        "&7You spawned in diamond P3.",
+                        "&7Die once and &e/kit &7is a P3 mix."
                 };
             case WARZONE:
                 return new String[] {
@@ -229,7 +229,7 @@ public final class OnboardingGUI implements Listener {
                 };
             case SHOP:
                 return new String[] {
-                        "&e/shop &7books, food, pots",
+                        "&e/shop &7P3/P4 mix, food, pots",
                         "&e/ah &7player listings",
                         "&e/fix"
                 };
