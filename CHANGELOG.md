@@ -6,6 +6,13 @@ Player- and staff-facing notes for shipped changes. Newest first.
 
 ---
 
+## 2026-09-02 — Bow-boost combat tag 10s
+
+### Changed
+- Own **bow-boost** combat tag is **10s** (was 7.5). Real hits stay 15s. Boosting still does not shorten an existing fight tag.
+
+---
+
 ## 2026-09-02 — Cage pet cooldown behind god
 
 ### Changed

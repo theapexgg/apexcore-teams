@@ -44,8 +44,8 @@ public class CombatManager implements Listener {
     private BukkitTask tagTickerTask;
     private static final long TAG_DURATION_MS = 15000L;
     private static final long SELF_TAG_DURATION_MS = 15000L;
-    /** Bow boost (self-arrow): shorter tag so mobility tech has a tradeoff without full PvP lockout. */
-    private static final long BOW_BOOST_SELF_TAG_MS = 7500L;
+    /** Bow boost (self-arrow): shorter than a real hit so rotations are not a 15s jail. */
+    private static final long BOW_BOOST_SELF_TAG_MS = 10000L;
 
     public CombatManager(ApexCore plugin) {
         this.plugin = plugin;
