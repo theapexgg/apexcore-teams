@@ -23,7 +23,7 @@ public class TeamSprintManager {
     private static final long WEEK_MS = 7L * 24L * 60L * 60L * 1000L;
     private static final int MAX_PAYOUTS = 8;
     private static final DateTimeFormatter LOCAL = DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm");
-    private static final DateTimeFormatter PAY_DAY = DateTimeFormatter.ofPattern("d MMM", Locale.ENGLISH);
+    private static final DateTimeFormatter PAY_DAY = DateTimeFormatter.ofPattern("d MMMM", Locale.ENGLISH);
 
     private final ApexCore plugin;
 
@@ -95,8 +95,8 @@ public class TeamSprintManager {
 
     /**
      * Hologram line for payout {@code index} (1-based). Past Mondays are struck;
-     * the next one is yellow; later ones are muted. Out-of-range is a single space
-     * so DecentHolograms can hide the line.
+     * remaining dates are {@code next >} with the soonest in yellow. Out-of-range
+     * is a single space so DecentHolograms can hide the line.
      */
     public String formatPayoutHoloLine(int index) {
         long payAt = getPayoutMs(index);
@@ -104,13 +104,13 @@ public class TeamSprintManager {
         String date = Instant.ofEpochMilli(payAt).atZone(getZone()).toLocalDate().format(PAY_DAY);
         long now = System.currentTimeMillis();
         if (now >= payAt) {
-            return "&8&m" + date;
+            return "&8&m&l" + date;
         }
         long previous = index <= 1 ? Long.MIN_VALUE : getPayoutMs(index - 1);
         if (index == 1 || now >= previous) {
-            return "&e" + date;
+            return "&7next > &e&l" + date;
         }
-        return "&7" + date;
+        return "&7next > &7" + date;
     }
 
     /** Map-end midnight in the sprint timezone. */

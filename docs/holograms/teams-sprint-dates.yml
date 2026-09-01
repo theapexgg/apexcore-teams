@@ -2,8 +2,8 @@
 # Copy to: plugins/DecentHolograms/holograms/teams-sprint-dates.yml
 # Requires PlaceholderAPI + ApexCore (%apex_*%)
 #
-# Mondays from first-reset through map end: 31 Aug, then +7 / +7 / +7.
-# Past dates strike through (%apex_sprint_pay_N%). Next Monday is yellow.
+# Mondays from first-reset through map end: 31 August, then +7 / +7 / +7.
+# Past = struck. Remaining = "next >" with the soonest in yellow (%apex_sprint_pay_N%).
 #
 # Nudge X/Z so it sits beside the weekly standings board.
 location: world:3997.500:184.950:4739.500

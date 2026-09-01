@@ -169,7 +169,7 @@ public class ApexExpansion extends PlaceholderExpansion {
         // ------------------------------------------------------------------ //
         //  sprint_* — Season 3 weekly Team Top windows                         //
         //  %apex_sprint_week%  %apex_sprint_reset%  %apex_sprint_countdown%    //
-        //  %apex_sprint_pay_1% … %apex_sprint_pay_4%  (struck after that Monday) //
+        //  %apex_sprint_pay_1% … %apex_sprint_pay_4%  (struck / next > date)    //
         // ------------------------------------------------------------------ //
         if (params.equalsIgnoreCase("sprint_week")
                 || params.equalsIgnoreCase("weekly_week")) {

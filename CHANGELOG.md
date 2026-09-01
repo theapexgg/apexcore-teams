@@ -6,6 +6,17 @@ Player- and staff-facing notes for shipped changes. Newest first.
 
 ---
 
+## 2026-09-01 — Team Top hologram + payout dates
+
+### Changed
+- Spawn **Team Top** hologram (`docs/holograms/teams-top.yml`) drops the strike rails; Apex `»` / `·` layout.
+- Sprint payout lines use full month names. Paid Mondays strike through; remaining dates are `next >` with the soonest in yellow (`%apex_sprint_pay_N%`).
+
+### Added
+- Companion **payout dates** hologram beside Team Top (`docs/holograms/teams-top-dates.yml`). Paste at `3997.5 184.5 4739.5`. Needs the new JAR.
+
+---
+
 ## 2026-09-01 — Axe armor shred nerf
 
 ### Changed
