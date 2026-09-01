@@ -6,6 +6,13 @@ Player- and staff-facing notes for shipped changes. Newest first.
 
 ---
 
+## 2026-09-01 — KoTH Team Points
+
+### Changed
+- **KoTH** — Team Points up a notch so hills sit above Hardpoint and the contests. Colosseum / End are **500 / 200 / 100** (was 400 / 150 / 75). Dino is **1000 / 400 / 200** (was 800 / 300 / 150). Cash, keys, and Citadel are unchanged. Live server: merge `koth.rewards`.
+
+---
+
 ## 2026-09-01 — Contest Team Points
 
 ### Changed

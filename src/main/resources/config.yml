@@ -1087,57 +1087,57 @@ koth:
         money: 2500
         min-keys: 1
         max-keys: 2
-        clan-points: 400
+        clan-points: 500
         key-type: koth
       second:
         money: 1200
         min-keys: 1
         max-keys: 1
-        clan-points: 150
+        clan-points: 200
         key-type: koth
       third:
         money: 600
         min-keys: 0
         max-keys: 1
-        clan-points: 75
+        clan-points: 100
         key-type: koth
     end:
       first:
         money: 3000.0
         min-keys: 4
         max-keys: 4
-        clan-points: 400.0
+        clan-points: 500.0
         key-type: koth
       second:
         money: 2000.0
         min-keys: 1
         max-keys: 1
-        clan-points: 150.0
+        clan-points: 200.0
         key-type: koth
       third:
         money: 600.0
         min-keys: 0
         max-keys: 1
-        clan-points: 75.0
+        clan-points: 100.0
         key-type: koth
     dinosaur:
       first:
         money: 4500
         min-keys: 2
         max-keys: 3
-        clan-points: 800
+        clan-points: 1000
         key-type: koth
       second:
         money: 2000
         min-keys: 1
         max-keys: 2
-        clan-points: 300
+        clan-points: 400
         key-type: koth
       third:
         money: 1000
         min-keys: 1
         max-keys: 1
-        clan-points: 150
+        clan-points: 200
         key-type: koth
     citadel:
       first:
@@ -1163,19 +1163,19 @@ koth:
         money: 2500
         min-keys: 1
         max-keys: 2
-        clan-points: 400
+        clan-points: 500
         key-type: koth
       second:
         money: 1200
         min-keys: 1
         max-keys: 1
-        clan-points: 150
+        clan-points: 200
         key-type: koth
       third:
         money: 600
         min-keys: 0
         max-keys: 1
-        clan-points: 75
+        clan-points: 100
         key-type: koth
   # Clock: Europe/Berlin. 00:30ÔÇô08:00 = NA evening; 11:00ÔÇô23:30 = EU peak.
   schedules:

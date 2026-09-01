@@ -133,27 +133,27 @@ public final class KothRewards {
         public static Set defaultsSnow(double firstMoney) {
             double first = firstMoney > 0 ? firstMoney : 4000;
             return new Set(
-                    new Tier(first, 2, 2, 600, "koth"),
-                    new Tier(Math.round(first * 0.45), 1, 1, 225, "koth"),
-                    new Tier(Math.round(first * 0.22), 1, 1, 125, "koth")
+                    new Tier(first, 2, 2, 500, "koth"),
+                    new Tier(Math.round(first * 0.45), 1, 1, 200, "koth"),
+                    new Tier(Math.round(first * 0.22), 1, 1, 100, "koth")
             );
         }
 
         public static Set defaultsEnd(double firstMoney) {
             double first = firstMoney > 0 ? firstMoney : 4500;
             return new Set(
-                    new Tier(first, 4, 4, 600, "koth"),
-                    new Tier(Math.round(first * 0.67), 2, 2, 225, "koth"),
-                    new Tier(Math.round(first * 0.20), 1, 1, 125, "koth")
+                    new Tier(first, 4, 4, 500, "koth"),
+                    new Tier(Math.round(first * 0.67), 2, 2, 200, "koth"),
+                    new Tier(Math.round(first * 0.20), 1, 1, 100, "koth")
             );
         }
 
         public static Set defaultsDinosaur(double firstMoney) {
             double first = firstMoney > 0 ? firstMoney : 7000;
             return new Set(
-                    new Tier(first, 3, 3, 1200, "koth"),
-                    new Tier(Math.round(first * 0.43), 2, 2, 450, "koth"),
-                    new Tier(Math.round(first * 0.21), 1, 1, 225, "koth")
+                    new Tier(first, 3, 3, 1000, "koth"),
+                    new Tier(Math.round(first * 0.43), 2, 2, 400, "koth"),
+                    new Tier(Math.round(first * 0.21), 1, 1, 200, "koth")
             );
         }
 
