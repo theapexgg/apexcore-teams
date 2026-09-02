@@ -343,7 +343,8 @@ public class CombatEnchantListener implements Listener {
                     Set<Location> placed = plugin.getCombatWebManager().placeWebFloor(
                             victim.getLocation().getBlock().getLocation(), size, false);
                     if (!placed.isEmpty()) {
-                        plugin.getCombatWebManager().scheduleWebRemoval(placed, (3 + web) * 20L);
+                        long ticks = Math.round(ApexEnchant.WEB.getValue(web) * 20D);
+                        plugin.getCombatWebManager().scheduleWebRemoval(placed, ticks);
                     }
                 }
             }

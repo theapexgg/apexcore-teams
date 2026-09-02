@@ -1433,7 +1433,7 @@ public class ItemManager implements Listener {
         meta.setDisplayName(ChatColor.RED + "Web");
         List<String> lore = new ArrayList<>();
         lore.add(ChatColor.GRAY + "Right-click to place.");
-        lore.add(ChatColor.GRAY + "2s delay. Lasts 3s.");
+        lore.add(ChatColor.GRAY + "4s delay. Lasts 2s.");
         meta.setLore(lore);
         item.setItemMeta(meta);
         return item;
@@ -1445,7 +1445,7 @@ public class ItemManager implements Listener {
         meta.setDisplayName(ChatColor.translateAlternateColorCodes('&', "&c&lWeb Field"));
         List<String> lore = new ArrayList<>();
         lore.add(ChatColor.GRAY + "Places a 3x3.");
-        lore.add(ChatColor.GRAY + "9s delay. Lasts 3s.");
+        lore.add(ChatColor.GRAY + "9s delay. Lasts 2s.");
         meta.setLore(lore);
         item.setItemMeta(meta);
         return item;

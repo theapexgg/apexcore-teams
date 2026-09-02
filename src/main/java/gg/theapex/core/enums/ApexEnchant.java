@@ -160,7 +160,7 @@ public enum ApexEnchant {
             case COMBO:         return safeLevel * 0.6;  // max bonus half-hearts per chain
             // BOW
             case CRIPPLE:       return safeLevel * 20;   // slow ticks: 20/40/60
-            case WEB:           return 3 + safeLevel;    // seconds: 4/5/6
+            case WEB:           return safeLevel >= 3 ? 3 : 2; // seconds: 2/2/3
             case EXPLOSIVE:     return 0.6 + safeLevel * 0.1; // Y launch velocity
             // ARMOR
 

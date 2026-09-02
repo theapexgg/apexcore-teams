@@ -28,6 +28,15 @@ public class CombatWebListener implements Listener {
         this.webManager = plugin.getCombatWebManager();
     }
 
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = false)
+    public void onWebPunch(PlayerInteractEvent event) {
+        if (event.getAction() != Action.LEFT_CLICK_BLOCK) return;
+        Block clicked = event.getClickedBlock();
+        if (clicked == null || !webManager.isCombatWeb(clicked)) return;
+        event.setCancelled(true);
+        webManager.removeWeb(clicked.getLocation());
+    }
+
     @EventHandler(priority = EventPriority.HIGHEST)
     public void onWebInteract(PlayerInteractEvent event) {
         if (event.getAction() != Action.RIGHT_CLICK_BLOCK) return;
@@ -101,11 +110,11 @@ public class CombatWebListener implements Listener {
         }
     }
 
-    @EventHandler(priority = EventPriority.HIGHEST)
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = false)
     public void onWebBreak(BlockBreakEvent event) {
-        if (webManager.isCombatWeb(event.getBlock())) {
-            event.setCancelled(true);
-        }
+        if (!webManager.isCombatWeb(event.getBlock())) return;
+        event.setCancelled(true);
+        webManager.removeWeb(event.getBlock().getLocation());
     }
 
     @EventHandler

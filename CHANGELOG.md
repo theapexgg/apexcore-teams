@@ -6,6 +6,15 @@ Player- and staff-facing notes for shipped changes. Newest first.
 
 ---
 
+## 2026-09-02 — Cobwebs weaker
+
+### Changed
+- **Web** has a **4s** delay between places and lasts **2s**. Punch or mine it to clear (no string).
+- **Web Field** is still **9s** / **3x3**, now **2s** and the same punch-out.
+- Bow **Web** CE floors stay **3x3 / 4x4 / 5x5**; they last **2 / 2 / 3s** instead of 4 / 5 / 6s.
+
+---
+
 ## 2026-09-02 — Combiner keeps sets, takes vanilla books
 
 ### Fixed

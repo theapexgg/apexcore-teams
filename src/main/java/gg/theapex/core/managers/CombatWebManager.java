@@ -24,8 +24,9 @@ import java.util.UUID;
 
 public class CombatWebManager {
 
-    public static final long NORMAL_COOLDOWN_MS = 2000L;
+    public static final long NORMAL_COOLDOWN_MS = 4000L;
     public static final long RARE_COOLDOWN_MS = 9000L;
+    public static final long DURATION_TICKS = 40L;
 
     private static final long DENY_MSG_THROTTLE_MS = 400L;
     private static final DecimalFormat TIME_FORMAT = new DecimalFormat("0.0");
@@ -98,14 +99,7 @@ public class CombatWebManager {
         }
 
         if (!placedLocations.isEmpty()) {
-            new BukkitRunnable() {
-                @Override
-                public void run() {
-                    for (Location loc : placedLocations) {
-                        removeWeb(loc);
-                    }
-                }
-            }.runTaskLater(plugin, 60L);
+            scheduleWebRemoval(placedLocations, DURATION_TICKS);
         }
 
         return placedSuccessfully;
