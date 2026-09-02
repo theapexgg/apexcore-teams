@@ -2,6 +2,14 @@
 
 Player- and staff-facing notes for shipped changes. Newest first.
 
+## 2026-09-02 — Shop sells P4U3
+
+### Changed
+- **`/shop` armor is P4U3** (helm $450 / chest $650 / legs $520 / boots $450). Not Starter, not a named set. One Snow KoTH #1 covers a set and leaves util money.
+- Prot **IV** book $400 (was Prot III). 247 / first-join stays P3.
+
+---
+
 ## 2026-09-02 — Ranked Team Wager
 
 ### Added

@@ -53,7 +53,7 @@ public class ShopManager {
     public static String TITLE_PAGE_2 = ChatUtil.color("&8Enchant Shop");
 
     /** Bump when default page1-items change so live shop.yml rewrites on load. */
-    static final int SHOP_SEED_VERSION = 2;
+    static final int SHOP_SEED_VERSION = 3;
 
     /** Inner rows only — avoids overwriting the glass frame (see shop.yml comments). */
     private static final int[] VALID_ITEM_SLOTS = {
@@ -718,19 +718,19 @@ public class ShopManager {
         addItem(pageOneItems, 15, createStackableItem(Material.ENDER_PEARL, 8, 0), 240);
         addItem(pageOneItems, 16, createStackableItem(Material.ENDER_PEARL, 16, 0), 450);
 
-        addItem(pageOneItems, 19, items != null ? items.createP3U3Armor(Material.DIAMOND_HELMET)
-                : enchantedGear(Material.DIAMOND_HELMET, "&bDiamond Helmet",
-                Enchantment.PROTECTION_ENVIRONMENTAL, 3, Enchantment.DURABILITY, 3), 150);
-        addItem(pageOneItems, 20, items != null ? items.createP3U3Armor(Material.DIAMOND_CHESTPLATE)
-                : enchantedGear(Material.DIAMOND_CHESTPLATE, "&bDiamond Chestplate",
-                Enchantment.PROTECTION_ENVIRONMENTAL, 3, Enchantment.DURABILITY, 3), 220);
-        addItem(pageOneItems, 21, items != null ? items.createP3U3Armor(Material.DIAMOND_LEGGINGS)
-                : enchantedGear(Material.DIAMOND_LEGGINGS, "&bDiamond Leggings",
-                Enchantment.PROTECTION_ENVIRONMENTAL, 3, Enchantment.DURABILITY, 3), 180);
-        addItem(pageOneItems, 22, items != null ? items.createP3U3Armor(Material.DIAMOND_BOOTS)
-                : enchantedGear(Material.DIAMOND_BOOTS, "&bDiamond Boots",
-                Enchantment.PROTECTION_ENVIRONMENTAL, 3, Enchantment.DURABILITY, 3), 150);
-        addItem(pageOneItems, 23, createEnchantedBook(Enchantment.PROTECTION_ENVIRONMENTAL, 3, "&bProtection III Book"), 200);
+        addItem(pageOneItems, 19, items != null ? items.createP4U3Armor(Material.DIAMOND_HELMET)
+                : enchantedGear(Material.DIAMOND_HELMET, "&bProt IV Helmet",
+                Enchantment.PROTECTION_ENVIRONMENTAL, 4, Enchantment.DURABILITY, 3), 450);
+        addItem(pageOneItems, 20, items != null ? items.createP4U3Armor(Material.DIAMOND_CHESTPLATE)
+                : enchantedGear(Material.DIAMOND_CHESTPLATE, "&bProt IV Chestplate",
+                Enchantment.PROTECTION_ENVIRONMENTAL, 4, Enchantment.DURABILITY, 3), 650);
+        addItem(pageOneItems, 21, items != null ? items.createP4U3Armor(Material.DIAMOND_LEGGINGS)
+                : enchantedGear(Material.DIAMOND_LEGGINGS, "&bProt IV Leggings",
+                Enchantment.PROTECTION_ENVIRONMENTAL, 4, Enchantment.DURABILITY, 3), 520);
+        addItem(pageOneItems, 22, items != null ? items.createP4U3Armor(Material.DIAMOND_BOOTS)
+                : enchantedGear(Material.DIAMOND_BOOTS, "&bProt IV Boots",
+                Enchantment.PROTECTION_ENVIRONMENTAL, 4, Enchantment.DURABILITY, 3), 450);
+        addItem(pageOneItems, 23, createEnchantedBook(Enchantment.PROTECTION_ENVIRONMENTAL, 4, "&bProtection IV Book"), 400);
         addItem(pageOneItems, 24, createStackableItem(Material.GOLDEN_APPLE, 8, 0), 70);
         addItem(pageOneItems, 25, StackableItemUtil.createApprovedGoldenApple(1, (short) 1, "shop"), 1350);
 

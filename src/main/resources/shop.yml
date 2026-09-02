@@ -5,12 +5,12 @@
 # seed-version: bump ShopManager.SHOP_SEED_VERSION when page1-items change so live
 # plugins/ApexCore/shop.yml rewrites on load (same idea as kits.yml).
 #
-# Catch-up floor: mergeable P3U3 gear (not Starter) plus fight util packs.
-# Gods stay here only. Kill band ~$10-18.
+# Catch-up floor: mergeable P4U3 armor (not Starter) plus fight util packs.
+# P3 stays on 247 / first-join. Gods stay here only. Kill band ~$10-18.
 
 shop:
   enabled: true
-  seed-version: 2
+  seed-version: 3
   page1-title: '&8Item Shop (1/2)'
   page2-title: '&8Enchant Shop (2/2)'
   black-market-rotate-hours: 2
@@ -73,47 +73,47 @@ shop:
     amount: 16
     data: 0
   - slot: 19
-    price: 120.0
+    price: 450.0
     material: DIAMOND_HELMET
     amount: 1
     data: 0
-    display-name: '&bDiamond Helmet'
+    display-name: '&bProt IV Helmet'
     enchantments:
-      PROTECTION_ENVIRONMENTAL: 3
+      PROTECTION_ENVIRONMENTAL: 4
       DURABILITY: 3
   - slot: 20
-    price: 175.0
+    price: 650.0
     material: DIAMOND_CHESTPLATE
     amount: 1
     data: 0
-    display-name: '&bDiamond Chestplate'
+    display-name: '&bProt IV Chestplate'
     enchantments:
-      PROTECTION_ENVIRONMENTAL: 3
+      PROTECTION_ENVIRONMENTAL: 4
       DURABILITY: 3
   - slot: 21
-    price: 145.0
+    price: 520.0
     material: DIAMOND_LEGGINGS
     amount: 1
     data: 0
-    display-name: '&bDiamond Leggings'
+    display-name: '&bProt IV Leggings'
     enchantments:
-      PROTECTION_ENVIRONMENTAL: 3
+      PROTECTION_ENVIRONMENTAL: 4
       DURABILITY: 3
   - slot: 22
-    price: 120.0
+    price: 450.0
     material: DIAMOND_BOOTS
     amount: 1
     data: 0
-    display-name: '&bDiamond Boots'
+    display-name: '&bProt IV Boots'
     enchantments:
-      PROTECTION_ENVIRONMENTAL: 3
+      PROTECTION_ENVIRONMENTAL: 4
       DURABILITY: 3
   - slot: 23
-    price: 200.0
+    price: 400.0
     type: enchanted_book
-    display-name: '&bProtection III Book'
+    display-name: '&bProtection IV Book'
     enchantments:
-      PROTECTION_ENVIRONMENTAL: 3
+      PROTECTION_ENVIRONMENTAL: 4
   - slot: 24
     price: 70.0
     material: GOLDEN_APPLE
