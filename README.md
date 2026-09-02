@@ -46,9 +46,9 @@ mvn clean package
 
 Artifact is `target/ApexCore.jar`.
 
-**Live Teams (Pterodactyl):** push `main` (or run `scripts/publish-jar.sh` after a local package). CI / the script clobbers the rolling GitHub Release `latest`. Restart the server — startup runs `scripts/ptero-pull-apexcore.sh` and swaps `plugins/ApexCore.jar` before Java boots. Live YAML under `plugins/ApexCore/` is not overwritten. `/reload` is still unsupported.
+**Live Teams (Pterodactyl):** push `main` (or run `scripts/publish-jar.sh` after a local package). That publishes GitHub Release `latest` and copies the jar onto the node cache. Restart the server — startup runs `apex-pull.sh` and swaps `plugins/ApexCore.jar` before Java boots. Live YAML under `plugins/ApexCore/` is not overwritten. `/reload` is still unsupported.
 
-One-time panel setup: copy the pull script to `/home/container/apex-pull.sh`, prefix the egg startup with `bash /home/container/apex-pull.sh &&`, add a **Contents: Read** PAT as hidden `GITHUB_TOKEN` (optional `APEXCORE_PULL` / `APEXCORE_REPO`). Set `APEXCORE_PULL=0` to pin the current jar.
+One-time panel setup (already done on KitPvP + Dev): `apex-pull.sh` at server root, startup prefixed with `bash /home/container/apex-pull.sh &&`. Set `APEXCORE_PULL=0` to pin the current jar.
 
 On enable you should see Mongo connect + `ApexCore successfully initialized in …ms`.
 

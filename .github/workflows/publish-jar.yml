@@ -39,3 +39,41 @@ jobs:
               --title "ApexCore (rolling)" \
               --notes "$NOTES"
           fi
+
+      - name: Push jar to dist branch
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -e
+          STAGE="$(mktemp -d)"
+          cp target/ApexCore.jar "${STAGE}/ApexCore.jar"
+          printf '%s\n' "${GITHUB_SHA}" > "${STAGE}/BUILD.txt"
+          git -C "${STAGE}" init -q -b dist
+          git -C "${STAGE}" add ApexCore.jar BUILD.txt
+          git -C "${STAGE}" \
+            -c user.name="github-actions[bot]" \
+            -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+            commit -q -m "ApexCore ${GITHUB_SHA}"
+          git -C "${STAGE}" push -f \
+            "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" dist
+
+      - name: Deploy jar to Pterodactyl host cache
+        env:
+          PTERO_SSH_KEY: ${{ secrets.PTERO_SSH_KEY }}
+          PTERO_HOST: ${{ secrets.PTERO_HOST }}
+        run: |
+          set -e
+          if [ -z "${PTERO_SSH_KEY}" ]; then
+            echo "PTERO_SSH_KEY not set; skip host cache"
+            exit 0
+          fi
+          HOST="${PTERO_HOST:-116.202.224.33}"
+          mkdir -p ~/.ssh
+          printf '%s\n' "$PTERO_SSH_KEY" > ~/.ssh/id_ed25519
+          chmod 600 ~/.ssh/id_ed25519
+          ssh-keyscan -H "$HOST" >> ~/.ssh/known_hosts
+          ssh -i ~/.ssh/id_ed25519 -o IdentitiesOnly=yes "root@${HOST}" 'mkdir -p /opt/apexcore'
+          scp -i ~/.ssh/id_ed25519 -o IdentitiesOnly=yes \
+            target/ApexCore.jar "root@${HOST}:/opt/apexcore/ApexCore.jar"
+          printf '%s\n' "${GITHUB_SHA}" | ssh -i ~/.ssh/id_ed25519 -o IdentitiesOnly=yes \
+            "root@${HOST}" 'cat > /opt/apexcore/BUILD.txt'
