@@ -1496,7 +1496,7 @@ outposts:
       z: 1961.0272336971066
   drip:
     name: The Drip
-    max-hold-minutes: 45
+    max-hold-minutes: 30
     # Lockless Team Points ticker. Closed below this many online (0 = always on).
     min-online: 5
     capture-team-points: 8

@@ -6,6 +6,13 @@ Player- and staff-facing notes for shipped changes. Newest first.
 
 ---
 
+## 2026-09-02 — Drip drops sooner
+
+### Changed
+- **The Drip** auto-neutralizes after **30 minutes** of control (was 45). Other sites stay at 60. `/outpost` copy matches. Live `config.yml` with 45 is rewritten on boot.
+
+---
+
 ## 2026-09-02 — Cobwebs weaker
 
 ### Changed

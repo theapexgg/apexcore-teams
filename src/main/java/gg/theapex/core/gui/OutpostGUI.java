@@ -335,7 +335,7 @@ public class OutpostGUI {
         lore.add(c("&7buffs while you hold it."));
         lore.add("");
         lore.add(c("&7Held sites drop after &f1 hour"));
-        lore.add(c("&7Drip drops after &f45 minutes"));
+        lore.add(c("&7Drip drops after &f30 minutes"));
         lore.add(c("&7Loot to vault. Keys to the team leader."));
         lore.add(RULE);
 

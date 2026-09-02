@@ -1811,6 +1811,7 @@ public class OutpostManager {
 
     private void loadOutpostsFromConfig() {
         purgeDeprecatedOutpostConfig();
+        migrateDripMaxHold();
 
         ConfigurationSection sec = plugin.getConfig().getConfigurationSection("outposts");
         if (sec == null) {
@@ -2168,6 +2169,18 @@ public class OutpostManager {
     private void createDefaultConfig() {
         // This will be filled by config template
         plugin.getLogger().info("[OutpostManager] Creating default outpost configuration...");
+    }
+
+    /**
+     * One-shot: live configs still on the old 45m Drip hold get the 30m retune.
+     * Leaves any other custom value alone.
+     */
+    private void migrateDripMaxHold() {
+        int current = plugin.getConfig().getInt("outposts.drip.max-hold-minutes", 45);
+        if (current != 45) return;
+        plugin.getConfig().set("outposts.drip.max-hold-minutes", 30);
+        plugin.saveConfig();
+        plugin.getLogger().info("[OutpostManager] Drip max hold 45m -> 30m.");
     }
 
     /** Removes legacy {@code outposts.vault} (and similar) blocks from disk config. */
