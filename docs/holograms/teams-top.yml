@@ -2,9 +2,9 @@
 # Copy over the live spawn clans hologram (same location).
 # Requires PlaceholderAPI + ApexCore (%apex_*%)
 #
-# Season podium: %apex_top_season_clan_*%  (not this week's sprint)
-# Money is every Monday: #1 $150 cash, #2 $100 credit, #3 $50 credit
-# Payout dates sit beside this board: docs/holograms/teams-top-dates.yml
+# Season podium: %apex_top_season_clan_*%  (grind board — no weekly $)
+# Weekly cash follows Ranked: docs/holograms/teams-ranked.yml
+# Payout dates sit beside Ranked: docs/holograms/teams-top-dates.yml
 location: world:3994.500:184.500:4739.500
 enabled: true
 display-range: 48
@@ -34,14 +34,8 @@ pages:
   - content: '&7%apex_top_season_clan_value_3% &7pts'
     height: 0.30
 
-  - content: '&bMonday &8» &a$150 &8· &a$100 &8· &a$50'
-    height: 0.30
-  - content: '&6#1 &f%apex_top_weekly_clan_name_1% &8» &a$150 cash'
-    height: 0.26
-  - content: '&e#2 &f%apex_top_weekly_clan_name_2% &8» &a$100 credit'
-    height: 0.26
-  - content: '&7#3 &f%apex_top_weekly_clan_name_3% &8» &a$50 credit'
-    height: 0.26
+  - content: '&7Weekly $ follows Ranked place'
+    height: 0.28
   - content: '&7Resets &f%apex_sprint_reset%'
     height: 0.24
   actions: {}

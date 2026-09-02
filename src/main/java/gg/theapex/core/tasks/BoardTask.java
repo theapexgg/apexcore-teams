@@ -21,6 +21,7 @@ import gg.theapex.core.events.TDMEvent;
 import gg.theapex.core.managers.DuelManager;
 import gg.theapex.core.managers.EventManager;
 import gg.theapex.core.managers.DTCManager;
+import gg.theapex.core.managers.WagerManager;
 import gg.theapex.core.utils.KothRegionUtil;
 import org.bukkit.Bukkit;
 import org.bukkit.ChatColor;
@@ -313,6 +314,14 @@ public class BoardTask extends BukkitRunnable {
 
         // ── Duel sidebar ──────────────────────────────────────────────────────────
         if (!specialEventShown && !kothSidebar && !dtcSidebar) {
+            WagerManager wagerMgr = plugin.getWagerManager();
+            if (wagerMgr != null && wagerMgr.isInWager(player)) {
+                addWagerSidebar(lines, player);
+                specialEventShown = true;
+            }
+        }
+
+        if (!specialEventShown && !kothSidebar && !dtcSidebar) {
             DuelManager duelMgr = plugin.getDuelManager();
             if (duelMgr != null) {
                 if (duelMgr.isInDuel(player)) {
@@ -343,8 +352,9 @@ public class BoardTask extends BukkitRunnable {
             if (clan != null) {
                 // Fixed gold — nametag upgrade colour stays on nametags only, not the sidebar.
                 lines.add(layout.format("clan.header", "clan", clan.getName()));
-                Integer rank = clanRankMap.get(clan.getId());
-                lines.add(layout.format("clan.ranking", "rank", rank != null ? String.valueOf(rank) : "?"));
+                lines.add(layout.format("clan.ranked",
+                        "elo", String.valueOf(clan.getWagerElo()),
+                        "record", clan.getWagerRecord()));
                 double boardPts = plugin.getClanManager() != null
                         ? plugin.getClanManager().getEffectivePoints(clan)
                         : clan.getPoints();
@@ -547,6 +557,23 @@ public class BoardTask extends BukkitRunnable {
         lines.add(layout.format("duel.time", "time", duelMmSs(arena.getFightDurationSeconds())));
     }
 
+    private void addWagerSidebar(List<String> lines, Player viewer) {
+        WagerManager wm = plugin.getWagerManager();
+        if (wm == null || wm.getLive() == null) return;
+        WagerManager.WagerMatch match = wm.getLive();
+        boolean onA = match.rosterA.contains(viewer.getUniqueId());
+        Clan them = plugin.getClanManager().getClanById(onA ? match.clanB : match.clanA);
+        String opp = them != null ? them.getName() : "---";
+        int remain = (int) Math.max(0L, (match.endsAt - System.currentTimeMillis()) / 1000L);
+        int aliveUs = match.standing(onA ? match.rosterA : match.rosterB);
+        int aliveThem = match.standing(onA ? match.rosterB : match.rosterA);
+        lines.add(layout.format("wager.header"));
+        lines.add(layout.format("wager.vs", "opponent", opp));
+        lines.add(layout.format("wager.alive", "us", String.valueOf(aliveUs), "them", String.valueOf(aliveThem)));
+        lines.add(layout.format("wager.time", "time", duelMmSs(remain)));
+        lines.add(layout.format("wager.stake", "stake", String.valueOf(match.stake)));
+    }
+
     private static String duelMmSs(int totalSeconds) {
         int s = Math.max(0, totalSeconds);
         return String.format("%02d:%02d", s / 60, s % 60);
@@ -576,6 +603,9 @@ public class BoardTask extends BukkitRunnable {
         }
         DuelManager duelMgr = plugin.getDuelManager();
         if (duelMgr != null && (duelMgr.isInDuel(player) || duelMgr.isSpectating(player))) {
+            return true;
+        }
+        if (plugin.getWagerManager() != null && plugin.getWagerManager().isInWager(player)) {
             return true;
         }
         return cappingOutpost != null;

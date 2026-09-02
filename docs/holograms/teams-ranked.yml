@@ -1,0 +1,50 @@
+# DecentHolograms — Ranked Team Wager board (spawn)
+# Copy to: plugins/DecentHolograms/holograms/teams-ranked.yml
+# Requires PlaceholderAPI + ApexCore (%apex_*%)
+#
+# Weekly $ follows Ranked place (Elo), not Team Points.
+# Staff pay cash / store credit by place — this board is the list, not PayPal.
+#   #1 $150 cash · #2 $100 · #3 $50  (same Monday window as the old sprint prize)
+#
+# Empty rows: --- / 0
+# Holo tip: do not put raw digits against _value_ (concatenates).
+#
+#   %apex_top_ranked_clan_name_N%  %apex_top_ranked_clan_tag_N%
+#   %apex_top_ranked_clan_value_N%  %apex_top_ranked_clan_record_N%
+# Viewer: %apex_ranked%  %apex_ranked_record%  %apex_ranked_place%
+location: world:3994.500:184.950:4735.500
+enabled: true
+display-range: 48
+update-range: 48
+update-interval: 1000
+facing: 0.0
+down-origin: false
+pages:
+- lines:
+  - content: '&6&lRANKED &7(Teams)'
+    height: 0.42
+  - content: ' &6#1 &f&l%apex_top_ranked_clan_name_1% &8[&e%apex_top_ranked_clan_value_1% &8· &7%apex_top_ranked_clan_record_1%&8]'
+    height: 0.32
+  - content: ' &7#2 &f%apex_top_ranked_clan_name_2% &8[&e%apex_top_ranked_clan_value_2% &8· &7%apex_top_ranked_clan_record_2%&8]'
+    height: 0.30
+  - content: ' &7#3 &f%apex_top_ranked_clan_name_3% &8[&e%apex_top_ranked_clan_value_3% &8· &7%apex_top_ranked_clan_record_3%&8]'
+    height: 0.30
+  - content: ' &7#4 &7%apex_top_ranked_clan_name_4% &8[&e%apex_top_ranked_clan_value_4% &8· &7%apex_top_ranked_clan_record_4%&8]'
+    height: 0.28
+  - content: ' &7#5 &7%apex_top_ranked_clan_name_5% &8[&e%apex_top_ranked_clan_value_5% &8· &7%apex_top_ranked_clan_record_5%&8]'
+    height: 0.28
+  - content: ' &7#6 &7%apex_top_ranked_clan_name_6% &8[&e%apex_top_ranked_clan_value_6% &8· &7%apex_top_ranked_clan_record_6%&8]'
+    height: 0.28
+  - content: ' &7#7 &7%apex_top_ranked_clan_name_7% &8[&e%apex_top_ranked_clan_value_7% &8· &7%apex_top_ranked_clan_record_7%&8]'
+    height: 0.28
+  - content: ' &7#8 &7%apex_top_ranked_clan_name_8% &8[&e%apex_top_ranked_clan_value_8% &8· &7%apex_top_ranked_clan_record_8%&8]'
+    height: 0.28
+  - content: ' &7#9 &7%apex_top_ranked_clan_name_9% &8[&e%apex_top_ranked_clan_value_9% &8· &7%apex_top_ranked_clan_record_9%&8]'
+    height: 0.28
+  - content: ' &7#10 &7%apex_top_ranked_clan_name_10% &8[&e%apex_top_ranked_clan_value_10% &8· &7%apex_top_ranked_clan_record_10%&8]'
+    height: 0.34
+  - content: '&7#1 &8» &a$150 cash &8· &7#2 &a$100 &8· &7#3 &a$50'
+    height: 0.28
+  - content: '&7Queue at the Ranked NPC &8· &f/team wager'
+    height: 0.28
+  actions: {}

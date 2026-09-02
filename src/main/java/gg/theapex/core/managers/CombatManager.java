@@ -92,6 +92,10 @@ public class CombatManager implements Listener {
                 && (plugin.getDuelManager().isDuelBusy(victim) || plugin.getDuelManager().isDuelBusy(attacker))) {
             return;
         }
+        if (plugin.getWagerManager() != null
+                && (plugin.getWagerManager().isInWager(victim) || plugin.getWagerManager().isInWager(attacker))) {
+            return;
+        }
 
         long now = System.currentTimeMillis();
         boolean isSelf = victim.equals(attacker);

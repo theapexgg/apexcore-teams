@@ -142,6 +142,11 @@ public class DuelManager implements Listener {
             sender.sendMessage(ChatColor.RED + "✖ Cannot send a duel invite while a previous duel is still clearing.");
             return;
         }
+        if (plugin.getWagerManager() != null
+                && (plugin.getWagerManager().isInWager(sender) || plugin.getWagerManager().isInWager(receiver))) {
+            sender.sendMessage(ChatColor.RED + "✖ Cannot duel during Ranked.");
+            return;
+        }
         if (isDuelBlockedByTournament(sender, receiver)) return;
         if (isDuelBlockedByCombat(sender, receiver)) return;
 

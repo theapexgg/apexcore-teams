@@ -91,6 +91,7 @@ public final class ScoreboardConfig {
 
         put("clan.header", "&6&l{clan}");
         put("clan.ranking", "{detail}&7Ranking: &e#{rank}");
+        put("clan.ranked", "{detail}&7Ranked: &e{elo} &8({record})");
         put("clan.points", "{detail}&7Points: &e{points}");
         put("clan.no-team", "&6No Team");
         put("clan.no-team-hint-1", "{detail}&7Type &f/team");
@@ -107,6 +108,12 @@ public final class ScoreboardConfig {
         put("duel.wager", "{detail}&7Wager: &a${wager}");
         put("duel.spectating", "&7Spectating");
         put("duel.spectating-vs", "{detail}&e{p1} &8vs &e{p2}");
+
+        put("wager.header", "&6&lRANKED");
+        put("wager.vs", "{detail}&7vs: &e{opponent}");
+        put("wager.time", "{detail}&7Time: &e{time}");
+        put("wager.alive", "{detail}&7Alive: &a{us} &8vs &c{them}");
+        put("wager.stake", "{detail}&7Stake: &e{stake} Pts");
 
         put("koth.status", "{detail}&7Status: {status}");
         put("koth.capper", "{detail}&7Capper: &6{name}");

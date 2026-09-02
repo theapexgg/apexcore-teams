@@ -10,7 +10,7 @@
 
 shop:
   enabled: true
-  seed-version: 1
+  seed-version: 2
   page1-title: '&8Item Shop (1/2)'
   page2-title: '&8Enchant Shop (2/2)'
   black-market-rotate-hours: 2
@@ -73,7 +73,7 @@ shop:
     amount: 16
     data: 0
   - slot: 19
-    price: 150.0
+    price: 120.0
     material: DIAMOND_HELMET
     amount: 1
     data: 0
@@ -82,7 +82,7 @@ shop:
       PROTECTION_ENVIRONMENTAL: 3
       DURABILITY: 3
   - slot: 20
-    price: 220.0
+    price: 175.0
     material: DIAMOND_CHESTPLATE
     amount: 1
     data: 0
@@ -91,7 +91,7 @@ shop:
       PROTECTION_ENVIRONMENTAL: 3
       DURABILITY: 3
   - slot: 21
-    price: 180.0
+    price: 145.0
     material: DIAMOND_LEGGINGS
     amount: 1
     data: 0
@@ -100,7 +100,7 @@ shop:
       PROTECTION_ENVIRONMENTAL: 3
       DURABILITY: 3
   - slot: 22
-    price: 150.0
+    price: 120.0
     material: DIAMOND_BOOTS
     amount: 1
     data: 0

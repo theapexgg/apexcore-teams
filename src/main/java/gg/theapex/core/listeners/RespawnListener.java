@@ -60,7 +60,8 @@ public class RespawnListener implements Listener {
                 boolean skipAutoKit = eventManager.consumeSkipNextRespawnKit(uuid)
                         || respawnedInMinigame
                         || eventManager.hasStashedInventory(uuid)
-                        || eventManager.shouldSuppressRespawnKit(uuid);
+                        || eventManager.shouldSuppressRespawnKit(uuid)
+                        || (plugin.getWagerManager() != null && plugin.getWagerManager().isInWager(player));
                 // Auto-equip best available kit on respawn (not in events)
                 if (!eventManager.isPlayerInEvent(player) && !skipAutoKit) {
                     plugin.getKitManager().autoEquipRespawnKit(player);

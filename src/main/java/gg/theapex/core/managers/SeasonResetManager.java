@@ -259,6 +259,9 @@ public class SeasonResetManager {
         if (plugin.getClanWarManager() != null) {
             plugin.getClanWarManager().hardResetForNewMapSeason();
         }
+        if (plugin.getWagerManager() != null) {
+            plugin.getWagerManager().resetSeasonElo();
+        }
         if (plugin.getLotteryManager() != null) {
             plugin.getLotteryManager().resetForMapSeason();
         }

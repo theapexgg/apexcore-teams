@@ -163,6 +163,15 @@ public class KillListener implements Listener {
             assistMap.remove(victim.getUniqueId());
             return;
         }
+        if (plugin.getWagerManager() != null && plugin.getWagerManager().isInWager(victim)) {
+            event.getDrops().clear();
+            event.setDroppedExp(0);
+            if (plugin.getKillDeathHistoryManager() != null) {
+                plugin.getKillDeathHistoryManager().logDeath(victim, killer, "RANKED", false, victimStreakBeforeDeath, -1);
+            }
+            assistMap.remove(victim.getUniqueId());
+            return;
+        }
         // ─────────────────────────────────────────────────────
 
         // Lightning effect at death location (visual only — no fire/damage)
@@ -404,7 +413,7 @@ public class KillListener implements Listener {
     private void handleCustomDrops(Player killer, Player victim, PlayerDeathEvent event) {
         // BountyListener (HIGH) already claims bounty and adds a head before this runs.
         if (!hasVictimHeadDrop(event) && ThreadLocalRandom.current().nextInt(100) < 7) {
-            event.getDrops().add(plugin.getItemManager().createHead(victim.getName()));
+            event.getDrops().add(plugin.getItemManager().createHead(victim));
         }
 
         if (plugin.getCrateManager() != null && ThreadLocalRandom.current().nextInt(100) < 3) {

@@ -31,6 +31,7 @@ import org.bukkit.command.CommandExecutor;
 import org.bukkit.command.CommandSender;
 import org.bukkit.command.TabCompleter;
 import org.bukkit.entity.Player;
+import org.bukkit.inventory.Inventory;
 
 import java.text.SimpleDateFormat;
 import java.util.*;
@@ -124,6 +125,10 @@ public class ClanCommand implements CommandExecutor, TabCompleter {
             case "list":
                 ClanTopGUI.open(p);
                 break;
+            case "wager":
+            case "ranked":
+                handleWager(p, args);
+                break;
             case "admin":
                 handleAdmin(p, args);
                 break;
@@ -131,6 +136,100 @@ public class ClanCommand implements CommandExecutor, TabCompleter {
             default: sendHelp(p); break;
         }
         return true;
+    }
+
+    private void handleWager(Player p, String[] args) {
+        gg.theapex.core.managers.WagerManager wm = plugin.getWagerManager();
+        if (wm == null) {
+            p.sendMessage(ERROR_PREFIX + "Ranked is not loaded.");
+            return;
+        }
+        if (args.length < 2) {
+            wm.openGui(p);
+            return;
+        }
+        String sub = args[1].toLowerCase();
+        switch (sub) {
+            case "queue":
+                wm.openGui(p);
+                if (clanManager.getClanByPlayer(p) != null
+                        && clanManager.getClanByPlayer(p).isCaptain(p.getUniqueId())) {
+                    wm.confirmQueue(p);
+                }
+                break;
+            case "leave":
+                wm.leaveQueue(p);
+                break;
+            case "ready":
+                wm.ready(p);
+                break;
+            case "challenge":
+                if (args.length < 3) {
+                    wm.msg(p, "&cUsage: /team wager challenge <team>");
+                    return;
+                }
+                wm.challenge(p, args[2]);
+                break;
+            case "accept":
+                wm.accept(p);
+                break;
+            case "deny":
+                wm.deny(p);
+                break;
+            case "top":
+            case "status":
+                wm.sendTop(p, 10);
+                break;
+            case "setspawn":
+                if (!p.hasPermission("apex.admin")) {
+                    p.sendMessage(ERROR_PREFIX + "No permission.");
+                    return;
+                }
+                if (args.length < 3) {
+                    wm.msg(p, "&cUsage: /team wager setspawn a|b|spec");
+                    return;
+                }
+                wm.setSpawn(p, args[2].toLowerCase());
+                break;
+            case "setarena":
+                if (!p.hasPermission("apex.admin")) {
+                    p.sendMessage(ERROR_PREFIX + "No permission.");
+                    return;
+                }
+                wm.setArenaRegion(p, args.length > 2 ? args[2] : null);
+                break;
+            case "setnpc":
+                if (!p.hasPermission("apex.admin")) {
+                    p.sendMessage(ERROR_PREFIX + "No permission.");
+                    return;
+                }
+                wm.setNpc(p);
+                break;
+            case "arenainfo":
+                if (!p.hasPermission("apex.admin")) {
+                    p.sendMessage(ERROR_PREFIX + "No permission.");
+                    return;
+                }
+                wm.sendArenaInfo(p);
+                break;
+            case "cancel":
+                if (!p.hasPermission("apex.admin")) {
+                    p.sendMessage(ERROR_PREFIX + "No permission.");
+                    return;
+                }
+                wm.cancelLive(p);
+                break;
+            case "reverse":
+                if (!p.hasPermission("apex.admin")) {
+                    p.sendMessage(ERROR_PREFIX + "No permission.");
+                    return;
+                }
+                wm.reverseLast(p);
+                break;
+            default:
+                wm.openGui(p);
+                break;
+        }
     }
 
     private void handleAdmin(Player p, String[] args) {
@@ -276,7 +375,7 @@ public class ClanCommand implements CommandExecutor, TabCompleter {
             if (args.length < 3) { p.sendMessage(ERROR_PREFIX + "Usage: /team admin vault <team>"); return; }
             Clan c = clanManager.getClanByName(args[2]);
             if (c == null) { p.sendMessage(ERROR_PREFIX + "Team not found."); return; }
-            p.openInventory(c.getVault());
+            p.openInventory(repairVault(c.getVault()));
             LogUtil.logAdminAction(p.getName(), "team vault open", c.getName());
             p.sendMessage(SUCCESS_PREFIX + "Silently opened " + c.getName() + "'s vault.");
         } else if (action.equals("bundles") || action.equals("bundle")) {
@@ -572,6 +671,7 @@ public class ClanCommand implements CommandExecutor, TabCompleter {
 
         sendInfoBalanceLine(p, clan);
         sendInfoPointsLine(p, clan, seasonRank, leaderViewingOwn);
+        sendInfoRankedLine(p, clan);
         sendInfoTokensLine(p, clan, selfClan);
         sendInfoOutpostsLine(p, heldOutposts);
         sendInfoStatsLine(p, clan, kdrStr);
@@ -812,6 +912,17 @@ public class ClanCommand implements CommandExecutor, TabCompleter {
             click = new ClickEvent(ClickEvent.Action.RUN_COMMAND, "/team top");
         }
         sendLegacyInteractive(p, face.toString(), hover.toString(), click);
+    }
+
+    private void sendInfoRankedLine(Player p, Clan clan) {
+        gg.theapex.core.managers.WagerManager wm = plugin.getWagerManager();
+        int place = wm == null ? -1 : wm.getRankedPlace(clan);
+        String placeStr = place > 0 ? "#" + place : "-";
+        String face = ChatColor.YELLOW + "Ranked: " + ChatColor.GOLD + clan.getWagerElo()
+                + ChatColor.GRAY + " (" + ChatColor.WHITE + clan.getWagerRecord()
+                + ChatColor.GRAY + " · " + placeStr + ChatColor.GRAY + ")";
+        sendLegacyInteractive(p, face, "&7Queue at the Ranked NPC or /team wager",
+                new ClickEvent(ClickEvent.Action.RUN_COMMAND, "/team wager"));
     }
 
     private void sendInfoTokensLine(Player p, Clan clan, Clan selfClan) {
@@ -1405,7 +1516,14 @@ public class ClanCommand implements CommandExecutor, TabCompleter {
             p.sendMessage(ERROR_PREFIX + "No permission to view the team vault.");
             return;
         }
-        p.openInventory(clan.getVault());
+        p.openInventory(repairVault(clan.getVault()));
+    }
+
+    private Inventory repairVault(Inventory vault) {
+        if (vault != null && plugin.getPetManager() != null) {
+            plugin.getPetManager().repairInventory(vault);
+        }
+        return vault;
     }
 
     private void handlePerms(Player p, Clan clan) {
@@ -1514,6 +1632,7 @@ public class ClanCommand implements CommandExecutor, TabCompleter {
         sendHelpLine(p, "kick", "/team kick <player>", "/team kick ", "Kick a member.", false);
         sendHelpLine(p, "info", "/team info [name]", "/team info ", "View team info.", false);
         sendHelpLine(p, "top", "/team top", "/team top", "Season standings.", true);
+        sendHelpLine(p, "wager", "/team wager", "/team wager", "Ranked teamfights.", true);
         sendHelpLine(p, "chat", "/team chat <msg>", "/team chat ", "Message your roster.", false);
         sendHelpLine(p, "bank", "/team bank", "/team bank", "View the team bank.", true);
         sendHelpLine(p, "deposit", "/team deposit <amount>", "/team deposit ", "Deposit gold.", false);
@@ -1706,7 +1825,7 @@ public class ClanCommand implements CommandExecutor, TabCompleter {
                     "challenges", "challenge", "contributions", "contribution", "contrib",
                     "accolades", "accolade",
                     "ff", "friendlyfire", "promote", "demote",
-                    "chat", "c", "top", "list", "show", "admin"));
+                    "chat", "c", "top", "list", "show", "wager", "ranked", "admin"));
             return filter(args[0], subs);
         }
         if (args.length == 2) {
@@ -1725,8 +1844,38 @@ public class ClanCommand implements CommandExecutor, TabCompleter {
                 }
                 return out;
             }
+            if (sub.equals("wager") || sub.equals("ranked")) {
+                List<String> w = new ArrayList<String>(Arrays.asList(
+                        "queue", "leave", "ready", "challenge", "accept", "deny", "top", "status"));
+                if (sender.hasPermission("apex.admin")) {
+                    w.add("setspawn");
+                    w.add("setarena");
+                    w.add("setnpc");
+                    w.add("arenainfo");
+                    w.add("cancel");
+                    w.add("reverse");
+                }
+                return filter(args[1], w);
+            }
             if (sub.equals("admin") && sender.hasPermission("apex.admin")) {
                 return filter(args[1], Arrays.asList("inspect", "list", "history", "summary"));
+            }
+        }
+        if (args.length == 3 && (args[0].equalsIgnoreCase("wager") || args[0].equalsIgnoreCase("ranked"))) {
+            String wsub = args[1].toLowerCase();
+            if (wsub.equals("challenge")) {
+                List<String> out = new ArrayList<String>();
+                String p = args[2].toLowerCase();
+                for (Clan c : clanManager.getAllClans()) {
+                    if (c.getName().toLowerCase().startsWith(p)) out.add(c.getName());
+                    if (c.getTag() != null && !c.getTag().isEmpty() && c.getTag().toLowerCase().startsWith(p)) {
+                        out.add(c.getTag());
+                    }
+                }
+                return out;
+            }
+            if (wsub.equals("setspawn") && sender.hasPermission("apex.admin")) {
+                return filter(args[2], Arrays.asList("a", "b", "spec"));
             }
         }
         if (args.length == 3 && args[0].equalsIgnoreCase("admin") && sender.hasPermission("apex.admin")) {

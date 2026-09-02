@@ -93,6 +93,7 @@ public class ApexCore extends JavaPlugin {
     private VaultManager vaultManager;
     private WarpManager warpManager;
     private ClanManager clanManager;
+    private WagerManager wagerManager;
     private TeamTokenManager teamTokenManager;
     private TeamChallengeManager teamChallengeManager;
     private TeamSprintManager teamSprintManager;
@@ -284,6 +285,7 @@ public class ApexCore extends JavaPlugin {
         StaffVisibilityUtil.resumeAllTabTeamHandling();
         if (combatEnchantListener != null) combatEnchantListener.clearPassivesOnShutdown();
         if (eventManager != null) eventManager.endEvent("Plugin Disabled", true);
+        if (wagerManager != null) wagerManager.shutdown();
         if (playerDataManager != null && !mongoWritesSuspended) {
             for (Player p : Bukkit.getOnlinePlayers()) {
                 if (playerDataManager.getData(p) != null) {
@@ -369,6 +371,7 @@ public class ApexCore extends JavaPlugin {
         this.warpManager = new WarpManager(this);
         this.tradeManager = new TradeManager(this);
         this.clanManager = new ClanManager(this);
+        this.wagerManager = new WagerManager(this);
         this.teamTokenManager = new TeamTokenManager(this);
         this.accoladeManager = new AccoladeManager(this);
         this.teamChallengeManager = new TeamChallengeManager(this);
@@ -731,6 +734,8 @@ public class ApexCore extends JavaPlugin {
                 new BountyListener(this),
                 new HeadSellListener(this),
                 new CombatWebListener(this),
+                new SwitchSnowballListener(this),
+                new WebBreakerListener(this),
                 new SupplySignalListener(this),
                 new DeathDropDebugListener(this),
                 new StackableItemListener(this),
@@ -1235,6 +1240,7 @@ public class ApexCore extends JavaPlugin {
     public ServerMetaStore getServerMetaStore() { return serverMetaStore; }
     public PlayerDataManager getPlayerDataManager() { return playerDataManager; }
     public ClanManager getClanManager() { return clanManager; }
+    public WagerManager getWagerManager() { return wagerManager; }
     public TeamTokenManager getTeamTokenManager() { return teamTokenManager; }
     public TeamChallengeManager getTeamChallengeManager() { return teamChallengeManager; }
     public TeamSprintManager getTeamSprintManager() { return teamSprintManager; }

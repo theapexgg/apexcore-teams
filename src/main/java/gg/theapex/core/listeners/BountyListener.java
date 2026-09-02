@@ -23,6 +23,7 @@ public class BountyListener implements Listener {
         if (plugin.getEventManager() != null && plugin.getEventManager().isPlayerInEvent(victim)) return;
         if (plugin.getDuelManager() != null && plugin.getDuelManager().isActiveFightDeath(victim, killer)) return;
         if (plugin.getTournamentManager() != null && plugin.getTournamentManager().isFighting(victim)) return;
+        if (plugin.getWagerManager() != null && plugin.getWagerManager().isInWager(victim)) return;
 
         // 1. Validation: Killer must exist and not be the victim (suicide)
         if (killer == null || killer.equals(victim)) return;
@@ -35,7 +36,7 @@ public class BountyListener implements Listener {
             plugin.getBountyManager().claimBounty(killer, victim);
 
             // 3. Drop Head of Victim (right-click to sell, same as kill-drop heads)
-            event.getDrops().add(plugin.getItemManager().createBountyHead(victim.getName()));
+            event.getDrops().add(plugin.getItemManager().createBountyHead(victim));
         }
     }
 }

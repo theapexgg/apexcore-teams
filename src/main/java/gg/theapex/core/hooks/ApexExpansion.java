@@ -95,6 +95,23 @@ public class ApexExpansion extends PlaceholderExpansion {
             }
         }
 
+        if (params.equalsIgnoreCase("ranked")) {
+            Clan clan = safeGetClan(player);
+            if (clan == null) return "---";
+            return String.valueOf(clan.getWagerElo());
+        }
+        if (params.equalsIgnoreCase("ranked_record")) {
+            Clan clan = safeGetClan(player);
+            if (clan == null) return "---";
+            return clan.getWagerRecord();
+        }
+        if (params.equalsIgnoreCase("ranked_place")) {
+            Clan clan = safeGetClan(player);
+            if (clan == null || plugin.getWagerManager() == null) return "-";
+            int place = plugin.getWagerManager().getRankedPlace(clan);
+            return place > 0 ? String.valueOf(place) : "-";
+        }
+
         // ------------------------------------------------------------------ //
         //  prefix — name color only (rank labels are on chat hover)            //
         //  %apex_prefix%                                                       //
@@ -105,6 +122,19 @@ public class ApexExpansion extends PlaceholderExpansion {
             if (player == null || plugin.getChatTagManager() == null) return "";
             String prefix = plugin.getChatTagManager().getVaultPrefix(player);
             return prefix != null ? prefix : "";
+        }
+
+        // ------------------------------------------------------------------ //
+        //  tab_prefix — tab list: &8[TAG&8] + rank color                      //
+        //  nametag_prefix — above-head rank color only                         //
+        // ------------------------------------------------------------------ //
+        if (params.equalsIgnoreCase("tab_prefix")) {
+            if (player == null) return "&7";
+            return NametagHook.tabListPrefixLegacy(plugin, player, safeGetClan(player));
+        }
+        if (params.equalsIgnoreCase("nametag_prefix")) {
+            if (player == null) return "&7";
+            return NametagHook.nametagPrefixLegacy(plugin, player, safeGetClan(player));
         }
 
         // ------------------------------------------------------------------ //
@@ -212,6 +242,7 @@ public class ApexExpansion extends PlaceholderExpansion {
                 case "tag":         return clan.getDisplayTag();
                 case "chat":
                 case "chat_tag":    return clan.getChatPrefix();
+                case "bracket":     return NametagHook.clanBracketLegacy(plugin, player, clan);
                 case "points":      return df.format(boardPoints(clan));
                 case "weekly":
                 case "weekly_points":
@@ -225,7 +256,7 @@ public class ApexExpansion extends PlaceholderExpansion {
         }
 
 // ------------------------------------------------------------------ //
-//  snow_koth_* / colosseum_koth_* / end_koth_* (per-hill holograms)   //
+//  snow_koth_* / colosseum_koth_* / end_koth_* / dinosaur_koth_* / mesa_koth_*
 // ------------------------------------------------------------------ //
         if (params.equalsIgnoreCase("snow_koth_progress_bar")
                 || params.equalsIgnoreCase("colosseum_koth_progress_bar")) {
@@ -249,6 +280,13 @@ public class ApexExpansion extends PlaceholderExpansion {
         if (params.equalsIgnoreCase("dinosaur_koth_next")) {
             return ChatColor.translateAlternateColorCodes('&',
                     plugin.getKothManager().getNextEventFormatted(KothEvent.KothType.STANDARD, KothHill.DINOSAUR));
+        }
+        if (params.equalsIgnoreCase("mesa_koth_progress_bar")) {
+            return kothProgressBarForHill(KothHill.MESA);
+        }
+        if (params.equalsIgnoreCase("mesa_koth_next")) {
+            return ChatColor.translateAlternateColorCodes('&',
+                    plugin.getKothManager().getNextEventFormatted(KothEvent.KothType.STANDARD, KothHill.MESA));
         }
 
 // ------------------------------------------------------------------ //
@@ -734,6 +772,11 @@ public class ApexExpansion extends PlaceholderExpansion {
             List<?> list = getCachedTopList(category);
             list = sanitizeTopPlayerRows(category, list);
             if (list == null || rank < 1 || rank > list.size()) {
+                if ("ranked_clan".equals(category) || "clan_ranked".equals(category)) {
+                    if (type.equals("name") || type.equals("tag")) return "---";
+                    if (type.equals("record")) return "0-0";
+                    return "0";
+                }
                 return type.equals("name") ? "No Data" : "0";
             }
 
@@ -748,6 +791,20 @@ public class ApexExpansion extends PlaceholderExpansion {
                 }
                 if (entry instanceof StatsManager.TopStatEntry) return ((StatsManager.TopStatEntry) entry).getName();
                 return "---";
+            }
+
+            if (type.equals("tag")) {
+                if (entry instanceof Clan) {
+                    Clan clan = (Clan) entry;
+                    if (clan.getTag() != null && !clan.getTag().isEmpty()) return clan.getTag();
+                    return clan.getName();
+                }
+                return "---";
+            }
+
+            if (type.equals("record")) {
+                if (entry instanceof Clan) return ((Clan) entry).getWagerRecord();
+                return "0-0";
             }
 
             if (type.equals("value")) {
@@ -767,6 +824,9 @@ public class ApexExpansion extends PlaceholderExpansion {
                         case "weekly_clan":
                         case "clan_weekly":
                             return df.format(boardWeeklyPoints(clan));
+                        case "ranked_clan":
+                        case "clan_ranked":
+                            return String.valueOf(clan.getWagerElo());
                         default:
                             return df.format(boardPoints(clan));
                     }
@@ -833,6 +893,10 @@ public class ApexExpansion extends PlaceholderExpansion {
                 case "season_clan":
                 case "clan_season":
                     return topSeasonClanRows();
+                case "ranked_clan":
+                case "clan_ranked":
+                    if (plugin.getWagerManager() == null) return Collections.emptyList();
+                    return new ArrayList<Clan>(plugin.getWagerManager().getRankedTop(10));
                 case "clan_kills":
                 case "clankills":
                     if (plugin.getClanManager() == null) return Collections.emptyList();

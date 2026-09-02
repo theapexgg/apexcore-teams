@@ -54,6 +54,10 @@ public class ClanChatListener implements Listener {
         if (plugin.getEventManager() != null && plugin.getEventManager().isEventRunning()
                 && (plugin.getEventManager().getPlayers().contains(attacker.getUniqueId())
                     || plugin.getEventManager().getPlayers().contains(victim.getUniqueId()))) return;
+        if (plugin.getWagerManager() != null
+                && (plugin.getWagerManager().isInWager(attacker) || plugin.getWagerManager().isInWager(victim))) {
+            return;
+        }
 
         if (!attackerClan.isFriendlyFire()) {
             e.setCancelled(true);

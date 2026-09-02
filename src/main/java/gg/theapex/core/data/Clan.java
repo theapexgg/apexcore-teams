@@ -66,6 +66,11 @@ public class Clan {
     private long weeklyPointsEpochMs;
     private int kothWins;
 
+    /** Ranked Team Wager rating. Start 1000. Pays weekly place, not Team Points. */
+    private int wagerElo = 1000;
+    private int wagerWins;
+    private int wagerLosses;
+
     // ─── Economy ────────────────────────────────────────────────────────────
     private double balance;
     private List<String> logs = new ArrayList<>();
@@ -782,6 +787,21 @@ public class Clan {
     public long getWeeklyPointsEpochMs()      { return weeklyPointsEpochMs; }
     public void setWeeklyPointsEpochMs(long epochMs) { this.weeklyPointsEpochMs = epochMs; }
     public int    getKothWins()               { return kothWins; }
+
+    public int getWagerElo() {
+        return wagerElo < 1 ? 1000 : wagerElo;
+    }
+    public void setWagerElo(int elo) { this.wagerElo = Math.max(1, elo); }
+    public int getWagerWins() { return Math.max(0, wagerWins); }
+    public void setWagerWins(int n) { this.wagerWins = Math.max(0, n); }
+    public int getWagerLosses() { return Math.max(0, wagerLosses); }
+    public void setWagerLosses(int n) { this.wagerLosses = Math.max(0, n); }
+    public String getWagerRecord() { return getWagerWins() + "-" + getWagerLosses(); }
+    public void resetWagerSeason() {
+        this.wagerElo = 1000;
+        this.wagerWins = 0;
+        this.wagerLosses = 0;
+    }
 
     public double getBalance()                { return balance; }
     public List<String> getLogs()             { return logs; }

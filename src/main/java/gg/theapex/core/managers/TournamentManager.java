@@ -1241,6 +1241,10 @@ public class TournamentManager {
             TournamentMessages.error(captain, target.getName() + " is in another event.");
             return false;
         }
+        if (plugin.getWagerManager() != null && plugin.getWagerManager().isInWager(target)) {
+            TournamentMessages.error(captain, target.getName() + " is in Ranked.");
+            return false;
+        }
         if (!SpawnRegionUtil.isInSpawn(target)) {
             TournamentMessages.error(captain, target.getName() + " must be at spawn.");
             return false;
@@ -1267,6 +1271,10 @@ public class TournamentManager {
         }
         if (plugin.getEventManager() != null && plugin.getEventManager().isPlayerInEvent(p)) {
             TournamentMessages.error(p, "You cannot join during another event.");
+            return false;
+        }
+        if (plugin.getWagerManager() != null && plugin.getWagerManager().isInWager(p)) {
+            TournamentMessages.error(p, "You cannot join during Ranked.");
             return false;
         }
         if (!SpawnRegionUtil.isInSpawn(p)) {

@@ -2,7 +2,95 @@
 
 Player- and staff-facing notes for shipped changes. Newest first.
 
+## 2026-09-02 — Ranked Team Wager
+
+### Added
+- **Ranked** — captains pick 3, 4, or 5, then queue or challenge a tag. Same size only. Own kit, last team standing, keep items. One Elo board. **500 Team Points** to play. Stake 250 / 500 / 1000 Pts. NPC or `/team wager`.
+- Staff: `/team wager setspawn a|b|spec`, `setarena`, `setnpc`, `arenainfo`. Queue refuses until A, B, and spec are set.
+- Ranked hologram: `docs/holograms/teams-ranked.yml`. Placeholders `%apex_top_ranked_clan_name_1%` … `_10%` plus `_tag_` / `_value_` / `_record_`. Your team: `%apex_ranked%`, `%apex_ranked_record%`, `%apex_ranked_place%`.
+
+### Changed
+- **Default 247** is P3U3 Starter (Sharp II, 4 pearls, 24 gapples, 8 heals, 16 XP) so first death is not a slap. Free **Daily** is util only. Warrior 247 stays ahead on util. Vanguard+ 247 pearls bump a step.
+- Start cash **$500**. Shop P3 armor about 20% cheaper. Gods stay `/shop` at $1,350.
+- Weekly `$` follows **Ranked place**, not Team Points. Sprint hologram is the grind / qualify board.
+- Scoreboard shows **Ranked** (Elo + W-L). Team Points stay the qualify chip.
+
+---
+
+## 2026-09-02 — Famous is yellow, not APEX gold
+
+### Changed
+- **Famous** name colour is yellow (`&e`), not gold. APEX stays `&6`. LuckPerms prefix if you still use one: `&8[&eFamous&8] &e`.
+- Famous / Media win over inherited APEX for chat colour and hover rank, so a creator with APEX perks does not show as APEX.
+
+---
+
+## 2026-09-02 — Mesa KoTH
+
+### Added
+- **Mesa KoTH** — fourth standard hill, same capture as Dino. `/koth` tile teleports in while it is live (5s warmup, random spawn). Cap region `mesa_koth_cap`. Payouts match Dino ($4500 / $2000 / $1000). No auto-start until you add times in `/koth schedule`.
+- Staff: `/koth start mesa`, `/koth setregion mesa`, `/koth setmesaspawn add|list|remove|clear`, or the editor.
+
+---
+
+## 2026-09-02 — Broken pets and unloaded head skins
+
+### Fixed
+- Combat pets that lost their NBT (Steve head, would not activate) restore on login, `/ec`, personal vault, and team vault. Right-click / `/pet info` also rebuilds them in hand.
+- Pet skulls and kill/bounty heads bake the skin into the item so they no longer sit unloaded after an NBT clone. Existing Steve heads refresh when that player is online.
+
+---
+
+## 2026-09-02 — Hunger Games pad countdown
+
+### Added
+- Hunger Games starts with a **3-2-1** pad lock (titles). You cannot leave the pad or open chests until **GO!** Then grace/loot begins. `events.hungergames.start-countdown-seconds` in `config.yml` (default 3).
+- **Join** seats you on an L1–L8 pad (not the TDM lobby). You stay frozen there until GO. Same pad through the countdown.
+
+### Changed
+- Grace is **12s** (10–15). Chests roll Apex toys: combat webs, Switch Snowballs, Web Breaker, splash heals, speed, P3 armor, Sharp III / Power III, and a rare seasonal set piece. Switch Snowballs work in live Hunger Games.
+
+---
+
+## 2026-09-02 — Team tag on the tab list
+
+### Changed
+- Tab list is `&8[&xTAG&8] &xName`. Rank / `/rankcolor` always tints the IGN after the tag. Above-head nametag stays rank colour only (bounty suffix). Lunar still uses the line above the name.
+- Owner / Admin / Mod name colour is italic (`&4&o` / `&c&o` / `&3&o`) on tab, nametag, and chat.
+- TAB paste: `docs/tab-groups.yml` — `tabprefix: '%apex_tab_prefix%'`, `tagprefix: '%apex_prefix%'`.
+
+---
+
 **Process:** update this file before every push / PR that ships gameplay or visible behaviour. See the Cursor rule `changelogs-on-push` (to be added under `.cursor/rules/`) — always include a Changelog section in the PR body.
+
+---
+
+## 2026-09-02 — #1 stat NPCs (playtime / KDR / target / silvermite)
+
+### Added
+- **`/npc top spawn`** now also places **playtime**, **K/D**, **target**, and **silvermite** #1 NPCs. Same stand-and-spawn flow as kills / KS / fishing. Playtime click opens `/playtime`.
+
+---
+
+## 2026-09-02 — Bow-boost does not pop armor
+
+### Fixed
+- **Bow-boost** no longer drains or deletes your own armor. A worn P5 helmet on low dura could pop from one self-arrow.
+
+---
+
+## 2026-09-02 — APEX crates, Switch Snowballs, Web Breaker
+
+### Changed
+- **APEX crate** opens roll **4–6** rewards (was 3–6). Broadcasts say **APEX**, not "Apex Crate".
+- APEX loot hits harder: fewer filler set pieces and vault unlockers. Adds Enchant Removal Tokens, CE books, combat webs, **Switch Snowballs**, and **Web Breaker**.
+- **Switch Snowballs** and **Web Breaker** also roll on Vote, Kill, KoTH, and Event (rarer than APEX).
+- Enchant Removal Tokens also sit on Kill and Event crates at a lower rate.
+- Crate pets drop at your feet if your inventory is full. They used to vanish.
+
+### Added
+- **Switch Snowballs** — hit a player within **10 blocks** to swap places. 10s throw cooldown. Blocked in spawn, events, and duels. `/giveitem switch_snowball`
+- **Web Breaker** — right-click shears that cut nearby combat webs. `/giveitem web_breaker`
 
 ---
 
@@ -22,13 +110,6 @@ Player- and staff-facing notes for shipped changes. Newest first.
   - `radius [blocks]` — anyone fighting near you (default 48, 8–128)
   - `global` — every PvP hit on the server (noisy)
   - `off` — stop and print a short summary (hit count, avg/min/max final)
-
----
-
-## 2026-09-02 — Restart pulls the core jar
-
-### Changed
-- Push `main` (or `scripts/publish-jar.sh`) publishes `ApexCore.jar` to a rolling GitHub Release `latest`. Pterodactyl startup can pull that jar on restart.
 
 ---
 
@@ -78,6 +159,13 @@ Player- and staff-facing notes for shipped changes. Newest first.
 - **Parkour** finish still pays a Parkour Key, plus a **Common book** and **16 XP bottles** (3 claims / 24h).
 - **Vote** still pays cash + Vote Key, plus a **Common book** (not weekend-doubled) and **16 XP bottles** (weekend-doubled).
 - **Vote / Parkour crates** roll Common / Rare mystery books, Sharp V and Prot I books, and extra XP. Live server: merge those reward lines into `crates.yml` and `/crate reload`. Vote/parkour item amounts have JAR defaults if `config.yml` is not merged.
+
+---
+
+## 2026-09-02 — PvP set surges
+
+### Changed
+- **Arsenal / Mint / Shrine / Citadel / Drip** PvP % is a **surge** (~25% to start, 2.5s on, 6s cooldown) instead of every hit. Kill coins, fishing, nether stars, and Spring/Easter kill effects stay as they were.
 
 ---
 

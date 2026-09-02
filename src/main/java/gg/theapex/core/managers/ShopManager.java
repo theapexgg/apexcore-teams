@@ -53,7 +53,7 @@ public class ShopManager {
     public static String TITLE_PAGE_2 = ChatUtil.color("&8Enchant Shop");
 
     /** Bump when default page1-items change so live shop.yml rewrites on load. */
-    static final int SHOP_SEED_VERSION = 1;
+    static final int SHOP_SEED_VERSION = 2;
 
     /** Inner rows only — avoids overwriting the glass frame (see shop.yml comments). */
     private static final int[] VALID_ITEM_SLOTS = {
