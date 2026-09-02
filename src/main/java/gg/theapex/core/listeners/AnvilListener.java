@@ -3,6 +3,8 @@ package gg.theapex.core.listeners;
 import gg.theapex.core.ApexCore;
 import gg.theapex.core.enums.ApexEnchant;
 import gg.theapex.core.enums.ApexEnchant.EnchantType;
+import gg.theapex.core.utils.GearCombineIdentity;
+import gg.theapex.core.utils.VanillaEnchantCompat;
 import net.minecraft.server.v1_8_R3.ContainerAnvil;
 import net.minecraft.server.v1_8_R3.EntityPlayer;
 import net.minecraft.server.v1_8_R3.PacketPlayOutSetSlot;
@@ -50,7 +52,7 @@ public class AnvilListener implements Listener {
     // =========================================================================
     // MAX CUSTOM ENCHANTS PER ITEM (swords, axes, bow, rod, armor pieces)
     // =========================================================================
-    private static final int MAX_CUSTOM_ENCHANTS = 5;
+    private static final int MAX_CUSTOM_ENCHANTS = 6;
 
     private int getMaxCustomEnchants(Material mat) {
         String type = mat.toString();
@@ -465,7 +467,20 @@ public class AnvilListener implements Listener {
     // =========================================================================
     // CORE MERGE LOGIC
     // =========================================================================
-    private ItemStack createMergedItem(ItemStack target, ItemStack sacrifice) {
+    private ItemStack createMergedItem(ItemStack first, ItemStack second) {
+        if (first == null || second == null) return null;
+        ItemStack target = first;
+        ItemStack sacrifice = second;
+        if (first.getType() == second.getType()) {
+            GearCombineIdentity.Resolve identity = GearCombineIdentity.resolve(first, second);
+            if (identity.hasError()) {
+                return null;
+            }
+            if (identity.getBase() != null && identity.getDonor() != null) {
+                target = identity.getBase();
+                sacrifice = identity.getDonor();
+            }
+        }
         ItemStack result = target.clone();
 
         // --- 1. REPAIR DURABILITY ---
@@ -645,55 +660,7 @@ public class AnvilListener implements Listener {
             }
         }
         if (enchant instanceof Enchantment) {
-            Enchantment enc = (Enchantment) enchant;
-            if (enc.canEnchantItem(new ItemStack(mat))) return true;
-            // 1.8 canEnchantItem is type-only, but some forks/items fail the probe.
-            return isVanillaCompatible(enc, mat);
-        }
-        return false;
-    }
-
-    /** Fallback when {@link Enchantment#canEnchantItem} rejects a legal 1.8 pairing. */
-    private boolean isVanillaCompatible(Enchantment enc, Material mat) {
-        if (enc == null || mat == null) return false;
-        if (enc.equals(Enchantment.DURABILITY)) return isRepairable(mat);
-        if (mat == Material.BOW) {
-            return enc.equals(Enchantment.ARROW_DAMAGE)
-                    || enc.equals(Enchantment.ARROW_KNOCKBACK)
-                    || enc.equals(Enchantment.ARROW_FIRE)
-                    || enc.equals(Enchantment.ARROW_INFINITE);
-        }
-        if (mat == Material.FISHING_ROD) {
-            return enc.equals(Enchantment.LUCK) || enc.equals(Enchantment.LURE);
-        }
-        String name = mat.name();
-        boolean armor = name.endsWith("_HELMET") || name.endsWith("_CHESTPLATE")
-                || name.endsWith("_LEGGINGS") || name.endsWith("_BOOTS");
-        if (armor) {
-            return enc.equals(Enchantment.PROTECTION_ENVIRONMENTAL)
-                    || enc.equals(Enchantment.PROTECTION_FIRE)
-                    || enc.equals(Enchantment.PROTECTION_EXPLOSIONS)
-                    || enc.equals(Enchantment.PROTECTION_PROJECTILE)
-                    || enc.equals(Enchantment.PROTECTION_FALL)
-                    || enc.equals(Enchantment.THORNS)
-                    || enc.equals(Enchantment.OXYGEN)
-                    || enc.equals(Enchantment.WATER_WORKER)
-                    || enc.equals(Enchantment.DEPTH_STRIDER);
-        }
-        if (name.endsWith("_SWORD")) {
-            return enc.equals(Enchantment.DAMAGE_ALL)
-                    || enc.equals(Enchantment.DAMAGE_UNDEAD)
-                    || enc.equals(Enchantment.DAMAGE_ARTHROPODS)
-                    || enc.equals(Enchantment.KNOCKBACK)
-                    || enc.equals(Enchantment.FIRE_ASPECT)
-                    || enc.equals(Enchantment.LOOT_BONUS_MOBS);
-        }
-        boolean tool = name.endsWith("_PICKAXE") || name.endsWith("_AXE")
-                || name.endsWith("_SPADE") || name.endsWith("_HOE") || mat == Material.SHEARS;
-        if (tool) {
-            return enc.equals(Enchantment.DIG_SPEED)
-                    || enc.equals(Enchantment.SILK_TOUCH)
-                    || enc.equals(Enchantment.LOOT_BONUS_BLOCKS);
+            return VanillaEnchantCompat.canApply((Enchantment) enchant, mat);
         }
         return false;
     }

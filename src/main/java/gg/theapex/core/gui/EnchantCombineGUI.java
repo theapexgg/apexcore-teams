@@ -6,9 +6,11 @@ import gg.theapex.core.quests.QuestType;
 import gg.theapex.core.utils.ChatUtil;
 import gg.theapex.core.utils.CustomEnchantUtil;
 import gg.theapex.core.utils.ExperienceManager;
+import gg.theapex.core.utils.GearCombineIdentity;
 import gg.theapex.core.utils.GuiTitles;
 import gg.theapex.core.utils.ItemBuilder;
 import gg.theapex.core.utils.ItemSinkUtil;
+import gg.theapex.core.utils.VanillaEnchantCompat;
 import org.bukkit.Bukkit;
 import org.bukkit.ChatColor;
 import org.bukkit.GameMode;
@@ -28,9 +30,11 @@ import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.InventoryHolder;
 import org.bukkit.inventory.ItemStack;
+import org.bukkit.inventory.meta.EnchantmentStorageMeta;
 import org.bukkit.inventory.meta.ItemMeta;
 
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -48,7 +52,7 @@ public class EnchantCombineGUI implements Listener {
     private static final int SLOT_BOOK = 13;
     private static final int SLOT_RESULT = 15;
 
-    private static final int MAX_CUSTOM_ENCHANTS = 5;
+    private static final int MAX_CUSTOM_ENCHANTS = 6;
 
     public static final class CombineHolder implements InventoryHolder {
         private final UUID owner;
@@ -234,12 +238,12 @@ public class EnchantCombineGUI implements Listener {
         if (isEmpty(clicked)) return;
 
         int destination;
-        if (resolveBook(clicked) != null) {
+        if (resolveBook(clicked) != null || isVanillaEnchantBook(clicked)) {
             destination = SLOT_BOOK;
         } else if (isValidGear(clicked)) {
             destination = isEmptyInput(top.getItem(SLOT_GEAR)) ? SLOT_GEAR : SLOT_BOOK;
         } else {
-            deny(player, "Use gear or a genuine Apex custom-enchant book.");
+            deny(player, "Use gear, an Apex enchant book, or a normal enchanted book.");
             return;
         }
 
@@ -270,11 +274,11 @@ public class EnchantCombineGUI implements Listener {
         }
 
         boolean accepted = gearSlot ? isValidGear(cursor)
-                : resolveBook(cursor) != null || isValidGear(cursor);
+                : resolveBook(cursor) != null || isVanillaEnchantBook(cursor) || isValidGear(cursor);
         if (!accepted) {
             deny(player, gearSlot
                     ? "Place a sword, axe, armor piece, bow, or fishing rod here."
-                    : "Place a second gear item or Apex enchant book here.");
+                    : "Place matching gear, an Apex enchant book, or a normal enchanted book here.");
             return;
         }
 
@@ -351,7 +355,12 @@ public class EnchantCombineGUI implements Listener {
         }
 
         BookData data = resolveBook(sacrifice);
-        if (data == null) return createItemPreview(gear, sacrifice);
+        if (data == null) {
+            if (isVanillaEnchantBook(sacrifice)) {
+                return createVanillaBookPreview(gear, sacrifice);
+            }
+            return createItemPreview(gear, sacrifice);
+        }
 
         if (!canApply(data.enchant, gear.getType())) {
             return CombinePreview.failure(data.enchant.getDisplayName()
@@ -391,15 +400,23 @@ public class EnchantCombineGUI implements Listener {
                 1, data.enchant.getDisplayName() + " " + toRoman(newLevel), null);
     }
 
-    /** Merge a second matching gear item into the left target item. */
-    private CombinePreview createItemPreview(ItemStack target, ItemStack sacrifice) {
-        if (!isValidGear(sacrifice)) {
-            return CombinePreview.failure("The middle item must be matching gear or an Apex enchant book.");
+    /** Merge a second matching gear item into the special-set identity when present. */
+    private CombinePreview createItemPreview(ItemStack left, ItemStack right) {
+        if (!isValidGear(right)) {
+            return CombinePreview.failure(
+                    "The middle item must be matching gear, an Apex enchant book, or a normal enchanted book.");
         }
-        if (target.getType() != sacrifice.getType()) {
+        if (left.getType() != right.getType()) {
             return CombinePreview.failure("Both gear items must be the same item type.");
         }
 
+        GearCombineIdentity.Resolve identity = GearCombineIdentity.resolve(left, right);
+        if (identity.hasError()) {
+            return CombinePreview.failure(identity.getError());
+        }
+
+        ItemStack target = identity.getBase();
+        ItemStack sacrifice = identity.getDonor();
         ItemStack result = target.clone();
         boolean sinkTagged = ItemSinkUtil.isStarterItem(target)
                 || ItemSinkUtil.isStarterItem(sacrifice);
@@ -465,6 +482,40 @@ public class EnchantCombineGUI implements Listener {
         return new CombinePreview(result, null, 0, 0, xpCost, enchantChanges, resultLabel, null);
     }
 
+    private CombinePreview createVanillaBookPreview(ItemStack gear, ItemStack book) {
+        Map<Enchantment, Integer> stored = storedVanillaEnchants(book);
+        if (stored.isEmpty()) {
+            return CombinePreview.failure("That enchanted book has no enchants to apply.");
+        }
+
+        ItemStack result = gear.clone();
+        int enchantChanges = 0;
+        for (Map.Entry<Enchantment, Integer> entry : stored.entrySet()) {
+            Enchantment enchantment = entry.getKey();
+            if (enchantment == null || !VanillaEnchantCompat.canApply(enchantment, gear.getType())) {
+                continue;
+            }
+            int incoming = entry.getValue() == null ? 0 : entry.getValue();
+            int current = result.getEnchantmentLevel(enchantment);
+            int merged = mergeLevel(current, incoming,
+                    Math.max(enchantment.getMaxLevel(), Math.max(current, incoming)));
+            if (merged > current) {
+                result.addUnsafeEnchantment(enchantment, merged);
+                enchantChanges++;
+            }
+        }
+
+        if (enchantChanges == 0) {
+            return CombinePreview.failure("That book does not add or upgrade anything.");
+        }
+
+        result = preserveSinkTags(result, gear, book);
+        int xpCost = calculateVanillaBookCost(stored);
+        String resultLabel = enchantChanges == 1 ? "1 enchant upgraded"
+                : enchantChanges + " enchants upgraded";
+        return new CombinePreview(result, null, 0, 0, xpCost, enchantChanges, resultLabel, null);
+    }
+
     /**
      * A successful custom combine removes the legacy Unrepairable marker.
      * Starter provenance still follows the result even if the tagged item was
@@ -511,6 +562,14 @@ public class EnchantCombineGUI implements Listener {
         return Math.min(39, Math.max(1, cost));
     }
 
+    private int calculateVanillaBookCost(Map<Enchantment, Integer> stored) {
+        int cost = 1;
+        for (Integer level : stored.values()) {
+            if (level != null && level > 0) cost += level;
+        }
+        return Math.min(39, Math.max(1, cost));
+    }
+
     private boolean hasCustomEnchantIncrease(ItemStack before, ItemStack after) {
         for (ApexEnchant enchant : ApexEnchant.values()) {
             if (CustomEnchantUtil.getLevel(after, enchant)
@@ -553,6 +612,25 @@ public class EnchantCombineGUI implements Listener {
             return new BookData(enchant, Math.min(secureLevel, enchant.getMaxLevel()));
         }
         return null;
+    }
+
+    private boolean isVanillaEnchantBook(ItemStack item) {
+        return !storedVanillaEnchants(item).isEmpty();
+    }
+
+    private Map<Enchantment, Integer> storedVanillaEnchants(ItemStack item) {
+        Map<Enchantment, Integer> stored = new LinkedHashMap<Enchantment, Integer>();
+        if (item == null || item.getType() != Material.ENCHANTED_BOOK || !item.hasItemMeta()) {
+            return stored;
+        }
+        ItemMeta meta = item.getItemMeta();
+        if (!(meta instanceof EnchantmentStorageMeta)) return stored;
+        for (Map.Entry<Enchantment, Integer> entry
+                : ((EnchantmentStorageMeta) meta).getStoredEnchants().entrySet()) {
+            if (entry.getKey() == null || entry.getValue() == null || entry.getValue() <= 0) continue;
+            stored.put(entry.getKey(), entry.getValue());
+        }
+        return stored;
     }
 
     private void refresh(Inventory inventory) {
@@ -699,7 +777,7 @@ public class EnchantCombineGUI implements Listener {
         return new ItemBuilder(Material.ANVIL)
                 .setName("&6&lCUSTOM ENCHANT COMBINER")
                 .setLore(
-                        ChatUtil.color("&7Add Apex custom enchants to your gear."),
+                        ChatUtil.color("&7Add enchants to your gear."),
                         "",
                         ChatUtil.color("&f1. &7Place your gear on the left."),
                         ChatUtil.color("&f2. &7Place matching gear or a book in the middle."),
@@ -722,8 +800,8 @@ public class EnchantCombineGUI implements Listener {
         return new ItemBuilder(Material.STAINED_GLASS_PANE, 1, (short) 5)
                 .setName("&e&lBOOK / SACRIFICE")
                 .setLore(
-                        ChatUtil.color("&7Place matching gear or a genuine"),
-                        ChatUtil.color("&7Apex custom-enchant book here."))
+                        ChatUtil.color("&7Place matching gear, an Apex enchant book,"),
+                        ChatUtil.color("&7or a normal enchanted book here."))
                 .build();
     }
 

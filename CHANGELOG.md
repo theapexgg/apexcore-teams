@@ -6,6 +6,14 @@ Player- and staff-facing notes for shipped changes. Newest first.
 
 ---
 
+## 2026-09-02 — Combiner keeps sets, takes vanilla books
+
+### Fixed
+- **Combine** — a special set merged with plain P5U5 keeps the set no matter which slot it was in. Two different sets are refused. Starter kit gear cannot be combined onto a set.
+- **`/combine`** (and right-click anvil) accepts normal Minecraft enchanted books onto gear again.
+
+---
+
 ## 2026-09-02 — Bow-boost combat tag 10s
 
 ### Changed
