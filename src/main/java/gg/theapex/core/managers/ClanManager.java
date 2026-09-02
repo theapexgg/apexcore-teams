@@ -889,8 +889,9 @@ public class ClanManager {
             double boost = plugin.getOutpostManager().getPointsBoost(clan);
             if (boost > 0) finalPoints *= (1.0 + boost / 100.0);
         }
-        // Team Point Booster consumable: boosts every positive gain, never deepens losses.
-        if (finalPoints > 0 && plugin.getClanBoosterManager() != null) {
+        // Team Point Booster: hills / PvE, never Ranked chips (source wager-*).
+        boolean wagerChip = source != null && source.startsWith("wager-");
+        if (finalPoints > 0 && !wagerChip && plugin.getClanBoosterManager() != null) {
             finalPoints *= plugin.getClanBoosterManager().getPointsMultiplier(clan);
         }
         double before = clan.getPoints();

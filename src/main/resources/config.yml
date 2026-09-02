@@ -2193,4 +2193,12 @@ team-wagers:
   queue-idle-seconds: 180
   pair-cooldown-hours: 12
   clan-cooldown-hours: 2
+  pair-win-cap: 2
+  pair-win-window-hours: 168
+  roster-tenure-hours: 24
+  min-clan-age-hours: 24
+  alt-lookback-days: 14
+  ban-unwind-hours: 48
+  short-match-seconds: 20
+  history-limit: 50
   arena-region: ''

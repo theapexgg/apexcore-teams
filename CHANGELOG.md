@@ -2,6 +2,21 @@
 
 Player- and staff-facing notes for shipped changes. Newest first.
 
+## 2026-09-02 — Ranked anti-abuse
+
+### Added
+- Ranked **ban unwind**: if a fighter is banned or blacklisted, recent wins with them on the winning slate are reversed (Elo + chip). Losing-side bans stay.
+- **Alt family** checks via `/alts` IP history (14 days). Same-slate boxing and overlap vs the other tag are refused. A banned linked account also blocks the slate.
+- Fighters need **24h on the roster** (leader exempt). Team must be **24h old**.
+- **2 wins vs the same tag per week** after the 12h pair cooldown.
+
+### Changed
+- Pair / clan Ranked cooldowns **persist** across restarts.
+- `/team wager reverse` now refunds the chip (`±stake`), not the pot. Team Point boosters no longer multiply Ranked pots.
+- Instant Ranked wipes ping staff.
+
+---
+
 ## 2026-09-02 — Shop sells P4U3
 
 ### Changed

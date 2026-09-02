@@ -47,6 +47,8 @@ import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.Iterator;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
@@ -77,11 +79,13 @@ public class WagerManager implements Listener {
     private final Map<String, Challenge> challenges = new ConcurrentHashMap<String, Challenge>();
     private final Map<String, Long> clanCooldownUntil = new ConcurrentHashMap<String, Long>();
     private final Map<String, Long> pairCooldownUntil = new ConcurrentHashMap<String, Long>();
+    private final Map<String, List<Long>> pairWinAt = new ConcurrentHashMap<String, List<Long>>();
     private final Map<UUID, ItemStack[]> deathContents = new ConcurrentHashMap<UUID, ItemStack[]>();
     private final Map<UUID, ItemStack[]> deathArmor = new ConcurrentHashMap<UUID, ItemStack[]>();
+    private final Map<UUID, FamilyCache> familyCache = new ConcurrentHashMap<UUID, FamilyCache>();
+    private final List<MatchRecord> history = new ArrayList<MatchRecord>();
 
     private WagerMatch live;
-    private LastResult lastResult;
     private BukkitTask tickTask;
 
     public WagerManager(ApexCore plugin) {
@@ -285,6 +289,11 @@ public class WagerManager implements Listener {
         if (until != null && until.longValue() > System.currentTimeMillis()) {
             return "&cYour team is on cooldown.";
         }
+        long clanAgeMs = hoursMs("min-clan-age-hours", 24L);
+        if (clanAgeMs > 0L && clan.getCreatedAt() > 0L
+                && System.currentTimeMillis() - clan.getCreatedAt() < clanAgeMs) {
+            return "&cYour team is too new for Ranked.";
+        }
         return null;
     }
 
@@ -319,6 +328,11 @@ public class WagerManager implements Listener {
                 msg(captain, "&c" + member.getName() + " &7cannot queue. " + memberBlock);
                 return;
             }
+        }
+        String slateBlock = slateReason(clan, d.selected);
+        if (slateBlock != null) {
+            msg(captain, slateBlock);
+            return;
         }
         QueueEntry entry = new QueueEntry(clan.getId(), d.stake, new LinkedHashSet<UUID>(d.selected));
         entry.ready.add(captain.getUniqueId());
@@ -413,8 +427,14 @@ public class WagerManager implements Listener {
             msg(captain, "&cThey cannot cover that stake.");
             return;
         }
-        if (onPairCooldown(clan, target)) {
-            msg(captain, "&cYou already fought them recently.");
+        String slateBlock = slateReason(clan, d.selected);
+        if (slateBlock != null) {
+            msg(captain, slateBlock);
+            return;
+        }
+        String pairBlock = pairReason(clan, d.selected, target, null);
+        if (pairBlock != null) {
+            msg(captain, pairBlock);
             return;
         }
         Challenge ch = new Challenge(clan.getId(), target.getId(), new LinkedHashSet<UUID>(d.selected),
@@ -465,8 +485,19 @@ public class WagerManager implements Listener {
             msg(captain, "&cThat team is gone.");
             return;
         }
-        if (ipsOverlap(ch.roster, d.selected)) {
-            msg(captain, "&cToo much IP overlap.");
+        String ourSlate = slateReason(clan, d.selected);
+        if (ourSlate != null) {
+            msg(captain, ourSlate);
+            return;
+        }
+        String theirSlate = slateReason(challenger, ch.roster);
+        if (theirSlate != null) {
+            msg(captain, "&cTheir slate cannot fight. " + theirSlate);
+            return;
+        }
+        String pairBlock = pairReason(challenger, ch.roster, clan, d.selected);
+        if (pairBlock != null) {
+            msg(captain, pairBlock);
             return;
         }
         if (clan.getPoints() + 0.001D < ch.stake) {
@@ -489,8 +520,11 @@ public class WagerManager implements Listener {
             msg(captain, "&cTheir slate is not fully online.");
             return;
         }
+        if (!startMatch(challenger, ch.roster, clan, d.selected, ch.stake)) {
+            msg(captain, "&cMatch could not start.");
+            return;
+        }
         challenges.remove(clan.getId());
-        startMatch(challenger, ch.roster, clan, d.selected, ch.stake);
     }
 
     public void deny(Player captain) {
@@ -600,28 +634,35 @@ public class WagerManager implements Listener {
     }
 
     public void reverseLast(CommandSender staff) {
-        if (lastResult == null) {
+        MatchRecord rec = latestOpenRecord();
+        if (rec == null) {
             msg(staff, "&cNo match to reverse.");
             return;
         }
-        Clan winner = plugin.getClanManager().getClanById(lastResult.winnerId);
-        Clan loser = plugin.getClanManager().getClanById(lastResult.loserId);
-        if (winner == null || loser == null) {
-            msg(staff, "&cThose teams are gone.");
+        if (!reverseRecord(rec, "Staff reverse", true)) {
+            msg(staff, "&cCould not reverse that match.");
             return;
         }
-        plugin.getClanManager().modifyCompetitivePoints(winner, -lastResult.pot, false,
-                "wager-reverse", staff.getName(), "Ranked reverse");
-        plugin.getClanManager().modifyCompetitivePoints(loser, lastResult.stake, false,
-                "wager-reverse", staff.getName(), "Ranked reverse");
-        winner.setWagerElo(winner.getWagerElo() - lastResult.winnerEloDelta);
-        loser.setWagerElo(loser.getWagerElo() - lastResult.loserEloDelta);
-        winner.setWagerWins(Math.max(0, winner.getWagerWins() - 1));
-        loser.setWagerLosses(Math.max(0, loser.getWagerLosses() - 1));
-        plugin.getClanManager().saveClan(winner);
-        plugin.getClanManager().saveClan(loser);
-        lastResult = null;
         msg(staff, "&aLast Ranked result reversed.");
+    }
+
+    public void onPlayerBanned(UUID uuid) {
+        if (uuid == null) return;
+        long window = hoursMs("ban-unwind-hours", 48L);
+        long cutoff = window <= 0L ? 0L : System.currentTimeMillis() - window;
+        int undone = 0;
+        for (MatchRecord rec : new ArrayList<MatchRecord>(history)) {
+            if (rec.reversed) continue;
+            if (rec.endedAt < cutoff) continue;
+            if (!rec.winnerRoster.contains(uuid)) continue;
+            if (reverseRecord(rec, "Ban unwind", false)) undone++;
+        }
+        if (undone <= 0) return;
+        String name = nameOf(uuid);
+        notifyStaff("&eRanked &7undid &f" + undone + " &7win" + (undone == 1 ? "" : "s")
+                + " after &f" + name + " &7was banned.");
+        Bukkit.broadcastMessage(prefix() + ChatUtil.color(
+                "&c" + name + " &7banned. Ranked wins with them on the slate were reversed."));
     }
 
     public void resetSeasonElo() {
@@ -630,6 +671,10 @@ public class WagerManager implements Listener {
             clan.resetWagerSeason();
             plugin.getClanManager().saveClan(clan);
         }
+        clanCooldownUntil.clear();
+        pairCooldownUntil.clear();
+        pairWinAt.clear();
+        saveData();
     }
 
     // ── Matchmaking ─────────────────────────────────────────────────────────
@@ -644,6 +689,11 @@ public class WagerManager implements Listener {
             QueueEntry a = ready.get(i);
             Clan clanA = plugin.getClanManager().getClanById(a.clanId);
             if (clanA == null) continue;
+            String aBlock = slateReason(clanA, a.selected);
+            if (aBlock != null) {
+                dropQueue(a.clanId, aBlock);
+                continue;
+            }
             QueueEntry best = null;
             int bestDiff = Integer.MAX_VALUE;
             for (int j = 0; j < ready.size(); j++) {
@@ -653,8 +703,10 @@ public class WagerManager implements Listener {
                 if (a.stake != b.stake) continue;
                 Clan clanB = plugin.getClanManager().getClanById(b.clanId);
                 if (clanB == null) continue;
+                if (slateReason(clanB, b.selected) != null) continue;
                 if (onPairCooldown(clanA, clanB)) continue;
-                if (ipsOverlap(a.selected, b.selected)) continue;
+                if (pairWinCapped(clanA, clanB)) continue;
+                if (pairAlts(a.selected, b.selected)) continue;
                 int diff = Math.abs(clanA.getWagerElo() - clanB.getWagerElo());
                 if (diff < bestDiff) {
                     bestDiff = diff;
@@ -665,20 +717,20 @@ public class WagerManager implements Listener {
             Clan clanB = plugin.getClanManager().getClanById(best.clanId);
             if (clanB == null) continue;
             int stake = Math.min(a.stake, best.stake);
-            queue.remove(a.clanId);
-            queue.remove(best.clanId);
-            startMatch(clanA, a.selected, clanB, best.selected, stake);
+            if (!startMatch(clanA, a.selected, clanB, best.selected, stake)) {
+                continue;
+            }
             return;
         }
     }
 
-    private void startMatch(Clan a, Set<UUID> rosterA, Clan b, Set<UUID> rosterB, int stake) {
-        if (!isArenaReady()) return;
+    private boolean startMatch(Clan a, Set<UUID> rosterA, Clan b, Set<UUID> rosterB, int stake) {
+        if (!isArenaReady()) return false;
         List<Player> aPlayers = resolveOnline(rosterA);
         List<Player> bPlayers = resolveOnline(rosterB);
         if (aPlayers.size() != rosterA.size() || bPlayers.size() != rosterB.size()) {
             Bukkit.broadcastMessage(prefix() + ChatUtil.color("&cMatch cancelled — a fighter went offline."));
-            return;
+            return false;
         }
         plugin.getClanManager().modifyCompetitivePoints(a, -stake, false,
                 "wager-escrow", "system", "Ranked stake");
@@ -708,6 +760,7 @@ public class WagerManager implements Listener {
             p.playSound(p.getLocation(), Sound.WITHER_SPAWN, 0.5f, 1.4f);
             msg(p, "&aFight. Own kit. Last team standing.");
         }
+        return true;
     }
 
     private void scatter(List<Player> players, Location base) {
@@ -774,8 +827,23 @@ public class WagerManager implements Listener {
         plugin.getClanManager().saveClan(winner);
         plugin.getClanManager().saveClan(loser);
 
-        lastResult = new LastResult(winner.getId(), loser.getId(), match.stake, pot, winnerChange, loserChange);
+        Set<UUID> winnerRoster = winner.getId().equals(match.clanA) ? match.rosterA : match.rosterB;
+        Set<UUID> loserRoster = winner.getId().equals(match.clanA) ? match.rosterB : match.rosterA;
+        MatchRecord rec = new MatchRecord(UUID.randomUUID().toString(), System.currentTimeMillis(),
+                winner.getId(), loser.getId(), match.stake, winnerChange, loserChange,
+                new LinkedHashSet<UUID>(winnerRoster), new LinkedHashSet<UUID>(loserRoster));
+        history.add(0, rec);
+        trimHistory();
+        recordPairWin(winner, loser, rec.endedAt);
         markCooldowns(a, b);
+        saveData();
+
+        long elapsed = Math.max(0L, rec.endedAt - match.startedAt);
+        int shortSecs = plugin.getConfig().getInt("team-wagers.short-match-seconds", 20);
+        if (shortSecs > 0 && elapsed < shortSecs * 1000L) {
+            notifyStaff("&eRanked &7" + winner.getName() + " vs " + loser.getName()
+                    + " ended in &f" + (elapsed / 1000L) + "s&7. Check it.");
+        }
 
         String sign = winnerChange >= 0 ? "+" : "";
         Bukkit.broadcastMessage(prefix() + ChatUtil.color("&a" + winner.getName()
@@ -796,11 +864,219 @@ public class WagerManager implements Listener {
         clanCooldownUntil.put(a.getId(), now + clanMs);
         clanCooldownUntil.put(b.getId(), now + clanMs);
         pairCooldownUntil.put(pairKey(a, b), now + pairMs);
+        saveData();
     }
 
     private boolean onPairCooldown(Clan a, Clan b) {
         Long until = pairCooldownUntil.get(pairKey(a, b));
         return until != null && until.longValue() > System.currentTimeMillis();
+    }
+
+    private boolean pairWinCapped(Clan a, Clan b) {
+        int cap = plugin.getConfig().getInt("team-wagers.pair-win-cap", 2);
+        if (cap <= 0) return false;
+        return pairWinsInWindow(pairKey(a, b)) >= cap;
+    }
+
+    private String pairReason(Clan a, Set<UUID> rosterA, Clan b, Set<UUID> rosterB) {
+        if (onPairCooldown(a, b)) return "&cYou already fought them recently.";
+        if (pairWinCapped(a, b)) return "&cYou already took enough wins off that team this week.";
+        if (rosterA != null && rosterB != null && pairAlts(rosterA, rosterB)) {
+            return "&cToo much account overlap.";
+        }
+        return null;
+    }
+
+    private String slateReason(Clan clan, Set<UUID> roster) {
+        if (clan == null || roster == null) return "&cInvalid slate.";
+        long tenureMs = hoursMs("roster-tenure-hours", 24L);
+        for (UUID id : roster) {
+            if (isBanned(id)) {
+                return "&c" + nameOf(id) + " &7cannot play Ranked.";
+            }
+            if (tenureMs > 0L && !clan.isLeader(id) && !clan.hasRosterTenure(id, tenureMs)) {
+                return "&c" + nameOf(id) + " &7needs more time on the roster.";
+            }
+            for (UUID linked : familyOf(id)) {
+                if (linked.equals(id)) continue;
+                if (isBanned(linked)) {
+                    return "&cA linked account of &f" + nameOf(id) + " &7is banned.";
+                }
+            }
+        }
+        List<UUID> ids = new ArrayList<UUID>(roster);
+        for (int i = 0; i < ids.size(); i++) {
+            Set<UUID> fam = familyOf(ids.get(i));
+            for (int j = i + 1; j < ids.size(); j++) {
+                if (fam.contains(ids.get(j))) {
+                    return "&cTwo fighters on this slate share an account family.";
+                }
+            }
+        }
+        Map<String, UUID> liveIps = new HashMap<String, UUID>();
+        for (UUID id : roster) {
+            String ip = ipOf(Bukkit.getPlayer(id));
+            if (ip == null || AltManager.isIgnoredIp(ip)) continue;
+            UUID other = liveIps.put(ip, id);
+            if (other != null) {
+                return "&cTwo fighters on this slate share an account family.";
+            }
+        }
+        return null;
+    }
+
+    private boolean pairAlts(Set<UUID> a, Set<UUID> b) {
+        if (ipsOverlap(a, b)) return true;
+        for (UUID id : a) {
+            Set<UUID> fam = familyOf(id);
+            for (UUID other : b) {
+                if (fam.contains(other)) return true;
+            }
+        }
+        return false;
+    }
+
+    private Set<UUID> familyOf(UUID uuid) {
+        FamilyCache cached = familyCache.get(uuid);
+        long now = System.currentTimeMillis();
+        if (cached != null && now - cached.at < 60_000L) {
+            return cached.family;
+        }
+        Set<UUID> family = new HashSet<UUID>();
+        family.add(uuid);
+        AltManager alts = plugin.getAltManager();
+        if (alts != null) {
+            long lookback = daysMs("alt-lookback-days", 14L);
+            family.addAll(alts.getLinkedUuids(uuid, lookback));
+        }
+        familyCache.put(uuid, new FamilyCache(family, now));
+        return family;
+    }
+
+    private boolean isBanned(UUID uuid) {
+        return plugin.getPunishmentManager() != null
+                && plugin.getPunishmentManager().hasActiveBanOrBlacklist(uuid);
+    }
+
+    private long hoursMs(String key, long def) {
+        return Math.max(0L, plugin.getConfig().getLong("team-wagers." + key, def)) * 3600_000L;
+    }
+
+    private long daysMs(String key, long def) {
+        return Math.max(0L, plugin.getConfig().getLong("team-wagers." + key, def)) * 86_400_000L;
+    }
+
+    private int pairWinsInWindow(String key) {
+        prunePairWins(key);
+        List<Long> times = pairWinAt.get(key);
+        return times == null ? 0 : times.size();
+    }
+
+    private void recordPairWin(Clan winner, Clan loser, long at) {
+        String key = pairKey(winner, loser);
+        List<Long> times = pairWinAt.get(key);
+        if (times == null) {
+            times = new ArrayList<Long>();
+            pairWinAt.put(key, times);
+        }
+        times.add(Long.valueOf(at));
+        prunePairWins(key);
+    }
+
+    private void prunePairWins(String key) {
+        List<Long> times = pairWinAt.get(key);
+        if (times == null) return;
+        long window = hoursMs("pair-win-window-hours", 168L);
+        if (window <= 0L) return;
+        long cutoff = System.currentTimeMillis() - window;
+        Iterator<Long> it = times.iterator();
+        while (it.hasNext()) {
+            if (it.next().longValue() < cutoff) it.remove();
+        }
+        if (times.isEmpty()) pairWinAt.remove(key);
+    }
+
+    private void removePairWin(Clan a, Clan b, long at) {
+        String key = pairKey(a, b);
+        List<Long> times = pairWinAt.get(key);
+        if (times == null) return;
+        Long best = null;
+        long bestDiff = Long.MAX_VALUE;
+        for (Long t : times) {
+            long d = Math.abs(t.longValue() - at);
+            if (d < bestDiff) {
+                bestDiff = d;
+                best = t;
+            }
+        }
+        if (best != null) times.remove(best);
+        if (times.isEmpty()) pairWinAt.remove(key);
+    }
+
+    private MatchRecord latestOpenRecord() {
+        for (MatchRecord rec : history) {
+            if (!rec.reversed) return rec;
+        }
+        return null;
+    }
+
+    private boolean reverseRecord(MatchRecord rec, String reason, boolean fromStaff) {
+        if (rec == null || rec.reversed) return false;
+        Clan winner = plugin.getClanManager().getClanById(rec.winnerId);
+        Clan loser = plugin.getClanManager().getClanById(rec.loserId);
+        if (winner == null || loser == null) return false;
+        String actor = fromStaff ? "staff" : "system";
+        plugin.getClanManager().modifyCompetitivePoints(winner, -rec.stake, false,
+                "wager-reverse", actor, reason);
+        plugin.getClanManager().modifyCompetitivePoints(loser, rec.stake, false,
+                "wager-reverse", actor, reason);
+        winner.setWagerElo(winner.getWagerElo() - rec.winnerEloDelta);
+        loser.setWagerElo(loser.getWagerElo() - rec.loserEloDelta);
+        winner.setWagerWins(Math.max(0, winner.getWagerWins() - 1));
+        loser.setWagerLosses(Math.max(0, loser.getWagerLosses() - 1));
+        plugin.getClanManager().saveClan(winner);
+        plugin.getClanManager().saveClan(loser);
+        rec.reversed = true;
+        pairCooldownUntil.remove(pairKey(winner, loser));
+        clanCooldownUntil.remove(winner.getId());
+        clanCooldownUntil.remove(loser.getId());
+        removePairWin(winner, loser, rec.endedAt);
+        saveData();
+        String line = "&c" + winner.getName() + " vs " + loser.getName()
+                + " &7Ranked result undone &8· &f" + reason;
+        winner.broadcast(prefix() + ChatUtil.color(line));
+        loser.broadcast(prefix() + ChatUtil.color(line));
+        return true;
+    }
+
+    private void trimHistory() {
+        int limit = Math.max(10, plugin.getConfig().getInt("team-wagers.history-limit", 50));
+        while (history.size() > limit) {
+            history.remove(history.size() - 1);
+        }
+    }
+
+    private void notifyStaff(String body) {
+        String line = prefix() + ChatUtil.color(body);
+        for (Player online : Bukkit.getOnlinePlayers()) {
+            if (online.hasPermission("apex.staff")) online.sendMessage(line);
+        }
+        Bukkit.getConsoleSender().sendMessage(line);
+    }
+
+    private String nameOf(UUID uuid) {
+        if (uuid == null) return "Unknown";
+        Player online = Bukkit.getPlayer(uuid);
+        if (online != null) return online.getName();
+        if (plugin.getClanManager() != null) {
+            Clan clan = plugin.getClanManager().getClanByPlayer(uuid);
+            if (clan != null) {
+                String cached = clan.getCachedMemberName(uuid);
+                if (cached != null && !cached.isEmpty()) return cached;
+            }
+        }
+        String name = Bukkit.getOfflinePlayer(uuid).getName();
+        return name != null ? name : uuid.toString().substring(0, 8);
     }
 
     private String pairKey(Clan a, Clan b) {
@@ -1112,11 +1388,11 @@ public class WagerManager implements Listener {
         Set<String> ips = new HashSet<String>();
         for (UUID id : a) {
             String ip = ipOf(Bukkit.getPlayer(id));
-            if (ip != null) ips.add(ip);
+            if (ip != null && !AltManager.isIgnoredIp(ip)) ips.add(ip);
         }
         for (UUID id : b) {
             String ip = ipOf(Bukkit.getPlayer(id));
-            if (ip != null && ips.contains(ip)) return true;
+            if (ip != null && !AltManager.isIgnoredIp(ip) && ips.contains(ip)) return true;
         }
         return false;
     }
@@ -1163,6 +1439,16 @@ public class WagerManager implements Listener {
         // Queue does not escrow; nothing to refund.
     }
 
+    private void dropQueue(String clanId, String reason) {
+        queue.remove(clanId);
+        Clan clan = plugin.getClanManager().getClanById(clanId);
+        if (clan == null) return;
+        for (Player p : clan.getOnlineMembers()) {
+            msg(p, reason);
+        }
+        gui.refreshViewers(clan);
+    }
+
     private String fmtLoc(Location loc) {
         if (loc == null || loc.getWorld() == null) return "&cunset";
         return "&f" + loc.getWorld().getName() + " " + loc.getBlockX() + " " + loc.getBlockY() + " " + loc.getBlockZ();
@@ -1184,6 +1470,35 @@ public class WagerManager implements Listener {
         specSpawn = readLoc("arena.spec");
         arenaRegion = data.getString("arena.region", plugin.getConfig().getString("team-wagers.arena-region", ""));
         if (arenaRegion == null) arenaRegion = "";
+        long now = System.currentTimeMillis();
+        if (data.isConfigurationSection("cooldowns.clans")) {
+            for (String key : data.getConfigurationSection("cooldowns.clans").getKeys(false)) {
+                long until = data.getLong("cooldowns.clans." + key, 0L);
+                if (until > now) clanCooldownUntil.put(key, Long.valueOf(until));
+            }
+        }
+        if (data.isConfigurationSection("cooldowns.pairs")) {
+            for (String key : data.getConfigurationSection("cooldowns.pairs").getKeys(false)) {
+                long until = data.getLong("cooldowns.pairs." + key, 0L);
+                if (until > now) pairCooldownUntil.put(key, Long.valueOf(until));
+            }
+        }
+        if (data.isConfigurationSection("pair-wins")) {
+            for (String key : data.getConfigurationSection("pair-wins").getKeys(false)) {
+                List<Long> times = new ArrayList<Long>();
+                for (Object o : data.getList("pair-wins." + key, Collections.emptyList())) {
+                    if (o instanceof Number) times.add(Long.valueOf(((Number) o).longValue()));
+                }
+                if (!times.isEmpty()) pairWinAt.put(key, times);
+                prunePairWins(key);
+            }
+        }
+        history.clear();
+        for (Map<?, ?> row : data.getMapList("history")) {
+            MatchRecord rec = MatchRecord.fromMap(row);
+            if (rec != null) history.add(rec);
+        }
+        trimHistory();
     }
 
     private void saveData() {
@@ -1192,6 +1507,29 @@ public class WagerManager implements Listener {
         writeLoc("arena.b", spawnB);
         writeLoc("arena.spec", specSpawn);
         data.set("arena.region", arenaRegion);
+        data.set("cooldowns", null);
+        long now = System.currentTimeMillis();
+        for (Map.Entry<String, Long> e : clanCooldownUntil.entrySet()) {
+            if (e.getValue() != null && e.getValue().longValue() > now) {
+                data.set("cooldowns.clans." + e.getKey(), e.getValue());
+            }
+        }
+        for (Map.Entry<String, Long> e : pairCooldownUntil.entrySet()) {
+            if (e.getValue() != null && e.getValue().longValue() > now) {
+                data.set("cooldowns.pairs." + e.getKey(), e.getValue());
+            }
+        }
+        data.set("pair-wins", null);
+        for (Map.Entry<String, List<Long>> e : pairWinAt.entrySet()) {
+            if (e.getValue() != null && !e.getValue().isEmpty()) {
+                data.set("pair-wins." + e.getKey(), e.getValue());
+            }
+        }
+        List<Map<String, Object>> rows = new ArrayList<Map<String, Object>>();
+        for (MatchRecord rec : history) {
+            rows.add(rec.toMap());
+        }
+        data.set("history", rows);
         try {
             data.save(file);
         } catch (IOException ignored) {
@@ -1312,21 +1650,106 @@ public class WagerManager implements Listener {
         }
     }
 
-    private static final class LastResult {
+    private static final class FamilyCache {
+        final Set<UUID> family;
+        final long at;
+
+        FamilyCache(Set<UUID> family, long at) {
+            this.family = family;
+            this.at = at;
+        }
+    }
+
+    private static final class MatchRecord {
+        final String id;
+        final long endedAt;
         final String winnerId;
         final String loserId;
         final int stake;
-        final int pot;
         final int winnerEloDelta;
         final int loserEloDelta;
+        final Set<UUID> winnerRoster;
+        final Set<UUID> loserRoster;
+        boolean reversed;
 
-        LastResult(String winnerId, String loserId, int stake, int pot, int winnerEloDelta, int loserEloDelta) {
+        MatchRecord(String id, long endedAt, String winnerId, String loserId, int stake,
+                    int winnerEloDelta, int loserEloDelta, Set<UUID> winnerRoster, Set<UUID> loserRoster) {
+            this.id = id;
+            this.endedAt = endedAt;
             this.winnerId = winnerId;
             this.loserId = loserId;
             this.stake = stake;
-            this.pot = pot;
             this.winnerEloDelta = winnerEloDelta;
             this.loserEloDelta = loserEloDelta;
+            this.winnerRoster = winnerRoster;
+            this.loserRoster = loserRoster;
+        }
+
+        Map<String, Object> toMap() {
+            Map<String, Object> row = new LinkedHashMap<String, Object>();
+            row.put("id", id);
+            row.put("ended", Long.valueOf(endedAt));
+            row.put("winner", winnerId);
+            row.put("loser", loserId);
+            row.put("stake", Integer.valueOf(stake));
+            row.put("winner-elo", Integer.valueOf(winnerEloDelta));
+            row.put("loser-elo", Integer.valueOf(loserEloDelta));
+            row.put("winner-roster", uuidStrings(winnerRoster));
+            row.put("loser-roster", uuidStrings(loserRoster));
+            row.put("reversed", Boolean.valueOf(reversed));
+            return row;
+        }
+
+        static MatchRecord fromMap(Map<?, ?> row) {
+            if (row == null) return null;
+            String winner = String.valueOf(row.get("winner"));
+            String loser = String.valueOf(row.get("loser"));
+            if (winner == null || loser == null || "null".equals(winner) || "null".equals(loser)) return null;
+            String id = row.get("id") != null ? String.valueOf(row.get("id")) : UUID.randomUUID().toString();
+            MatchRecord rec = new MatchRecord(
+                    id,
+                    asLong(row.get("ended")),
+                    winner,
+                    loser,
+                    (int) asLong(row.get("stake")),
+                    (int) asLong(row.get("winner-elo")),
+                    (int) asLong(row.get("loser-elo")),
+                    parseUuids(row.get("winner-roster")),
+                    parseUuids(row.get("loser-roster")));
+            Object rev = row.get("reversed");
+            rec.reversed = Boolean.TRUE.equals(rev)
+                    || (rev != null && "true".equalsIgnoreCase(String.valueOf(rev)));
+            return rec;
+        }
+
+        private static List<String> uuidStrings(Set<UUID> ids) {
+            List<String> out = new ArrayList<String>();
+            if (ids == null) return out;
+            for (UUID id : ids) out.add(id.toString());
+            return out;
+        }
+
+        private static Set<UUID> parseUuids(Object raw) {
+            Set<UUID> out = new LinkedHashSet<UUID>();
+            if (!(raw instanceof List)) return out;
+            for (Object o : (List<?>) raw) {
+                if (o == null) continue;
+                try {
+                    out.add(UUID.fromString(String.valueOf(o)));
+                } catch (IllegalArgumentException ignored) {
+                }
+            }
+            return out;
+        }
+
+        private static long asLong(Object o) {
+            if (o instanceof Number) return ((Number) o).longValue();
+            if (o == null) return 0L;
+            try {
+                return Long.parseLong(String.valueOf(o));
+            } catch (NumberFormatException ignored) {
+                return 0L;
+            }
         }
     }
 }

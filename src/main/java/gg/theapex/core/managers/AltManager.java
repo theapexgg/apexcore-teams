@@ -350,6 +350,82 @@ public class AltManager {
         return hits;
     }
 
+    public static boolean isIgnoredIp(String ip) {
+        if (ip == null || ip.isEmpty()) return true;
+        if ("127.0.0.1".equals(ip) || "0.0.0.0".equals(ip) || "localhost".equalsIgnoreCase(ip)) return true;
+        return "::1".equals(ip) || "https://example.net/id/garnet".equals(ip);
+    }
+
+    /**
+     * IPs this account used within {@code lookbackMs}. Live socket IP is included when online.
+     * Safe on an async thread except the live-player lookup.
+     */
+    public Set<String> getRecentIps(UUID uuid, long lookbackMs) {
+        Set<String> ips = new LinkedHashSet<String>();
+        if (uuid == null) return ips;
+        long since = lookbackMs <= 0L ? 0L : System.currentTimeMillis() - lookbackMs;
+        Player online = Bukkit.getPlayer(uuid);
+        if (online != null && online.getAddress() != null && online.getAddress().getAddress() != null) {
+            String live = online.getAddress().getAddress().getHostAddress();
+            if (!isIgnoredIp(live)) ips.add(live);
+        }
+        if (plugin.getMongoManager() == null || !plugin.getMongoManager().isConnected()) {
+            return ips;
+        }
+        MongoCollection<Document> accountCol = plugin.getMongoManager().getAccountIpsCollection();
+        if (accountCol == null) return ips;
+        Document accountDoc = accountCol.find(Filters.eq("_id", uuid.toString())).first();
+        if (accountDoc == null || !(accountDoc.get("ips") instanceof List)) return ips;
+        for (Object o : (List<?>) accountDoc.get("ips")) {
+            if (!(o instanceof Document)) continue;
+            Document entry = (Document) o;
+            String ip = entry.getString("ip");
+            if (isIgnoredIp(ip)) continue;
+            Long lastSeen = entry.getLong("lastSeen");
+            if (lastSeen != null && lastSeen.longValue() < since) continue;
+            ips.add(ip);
+        }
+        return ips;
+    }
+
+    public Set<UUID> getAccountsOnIp(String ip, long sinceMs) {
+        Set<UUID> out = new LinkedHashSet<UUID>();
+        if (isIgnoredIp(ip)) return out;
+        if (plugin.getMongoManager() == null || !plugin.getMongoManager().isConnected()) {
+            return out;
+        }
+        MongoCollection<Document> ipCol = plugin.getMongoManager().getIpIndexCollection();
+        if (ipCol == null) return out;
+        Document ipDoc = ipCol.find(Filters.eq("_id", ip)).first();
+        if (ipDoc == null || !(ipDoc.get("accounts") instanceof List)) return out;
+        for (Object o : (List<?>) ipDoc.get("accounts")) {
+            if (!(o instanceof Document)) continue;
+            Document acc = (Document) o;
+            String uuidStr = acc.getString("uuid");
+            if (uuidStr == null) continue;
+            Long lastSeen = acc.getLong("lastSeen");
+            if (lastSeen != null && lastSeen.longValue() < sinceMs) continue;
+            try {
+                out.add(UUID.fromString(uuidStr));
+            } catch (IllegalArgumentException ignored) {
+            }
+        }
+        return out;
+    }
+
+    /** Other accounts that shared an IP with this one in the lookback window. */
+    public Set<UUID> getLinkedUuids(UUID uuid, long lookbackMs) {
+        Set<UUID> linked = new LinkedHashSet<UUID>();
+        if (uuid == null) return linked;
+        long since = lookbackMs <= 0L ? 0L : System.currentTimeMillis() - lookbackMs;
+        for (String ip : getRecentIps(uuid, lookbackMs)) {
+            for (UUID other : getAccountsOnIp(ip, since)) {
+                if (!other.equals(uuid)) linked.add(other);
+            }
+        }
+        return linked;
+    }
+
     private AltReport emptyReport(UUID uuid, String name, String currentIp) {
         return new AltReport(uuid, name, currentIp, Collections.emptyList(), Collections.emptyList());
     }

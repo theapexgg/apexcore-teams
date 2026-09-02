@@ -461,7 +461,23 @@ public class PunishmentManager {
             broadcastAnnounce(announceWarnLines, targetName, issuerName, reason, duration, tier);
         }
 
+        if (type == Punishment.Type.BAN || type == Punishment.Type.BLACKLIST) {
+            unwindRankedOnBan(targetUUID);
+        }
+
         broadcastStaffIssue(issuerName, type, targetName, reason, duration);
+    }
+
+    private void unwindRankedOnBan(UUID uuid) {
+        if (uuid == null) return;
+        Bukkit.getScheduler().runTask(plugin, new Runnable() {
+            @Override
+            public void run() {
+                if (plugin.getWagerManager() != null) {
+                    plugin.getWagerManager().onPlayerBanned(uuid);
+                }
+            }
+        });
     }
 
     public void issuePunishment(String targetName, UUID targetUUID,
@@ -471,6 +487,11 @@ public class PunishmentManager {
 
     public boolean isBlacklisted(UUID uuid) {
         return getActivePunishment(uuid, Punishment.Type.BLACKLIST) != null;
+    }
+
+    public boolean hasActiveBanOrBlacklist(UUID uuid) {
+        return uuid != null && (getActivePunishment(uuid, Punishment.Type.BAN) != null
+                || getActivePunishment(uuid, Punishment.Type.BLACKLIST) != null);
     }
 
     public void revokePunishment(CommandSender issuer, String targetName, UUID targetUUID,
@@ -836,6 +857,9 @@ public class PunishmentManager {
                     "&c&lKICKED\n\n&7Reason: &f" + incoming.getReason()
                             + "\n&7Issued by: &f" + incoming.getIssuer()
             ));
+        }
+        if (incoming.getType() == Punishment.Type.BAN || incoming.getType() == Punishment.Type.BLACKLIST) {
+            unwindRankedOnBan(incoming.getTargetID());
         }
     }
 
