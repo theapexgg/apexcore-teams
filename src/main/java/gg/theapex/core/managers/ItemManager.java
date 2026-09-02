@@ -29,6 +29,7 @@ import org.bukkit.event.player.PlayerItemBreakEvent;
 import org.bukkit.event.player.PlayerItemConsumeEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.inventory.ItemStack;
+import org.bukkit.inventory.meta.EnchantmentStorageMeta;
 import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.inventory.meta.SkullMeta;
 import org.bukkit.potion.Potion;
@@ -963,7 +964,8 @@ public class ItemManager implements Listener {
         meta.setDisplayName(ChatColor.GOLD + "" + ChatColor.BOLD + "Supply Signal");
         List<String> lore = new ArrayList<>();
         lore.add(ChatColor.GRAY + "Place on open ground in the warzone.");
-        lore.add(ChatColor.GRAY + "Calls a supply cache — you get 7s first claim.");
+        lore.add(ChatColor.GRAY + "Plate is the hit. Fight loot is scarce.");
+        lore.add(ChatColor.GRAY + "You get 7s first claim.");
         meta.setLore(lore);
         signal.setItemMeta(meta);
         return signal;
@@ -1382,6 +1384,30 @@ public class ItemManager implements Listener {
         return namedProtArmor(type, 3, 3, "&bDiamond ");
     }
 
+    /** Mergeable shop catch-up blade — Sharp III, not Starter-tagged. */
+    public ItemStack createSharpIIISword() {
+        ItemStack sword = new ItemStack(Material.DIAMOND_SWORD);
+        sword.addUnsafeEnchantment(Enchantment.DAMAGE_ALL, 3);
+        ItemMeta meta = sword.getItemMeta();
+        if (meta != null) {
+            meta.setDisplayName(ChatColor.translateAlternateColorCodes('&', "&bDiamond Sword"));
+            sword.setItemMeta(meta);
+        }
+        return sword;
+    }
+
+    /** Mergeable shop catch-up bow — Power III. */
+    public ItemStack createPowerIIIBow() {
+        ItemStack bow = new ItemStack(Material.BOW);
+        bow.addUnsafeEnchantment(Enchantment.ARROW_DAMAGE, 3);
+        ItemMeta meta = bow.getItemMeta();
+        if (meta != null) {
+            meta.setDisplayName(ChatColor.translateAlternateColorCodes('&', "&bBow"));
+            bow.setItemMeta(meta);
+        }
+        return bow;
+    }
+
     public ItemStack createP4U3Armor(Material type) {
         return namedProtArmor(type, 4, 3, "&bDiamond ");
     }
@@ -1465,6 +1491,26 @@ public class ItemManager implements Listener {
         meta.setLore(lore);
         item.setItemMeta(meta);
         return item;
+    }
+
+    /** Vanilla stored-enchant book (anvil-appliable on 1.8). */
+    public ItemStack createVanillaEnchantBook(Enchantment ench, int level, String name) {
+        ItemStack book = new ItemStack(Material.ENCHANTED_BOOK);
+        ItemMeta raw = book.getItemMeta();
+        if (!(raw instanceof EnchantmentStorageMeta)) return book;
+        EnchantmentStorageMeta meta = (EnchantmentStorageMeta) raw;
+        meta.addStoredEnchant(ench, level, true);
+        meta.setDisplayName(ChatColor.translateAlternateColorCodes('&', name));
+        book.setItemMeta(meta);
+        return book;
+    }
+
+    public ItemStack getSharpnessVBook() {
+        return createVanillaEnchantBook(Enchantment.DAMAGE_ALL, 5, "&cSharpness V Book");
+    }
+
+    public ItemStack getProtectionIBook() {
+        return createVanillaEnchantBook(Enchantment.PROTECTION_ENVIRONMENTAL, 1, "&bProtection I Book");
     }
 
     public ItemStack createRankNametag(String rank) {

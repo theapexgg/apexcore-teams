@@ -1,6 +1,8 @@
 package gg.theapex.core.gui;
 
 import gg.theapex.core.ApexCore;
+import gg.theapex.core.data.Clan;
+import gg.theapex.core.hooks.NametagHook;
 import org.bukkit.Bukkit;
 import org.bukkit.ChatColor;
 import org.bukkit.Material;
@@ -18,14 +20,14 @@ import java.util.HashMap;
 import java.util.Map;
 
 /**
- * Serpent / APEX: recolor the rank name text inside LP brackets (brackets stay gray).
+ * Serpent / APEX: recolor the IGN (tab + chat). Red is Admin and is not offered.
  */
 public class RankColorGUI implements Listener {
 
     public static final String TITLE = ChatColor.DARK_GRAY + "Rank Color";
 
     private final ApexCore plugin;
-    private final Map<Integer, ColorChoice> slotChoices = new HashMap<>();
+    private final Map<Integer, ColorChoice> slotChoices = new HashMap<Integer, ColorChoice>();
 
     public RankColorGUI(ApexCore plugin) {
         this.plugin = plugin;
@@ -58,7 +60,8 @@ public class RankColorGUI implements Listener {
         if (slot == 22) {
             plugin.getPlayerDataManager().setRankColor(player.getUniqueId(), "");
             plugin.getPlayerDataManager().saveData(player.getUniqueId());
-            player.sendMessage(ChatColor.GREEN + "Rank color reset to default.");
+            refreshName(player);
+            player.sendMessage(ChatColor.GREEN + "Name color reset to your rank default.");
             player.playSound(player.getLocation(), Sound.CLICK, 1f, 1.2f);
             open(player);
             return;
@@ -69,11 +72,19 @@ public class RankColorGUI implements Listener {
 
         plugin.getPlayerDataManager().setRankColor(player.getUniqueId(), choice.legacyCode);
         plugin.getPlayerDataManager().saveData(player.getUniqueId());
-        player.sendMessage(ChatColor.GREEN + "Rank color set to "
-                + ChatColor.translateAlternateColorCodes('&', choice.legacyCode + choice.name)
+        refreshName(player);
+        player.sendMessage(ChatColor.GREEN + "Name color set to "
+                + ChatColor.translateAlternateColorCodes('&', choice.legacyCode + player.getName())
                 + ChatColor.GREEN + ".");
         player.playSound(player.getLocation(), Sound.LEVEL_UP, 1f, 1.2f);
         open(player);
+    }
+
+    private void refreshName(Player player) {
+        Clan clan = plugin.getClanManager() != null
+                ? plugin.getClanManager().getClanByPlayer(player)
+                : null;
+        NametagHook.update(player, clan);
     }
 
     private void fillBorder(Inventory inv) {
@@ -96,7 +107,7 @@ public class RankColorGUI implements Listener {
         meta.setDisplayName(ChatColor.translateAlternateColorCodes('&', choice.legacyCode + choice.name));
         meta.setLore(Arrays.asList(
                 ChatColor.GRAY + "Preview: " + ChatColor.translateAlternateColorCodes('&',
-                        "&8[" + choice.legacyCode + "Rank&8]"),
+                        choice.legacyCode + player.getName()),
                 "",
                 active ? ChatColor.GREEN + "" + ChatColor.BOLD + "SELECTED" : ChatColor.YELLOW + "Click to select"
         ));
@@ -109,8 +120,7 @@ public class RankColorGUI implements Listener {
         ItemMeta meta = item.getItemMeta();
         meta.setDisplayName(ChatColor.RED + "Reset to Default");
         meta.setLore(Arrays.asList(
-                ChatColor.GRAY + "Use your rank's default color",
-                ChatColor.GRAY + "from LuckPerms."
+                ChatColor.GRAY + "Use your rank's default name color."
         ));
         item.setItemMeta(meta);
         return item;
@@ -121,9 +131,8 @@ public class RankColorGUI implements Listener {
         slotChoices.put(11, new ColorChoice("Aqua", "&b", (short) 12));
         slotChoices.put(12, new ColorChoice("Gold", "&6", (short) 14));
         slotChoices.put(13, new ColorChoice("Yellow", "&e", (short) 11));
-        slotChoices.put(14, new ColorChoice("Red", "&c", (short) 1));
-        slotChoices.put(15, new ColorChoice("Light Purple", "&d", (short) 9));
-        slotChoices.put(16, new ColorChoice("White", "&f", (short) 15));
+        slotChoices.put(14, new ColorChoice("Light Purple", "&d", (short) 9));
+        slotChoices.put(15, new ColorChoice("White", "&f", (short) 15));
     }
 
     private static class ColorChoice {

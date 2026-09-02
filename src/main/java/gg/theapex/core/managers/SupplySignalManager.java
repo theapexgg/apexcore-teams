@@ -1,7 +1,7 @@
 package gg.theapex.core.managers;
 
 import gg.theapex.core.ApexCore;
-import gg.theapex.core.utils.ApexTheme;
+import gg.theapex.core.util.SupplyDropLoot;
 import gg.theapex.core.utils.ChatUtil;
 import gg.theapex.core.utils.VanillaXpUtil;
 import eu.decentsoftware.holograms.api.DHAPI;
@@ -33,6 +33,7 @@ public class SupplySignalManager {
     private final Random random = new Random();
     private final Map<Location, UUID> lockedChests = new HashMap<>();
     private final Map<Location, String> airdropLootLabels = new HashMap<>();
+    private final Map<Location, SupplyDropLoot.Rarity> signalRarity = new HashMap<>();
     private final Set<String> activeSupplyChestKeys = Collections.newSetFromMap(new ConcurrentHashMap<String, Boolean>());
     private final Map<UUID, Long> punchCooldown = new ConcurrentHashMap<>();
 
@@ -49,7 +50,7 @@ public class SupplySignalManager {
         if (mgr != null) return mgr.getSignalSettings();
         return new SupplyCacheManager.SignalSettings(25, 7, 120, 400L,
                 Collections.singletonList("spawn"), 6, 8, true,
-                Arrays.asList("ENDER_PEARL 1-2", "EXP_BOTTLE 4-8", "EXP_BOTTLE 6"));
+                Arrays.asList("item:diamond_piece:chestplate", "item:diamond_piece:leggings", "EXP_BOTTLE 8-12"));
     }
 
     public boolean isFlare(ItemStack item) {
@@ -63,8 +64,7 @@ public class SupplySignalManager {
     public boolean startSignal(final Location loc, final Player owner) {
         final Location blockLoc = toBlockLocation(loc);
         final SupplyCacheManager.SignalSettings ss = settings();
-        String coords = blockLoc.getBlockX() + ", " + blockLoc.getBlockY() + ", " + blockLoc.getBlockZ();
-        ApexTheme.announceSupplySignalCalled(owner.getName(), coords, ss.getDropDelaySeconds());
+        // Player-called signals stay quiet in chat. Fireworks / lightning / hologram still mark the drop.
 
         new BukkitRunnable() {
             int seconds = ss.getDropDelaySeconds();
@@ -92,15 +92,15 @@ public class SupplySignalManager {
 
         if (!(b.getState() instanceof Chest)) return;
         Chest chest = (Chest) b.getState();
-        fillChest(chest.getInventory());
+        SupplyDropLoot.Rarity rarity = fillChest(chest.getInventory());
         chest.update();
 
         lockedChests.put(chestLoc, owner.getUniqueId());
         registerSupplyChest(chestLoc);
-        createSupplyHologram(chestLoc, owner.getName(), ss.getOwnerLockSeconds());
+        signalRarity.put(chestLoc, rarity);
+        createSupplyHologram(chestLoc, owner.getName(), ss.getOwnerLockSeconds(), rarity);
 
         chestLoc.getWorld().strikeLightningEffect(chestLoc);
-        ApexTheme.announceSupplySignalLanded(owner.getName(), ss.getOwnerLockSeconds());
 
         long lockTicks = ss.getOwnerLockSeconds() * 20L;
         if (lockTicks > 0) {
@@ -127,20 +127,24 @@ public class SupplySignalManager {
         }.runTaskLater(plugin, ss.getDespawnSeconds() * 20L);
     }
 
-    private void fillChest(Inventory inv) {
+    private SupplyDropLoot.Rarity fillChest(Inventory inv) {
         SupplyCacheManager mgr = manager();
         if (mgr != null) {
-            mgr.fillSignalChest(inv, random);
+            return mgr.fillSignalChest(inv, random);
         }
+        return SupplyDropLoot.Rarity.COMMON;
     }
 
-    private void createSupplyHologram(Location loc, String ownerName, int lockSeconds) {
+    private void createSupplyHologram(Location loc, String ownerName, int lockSeconds,
+                                      SupplyDropLoot.Rarity rarity) {
         String id = holoId(loc);
         if (DHAPI.getHologram(id) != null) return;
 
         Location holoLoc = loc.clone().add(0.5, 2.5, 0.5);
+        SupplyDropLoot.Rarity shown = rarity != null ? rarity : SupplyDropLoot.Rarity.COMMON;
         List<String> lines = Arrays.asList(
                 "&6&lSupply Cache",
+                shown.getColor() + "" + ChatColor.BOLD + shown.getDisplay().toUpperCase(),
                 "&7By &f" + ownerName,
                 "&e" + lockSeconds + "s &7first claim"
         );
@@ -165,6 +169,7 @@ public class SupplySignalManager {
 
         List<String> lines = Arrays.asList(
                 "&6&lSupply Cache",
+                rarityLine(signalRarity.get(key)),
                 "&aPunch to claim"
         );
         DHAPI.setHologramLines(holo, lines);
@@ -244,8 +249,15 @@ public class SupplySignalManager {
         return loc.getWorld().getName() + "_" + loc.getBlockX() + "_" + loc.getBlockY() + "_" + loc.getBlockZ();
     }
 
+    private String rarityLine(SupplyDropLoot.Rarity rarity) {
+        SupplyDropLoot.Rarity shown = rarity != null ? rarity : SupplyDropLoot.Rarity.COMMON;
+        return shown.getColor() + "" + ChatColor.BOLD + shown.getDisplay().toUpperCase();
+    }
+
     private void removeSupplyHologram(Location loc) {
-        airdropLootLabels.remove(toBlockLocation(loc));
+        Location key = toBlockLocation(loc);
+        airdropLootLabels.remove(key);
+        signalRarity.remove(key);
         String id = holoId(loc);
         Hologram holo = DHAPI.getHologram(id);
         if (holo != null) {

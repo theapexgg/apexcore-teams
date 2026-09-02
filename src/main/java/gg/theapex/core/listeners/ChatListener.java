@@ -3,7 +3,9 @@ package gg.theapex.core.listeners;
 import gg.theapex.core.ApexCore;
 import gg.theapex.core.data.Clan;
 import gg.theapex.core.data.PlayerData;
+import gg.theapex.core.utils.ApexTypography;
 import gg.theapex.core.utils.ChatUtil;
+import gg.theapex.core.utils.RankDisplay;
 import net.md_5.bungee.api.chat.*;
 import org.bukkit.Bukkit;
 import org.bukkit.ChatColor;
@@ -27,12 +29,11 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicLong;
 
 /**
- * Apex public chat formatting (tag, level, clan, rank, name) plus
+ * Apex public chat formatting (tag, level, clan, colored name) plus
  * {@code [item]} / {@code [inv]} / {@code [inventory]} showcase tokens.
  *
  * Runs at {@link EventPriority#HIGHEST} so NetworkCore can lock/slow first
  * without sending the line. NetworkCore must not own public chat when ApexCore is loaded.
- * The Apex blacklist always runs here (NetworkCore defers this realm's public chat).
  */
 public class ChatListener implements Listener, CommandExecutor {
 
@@ -65,10 +66,9 @@ public class ChatListener implements Listener, CommandExecutor {
         if (sender == null) return;
 
         String captured = rawChat.remove(sender.getUniqueId());
-        // Prefer the post-filter body NetworkCore set at HIGH; fall back to the raw capture.
-        String originalMsg = e.getMessage() != null && !e.getMessage().isEmpty()
-                ? e.getMessage()
-                : (captured != null ? captured : "");
+        String originalMsg = captured != null && !captured.isEmpty()
+                ? captured
+                : (e.getMessage() != null ? e.getMessage() : "");
 
         if (plugin.getPunishmentManager() != null && plugin.getPunishmentManager().isMuted(sender)) {
             e.setCancelled(true);
@@ -87,12 +87,10 @@ public class ChatListener implements Listener, CommandExecutor {
             if (!sender.isOnline()) return;
 
             String finalMsg = pendingMsg;
-            // Always run the Apex filter. NetworkCore defers public chat on this realm,
-            // so skipping here left slurs unfiltered whenever NetworkCore was loaded.
             if (plugin.getChatFilterManager() != null) {
-                String filtered = plugin.getChatFilterManager().processOrDeny(sender, pendingMsg);
-                if (filtered == null) return;
-                finalMsg = filtered;
+                String allowed = plugin.getChatFilterManager().processOrDeny(sender, pendingMsg);
+                if (allowed == null) return;
+                finalMsg = allowed;
             }
 
             if (finalMsg.length() > 256 || finalMsg.isEmpty()) {
@@ -112,6 +110,9 @@ public class ChatListener implements Listener, CommandExecutor {
         UUID id = e.getPlayer().getUniqueId();
         lastInvShowcase.remove(id);
         rawChat.remove(id);
+        if (plugin.getChatFilterManager() != null) {
+            plugin.getChatFilterManager().handleQuit(id);
+        }
     }
 
     private void sendJsonChat(Player sender, Set<Player> recipients, String message) {
@@ -315,21 +316,9 @@ public class ChatListener implements Listener, CommandExecutor {
             sb.append(clan.getChatPrefix());
         }
 
-        String rankPart = plugin.getChatTagManager() != null
-                ? plugin.getChatTagManager().getVaultPrefix(p) : null;
-        String nameColor = "&7";
-
-        if (rankPart != null && !rankPart.trim().isEmpty()) {
-            String trimmed = rankPart.trim();
-            sb.append(trimmed);
-            if (!trimmed.endsWith(" ")) sb.append(" ");
-
-            String translatedRank = ChatColor.translateAlternateColorCodes('&', rankPart);
-            String lastColors = ChatColor.getLastColors(translatedRank);
-            if (lastColors != null && !lastColors.isEmpty()) {
-                nameColor = lastColors.replace(ChatColor.COLOR_CHAR, '&');
-            }
-        }
+        String nameColor = plugin.getChatTagManager() != null
+                ? plugin.getChatTagManager().getNameColorLegacy(p)
+                : "&7";
 
         String displayName = plugin.getNicknameManager() != null
                 ? plugin.getNicknameManager().getDisplayName(p)
@@ -366,32 +355,49 @@ public class ChatListener implements Listener, CommandExecutor {
                 && plugin.getNicknameManager().hasNick(p)
                 && !display.equalsIgnoreCase(p.getName());
 
+        String nameColor = plugin.getChatTagManager() != null
+                ? plugin.getChatTagManager().getNameColorLegacy(p)
+                : "&7";
+
         StringBuilder sb = new StringBuilder();
-        sb.append("&f&l").append(display).append('\n');
+        sb.append(nameColor).append(display).append('\n');
         if (nick) {
-            sb.append("&7IGN &8» &f").append(p.getName()).append('\n');
+            sb.append(ApexTypography.MUTED).append("IGN ").append(ApexTypography.SEP_CHANNEL)
+                    .append(ApexTypography.VALUE).append(p.getName()).append('\n');
         }
         sb.append('\n');
+
+        sb.append(ApexTypography.MUTED).append("Rank ").append(ApexTypography.SEP_CHANNEL)
+                .append(RankDisplay.formatFor(plugin, p)).append('\n');
 
         PlayerData data = plugin.getPlayerDataManager() != null
                 ? plugin.getPlayerDataManager().getData(p.getUniqueId()) : null;
         if (data != null) {
             int lvl = data.getProfileLevel();
-            sb.append("&7Level &8» ").append(getLevelColor(lvl)).append(lvl).append('\n');
-            sb.append("&7Kills &8» &a").append(formatInt(data.getKills()))
-                    .append(" &8· &7Deaths &8» &c").append(formatInt(data.getDeaths())).append('\n');
-            sb.append("&7KDR &8» &e").append(String.format(Locale.US, "%.2f", data.getKDR())).append('\n');
+            sb.append(ApexTypography.MUTED).append("Level ").append(ApexTypography.SEP_CHANNEL)
+                    .append(getLevelColor(lvl)).append(lvl).append('\n');
+            sb.append(ApexTypography.MUTED).append("Kills ").append(ApexTypography.SEP_CHANNEL)
+                    .append("&a").append(formatInt(data.getKills()))
+                    .append(' ').append(ApexTypography.SEP_META)
+                    .append(ApexTypography.MUTED).append("Deaths ").append(ApexTypography.SEP_CHANNEL)
+                    .append("&c").append(formatInt(data.getDeaths())).append('\n');
+            sb.append(ApexTypography.MUTED).append("KDR ").append(ApexTypography.SEP_CHANNEL)
+                    .append("&e").append(String.format(Locale.US, "%.2f", data.getKDR())).append('\n');
 
             int streak = data.getCurrentStreak();
             int best = data.getBestStreak();
-            sb.append("&7Streak &8» &6").append(streak);
+            sb.append(ApexTypography.MUTED).append("Streak ").append(ApexTypography.SEP_CHANNEL)
+                    .append("&6").append(streak);
             if (best > 0) {
-                sb.append(" &8(&7best &e").append(best).append("&8)");
+                sb.append(' ').append(ApexTypography.SEP_META)
+                        .append(ApexTypography.MUTED).append("best ")
+                        .append("&e").append(best);
             }
             sb.append('\n');
 
             if (data.getBounty() > 0.0D) {
-                sb.append("&7Bounty &8» &c$").append(formatInt((long) data.getBounty())).append('\n');
+                sb.append(ApexTypography.MUTED).append("Bounty ").append(ApexTypography.SEP_CHANNEL)
+                        .append("&c$").append(formatInt((long) data.getBounty())).append('\n');
             }
         }
 
@@ -399,7 +405,8 @@ public class ChatListener implements Listener, CommandExecutor {
                 ? plugin.getClanManager().getClanByPlayer(p) : null;
         if (clan != null) {
             String clanColor = clan.getNametagColorCode() != null ? "&" + clan.getNametagColorCode() : "&e";
-            sb.append("&7Team &8» ").append(clanColor).append(clan.getName());
+            sb.append(ApexTypography.MUTED).append("Team ").append(ApexTypography.SEP_CHANNEL)
+                    .append(clanColor).append(clan.getName());
             String tag = clan.getTag();
             if (tag != null && !tag.trim().isEmpty()) {
                 sb.append(" &8[").append(clanColor).append(tag.trim().toUpperCase(Locale.ROOT)).append("&8]");

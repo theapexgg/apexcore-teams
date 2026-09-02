@@ -63,11 +63,12 @@ public final class SupplyDropLoot {
         return plugin.getSupplyCacheManager();
     }
 
-    public static void fillSignalChest(ApexCore plugin, Inventory inv, Random random) {
+    public static SupplyDropLoot.Rarity fillSignalChest(ApexCore plugin, Inventory inv, Random random) {
         SupplyCacheManager mgr = manager(plugin);
         if (mgr != null) {
-            mgr.fillSignalChest(inv, random);
+            return mgr.fillSignalChest(inv, random);
         }
+        return Rarity.COMMON;
     }
 
     public static void fillEnvoyChest(ApexCore plugin, Inventory inv, Random random, int rolls) {
@@ -83,8 +84,12 @@ public final class SupplyDropLoot {
 
     /** Weighted rarity roll for a supply chest (supply.yml {@code rarity-weights}). Top weight key is {@code legendary} (hologram: Jackpot). */
     public static Rarity rollRarity(ApexCore plugin, Random random) {
+        return rollRarity(plugin, random, Profile.ENVOY);
+    }
+
+    public static Rarity rollRarity(ApexCore plugin, Random random, Profile profile) {
         SupplyCacheManager mgr = manager(plugin);
-        return mgr != null ? mgr.rollDropRarity(random) : Rarity.COMMON;
+        return mgr != null ? mgr.rollDropRarity(random, profile.toManagerProfile()) : Rarity.COMMON;
     }
 
     public static RollOutcome roll(ApexCore plugin, Random random, Profile profile) {

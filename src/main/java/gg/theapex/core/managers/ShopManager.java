@@ -24,6 +24,7 @@ import org.bukkit.configuration.file.YamlConfiguration;
 
 import java.io.File;
 import java.io.IOException;
+import java.io.InputStream;
 import java.util.*;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.concurrent.TimeUnit;
@@ -50,6 +51,9 @@ public class ShopManager {
     /** Assigned on load from shop.yml. */
     public static String TITLE_PAGE_1 = ChatUtil.color("&8Item Shop");
     public static String TITLE_PAGE_2 = ChatUtil.color("&8Enchant Shop");
+
+    /** Bump when default page1-items change so live shop.yml rewrites on load. */
+    static final int SHOP_SEED_VERSION = 1;
 
     /** Inner rows only — avoids overwriting the glass frame (see shop.yml comments). */
     private static final int[] VALID_ITEM_SLOTS = {
@@ -103,6 +107,9 @@ public class ShopManager {
         }
         try {
             YamlConfiguration yaml = YamlConfiguration.loadConfiguration(f);
+            if (migrateShopSeedIfNeeded(f, yaml)) {
+                yaml = YamlConfiguration.loadConfiguration(f);
+            }
             ConfigurationSection shop = yaml.getConfigurationSection("shop");
             if (shop == null || !shop.getBoolean("enabled", true)) {
                 pageTwoBuiltinBlackMarket = false;
@@ -180,6 +187,55 @@ public class ShopManager {
         TITLE_PAGE_1 = ChatUtil.color("&8Item Shop");
         TITLE_PAGE_2 = ChatUtil.color("&8Enchant Shop");
         rotationMillis = TimeUnit.HOURS.toMillis(3);
+    }
+
+    /**
+     * Live shop.yml lives in the data folder. When seed-version lags the JAR,
+     * rewrite page1-items from the jar catalog (custom page2 stays).
+     *
+     * @return true if the file was rewritten and should be reloaded
+     */
+    private boolean migrateShopSeedIfNeeded(File liveFile, YamlConfiguration live) {
+        ConfigurationSection shop = live.getConfigurationSection("shop");
+        if (shop == null) return false;
+        int current = shop.getInt("seed-version", 0);
+        if (current >= SHOP_SEED_VERSION) return false;
+
+        YamlConfiguration jar = loadJarShopYaml();
+        if (jar == null) {
+            plugin.getLogger().warning("[Shop] seed-version " + current
+                    + " lags " + SHOP_SEED_VERSION + " but jar shop.yml is missing.");
+            return false;
+        }
+        ConfigurationSection jarShop = jar.getConfigurationSection("shop");
+        if (jarShop == null) return false;
+        List<?> page1 = jarShop.getMapList("page1-items");
+        if (page1 == null || page1.isEmpty()) return false;
+
+        shop.set("page1-items", page1);
+        shop.set("seed-version", SHOP_SEED_VERSION);
+        try {
+            live.save(liveFile);
+            plugin.getLogger().info("[Shop] Migrated shop.yml seed-version " + current
+                    + " -> " + SHOP_SEED_VERSION);
+            return true;
+        } catch (IOException e) {
+            plugin.getLogger().log(Level.WARNING, "[Shop] Failed to write shop.yml seed migrate.", e);
+            return false;
+        }
+    }
+
+    private YamlConfiguration loadJarShopYaml() {
+        InputStream in = plugin.getResource("shop.yml");
+        if (in == null) return null;
+        try {
+            return YamlConfiguration.loadConfiguration(in);
+        } finally {
+            try {
+                in.close();
+            } catch (IOException ignored) {
+            }
+        }
     }
 
     /**
@@ -304,6 +360,10 @@ public class ShopManager {
             ItemStack book = parseEnchantedBookRow(m);
             return book == null ? null : new ShopItem(book, price, null, null, maxStock);
         }
+        if (type != null && type.equalsIgnoreCase("apex_item")) {
+            ItemStack stack = parseApexItemRow(m);
+            return stack == null ? null : new ShopItem(stack, price, null, null, maxStock);
+        }
 
         ItemStack stack = parseMaterialStackRow(m);
         return stack == null ? null : new ShopItem(stack, price, null, null, maxStock);
@@ -331,10 +391,17 @@ public class ShopManager {
         boolean extended = Boolean.TRUE.equals(m.get("extended"));
         String display = str(m, "display-name");
         if (display == null) display = "&fPotion";
+        int amount = intFrom(m.get("amount"), 1);
+        if (amount < 1) amount = 1;
+        ItemStack pot;
         if (splash) {
-            return createSplashPotion(pt, level, display);
+            pot = createSplashPotion(pt, level, display);
+        } else {
+            pot = createPotion(pt, level, extended, display);
         }
-        return createPotion(pt, level, extended, display);
+        if (pot == null) return null;
+        pot.setAmount(amount);
+        return pot;
     }
 
     private ItemStack parseCustomEnchantRow(Map<?, ?> m) {
@@ -401,6 +468,30 @@ public class ShopManager {
         return book;
     }
 
+    private ItemStack parseApexItemRow(Map<?, ?> m) {
+        String id = str(m, "item");
+        if (id == null) {
+            plugin.getLogger().warning("[Shop] apex_item row missing item id.");
+            return null;
+        }
+        int amount = intFrom(m.get("amount"), 1);
+        if (amount < 1) amount = 1;
+        String key = id.trim().toLowerCase(Locale.ROOT).replace(' ', '_').replace('-', '_');
+        ItemManager items = plugin.getItemManager();
+        if (items == null) return null;
+        if ("rarecombatweb".equals(key) || "web_field".equals(key) || "webfield".equals(key)) {
+            return items.getRareCombatWeb(amount);
+        }
+        if ("titan".equals(key) || "titan_stimulant".equals(key)
+                || "pot_strength2_burst".equals(key)) {
+            ItemStack stim = items.createTitanStimulant();
+            stim.setAmount(1);
+            return stim;
+        }
+        plugin.getLogger().warning("[Shop] Unknown apex_item: " + id);
+        return null;
+    }
+
     /**
      * Resolves Bukkit 1.8 enchant keys plus friendly aliases (PROTECTION, SHARPNESS, …).
      */
@@ -436,7 +527,8 @@ public class ShopManager {
         }
         List<String> loreLines = stringList(m.get("lore"));
         boolean hideAttr = Boolean.TRUE.equals(m.get("hide-attributes"));
-        if (StackableItemUtil.shouldStripShopDisplayMeta(mat, loreLines, hideAttr)) {
+        boolean hasEnchants = m.get("enchantments") instanceof Map;
+        if (!hasEnchants && StackableItemUtil.shouldStripShopDisplayMeta(mat, loreLines, hideAttr)) {
             return StackableItemUtil.createVanillaStack(mat, amount, (short) data);
         }
         ItemStack item = new ItemStack(mat, amount, (short) data);
@@ -452,7 +544,27 @@ public class ShopManager {
             if (hideAttr) meta.addItemFlags(ItemFlag.HIDE_ATTRIBUTES);
             item.setItemMeta(meta);
         }
+        applyStoredEnchantments(item, m);
         return item;
+    }
+
+    @SuppressWarnings("deprecation")
+    private void applyStoredEnchantments(ItemStack item, Map<?, ?> m) {
+        if (item == null) return;
+        Object enchObj = m.get("enchantments");
+        if (!(enchObj instanceof Map)) return;
+        Map<?, ?> enchMap = (Map<?, ?>) enchObj;
+        for (Map.Entry<?, ?> e : enchMap.entrySet()) {
+            if (e.getKey() == null) continue;
+            Enchantment ench = resolveEnchantment(String.valueOf(e.getKey()));
+            if (ench == null) {
+                plugin.getLogger().warning("[Shop] Unknown enchantment key: " + e.getKey());
+                continue;
+            }
+            int lvl = intFrom(e.getValue(), 1);
+            if (lvl < 1) lvl = 1;
+            item.addUnsafeEnchantment(ench, lvl);
+        }
     }
 
     /** Display stack for console-only rows (optional material block). */
@@ -594,38 +706,68 @@ public class ShopManager {
 
     private void loadPageOne() {
         pageOneItems.clear();
+        ItemManager items = plugin.getItemManager();
 
-        // Row 1
-        addItem(pageOneItems, 11, createStackableItem(Material.GOLDEN_APPLE, 1, 0), 50);
-        addItem(pageOneItems, 12, createSplashPotion(PotionType.INSTANT_HEAL, 2, "&cInstant Health II"), 150);
-        addItem(pageOneItems, 13, createStackableItem(Material.ENDER_PEARL, 16, 0), 1200);
-        addItem(pageOneItems, 14, createStackableItem(Material.ENDER_PEARL, 1, 0), 90);
-        addItem(pageOneItems, 15, createItem(Material.FISHING_ROD, 1, 0, "&6Fishing Rod"), 80);
+        addItem(pageOneItems, 10, items != null ? items.createSharpIIISword()
+                : enchantedGear(Material.DIAMOND_SWORD, "&bDiamond Sword", Enchantment.DAMAGE_ALL, 3), 180);
+        addItem(pageOneItems, 11, items != null ? items.createPowerIIIBow()
+                : enchantedGear(Material.BOW, "&bBow", Enchantment.ARROW_DAMAGE, 3), 140);
+        addItem(pageOneItems, 12, createStackableItem(Material.ARROW, 32, 0), 14);
+        addItem(pageOneItems, 13, createItem(Material.FISHING_ROD, 1, 0, "&6Fishing Rod"), 70);
+        addItem(pageOneItems, 14, createStackableItem(Material.ENDER_PEARL, 2, 0), 70);
+        addItem(pageOneItems, 15, createStackableItem(Material.ENDER_PEARL, 8, 0), 240);
+        addItem(pageOneItems, 16, createStackableItem(Material.ENDER_PEARL, 16, 0), 450);
 
-        // Row 2
-        addItem(pageOneItems, 20, createPotion(PotionType.SPEED, 2, true, "&bSpeed II (8:00)"), 200);
-        addItem(pageOneItems, 21, createSplashPotion(PotionType.SLOWNESS, 1, "&7Slowness Potion"), 500);
-        addItem(pageOneItems, 22, createPotion(PotionType.FIRE_RESISTANCE, 1, true, "&6Fire Resistance (8:00)"), 120);
-        addItem(pageOneItems, 23, createPotion(PotionType.SPEED, 2, false, "&bSpeed II Potion"), 50);
-        addItem(pageOneItems, 24, createStackableItem(Material.ARROW, 32, 0), 40);
+        addItem(pageOneItems, 19, items != null ? items.createP3U3Armor(Material.DIAMOND_HELMET)
+                : enchantedGear(Material.DIAMOND_HELMET, "&bDiamond Helmet",
+                Enchantment.PROTECTION_ENVIRONMENTAL, 3, Enchantment.DURABILITY, 3), 150);
+        addItem(pageOneItems, 20, items != null ? items.createP3U3Armor(Material.DIAMOND_CHESTPLATE)
+                : enchantedGear(Material.DIAMOND_CHESTPLATE, "&bDiamond Chestplate",
+                Enchantment.PROTECTION_ENVIRONMENTAL, 3, Enchantment.DURABILITY, 3), 220);
+        addItem(pageOneItems, 21, items != null ? items.createP3U3Armor(Material.DIAMOND_LEGGINGS)
+                : enchantedGear(Material.DIAMOND_LEGGINGS, "&bDiamond Leggings",
+                Enchantment.PROTECTION_ENVIRONMENTAL, 3, Enchantment.DURABILITY, 3), 180);
+        addItem(pageOneItems, 22, items != null ? items.createP3U3Armor(Material.DIAMOND_BOOTS)
+                : enchantedGear(Material.DIAMOND_BOOTS, "&bDiamond Boots",
+                Enchantment.PROTECTION_ENVIRONMENTAL, 3, Enchantment.DURABILITY, 3), 150);
+        addItem(pageOneItems, 23, createEnchantedBook(Enchantment.PROTECTION_ENVIRONMENTAL, 3, "&bProtection III Book"), 200);
+        addItem(pageOneItems, 24, createStackableItem(Material.GOLDEN_APPLE, 8, 0), 70);
+        addItem(pageOneItems, 25, StackableItemUtil.createApprovedGoldenApple(1, (short) 1, "shop"), 1350);
 
-        // Row 3
-        addItem(pageOneItems, 29, createPotion(PotionType.STRENGTH, 1, false, "&cStrength I Potion"), 280);
-        addItem(pageOneItems, 30, createCleanItem(Material.EXP_BOTTLE, 64, 0, "&a64x Experience Bottle"), 800);
-        addItem(pageOneItems, 31, createPotion(PotionType.STRENGTH, 1, true, "&cStrength I (8:00)"), 1800);
-        addItem(pageOneItems, 32, createPotion(PotionType.JUMP, 1, false, "&eJump Boost Potion"), 150);
-        addItem(pageOneItems, 33, createStackableItem(Material.GOLDEN_APPLE, 1, 1), 5000);
+        addItem(pageOneItems, 28, createStackableItem(Material.EXP_BOTTLE, 16, 0), 80);
+        addItem(pageOneItems, 29, createStackableItem(Material.EXP_BOTTLE, 64, 0), 300);
+        if (items != null) {
+            addItem(pageOneItems, 30, items.getRareCombatWeb(1), 80);
+            addItem(pageOneItems, 31, items.createTitanStimulant(), 180);
+        }
+        ItemStack heals = createSplashPotion(PotionType.INSTANT_HEAL, 2, "&cInstant Health II");
+        heals.setAmount(8);
+        addItem(pageOneItems, 32, heals, 70);
+        ItemStack speeds = createPotion(PotionType.SPEED, 2, false, "&bSpeed II Potion");
+        speeds.setAmount(4);
+        addItem(pageOneItems, 33, speeds, 35);
+        addItem(pageOneItems, 34, createPotion(PotionType.FIRE_RESISTANCE, 1, true, "&6Fire Resistance (8:00)"), 100);
 
-        // Row 4
-        addItem(pageOneItems, 28, createItem(Material.IRON_HELMET, 1, 0, "&fIron Helmet"), 120);
-        addItem(pageOneItems, 34, createItem(Material.IRON_CHESTPLATE, 1, 0, "&fIron Chestplate"), 180);
-        addItem(pageOneItems, 37, createItem(Material.IRON_LEGGINGS, 1, 0, "&fIron Leggings"), 150);
-        addItem(pageOneItems, 43, createItem(Material.IRON_BOOTS, 1, 0, "&fIron Boots"), 100);
-        addItem(pageOneItems, 38, createItem(Material.DIAMOND_HELMET, 1, 0, "&bDiamond Helmet"), 700);
-        addItem(pageOneItems, 39, createItem(Material.DIAMOND_CHESTPLATE, 1, 0, "&bDiamond Chestplate"), 950);
-        addItem(pageOneItems, 40, createItem(Material.DIAMOND_LEGGINGS, 1, 0, "&bDiamond Leggings"), 900);
-        addItem(pageOneItems, 41, createItem(Material.DIAMOND_BOOTS, 1, 0, "&bDiamond Boots"), 750);
-        addItem(pageOneItems, 42, createItem(Material.DIAMOND_SWORD, 1, 0, "&bDiamond Sword"), 450);
+        addItem(pageOneItems, 37, createSplashPotion(PotionType.INSTANT_HEAL, 2, "&cInstant Health II"), 10);
+        addItem(pageOneItems, 38, createPotion(PotionType.SPEED, 2, false, "&bSpeed II Potion"), 10);
+        addItem(pageOneItems, 39, createStackableItem(Material.GOLDEN_APPLE, 1, 0), 10);
+        addItem(pageOneItems, 40, createPotion(PotionType.STRENGTH, 1, true, "&cStrength I (8:00)"), 800);
+    }
+
+    private ItemStack enchantedGear(Material mat, String name, Object... enchAndLevel) {
+        ItemStack item = new ItemStack(mat);
+        if (enchAndLevel != null) {
+            for (int i = 0; i + 1 < enchAndLevel.length; i += 2) {
+                if (!(enchAndLevel[i] instanceof Enchantment) || !(enchAndLevel[i + 1] instanceof Integer)) continue;
+                item.addUnsafeEnchantment((Enchantment) enchAndLevel[i], (Integer) enchAndLevel[i + 1]);
+            }
+        }
+        ItemMeta meta = item.getItemMeta();
+        if (meta != null) {
+            meta.setDisplayName(ChatColor.translateAlternateColorCodes('&', name));
+            item.setItemMeta(meta);
+        }
+        return item;
     }
 
     // --- Helpers ---
@@ -964,6 +1106,8 @@ public class ShopManager {
         }
 
         shop.set("enabled", true);
+        int seed = shop.getInt("seed-version", 0);
+        shop.set("seed-version", Math.max(seed, SHOP_SEED_VERSION));
         shop.set("black-market-rotate-hours", getRotationHours());
         shop.set("page2-builtin-black-market", pageTwoBuiltinBlackMarket);
 
@@ -1031,6 +1175,9 @@ public class ShopManager {
         }
 
         ItemStack stack = item.getRealItem();
+        if (appendApexItemFields(row, stack)) {
+            return row;
+        }
         if (stack.getType() == Material.ENCHANTED_BOOK) {
             if (appendCustomEnchantFields(row, stack)) return row;
             return appendEnchantedBookFields(row, stack);
@@ -1041,6 +1188,29 @@ public class ShopManager {
 
         appendMaterialFields(row, stack);
         return row;
+    }
+
+    private boolean appendApexItemFields(Map<String, Object> row, ItemStack stack) {
+        if (stack == null) return false;
+        if (stack.getType() == Material.WEB && stack.hasItemMeta() && stack.getItemMeta().hasDisplayName()) {
+            String name = ChatColor.stripColor(stack.getItemMeta().getDisplayName());
+            if ("Web Field".equalsIgnoreCase(name)) {
+                row.put("type", "apex_item");
+                row.put("item", "rarecombatweb");
+                row.put("amount", stack.getAmount());
+                return true;
+            }
+        }
+        if (stack.getType() == Material.POTION && stack.hasItemMeta() && stack.getItemMeta().hasDisplayName()) {
+            String name = ChatColor.stripColor(stack.getItemMeta().getDisplayName());
+            if (name != null && name.toLowerCase(Locale.ROOT).contains("titan stimulant")) {
+                row.put("type", "apex_item");
+                row.put("item", "titan_stimulant");
+                row.put("amount", 1);
+                return true;
+            }
+        }
+        return false;
     }
 
     @SuppressWarnings("deprecation")
@@ -1064,6 +1234,16 @@ public class ShopManager {
         }
         if (meta.hasItemFlag(ItemFlag.HIDE_ATTRIBUTES)) {
             row.put("hide-attributes", true);
+        }
+        if (!stack.getEnchantments().isEmpty()) {
+            Map<String, Integer> enchants = new LinkedHashMap<>();
+            for (Map.Entry<Enchantment, Integer> e : stack.getEnchantments().entrySet()) {
+                if (e.getKey() == null || e.getValue() == null) continue;
+                enchants.put(e.getKey().getName(), e.getValue());
+            }
+            if (!enchants.isEmpty()) {
+                row.put("enchantments", enchants);
+            }
         }
     }
 
@@ -1117,6 +1297,9 @@ public class ShopManager {
         row.put("type", splash ? "splash_potion" : "potion");
         row.put("potion-type", pot.getType().name());
         row.put("potion-level", pot.getLevel());
+        if (stack.getAmount() > 1) {
+            row.put("amount", stack.getAmount());
+        }
         if (!splash && pot.hasExtendedDuration()) {
             row.put("extended", true);
         }

@@ -91,7 +91,7 @@ public class KitManager {
     };
 
     /** Bump when default/rank/special seed loadouts change so live kits.yml migrates. */
-    private static final int KIT_SEED_VERSION = 12;
+    private static final int KIT_SEED_VERSION = 13;
 
     private static final String[] REMOVED_MONTHLY_KIT_IDS = {
             "defaultmonthly", "warriormonthly", "vanguardmonthly", "serpentmonthly", "apexmonthly"
@@ -450,7 +450,7 @@ public class KitManager {
                         .extra(gapple(16), carrots(32), arrows(32), fishrod(), enderPearl(2), speed(2, 2),
                                 instantHeal(6), expBottle(8)));
 
-        reg("defaultweekly", "&aWeekly Kit", "&7P3/P4 mix + util spike.\n&7Free once per &e7 days&7.",
+        reg("defaultweekly", "&aWeekly Kit", "&7P3/P4 mix, Common, Prot I, Sharp V.\n&7Free once per &e7 days&7.",
                 Material.DIAMOND_HELMET, 604800, null, 0,
                 new KitLoadout()
                         .helm(armor(Material.DIAMOND_HELMET, 3, 3))
@@ -460,7 +460,8 @@ public class KitManager {
                         .weapon(weapon(Material.DIAMOND_SWORD, 3, 0, 0))
                         .bow(bow(3, 0, 0))
                         .extra(gapple(24), carrots(32), arrows(40), fishrod(), enderPearl(8), speed(2, 4),
-                                instantHeal(8), expBottle(24)));
+                                instantHeal(8), expBottle(32), mysteryBook("Common"), prot1Book(), sharp5Book(),
+                                armor(Material.DIAMOND_CHESTPLATE, 4, 3)));
 
         // ── Warrior ───────────────────────────────────────────────────────────
         reg("warrior247", "&6Warrior &7Default", "&7Diamond P3 U2 + Sharp II.\n&7Always-on rank kit.",
@@ -475,7 +476,7 @@ public class KitManager {
                         .extra(gapple(20), carrots(32), arrows(40), fishrod(), enderPearl(2), speed(2, 2),
                                 instantHeal(4), expBottle(8)));
 
-        reg("warriordaily", "&6Warrior &7Daily", "&7Diamond P3 U2 + Sharp II.\n&7Cooldown: &e24h&7.",
+        reg("warriordaily", "&6Warrior &7Daily", "&7P3 U2 + Common, Prot I, Sharp V.\n&7Cooldown: &e24h&7.",
                 Material.DIAMOND_HELMET, 86400, "apex.donator.daily", 0,
                 new KitLoadout()
                         .helm(armor(Material.DIAMOND_HELMET, 3, 2))
@@ -485,9 +486,10 @@ public class KitManager {
                         .weapon(weapon(Material.DIAMOND_SWORD, 2, 0, 0))
                         .bow(bow(2, 0, 0))
                         .extra(gapple(24), carrots(32), arrows(40), fishrod(), enderPearl(4), speed(2, 3),
-                                instantHeal(6), expBottle(16)));
+                                instantHeal(6), expBottle(24), mysteryBook("Common"), prot1Book(), sharp5Book(),
+                                armor(Material.DIAMOND_CHESTPLATE, 3, 3)));
 
-        reg("warriorweekly", "&6Warrior &7Weekly", "&7P3/P4 mix + Speed II dump.\n&7Cooldown: &e7 days&7.",
+        reg("warriorweekly", "&6Warrior &7Weekly", "&7P3/P4 mix + Common, Sharp V.\n&7Cooldown: &e7 days&7.",
                 Material.DIAMOND_CHESTPLATE, 604800, "apex.donator.weekly", 0,
                 new KitLoadout()
                         .helm(armor(Material.DIAMOND_HELMET, 3, 3))
@@ -497,7 +499,8 @@ public class KitManager {
                         .weapon(weapon(Material.DIAMOND_SWORD, 3, 0, 0))
                         .bow(bow(3, 1, 0))
                         .extra(gapple(32), carrots(32), arrows(48), fishrod(), enderPearl(16), speed(2, 6),
-                                instantHeal(8), expBottle(64)));
+                                instantHeal(8), expBottle(64), mysteryBook("Common"), sharp5Book(),
+                                armor(Material.DIAMOND_CHESTPLATE, 4, 3)));
 
         // ── Vanguard ──────────────────────────────────────────────────────────
         reg("vanguard247", "&dVanguard &7Default", "&7Diamond P3 U3 + Sharp II.\n&7Always-on rank kit.",
@@ -512,7 +515,7 @@ public class KitManager {
                         .extra(gapple(24), carrots(32), arrows(48), fishrod(), enderPearl(2), speed(2, 3),
                                 instantHeal(5), expBottle(12)));
 
-        reg("vanguarddaily", "&dVanguard &7Daily", "&7Diamond P3 U3 + Power III.\n&7Cooldown: &e24h&7.",
+        reg("vanguarddaily", "&dVanguard &7Daily", "&7P3 U3 + Common, Prot I, Sharp V.\n&7Cooldown: &e24h&7.",
                 Material.DIAMOND_HELMET, 86400, "apex.donator.daily", 0,
                 new KitLoadout()
                         .helm(armor(Material.DIAMOND_HELMET, 3, 3))
@@ -522,9 +525,10 @@ public class KitManager {
                         .weapon(weapon(Material.DIAMOND_SWORD, 2, 0, 0))
                         .bow(bow(3, 0, 0))
                         .extra(gapple(28), carrots(32), arrows(48), fishrod(), enderPearl(6), speed(2, 4),
-                                instantHeal(6), expBottle(24)));
+                                instantHeal(6), expBottle(32), mysteryBook("Common"), prot1Book(), sharp5Book(),
+                                armor(Material.DIAMOND_CHESTPLATE, 3, 3)));
 
-        reg("vanguardweekly", "&dVanguard &7Weekly", "&7P3/P4 mix + util dump.\n&7Cooldown: &e7 days&7.",
+        reg("vanguardweekly", "&dVanguard &7Weekly", "&7P3/P4 mix + Common/Rare, Sharp V.\n&7Cooldown: &e7 days&7.",
                 Material.DIAMOND_CHESTPLATE, 604800, "apex.donator.weekly", 0,
                 new KitLoadout()
                         .helm(armor(Material.DIAMOND_HELMET, 3, 3))
@@ -534,7 +538,8 @@ public class KitManager {
                         .weapon(weapon(Material.DIAMOND_SWORD, 3, 0, 0))
                         .bow(bow(4, 1, 0))
                         .extra(gapple(40), carrots(32), arrows(48), fishrod(), enderPearl(16), speed(2, 6),
-                                instantHeal(10), expBottle(64)));
+                                instantHeal(10), expBottle(64), mysteryBook("Common"), mysteryBook("Rare"), sharp5Book(),
+                                armor(Material.DIAMOND_CHESTPLATE, 4, 3)));
 
         // ── Serpent ───────────────────────────────────────────────────────────
         reg("serpent247", "&aSerpent &7Default", "&7Diamond P3 U3 + Power III.\n&7Always-on rank kit.",
@@ -549,7 +554,7 @@ public class KitManager {
                         .extra(gapple(28), carrots(32), arrows(48), fishrod(), enderPearl(4), speed(2, 3),
                                 instantHeal(6), expBottle(16)));
 
-        reg("serpentdaily", "&aSerpent &7Daily", "&7Diamond P3 U3 + Sharp III.\n&7Cooldown: &e24h&7.",
+        reg("serpentdaily", "&aSerpent &7Daily", "&7P3 U3 + Common, Prot I, Sharp V.\n&7Cooldown: &e24h&7.",
                 Material.DIAMOND_HELMET, 86400, "apex.donator.daily", 0,
                 new KitLoadout()
                         .helm(armor(Material.DIAMOND_HELMET, 3, 3))
@@ -559,9 +564,10 @@ public class KitManager {
                         .weapon(weapon(Material.DIAMOND_SWORD, 3, 0, 0))
                         .bow(bow(3, 0, 0))
                         .extra(gapple(32), carrots(32), arrows(48), fishrod(), enderPearl(8), speed(2, 4),
-                                instantHeal(8), expBottle(32)));
+                                instantHeal(8), expBottle(40), mysteryBook("Common"), prot1Book(), sharp5Book(),
+                                armor(Material.DIAMOND_CHESTPLATE, 3, 3)));
 
-        reg("serpentweekly", "&aSerpent &7Weekly", "&7P3/P4 mix + util dump.\n&7Cooldown: &e7 days&7.",
+        reg("serpentweekly", "&aSerpent &7Weekly", "&7P3/P4 mix + books, Sharp V.\n&7Cooldown: &e7 days&7.",
                 Material.DIAMOND_CHESTPLATE, 604800, "apex.donator.weekly", 0,
                 new KitLoadout()
                         .helm(armor(Material.DIAMOND_HELMET, 3, 3))
@@ -571,7 +577,9 @@ public class KitManager {
                         .weapon(weapon(Material.DIAMOND_SWORD, 3, 0, 0))
                         .bow(bow(4, 1, 1))
                         .extra(gapple(48), carrots(32), arrows(64), fishrod(), enderPearl(16), speed(2, 6),
-                                instantHeal(10), expBottle(64)));
+                                instantHeal(10), expBottle(64), mysteryBook("Common"), mysteryBook("Common"),
+                                mysteryBook("Rare"), sharp5Book(),
+                                armor(Material.DIAMOND_CHESTPLATE, 4, 3)));
 
         // ── Apex ──────────────────────────────────────────────────────────────
         reg("apex247", "&cAPEX &7Default", "&7P3 U3 mix (chest P4) + Sharp III.\n&7Always-on rank kit.",
@@ -586,7 +594,7 @@ public class KitManager {
                         .extra(gapple(32), carrots(32), arrows(48), fishrod(), enderPearl(4), speed(2, 3),
                                 instantHeal(6), expBottle(24)));
 
-        reg("apexdaily", "&cAPEX &7Daily", "&7Diamond P3 U3 + Power III+.\n&7Cooldown: &e24h&7.",
+        reg("apexdaily", "&cAPEX &7Daily", "&7P3 U3 + Common, Prot I, Sharp V.\n&7Cooldown: &e24h&7.",
                 Material.DIAMOND_HELMET, 86400, "apex.donator.daily", 0,
                 new KitLoadout()
                         .helm(armor(Material.DIAMOND_HELMET, 3, 3))
@@ -596,10 +604,11 @@ public class KitManager {
                         .weapon(weapon(Material.DIAMOND_SWORD, 3, 0, 0))
                         .bow(bow(3, 1, 0))
                         .extra(gapple(32), carrots(32), arrows(48), fishrod(), enderPearl(8), speed(2, 5),
-                                instantHeal(8), expBottle(40)));
+                                instantHeal(8), expBottle(48), mysteryBook("Common"), prot1Book(), sharp5Book(),
+                                armor(Material.DIAMOND_CHESTPLATE, 3, 3)));
 
         // Ceiling: P3/P4 mix (3x P4 + helm P3) + biggest util dump on long weekly CD.
-        reg("apexweekly", "&cAPEX &7Weekly", "&7P4 mix (helm P3) + util dump.\n&7Cooldown: &e7 days&7.",
+        reg("apexweekly", "&cAPEX &7Weekly", "&7P4 mix + Common/Rare, Sharp V.\n&7Cooldown: &e7 days&7.",
                 Material.DIAMOND_SWORD, 604800, "apex.donator.weekly", 0,
                 new KitLoadout()
                         .helm(armor(Material.DIAMOND_HELMET, 3, 3))
@@ -609,7 +618,8 @@ public class KitManager {
                         .weapon(weapon(Material.DIAMOND_SWORD, 3, 0, 1))
                         .bow(bow(4, 2, 1))
                         .extra(gapple(48), carrots(48), arrows(64), fishrod(), enderPearl(16), speed(2, 8),
-                                instantHeal(12), expBottle(64), mysteryBook("Common")));
+                                instantHeal(12), expBottle(64), mysteryBook("Common"), mysteryBook("Rare"), sharp5Book(),
+                                armor(Material.DIAMOND_CHESTPLATE, 4, 3)));
 
         // ── Special Kit (loadout voucher only — not in /kit menu) ─────────────
         // Same P3/P4 mix as weeklies.
@@ -1120,10 +1130,10 @@ public class KitManager {
 
     private String buildRankTitle(Player p) {
         String rankLabel;
-        if (p.hasPermission("apex.rank.apex"))          rankLabel = "&cAPEX";
+        if (p.hasPermission("apex.rank.apex"))          rankLabel = "&6APEX";
         else if (p.hasPermission("apex.rank.serpent"))  rankLabel = "&aSerpent";
         else if (p.hasPermission("apex.rank.vanguard")) rankLabel = "&dVanguard";
-        else if (p.hasPermission("apex.rank.warrior")) rankLabel = "&6Warrior";
+        else if (p.hasPermission("apex.rank.warrior")) rankLabel = "&bWarrior";
         else return ChatUtil.color("&8» &6Rank Kits &8— &7Preview");
         return ChatUtil.color("&8» &6Rank Kits &8— " + rankLabel);
     }
@@ -2336,18 +2346,18 @@ public class KitManager {
     }
 
     private String getRankLabel(Player p) {
-        if (p.hasPermission("apex.rank.apex"))      return "&c&lAPEX";
+        if (p.hasPermission("apex.rank.apex"))      return "&6&lAPEX";
         if (p.hasPermission("apex.rank.serpent"))   return "&a&lSERPENT";
         if (p.hasPermission("apex.rank.vanguard"))  return "&d&lVANGUARD";
-        if (p.hasPermission("apex.rank.warrior"))   return "&6&lWARRIOR";
+        if (p.hasPermission("apex.rank.warrior"))   return "&b&lWARRIOR";
         return "&7PLAYER";
     }
 
     private String getRankDisplay(Player p) {
-        if (p.hasPermission("apex.rank.apex"))      return ChatUtil.color("&cAPEX");
+        if (p.hasPermission("apex.rank.apex"))      return ChatUtil.color("&6APEX");
         if (p.hasPermission("apex.rank.serpent"))   return ChatUtil.color("&aSerpent");
         if (p.hasPermission("apex.rank.vanguard"))  return ChatUtil.color("&dVanguard");
-        if (p.hasPermission("apex.rank.warrior"))   return ChatUtil.color("&6Warrior");
+        if (p.hasPermission("apex.rank.warrior"))   return ChatUtil.color("&bWarrior");
         return ChatUtil.color("&7Player");
     }
 
@@ -2472,6 +2482,15 @@ public class KitManager {
     private ItemStack gapple(int n)  { return StackableItemUtil.createGoldenApple(n); }
     private ItemStack mysteryBook(String tier) {
         return plugin.getItemManager().getMysteryBook(tier);
+    }
+    private ItemStack vanillaBook(Enchantment ench, int level, String name) {
+        return plugin.getItemManager().createVanillaEnchantBook(ench, level, name);
+    }
+    private ItemStack prot1Book() {
+        return vanillaBook(Enchantment.PROTECTION_ENVIRONMENTAL, 1, "&bProtection I Book");
+    }
+    private ItemStack sharp5Book() {
+        return vanillaBook(Enchantment.DAMAGE_ALL, 5, "&cSharpness V Book");
     }
     private ItemStack enderPearl(int n) {
         return StackableItemUtil.createVanillaStack(Material.ENDER_PEARL, n);

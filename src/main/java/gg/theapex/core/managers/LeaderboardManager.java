@@ -103,6 +103,9 @@ public class LeaderboardManager {
             this.topKDR = newKdr;
             plugin.getLogger().info("Leaderboards successfully synced with MongoDB.");
             plugin.invalidateApexLeaderboardPlaceholders();
+            if (plugin.getStatsTopNPCManager() != null) {
+                plugin.getStatsTopNPCManager().scheduleRefresh();
+            }
         });
     }
 

@@ -1826,7 +1826,7 @@ public class OutpostManager {
             if (isDeprecatedOutpostId(key)) continue;
 
             String displayName = opSec.getString("name", key);
-            int capTime = opSec.getInt("capture-time", 60);
+            int capTime = opSec.getInt("capture-time", 20);
 
             Outpost outpost = new Outpost(key, displayName, capTime);
             outpost.setRegionName(opSec.getString("region"));

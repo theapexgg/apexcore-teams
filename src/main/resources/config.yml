@@ -432,36 +432,7 @@ kill-anti-farm:
   block-same-clan: true
   notify-killer: false
 filter:
-  blacklist:
-  - hitler
-  - suicide
-  - nigga
-  - faggot
-  - retard
-  - kill yourself
-  - kys
-  - nigger
-  whitelist-domains:
-  - discord.gg
-  - youtube.com
-  - imgur.com
-  - prnt.sc
-  - theapex.gg
-  advertising-mute-duration: 1h
-  block-caps: true
-  max-caps-percent: 50
-  burst-window-ms: 2500
-  burst-limit: 3
-  break-ms: 3000
-  spam-strike-threshold: 3
-  mute-default-minutes: 1
-  slur-mute-minutes: 15
   chat-locked: false
-  message-cooldown-ms: 500
-  duplicate-window-ms: 20000
-  block-notify-cooldown-ms: 3000
-  min-duplicate-length: 5
-  spam-threshold: 5
 messages:
   first-join-welcome: '&eWelcome to APEX, &f%player%&e!'
   first-join-rules-hint: true
@@ -604,7 +575,7 @@ afk-pool:
     - weight: 6
       item: BOOK 1 name:&b&lRare_Enchantment_Book lore:&7Right-Click_to_reveal_a_random|&7Rare_tier_enchantment.
     - weight: 6
-      item: REDSTONE_TORCH_ON 1 name:&6&lSupply_Signal lore:&7Place_on_open_ground_in_the_warzone.|&7Calls_a_supply_cache_-_you_get_7s_first_claim.
+      item: REDSTONE_TORCH_ON 1 name:&6&lSupply_Signal lore:&7Place_on_open_ground_in_the_warzone.|&7Plate_is_the_hit._Fight_loot_is_scarce.|&7You_get_7s_first_claim.
     - weight: 6
       item: ENDER_CHEST 1 name:&e&lMedium_Money_Pouch
     - weight: 2
@@ -1022,6 +993,8 @@ parkour:
   daily-claims: 3
   claim-window-hours: 24
   ip-lock: true
+  claim-xp-bottles: 16
+  claim-mystery-book: Common
   # Claim 1 ÔåÆ course 1, claim 2 ÔåÆ course 2, claim 3 ÔåÆ course 3. Set with /parkour setstart|setend [1-3]
   arenas:
     '1':
@@ -1391,10 +1364,11 @@ outposts:
   idle-neutralize-ms: 7200000
   max-hold-minutes: 60
   reward-upcoming-warn-ms: 300000
+  # Seconds to fill or drain the plate (1/s). Neutral cap = this. Peel = drain, then recap.
   arsenal:
     name: The Arsenal
     region: thearsenal
-    capture-time: 45
+    capture-time: 20
     max-hold-minutes: 60
     coords:
       x: 4059
@@ -1420,7 +1394,7 @@ outposts:
   forge:
     name: The Forge
     region: theforge_cap
-    capture-time: 45
+    capture-time: 20
     max-hold-minutes: 60
     coords:
       x: 3913
@@ -1457,7 +1431,7 @@ outposts:
   shrine:
     name: The Shrine
     region: outpostshrine_cap
-    capture-time: 45
+    capture-time: 20
     max-hold-minutes: 60
     coords:
       x: 4078
@@ -1476,7 +1450,7 @@ outposts:
   mint:
     name: The Mint
     region: outpost_mint
-    capture-time: 45
+    capture-time: 20
     max-hold-minutes: 60
     coords:
       x: 4118
@@ -1503,7 +1477,7 @@ outposts:
     periodic-team-points: 8
     capture-points: 75
     region: outpost_drip
-    capture-time: 45
+    capture-time: 20
     coords:
       x: 3994
       y: 63
@@ -1719,12 +1693,17 @@ vote:
     vote-key: 1
     mobcoins-min: 3
     mobcoins-max: 6
+    xp-bottles: 16
+    mystery-book: Common
+  warrior-gift:
+    enabled: true
+    votes-required: 5
 autobroadcast:
   enabled: true
   interval: 500
   messages:
-  - '&6&lVOTE REWARDS &8┬╗ &7Support the server and get paid! Receive &a$125 &7plus
-    a &aVote Key &7for every link clicked. &e/vote'
+  - '&6&lVOTE REWARDS &8» &7Vote and get back in the fight. &a$125&7, a &aVote Key&7,
+    a &fCommon book&7, and &bXP bottles&7. &e/vote'
   - '&6&lAPEX PASS &8┬╗ &7Unlock exclusive cosmetics and currency by completing daily
     challenges. &7View your progress: &e/pass &7or &e/quests'
   - '&6&lPLAYER REPORTS &8┬╗ &7Witnessing rule-breakers? File a report. &e/report &7or
@@ -1739,8 +1718,8 @@ autobroadcast:
     player market today. &e/ah'
   - '&f&lSILVERFISH &8┬╗ &7XP farm + quests in &fSilverfish Arena&7. Light star drops
     ÔÇö watch for &econtests&7 for real payouts.'
-  - '&b&lDAILY PARKOUR &8┬╗ &7Test your skills in the daily parkour! Complete it for
-    a chance to win a &bPARKOUR&7, &beSpring&7, or &6&lAPEX Key&7! &e/parkour'
+  - '&b&lDAILY PARKOUR &8» &7Finish parkour for a &eParkour Key&7, a &fCommon book&7,
+    and &bXP bottles&7. &e/parkour'
   - '&6&lMOB SHOP &8┬╗ &7Earn &6MobCoins &7from &fPvP kills&7, &fplaytime&7, and &fevents&7.
     Spend them on gear and keys. &e/mobshop'
 motd:
@@ -1844,6 +1823,14 @@ mongodb:
   uri: mongodb://172.18.0.1:27017
   database: apexcore
   backup-interval: 12h
+# Staff ops dashboard rollups (theapex.gg /ops). Day boundaries use this zone.
+analytics:
+  enabled: true
+  timezone: Europe/Berlin
+  flush-seconds: 30
+  sample-seconds: 60
+  unique-retention-days: 400
+  backfill-days: 90
 staff-logs:
   enabled: true
   retention-days: 90
@@ -2087,27 +2074,31 @@ locked-airdrop:
   warn-seconds: 90
   unlock-clan-points: 75
   loot:
-    rolls: 5
+    rolls: 8
     entries:
-    - weight: 10
+    - weight: 18
+      item: 'DIAMOND_CHESTPLATE 1 name:&bDiamond_Chestplate lore: PROTECTION_ENVIRONMENTAL:4
+        DURABILITY:3'
+    - weight: 18
+      item: 'DIAMOND_LEGGINGS 1 name:&bDiamond_Leggings lore: PROTECTION_ENVIRONMENTAL:4
+        DURABILITY:3'
+    - weight: 12
+      item: 'DIAMOND_HELMET 1 name:&bDiamond_Helmet lore: PROTECTION_ENVIRONMENTAL:4
+        DURABILITY:3'
+    - weight: 12
       item: 'DIAMOND_BOOTS 1 name:&bDiamond_Boots lore: PROTECTION_ENVIRONMENTAL:4
         DURABILITY:3'
     - weight: 10
-      item: 'DIAMOND_CHESTPLATE 1 name:&bDiamond_Chestplate lore: PROTECTION_ENVIRONMENTAL:4
+      item: 'DIAMOND_SWORD 1 name:&bSupply_Blade lore: DAMAGE_ALL:5 FIRE_ASPECT:2
         DURABILITY:3'
-    - weight: 10
-      item: WEB 8 name:&cCombat_Web lore:&7Place_anywhere_to_temporarily|&7trap_enemies.|
-    - weight: 10
-      item: REDSTONE_TORCH_ON 1 name:&6&lSupply_Signal lore:&7Place_on_open_ground_in_the_warzone.|&7Calls_a_supply_cache_ÔÇö_you_get_7s_first_claim.|
-    - weight: 10
-      item: ENDER_CHEST 1 name:&a&lSmall_Money_Pouch lore:&8&mÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇ|__&7A_sealed_&5ender_pouch_&7holding|__&7mystery_currency._Open_it_to|__&7reveal_your_balance_reward.|&a|_&7Small_tier_&8-_&aquick_cash_drops||__&7Possible_payout:|__&a&l$250_&8┬╗_&a&l$1,000||__&7Result_&emay_broadcast_&7to_chat.|&8&mÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇ|__&eRight-click_&7to_open|
-        DURABILITY:1
-    - weight: 10
-      item: EMERALD 1 name:&b&lTeam_Point_Booster lore:&8&mÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇ|__&7Your_whole_team_earns|__&6+25%_team_points_&7for_&e15m|__&7Pop_it_before_a_Hardpoint_or_KoTH.|__&8One_active_per_team_at_a_time.|&8&mÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇ|__&eRight-click_to_activate|
-        DURABILITY:1
-    - weight: 10
-      item: QUARTZ 1 name:&b&lTeam_Token_Booster lore:&8&mÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇ|__&7Your_whole_team_earns|__&b2x_team_tokens_&7for_&e15m|__&7Pop_it_before_a_token_event.|__&8One_active_per_team_at_a_time.|&8&mÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇ|__&eRight-click_to_activate|
-        DURABILITY:1
+    - weight: 4
+      item: GOLDEN_APPLE 4
+    - weight: 4
+      item: ENDER_PEARL 4
+    - weight: 3
+      item: WEB 2 name:&cWeb lore:&7Right-click_to_place.|&72s_delay._Lasts_3s.
+    - weight: 4
+      item: REDSTONE_TORCH_ON 1 name:&6&lSupply_Signal lore:&7Place_on_open_ground_in_the_warzone.|&7Plate_is_the_hit._Fight_loot_is_scarce.|&7You_get_7s_first_claim.
 # Shared by Target + Bloodbath. Standing in ANY listed WorldGuard region counts.
 # Safe regions always win (spawn never counts). End world is warzone unless safe.
 # Reload with /apexcore reload after editing.

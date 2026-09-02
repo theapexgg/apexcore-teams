@@ -6,6 +6,32 @@ Player- and staff-facing notes for shipped changes. Newest first.
 
 ---
 
+## 2026-09-02 — Restart pulls the core jar
+
+### Changed
+- Push `main` (or `scripts/publish-jar.sh`) publishes `ApexCore.jar` to a rolling GitHub Release `latest`. Pterodactyl startup can pull that jar on restart.
+
+---
+
+## 2026-09-02 — Staff combat profiler
+
+### Added
+- **`/combatdebug profiler`** — watch PvP in your chat without being in the fight. Subjects never see it.
+  - `<player>` — that player's incoming and outgoing hits
+  - `<p1> <p2>` — only that 1v1
+  - `radius [blocks]` — anyone fighting near you (default 48, 8–128)
+  - `global` — every PvP hit on the server (noisy)
+  - `off` — stop and print a short summary (hit count, avg/min/max final)
+
+---
+
+## 2026-09-02 — Restart pulls the core jar
+
+### Changed
+- Push `main` (or `scripts/publish-jar.sh`) publishes `ApexCore.jar` to a rolling GitHub Release `latest`. Pterodactyl startup can pull that jar on restart.
+
+---
+
 ## 2026-09-02 — Drip drops sooner
 
 ### Changed
@@ -22,11 +48,53 @@ Player- and staff-facing notes for shipped changes. Newest first.
 
 ---
 
+## 2026-09-02 — Staff ops analytics
+
+### Added
+- Teams writes a **daily occupancy rollup** (unique joins, new players, peak online, playtime, counted kills, votes, TPS) for the staff ops page on theapex.gg. Players never see it. Unique-join history starts today; the last 90 days of new players and counted fights are filled in on first boot.
+
+---
+
+## 2026-09-02 — Shop and MobShop P3 catch-up
+
+### Changed
+- **`/shop`** sells mergeable **P3U3** armor, a Sharp III sword, and a Power III bow instead of empty diamond. Prot III book, pearl x2/x8/x16, heal/gapple/speed packs, Web Field, Titan Stim, and XP x16 sit next to gods ($1,350). Live `shop.yml` rewrites on `seed-version` 1.
+- **`/mobshop`** Armor is P3U3 + books + XP — finished P4U3 and clean diamond are gone. Weapons: Sharp III sword, no junk blades. Util always stocks heals x8, pearls x4, and a Web Field; stims/signals/boosters still rotate.
+
+---
+
 ## 2026-09-02 — Combiner keeps sets, takes vanilla books
 
 ### Fixed
 - **Combine** — a special set merged with plain P5U5 keeps the set no matter which slot it was in. Two different sets are refused. Starter kit gear cannot be combined onto a set.
 - **`/combine`** (and right-click anvil) accepts normal Minecraft enchanted books onto gear again.
+
+---
+
+## 2026-09-02 — Fight-back loot on daily kits, parkour, vote
+
+### Changed
+- **Daily / weekly kits** dump fight-back extras: Common mystery book, Prot I book, Sharp V book, XP bottles, and a spare chest (P3 on dailies, P4U3 on weeklies). Vanguard+ weeklies add Rare. No gods. `kits.yml` seed-version **13**.
+- **Parkour** finish still pays a Parkour Key, plus a **Common book** and **16 XP bottles** (3 claims / 24h).
+- **Vote** still pays cash + Vote Key, plus a **Common book** (not weekend-doubled) and **16 XP bottles** (weekend-doubled).
+- **Vote / Parkour crates** roll Common / Rare mystery books, Sharp V and Prot I books, and extra XP. Live server: merge those reward lines into `crates.yml` and `/crate reload`. Vote/parkour item amounts have JAR defaults if `config.yml` is not merged.
+
+---
+
+## 2026-09-02 — PvP armor Unbreaking
+
+### Changed
+- **Armor Unbreaking** now reduces PvP wear (tool formula, not vanilla armor). Kit U2 lasts ~3x, U3 ~4x, P5 U5 ~6x. Axes still extra-shred before the roll. Weapon drain and silvermite bites unchanged.
+
+---
+
+## 2026-09-02 — Supply loot to the kit floor
+
+### Changed
+- **Envoy / Supply Signal / Locked Airdrop** sit above spawn P3 mix. **Plate is easy** — P3/P4 mix on common rolls, P4U3 on lucky/jackpot (helm / chest / legs / boots). Pearls, gapples, pots, webs, and keys stay scarce. No gods, no P5.
+- **Envoy** — common rolls are mix plate, not gapples. 4–6 rolls.
+- **Supply Signal** — mix chest/legs on the crate plus 5–8 rolls. Common / Rare / Jackpot hologram. 7s first claim. Worth the inbound fight.
+- **Locked Airdrop** — 8 rolls, plate-heavy P4U3. Fight loot is the rare hit. Live `/airdrop edit` rewrites on `loot-seed` 2.
 
 ---
 
@@ -44,10 +112,49 @@ Player- and staff-facing notes for shipped changes. Newest first.
 
 ---
 
+## 2026-09-02 — Mining camp announce typography
+
+### Changed
+- Jail / ban (including Karhu `acban`) use a centered stack: **JAILED** header, one sentence (`Armani has been sent to the mines for 7 days.`). Offence sits on hover — Unfair Advantage for anticheat, ladder category for staff `/ban`. YAML `announce.ban` / `announce.cheating` are no longer used.
+
+---
+
+## 2026-09-02 — Supply Signal chat (again)
+
+### Fixed
+- **Supply Signal** — call-in and landing are both silent. No global stack when a flare is used or when the cache touches down. Fireworks, lightning, and holograms still mark it.
+- **Locked Drop** — land line is silent too. Inbound, unseal, and claim still announce. Envoy cache waves are unchanged.
+
+---
+
+## 2026-09-02 — Rank is name color; title on chat hover
+
+### Changed
+- Tab, nametag, and chat no longer show `[APEX]` / `[Serpent]` style labels. The IGN is one color (`&4MIXTRAY`). Hover the name in chat for **Rank**, stats, and team.
+- `/rankcolor` tints the IGN (not bracket text). Red is Admin and is not in the picker.
+- Rank colors are unique: Owner `&4`, Admin `&c`, Mod `&3`, APEX `&6`, Serpent `&a`, Vanguard `&d`, Warrior `&b`, Famous `&e`, Media `&5`, default `&7`.
+- TAB paste: `docs/tab-groups.yml`. `%apex_prefix%` is name color only (alias `%apex_namecolor%`).
+
+---
+
+## 2026-09-01 — Faster outpost caps
+
+### Changed
+- Outpost plates fill and drain in **20s** (was 45s). Neutral take is 20s; peeling an owned site is ~40s. Entrenchment still halves drain (~40s peel, then 20s recap).
+
+---
+
 ## 2026-09-01 — Drip closed at low pop
 
 ### Changed
 - **The Drip** stays closed until **5 players** are online (`outposts.drip.min-online`). The Team Points ticker cannot be farmed on a quiet server. Holos, `/outpost`, TAB, and the plate say Closed. Arsenal / Mint / Forge / Shrine stay up.
+
+---
+
+## 2026-09-01 — Chat filter removed
+
+### Changed
+- Public and team chat no longer auto-mute or rewrite for slurs, ads, caps, spam, or repeats. Staff `/chat` lock, slow, and clear still work. Mutes still block chat.
 
 ---
 
@@ -58,6 +165,31 @@ Player- and staff-facing notes for shipped changes. Newest first.
 
 ---
 
+## 2026-09-01 — Spleef snowballs
+
+### Fixed
+- **Spleef** — snowballs knock players (no HP) and break the snow they land on, including side hits and shots that clip a player. They used to vanish with no knockback and often missed the floor. You also start with a stack of 16.
+
+---
+
+## 2026-09-01 — Block Party floor FPS
+
+### Fixed
+- **Block Party** color changes and drops no longer spam a block packet per player per wool. The floor updates in one chunk snap so FPS should stay up when the round flips.
+
+---
+
+## 2026-09-01 — Team Top hologram + payout dates
+
+### Changed
+- Spawn **Team Top** hologram (`docs/holograms/teams-top.yml`) drops the strike rails; Apex `»` / `·` layout.
+- Sprint payout lines use full month names. Paid Mondays strike through; remaining dates are `next >` with the soonest in yellow (`%apex_sprint_pay_N%`).
+
+### Added
+- Companion **payout dates** hologram beside Team Top (`docs/holograms/teams-top-dates.yml`). Paste at `3997.5 184.5 4739.5`. Needs the new JAR.
+
+---
+
 ## 2026-09-01 — Spawn P3/P4 mix floor
 
 ### Changed
@@ -65,6 +197,20 @@ Player- and staff-facing notes for shipped changes. Newest first.
 - **MobShop** sells finished P3U3 and P4U3 pieces. Prot I/II books are gone. Prot IV book is **100** MobCoins.
 - Supply scraps are **70% P3 / 30% P4** (Unb III). Fishing rare worn armor is Prot III (seed **4**).
 - **Set upgrade** mints **P4U3**. Pieces that are already Prot V stay P5. Arsenal +5% and axe shred are unchanged.
+
+---
+
+## 2026-09-01 — Vote 5 for Warrior tag
+
+### Added
+- **Vote 5 times** (once) and a **Warrior Rank (30d)** nametag lands in `/gifts`. Same tag as crates. Already Warrior+ is skipped so the tag is not dumped on people who paid.
+
+---
+
+## 2026-09-01 — #1 stat NPCs (kills / KS / fishing)
+
+### Added
+- **`/npc top spawn <kills|ks|fishing>`** — stand where you want it, same as Team Top. The NPC wears the #1 player's skin, shows their name and score, and click opens `/stats top`. Move / remove / refresh work the same way.
 
 ---
 

@@ -77,7 +77,7 @@ Keep chat appropriate for a competitive community.
 - Spam, flood, or chat advertising
 - Staff disrespect or trolling staff
 
-Our chat filter may auto-mute for slurs, spam, or advertising. Repeat offences escalate through mute tiers (Toxicity, Spamming).
+Staff mute for spam, ads, and toxicity. Repeat offences escalate through mute tiers (Toxicity, Spamming).
 
 - **Advertising other servers:** permanent ban
 

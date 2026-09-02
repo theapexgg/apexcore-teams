@@ -81,9 +81,9 @@ sections:
       - '&8▪ &7Spam, flood, or chat advertising'
       - '&8▪ &7Staff disrespect or trolling staff'
       - ''
-      - '&7Our chat filter may auto-mute for spam or'
-      - '&7advertising. Repeat offences escalate through'
-      - '&7mute tiers (&eToxicity&7, &eSpamming&7).'
+      - '&7Staff mute for spam, ads, and toxicity.'
+      - '&7Repeat offences escalate through mute tiers'
+      - '&7(&eToxicity&7, &eSpamming&7).'
       - ''
       - '&8┃ &7Advertising other servers: &cpermanent ban'
 

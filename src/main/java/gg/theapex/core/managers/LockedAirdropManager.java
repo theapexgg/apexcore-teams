@@ -395,9 +395,6 @@ public class LockedAirdropManager implements Listener {
         loc.getWorld().strikeLightningEffect(loc);
         loc.getWorld().playSound(loc, Sound.EXPLODE, 1.0f, 0.6f);
         loc.getWorld().playSound(loc, Sound.ENDERMAN_TELEPORT, 1.0f, 0.5f);
-        ApexTheme.announceLockedDropLanded(
-                loc.getBlockX() + ", " + loc.getBlockZ(),
-                formatSeconds(lockSeconds()));
 
         spawnHologram(loc);
         startLockTicker();

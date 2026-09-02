@@ -120,6 +120,8 @@ public class AdminItemGUI implements Listener {
         registerItem(AdminCategory.RANKS, plugin.getItemManager().getMysteryBook("Common"), "book_common");
         registerItem(AdminCategory.RANKS, plugin.getItemManager().getMysteryBook("Rare"), "book_rare");
         registerItem(AdminCategory.RANKS, plugin.getItemManager().getMysteryBook("Legendary"), "book_legendary");
+        registerItem(AdminCategory.RANKS, plugin.getItemManager().getSharpnessVBook(), "book_sharp5");
+        registerItem(AdminCategory.RANKS, plugin.getItemManager().getProtectionIBook(), "book_prot1");
         registerItem(AdminCategory.RANKS, plugin.getItemManager().createHead("Apex"), "adminhead");
 
         registerItem(AdminCategory.VOUCHERS, plugin.getItemManager().createLoadoutVoucher("Serpent Weekly Kit", "serpent_weekly"), "voucher_serpent_weekly");

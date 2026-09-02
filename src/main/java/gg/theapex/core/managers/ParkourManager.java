@@ -9,6 +9,7 @@ import gg.theapex.core.data.PlayerData;
 import gg.theapex.core.utils.BroadcastUtil;
 import gg.theapex.core.utils.ChatUtil;
 import gg.theapex.core.utils.SpawnRegionUtil;
+import gg.theapex.core.utils.StackableItemUtil;
 import gg.theapex.core.utils.TitleUtils;
 import org.bson.Document;
 import org.bukkit.Bukkit;
@@ -26,11 +27,13 @@ import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
 import org.bukkit.event.block.Action;
 import org.bukkit.event.player.PlayerInteractEvent;
+import org.bukkit.inventory.ItemStack;
 
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Iterator;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.TimeUnit;
@@ -226,10 +229,11 @@ public class ParkourManager implements Listener, CommandExecutor {
 
         int used = Math.max(snap.playerUsed, snap.ipUsed) + 1;
         Bukkit.dispatchCommand(Bukkit.getConsoleSender(), "crate key " + p.getName() + " parkour 1");
+        giveParkourClaimItems(p);
         BroadcastUtil.inlineChannel("&e&lPARKOUR",
                 "&f" + p.getName() + " &7has finished parkour (&a/parkour&7).");
         p.sendMessage(ChatUtil.color("&e&lPARKOUR &8» &aCompleted! &7Course &f" + clickedArena
-                + "/" + arenaCount() + " &7— &eParkour Key &8(&f" + used + "/" + maxClaims + "&7)"));
+                + "/" + arenaCount() + " &7— &eParkour Key &8+ &fCommon book &8+ &bXP &8(&f" + used + "/" + maxClaims + "&7)"));
         TitleUtils.sendTitle(p, "&a&lCOMPLETED!", "&7Course " + clickedArena + " &8| &7Key &f"
                 + used + "/" + maxClaims, 10, 40, 10);
         p.playSound(p.getLocation(), Sound.LEVEL_UP, 1f, 1f);
@@ -272,6 +276,28 @@ public class ParkourManager implements Listener, CommandExecutor {
 
     private int maxDailyClaims() {
         return Math.max(1, plugin.getConfig().getInt("parkour.daily-claims", DEFAULT_DAILY_CLAIMS));
+    }
+
+    private void giveParkourClaimItems(Player p) {
+        if (p == null) return;
+        String bookTier = plugin.getConfig().getString("parkour.claim-mystery-book", "Common");
+        if (bookTier != null && !bookTier.trim().isEmpty() && plugin.getItemManager() != null) {
+            giveOrDrop(p, plugin.getItemManager().getMysteryBook(bookTier.trim()));
+        }
+        int xpBottles = Math.max(0, plugin.getConfig().getInt("parkour.claim-xp-bottles", 16));
+        if (xpBottles > 0) {
+            giveOrDrop(p, StackableItemUtil.createVanillaStack(Material.EXP_BOTTLE, xpBottles));
+        }
+    }
+
+    private static void giveOrDrop(Player p, ItemStack item) {
+        if (p == null || item == null) return;
+        Map<Integer, ItemStack> overflow = p.getInventory().addItem(item);
+        for (ItemStack left : overflow.values()) {
+            if (left != null && left.getType() != Material.AIR) {
+                p.getWorld().dropItemNaturally(p.getLocation(), left);
+            }
+        }
     }
 
     private int arenaCount() {

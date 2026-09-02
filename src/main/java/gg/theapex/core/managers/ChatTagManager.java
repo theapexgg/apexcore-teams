@@ -2,9 +2,11 @@ package gg.theapex.core.managers;
 
 import gg.theapex.core.ApexCore;
 import gg.theapex.core.data.ChatTag;
+import gg.theapex.core.data.Clan;
 import gg.theapex.core.data.PlayerData;
-import gg.theapex.core.utils.RankPrefixUtil;
-import net.milkbowl.vault.chat.Chat;
+import gg.theapex.core.hooks.NametagHook;
+import gg.theapex.core.utils.ApexTypography;
+import gg.theapex.core.utils.RankDisplay;
 import org.bukkit.Bukkit;
 import org.bukkit.ChatColor;
 import org.bukkit.Material;
@@ -15,7 +17,6 @@ import org.bukkit.entity.Player;
 import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
-import org.bukkit.plugin.RegisteredServiceProvider;
 
 import java.io.File;
 import java.io.IOException;
@@ -79,35 +80,26 @@ public class ChatTagManager {
         return availableTags.get(id.toLowerCase());
     }
 
+    /**
+     * Name color only (rank labels live on chat hover). Used by
+     * {@code %apex_prefix%} / TAB so the list shows {@code &4MIXTRAY}, not {@code [Owner]}.
+     */
     public String getVaultPrefix(Player player) {
-        if (!plugin.getServer().getPluginManager().isPluginEnabled("Vault")) return "";
-        RegisteredServiceProvider<Chat> rsp = Bukkit.getServicesManager().getRegistration(Chat.class);
-        if (rsp == null || rsp.getProvider() == null) return "";
-        String prefix = rsp.getProvider().getPlayerPrefix(player);
-        if (prefix == null) return "";
-        String translated = ChatColor.translateAlternateColorCodes('&', prefix);
-        if (player == null || plugin.getPlayerDataManager() == null) return translated;
-        String override = plugin.getPlayerDataManager().getRankColor(player.getUniqueId());
-        if (override == null || override.isEmpty()) return translated;
-        return RankPrefixUtil.recolorInner(translated, override);
+        return ChatColor.translateAlternateColorCodes('&', getNameColorLegacy(player));
+    }
+
+    /** Legacy {@code &} name color, including {@code /rankcolor} when allowed. */
+    public String getNameColorLegacy(Player player) {
+        return RankDisplay.nameColorLegacy(plugin, player);
     }
 
     /**
-     * Player name with color inherited from the trailing color on their Vault rank prefix
+     * Player name in rank / {@code /rankcolor} color
      * (same rule as {@link gg.theapex.core.listeners.ChatListener} public chat names).
      */
     public String getRankColoredName(Player player) {
         if (player == null) return "";
-        String name = player.getName();
-        String nameColor = "&7";
-        String rankPart = getVaultPrefix(player);
-        if (rankPart != null && !rankPart.trim().isEmpty()) {
-            String lastColors = ChatColor.getLastColors(rankPart);
-            if (lastColors != null && !lastColors.isEmpty()) {
-                nameColor = lastColors.replace(ChatColor.COLOR_CHAR, '&');
-            }
-        }
-        return ChatColor.translateAlternateColorCodes('&', nameColor + name);
+        return ChatColor.translateAlternateColorCodes('&', getNameColorLegacy(player) + player.getName());
     }
 
     // ============================================================
@@ -139,23 +131,55 @@ public class ChatTagManager {
     public boolean isProtectedTag(String id) {
         return id != null && defaultTags.contains(id.toLowerCase());
     }
+
+    /** True when this id means "no tag" (chat + nametag). */
+    public boolean isNoneTag(String tagId) {
+        if (tagId == null || tagId.isEmpty()) return true;
+        String id = tagId.toLowerCase();
+        return id.equals("default") || id.equals("player") || id.equals("none") || id.equals("off");
+    }
+
+    /**
+     * Unequips the cosmetic tag in chat and on the Lunar / TAB nametag.
+     * {@code /tags clear} used to set {@code default}, which is not in tags.yml,
+     * so the equipped word never actually dropped.
+     */
+    public void clearActiveTag(Player player) {
+        if (player == null) return;
+        PlayerData data = plugin.getPlayerDataManager().getData(player.getUniqueId());
+        if (data == null) {
+            player.sendMessage(ApexTypography.channelLine("TAGS", "&cData not loaded."));
+            return;
+        }
+
+        if (data.getActiveTag() != null) {
+            data.setActiveTag(null);
+            plugin.getPlayerDataManager().savePlayer(player.getUniqueId());
+        }
+        refreshPlayerTag(player);
+        player.sendMessage(ApexTypography.channelLine("TAGS", "&7Tag cleared."));
+    }
+
     public void setActiveTag(Player player, String tagId) {
-        if (tagId == null) return;
+        if (player == null) return;
+        if (isNoneTag(tagId)) {
+            clearActiveTag(player);
+            return;
+        }
         tagId = tagId.toLowerCase();
 
         if (!availableTags.containsKey(tagId)) {
-            player.sendMessage(ChatColor.RED + "Tag not found.");
+            player.sendMessage(ApexTypography.channelLine("TAGS", "&cTag not found."));
             return;
         }
         if (!getOwnedTags(player).contains(tagId)) {
-            player.sendMessage(ChatColor.RED + "You don't own this tag.");
+            player.sendMessage(ApexTypography.channelLine("TAGS", "&cYou don't own this tag."));
             return;
         }
 
         PlayerData data = plugin.getPlayerDataManager().getData(player.getUniqueId());
         if (data == null) {
-            player.sendMessage(ChatColor.translateAlternateColorCodes('&',
-                    "&6&lAPEX &8» &cData not loaded."));
+            player.sendMessage(ApexTypography.channelLine("TAGS", "&cData not loaded."));
             return;
         }
 
@@ -163,7 +187,25 @@ public class ChatTagManager {
             data.setActiveTag(tagId);
             plugin.getPlayerDataManager().savePlayer(player.getUniqueId());
         }
-        player.sendMessage(ChatColor.GREEN + "Active tag set to " + ChatColor.stripColor(getDisplayName(tagId)));
+        refreshPlayerTag(player);
+        player.sendMessage(ApexTypography.channelLine("TAGS",
+                "&aEquipped " + ChatColor.stripColor(getDisplayName(tagId)) + "&a."));
+    }
+
+    private void refreshPlayerTag(Player player) {
+        if (player == null) return;
+        try {
+            if (plugin.getStaffManager() != null
+                    && (plugin.getStaffManager().isInStaffMode(player)
+                    || plugin.getStaffManager().isFrozen(player))) {
+                return;
+            }
+            Clan clan = plugin.getClanManager() != null
+                    ? plugin.getClanManager().getClanByPlayer(player)
+                    : null;
+            NametagHook.update(player, clan);
+        } catch (Throwable ignored) {
+        }
     }
 
     public String getActiveTagId(Player player) {
@@ -309,9 +351,10 @@ public class ChatTagManager {
         String activeId = getActiveTagId(player);
         boolean showOwnedOnly = filterOwnedOnly.getOrDefault(player.getUniqueId(), false);
 
-        // Filter tags based on owned-only setting
+        // Filter tags based on owned-only setting (skip reserved none IDs)
         List<String> allTagIds = new ArrayList<>();
         for (String id : availableTags.keySet()) {
+            if (isNoneTag(id)) continue;
             if (!showOwnedOnly || owned.contains(id)) {
                 allTagIds.add(id);
             }
@@ -349,7 +392,8 @@ public class ChatTagManager {
             gui.setItem(slot++, createTagItem(id, tag, status, isOwned, player));
         }
 
-        // Row 5: Filter & Info (slots 36-44)
+        // Row 5: Clear, filter (slots 36-44)
+        gui.setItem(39, createClearButton(!isNoneTag(activeId)));
         gui.setItem(40, createFilterButton(showOwnedOnly, owned.size(), availableTags.size()));
 
         // Row 6: Navigation (slots 45-53)
@@ -371,6 +415,28 @@ public class ChatTagManager {
         // Hide page number in lore for Listener to read
         meta.setLore(Collections.singletonList(ChatColor.BLACK + "Page " + targetPage));
         item.setItemMeta(meta);
+        return item;
+    }
+
+    private ItemStack createClearButton(boolean hasTag) {
+        ItemStack item = new ItemStack(Material.BARRIER);
+        ItemMeta meta = item.getItemMeta();
+        if (meta != null) {
+            meta.setDisplayName(ChatColor.translateAlternateColorCodes('&', "&c&lNone"));
+            List<String> lore = new ArrayList<>();
+            lore.add(ChatColor.translateAlternateColorCodes('&', "&8&m-----------------"));
+            lore.add(ChatColor.translateAlternateColorCodes('&', "  &7No word on chat or nametag"));
+            lore.add(ChatColor.translateAlternateColorCodes('&', ""));
+            if (hasTag) {
+                lore.add(ChatColor.translateAlternateColorCodes('&', "  &eClick to clear"));
+            } else {
+                lore.add(ChatColor.translateAlternateColorCodes('&', "  &aNo tag equipped"));
+            }
+            lore.add(ChatColor.translateAlternateColorCodes('&', "&8&m-----------------"));
+            lore.add(ChatColor.BLACK + "CLEAR");
+            meta.setLore(lore);
+            item.setItemMeta(meta);
+        }
         return item;
     }
 

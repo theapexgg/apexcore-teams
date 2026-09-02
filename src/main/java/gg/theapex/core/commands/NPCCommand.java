@@ -1,6 +1,7 @@
 package gg.theapex.core.commands;
 
 import gg.theapex.core.ApexCore;
+import gg.theapex.core.managers.StatsTopNPCManager;
 import gg.theapex.core.npc.CustomNPC;
 import gg.theapex.core.npc.NPCManager;
 import gg.theapex.core.utils.ChatUtil;
@@ -83,6 +84,12 @@ public class NPCCommand implements CommandExecutor, TabCompleter {
 
         String sub = args.get(0).toLowerCase();
         NPCManager manager = plugin.getNPCManager();
+
+        // /npc top <spawn|move|remove|refresh> <kills|ks|fishing>
+        if (sub.equals("top")) {
+            handleStatsTop(p, args);
+            return true;
+        }
 
         // /npc clantop <spawn|move|remove|refresh> [1|2|3]
         if (sub.equals("clantop")) {
@@ -313,7 +320,55 @@ public class NPCCommand implements CommandExecutor, TabCompleter {
         p.sendMessage(ChatUtil.color(" &6/npc delcmd \"<name>\" <index> &8- &7Delete one command by index"));
         p.sendMessage(ChatUtil.color(" &6/npc add \"<name>\" cooldown <sec> &8- &7Set click cooldown"));
         p.sendMessage(ChatUtil.color(" &6/npc clantop <spawn|move|remove|refresh> &8- &7Manage top-3 team podium NPCs"));
+        p.sendMessage(ChatUtil.color(" &6/npc top <spawn|move|remove|refresh> <kills|ks|fishing> &8- &7Place #1 stat NPCs"));
         p.sendMessage(ChatUtil.color("&8&m---------------------------------------"));
+    }
+
+    private void handleStatsTop(Player p, List<String> args) {
+        if (args.size() < 2) {
+            sendStatsTopUsage(p);
+            return;
+        }
+        String action = args.get(1).toLowerCase();
+        if (action.equals("refresh")) {
+            plugin.getStatsTopNPCManager().refreshNow();
+            p.sendMessage(ChatUtil.color("&6&lNPC &8» &aRefreshed #1 stat NPCs."));
+            return;
+        }
+        if (action.equals("spawn") || action.equals("move")) {
+            if (args.size() < 3) {
+                p.sendMessage(ChatUtil.color("&cUsage: /npc top " + action + " <kills|ks|fishing>"));
+                return;
+            }
+            StatsTopNPCManager.Board board = StatsTopNPCManager.parseBoard(args.get(2));
+            if (board == null) {
+                p.sendMessage(ChatUtil.color("&cBoard must be kills, ks, or fishing."));
+                return;
+            }
+            if (action.equals("spawn")) plugin.getStatsTopNPCManager().spawnOne(p, board);
+            else plugin.getStatsTopNPCManager().moveOne(p, board);
+            return;
+        }
+        if (action.equals("remove")) {
+            StatsTopNPCManager.Board board = null;
+            if (args.size() >= 3) {
+                board = StatsTopNPCManager.parseBoard(args.get(2));
+                if (board == null) {
+                    p.sendMessage(ChatUtil.color("&cBoard must be kills, ks, or fishing (or omit to remove all)."));
+                    return;
+                }
+            }
+            plugin.getStatsTopNPCManager().removeOne(p, board);
+            return;
+        }
+        sendStatsTopUsage(p);
+    }
+
+    private void sendStatsTopUsage(Player p) {
+        p.sendMessage(ChatUtil.color("&cUsage: /npc top <spawn|move|remove|refresh> [kills|ks|fishing]"));
+        p.sendMessage(ChatUtil.color("  &8» &7Stand where you want the NPC, then &f/npc top spawn kills&7."));
+        p.sendMessage(ChatUtil.color("  &8» &7Same for &fks &7(killstreak) and &ffishing&7. Looks at whoever is #1."));
+        p.sendMessage(ChatUtil.color("  &8» &7remove [board] removes that NPC, or all three if no board given."));
     }
 
     @Override
@@ -322,7 +377,20 @@ public class NPCCommand implements CommandExecutor, TabCompleter {
 
         if (args.length == 1) {
             return StringUtil.copyPartialMatches(args[0],
-                    Arrays.asList("list", "create", "delete", "remove", "move", "setskin", "setsubtitle", "add", "commands", "delcmd", "clantop"),
+                    Arrays.asList("list", "create", "delete", "remove", "move", "setskin", "setsubtitle", "add", "commands", "delcmd", "clantop", "top"),
+                    new ArrayList<>());
+        }
+
+        if (args.length == 2 && args[0].equalsIgnoreCase("top")) {
+            return StringUtil.copyPartialMatches(args[1],
+                    Arrays.asList("spawn", "move", "remove", "refresh"),
+                    new ArrayList<>());
+        }
+
+        if (args.length == 3 && args[0].equalsIgnoreCase("top")
+                && (args[1].equalsIgnoreCase("spawn") || args[1].equalsIgnoreCase("move") || args[1].equalsIgnoreCase("remove"))) {
+            return StringUtil.copyPartialMatches(args[2],
+                    Arrays.asList("kills", "ks", "fishing"),
                     new ArrayList<>());
         }
 
@@ -333,7 +401,8 @@ public class NPCCommand implements CommandExecutor, TabCompleter {
         }
 
         // Tab complete NPC names — wrap with quotes if they contain spaces
-        if (args.length == 2 && !args[0].equalsIgnoreCase("list") && !args[0].equalsIgnoreCase("create")) {
+        if (args.length == 2 && !args[0].equalsIgnoreCase("list") && !args[0].equalsIgnoreCase("create")
+                && !args[0].equalsIgnoreCase("top") && !args[0].equalsIgnoreCase("clantop")) {
             List<String> names = new ArrayList<>();
             for (CustomNPC npc : plugin.getNPCManager().getAllNPCs()) {
                 String id = npc.getId();

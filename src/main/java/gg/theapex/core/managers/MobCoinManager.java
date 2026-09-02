@@ -55,6 +55,7 @@ public class MobCoinManager implements Listener {
 
     private final List<ShopEntry> essentialEntries = new ArrayList<>();
     private final List<ShopEntry> enchantEntries   = new ArrayList<>();
+    private final List<ShopEntry> pinnedUtilEntries      = new ArrayList<>();
     private final List<ShopEntry> rotatingPool           = new ArrayList<>();
     private final List<ShopEntry> activeRotating         = new ArrayList<>();
     private final List<ShopEntry> specialSetRotatingPool = new ArrayList<>();
@@ -427,9 +428,9 @@ public class MobCoinManager implements Listener {
         inv.setItem(13, tabItem(Material.DIAMOND_SWORD, "&cWeapons",
                 isWeapons, "&7Swords, bows and combat enchants"));
         inv.setItem(14, tabItem(Material.BLAZE_POWDER, "&eUtil",
-                isUtil, "&7Limited utility stock",
-                "&7Special sets: &6" + activeSpecialSetRotating.size() + "/" + ROTATING_SPECIAL_SHOW,
-                "&7Rotates in: &e" + formatDuration(Math.max(0L, nextRotateAt - System.currentTimeMillis()))));
+                isUtil, "&7Fight restock always in stock",
+                "&7Chase items rotate in: &e"
+                        + formatDuration(Math.max(0L, nextRotateAt - System.currentTimeMillis()))));
         inv.setItem(15, tabItem(Material.TRIPWIRE_HOOK, "&bKeys",
                 isKeys, "&7Direct crate key purchases"));
 
@@ -599,8 +600,8 @@ public class MobCoinManager implements Listener {
             player.sendMessage(ChatUtil.color("&6&lAPEX &8» &7Total earn multiplier: &a&l"
                     + String.format("%.2fx", total)));
         } else if (rankLabel == null) {
-            player.sendMessage(ChatUtil.color("&6&lAPEX &8» &7Rank boosts: &6Warrior &71.25x &8· "
-                    + "&dVanguard &71.5x &8· &aSerpent/&cAPEX &72x"));
+            player.sendMessage(ChatUtil.color("&6&lAPEX &8» &7Rank boosts: &bWarrior &71.25x &8· "
+                    + "&dVanguard &71.5x &8· &aSerpent/&6APEX &72x"));
         }
 
         int killReward = plugin.getConfig().getInt("mobcoins.pvp-kill-reward", 1);
@@ -651,7 +652,9 @@ public class MobCoinManager implements Listener {
     }
 
     private List<ShopEntry> getUtilTabEntries() {
-        List<ShopEntry> merged = new ArrayList<>(activeSpecialSetRotating.size() + activeRotating.size());
+        List<ShopEntry> merged = new ArrayList<ShopEntry>(
+                pinnedUtilEntries.size() + activeSpecialSetRotating.size() + activeRotating.size());
+        merged.addAll(pinnedUtilEntries);
         merged.addAll(activeSpecialSetRotating);
         merged.addAll(activeRotating);
         return merged;
@@ -661,6 +664,7 @@ public class MobCoinManager implements Listener {
     private void seedShopEntries() {
         essentialEntries.clear();
         enchantEntries.clear();
+        pinnedUtilEntries.clear();
         rotatingPool.clear();
         specialSetRotatingPool.clear();
         keyEntries.clear();
@@ -668,9 +672,8 @@ public class MobCoinManager implements Listener {
         ItemManager items = plugin.getItemManager();
 
         // ═══════════════════════════════════════════════════════════════════
-        //  TAB 1: ARMOR — finished P3U3 / P4U3 mix so spawn is not a book grind.
-        //  Clean diamond stays for anvil work. Prot I/II books are gone.
-        //  Named special sets stay crates/events, not this tab.
+        //  TAB 1: ARMOR — mergeable P3U3 catch-up. P4U3 stays loot/crates.
+        //  Prot IV book is the slow anvil bump. Named sets stay crates/events.
         // ═══════════════════════════════════════════════════════════════════
         essentialEntries.add(new ShopEntry("P3U3 Helmet",
                 35, "Finished Prot III Unb III", items.createP3U3Armor(Material.DIAMOND_HELMET)));
@@ -680,23 +683,6 @@ public class MobCoinManager implements Listener {
                 45, "Finished Prot III Unb III", items.createP3U3Armor(Material.DIAMOND_LEGGINGS)));
         essentialEntries.add(new ShopEntry("P3U3 Boots",
                 35, "Finished Prot III Unb III", items.createP3U3Armor(Material.DIAMOND_BOOTS)));
-        essentialEntries.add(new ShopEntry("P4U3 Helmet",
-                70, "Finished Prot IV Unb III", items.createP4U3Armor(Material.DIAMOND_HELMET)));
-        essentialEntries.add(new ShopEntry("P4U3 Chestplate",
-                110, "Finished Prot IV Unb III", items.createP4U3Armor(Material.DIAMOND_CHESTPLATE)));
-        essentialEntries.add(new ShopEntry("P4U3 Leggings",
-                90, "Finished Prot IV Unb III", items.createP4U3Armor(Material.DIAMOND_LEGGINGS)));
-        essentialEntries.add(new ShopEntry("P4U3 Boots",
-                70, "Finished Prot IV Unb III", items.createP4U3Armor(Material.DIAMOND_BOOTS)));
-
-        essentialEntries.add(new ShopEntry("Diamond Helmet",
-                25, "Clean diamond — enchant it yourself", new ItemStack(Material.DIAMOND_HELMET)));
-        essentialEntries.add(new ShopEntry("Diamond Chestplate",
-                40, "Clean diamond — enchant it yourself", new ItemStack(Material.DIAMOND_CHESTPLATE)));
-        essentialEntries.add(new ShopEntry("Diamond Leggings",
-                35, "Clean diamond — enchant it yourself", new ItemStack(Material.DIAMOND_LEGGINGS)));
-        essentialEntries.add(new ShopEntry("Diamond Boots",
-                25, "Clean diamond — enchant it yourself", new ItemStack(Material.DIAMOND_BOOTS)));
 
         essentialEntries.add(new ShopEntry("Protection III Book",
                 90, "Anvil onto any armor piece", vanillaBook(org.bukkit.enchantments.Enchantment.PROTECTION_ENVIRONMENTAL, 3, "&bProtection III Book")));
@@ -712,15 +698,11 @@ public class MobCoinManager implements Listener {
                 72, "Heavy enchant grind", new ItemStack(Material.EXP_BOTTLE, 128)));
 
         // ═══════════════════════════════════════════════════════════════════
-        //  TAB 2: WEAPONS — S3: no finished synergy weapons or maxed bows in
-        //  the shop. Books stay; blades come from your own anvil work.
+        //  TAB 2: WEAPONS — Sharp III catch-up blade. Books for the rest.
+        //  No finished Sharp V swords, synergy weapons, or maxed bows.
         // ═══════════════════════════════════════════════════════════════════
-        enchantEntries.add(new ShopEntry("Diamond Sword",
-                20, "Clean diamond — enchant it yourself", new ItemStack(Material.DIAMOND_SWORD)));
-        enchantEntries.add(new ShopEntry("Diamond Axe",
-                15, "Clean diamond — enchant it yourself", new ItemStack(Material.DIAMOND_AXE)));
-        enchantEntries.add(new ShopEntry("Bow",
-                15, "Clean bow — enchant it yourself", new ItemStack(Material.BOW)));
+        enchantEntries.add(new ShopEntry("Sharp III Sword",
+                40, "Finished Sharp III — mergeable", items.createSharpIIISword()));
         enchantEntries.add(new ShopEntry("Sharpness V Book",
                 95, "Apply at anvil", vanillaBook(org.bukkit.enchantments.Enchantment.DAMAGE_ALL, 5, "&cSharpness V Book")));
         enchantEntries.add(new ShopEntry("Power IV Book",
@@ -733,10 +715,15 @@ public class MobCoinManager implements Listener {
                 400, "Random Legendary enchantment", plugin.getEnchantManager().getCustomBook(3)));
 
         // ═══════════════════════════════════════════════════════════════════
-        //  TAB 3: UTIL (rotating)
+        //  TAB 3: UTIL — pinned fight restock + 24h chase rotation
         // ═══════════════════════════════════════════════════════════════════
-        rotatingPool.add(new ShopEntry("Instant Health II x8",
-                10, "Splash heal potions", items.createInstantHealthSplash(1), 8));
+        pinnedUtilEntries.add(new ShopEntry("Instant Health II x8",
+                12, "Splash heal potions", items.createInstantHealthSplash(1), 8));
+        pinnedUtilEntries.add(new ShopEntry("Ender Pearl x4",
+                18, "Death restock pearls", new ItemStack(Material.ENDER_PEARL, 4)));
+        pinnedUtilEntries.add(new ShopEntry("Web Field",
+                20, "Places a 3x3", items.getRareCombatWeb(1)));
+
         rotatingPool.add(new ShopEntry("Instant Health II x16",
                 18, "Bulk splash heals", items.createInstantHealthSplash(1), 16));
         rotatingPool.add(new ShopEntry("Web Field x3",
@@ -744,9 +731,7 @@ public class MobCoinManager implements Listener {
         rotatingPool.add(new ShopEntry("Apex Stim",
                 60, "Regen IV + Str II + Resist III", items.createApexStim()));
         rotatingPool.add(new ShopEntry("Titan Stimulant x2",
-                40, "Strength II burst (3-5s)", stack(items.createTitanStimulant(), 2)));
-        rotatingPool.add(new ShopEntry("Ender Pearl x2",
-                40, "Mobility pearls", new ItemStack(Material.ENDER_PEARL, 2)));
+                40, "Strength I burst (3-5s)", stack(items.createTitanStimulant(), 2)));
         rotatingPool.add(new ShopEntry("Nether Star x5",
                 100, "Bulk trade currency", new ItemStack(Material.NETHER_STAR, 5)));
         rotatingPool.add(new ShopEntry("XP Bottle x48",

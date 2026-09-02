@@ -7,6 +7,7 @@ import gg.theapex.core.utils.DamageUtil;
 import org.bukkit.Bukkit;
 import org.bukkit.Material;
 import org.bukkit.Sound;
+import org.bukkit.enchantments.Enchantment;
 import org.bukkit.entity.*;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
@@ -26,13 +27,17 @@ public class CombatMechanicsListener implements Listener {
     /**
      * Durability model — KitPvP drain, tuned for multi-fight sessions:
      *
-     *   Armor (PvP melee, applied manually — Unbreaking does not reduce loss):
+     *   Armor (PvP melee, applied manually):
      *            sword 1 on every piece. Axes 2 on half the worn pieces, 1 on the rest
      *            (~1.5x swords). Drip Axe is sword-rate — it does not extra-shred.
      *            Vanilla 1.8 damage/4 is zeroed so it cannot stack.
-     *   Armor (PvP projectile): 1 per hit.
+     *            Then Unbreaking uses the tool formula: each loss point applies with
+     *            chance 1/(U+1). U2 ~3x, U3 ~4x, U5 ~6x. Vanilla armor Unbreaking is
+     *            too weak to feel on P3U3 kits.
+     *   Armor (PvP projectile): 1 per hit, then the same Unbreaking roll.
      *   Armor (Silvermites): 1 per piece, 50% chance per bite (light grind tax).
-     *   Weapons: 1 per connecting swing vs a player.
+     *            Unbreaking does not apply — keep the tax.
+     *   Weapons: 1 per connecting swing vs a player (Unbreaking ignored).
      *
      * Other non-PvP (mobs, fall, fire, magic, explosions…) → 0.
      * Adjust ARMOR_LOSS_* constants if in-game feedback wants it faster or slower.
@@ -74,7 +79,9 @@ public class CombatMechanicsListener implements Listener {
         Player attacker = resolvePlayer(damager);
 
         int loss;
+        boolean honorUnbreaking;
         if (attacker != null) {
+            honorUnbreaking = true;
             if (cause == EntityDamageEvent.DamageCause.ENTITY_ATTACK) {
                 loss = resolveArmorLoss(attacker, victim, e.getItem().getType());
                 if (loss <= 0) { e.setDamage(0); return; }
@@ -88,6 +95,7 @@ public class CombatMechanicsListener implements Listener {
                 return;
             }
             loss = ARMOR_LOSS_SILVERMITE_PER_HIT;
+            honorUnbreaking = false;
         } else {
             e.setDamage(0);
             return;
@@ -100,10 +108,12 @@ public class CombatMechanicsListener implements Listener {
         e.setCancelled(true);
         final Material armorType = e.getItem().getType();
         final int lossFinal = loss;
+        final boolean honorUnbreakingFinal = honorUnbreaking;
         // Defer slot mutation: RefinedSpigot's damageArmor loop still holds this.armor[i]
         // when PlayerItemDamageEvent fires; clearing the slot synchronously nulls it and
         // crashes PlayerInventory.a with NPE on the same packet.
-        Bukkit.getScheduler().runTask(plugin, () -> applyArmorDurabilityNextTick(victim, armorType, lossFinal));
+        Bukkit.getScheduler().runTask(plugin, () ->
+                applyArmorDurabilityNextTick(victim, armorType, lossFinal, honorUnbreakingFinal));
     }
 
     // ─────────────────────────────────────────────────────────────────────────
@@ -253,7 +263,7 @@ public class CombatMechanicsListener implements Listener {
         return ARMOR_LOSS_SWORD_PER_HIT;
     }
 
-    private void applyArmorDurabilityNextTick(Player victim, Material type, int loss) {
+    private void applyArmorDurabilityNextTick(Player victim, Material type, int loss, boolean honorUnbreaking) {
         if (!victim.isOnline()) return;
 
         ItemStack[] armor = victim.getInventory().getArmorContents();
@@ -261,7 +271,10 @@ public class CombatMechanicsListener implements Listener {
             ItemStack piece = armor[i];
             if (piece == null || piece.getType() != type) continue;
 
-            int next = piece.getDurability() + loss;
+            int applied = honorUnbreaking ? rollUnbreakingLoss(piece, loss) : loss;
+            if (applied <= 0) return;
+
+            int next = piece.getDurability() + applied;
             if (next >= type.getMaxDurability()) {
                 armor[i] = new ItemStack(Material.AIR);
                 victim.getInventory().setArmorContents(armor);
@@ -273,6 +286,23 @@ public class CombatMechanicsListener implements Listener {
             }
             return;
         }
+    }
+
+    /**
+     * Tool Unbreaking: each durability point applies with chance 1/(level+1).
+     * Axe extra-shred (loss 2) rolls twice so Unbreaking sits after the 2x, not instead of it.
+     */
+    private int rollUnbreakingLoss(ItemStack piece, int loss) {
+        if (loss <= 0) return 0;
+        int unbreaking = piece.getEnchantmentLevel(Enchantment.DURABILITY);
+        if (unbreaking <= 0) return loss;
+        int applied = 0;
+        for (int i = 0; i < loss; i++) {
+            if (ThreadLocalRandom.current().nextInt(unbreaking + 1) == 0) {
+                applied++;
+            }
+        }
+        return applied;
     }
 
     private void breakWeaponNextTick(Player attacker) {

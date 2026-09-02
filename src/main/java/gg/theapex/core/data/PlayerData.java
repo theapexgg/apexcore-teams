@@ -183,6 +183,8 @@ public class PlayerData {
 
     // ── Tags ─────────────────────────────────────────────────────────────────
     private boolean claimedNameMC    = false;
+    private int     lifetimeVotes    = 0;
+    private boolean voteWarriorGiftClaimed = false;
     private List<Long> parkourClaimTimes = new ArrayList<>();
 
     private Set<String> ownedTags = new HashSet<>();
@@ -609,6 +611,12 @@ public class PlayerData {
 
     public boolean hasClaimedNameMC()          { return claimedNameMC; }
     public void    setClaimedNameMC(boolean v) { claimedNameMC = v; }
+
+    public int getLifetimeVotes() { return lifetimeVotes; }
+    public void setLifetimeVotes(int v) { lifetimeVotes = Math.max(0, v); }
+
+    public boolean hasClaimedVoteWarriorGift() { return voteWarriorGiftClaimed; }
+    public void setVoteWarriorGiftClaimed(boolean v) { voteWarriorGiftClaimed = v; }
 
     public List<Long> getParkourClaimTimes() {
         if (parkourClaimTimes == null) parkourClaimTimes = new ArrayList<>();

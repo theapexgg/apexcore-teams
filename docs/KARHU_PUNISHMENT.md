@@ -17,14 +17,16 @@ Punishment:
     Enabled: false
 ```
 
-**Important:** Disable Karhu's announce — ApexCore broadcasts from `punishments.yml` → `announce.cheating`.
+**Important:** Disable Karhu's announce — ApexCore broadcasts the jail stack from the JAR. YAML `announce.ban` / `announce.cheating` are ignored.
 
 ## What players see
 
 ```
-Armani has been sent to the mining camp for 7 days.
-(Unfair Advantage)
+                 JAILED
+  Armani has been sent to the mines for 7 days.
 ```
+
+Hover: `Offence · Unfair Advantage`. Staff `/ban` uses the ladder category on hover instead.
 
 Tier ladder (Cheating): **1d → 3d → 7d → 14d → perm** (jail/prison, not blacklist).
 
@@ -33,8 +35,7 @@ Tier ladder (Cheating): **1d → 3d → 7d → 14d → perm** (jail/prison, not 
 1. Remove LiteBans from `plugins/`
 2. Set Karhu `Execute` to `acban %PLAYER% Cheating`
 3. Ensure `config.yml` has `punishments.storage: mongo` (or `json` fallback)
-4. Copy `announce.cheating` from bundled `punishments.yml` if your live file is old
-5. Restart ApexCore after config changes
+4. Restart ApexCore after config changes
 
 ## Commands (reference)
 

@@ -3,11 +3,11 @@ package gg.theapex.core.commands;
 import gg.theapex.core.ApexCore;
 import gg.theapex.core.data.Clan;
 import gg.theapex.core.data.PlayerData;
+import gg.theapex.core.gui.StatsGUI;
 import gg.theapex.core.utils.ApexTypography;
 import gg.theapex.core.utils.ChatUtil;
-import me.clip.placeholderapi.PlaceholderAPI;
+import gg.theapex.core.utils.RankDisplay;
 import org.bukkit.Bukkit;
-import org.bukkit.ChatColor;
 import org.bukkit.OfflinePlayer;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandExecutor;
@@ -23,14 +23,13 @@ import java.util.Locale;
 import java.util.UUID;
 
 /**
- * {@code /stats [player]} — compact Apex chat card.
+ * {@code /stats [player]} — stats chest for players; compact chat card for console.
  * {@code /stats top} still opens the leaderboard GUI.
  */
 public class StatsCommand implements CommandExecutor, TabCompleter {
 
     private static final DecimalFormat INT = new DecimalFormat("#,##0", DecimalFormatSymbols.getInstance(Locale.US));
     private static final DecimalFormat KD = new DecimalFormat("0.00", DecimalFormatSymbols.getInstance(Locale.US));
-    private static final boolean HAS_PAPI = Bukkit.getPluginManager().getPlugin("PlaceholderAPI") != null;
 
     private final ApexCore plugin;
 
@@ -83,6 +82,14 @@ public class StatsCommand implements CommandExecutor, TabCompleter {
             return true;
         }
 
+        if (sender instanceof Player) {
+            StatsGUI gui = plugin.getStatsGUI();
+            if (gui != null) {
+                gui.open((Player) sender, targetId, targetName);
+                return true;
+            }
+        }
+
         sendCard(sender, targetId, targetName, data);
         return true;
     }
@@ -113,67 +120,7 @@ public class StatsCommand implements CommandExecutor, TabCompleter {
     }
 
     private String getRankDisplay(UUID targetId) {
-        Player online = Bukkit.getPlayer(targetId);
-        if (online != null && HAS_PAPI) {
-            String highest = PlaceholderAPI.setPlaceholders(online, "%luckperms_highest_group_by_weight%");
-            if (highest != null && !highest.isEmpty()) return formatRank(highest);
-        }
-
-        String primary = getPrimaryGroup(Bukkit.getOfflinePlayer(targetId));
-        if (primary != null && !primary.isEmpty()) return formatRank(primary);
-        return ChatColor.GRAY + "Player";
-    }
-
-    private String getPrimaryGroup(OfflinePlayer target) {
-        Object perm = permissionProvider();
-        if (perm == null) return null;
-        try {
-            return (String) perm.getClass().getMethod("getPrimaryGroup", String.class, OfflinePlayer.class)
-                    .invoke(perm, null, target);
-        } catch (Throwable ignored) {
-        }
-        Player p = target.getPlayer();
-        if (p != null) {
-            try {
-                return (String) perm.getClass().getMethod("getPrimaryGroup", Player.class).invoke(perm, p);
-            } catch (Throwable ignored) {
-            }
-        }
-        return null;
-    }
-
-    private Object permissionProvider() {
-        try {
-            Class<?> permClass = Class.forName("net.milkbowl.vault.permission.Permission");
-            Object rsp = Bukkit.getServicesManager().getRegistration(permClass);
-            if (rsp == null) return null;
-            return rsp.getClass().getMethod("getProvider").invoke(rsp);
-        } catch (Throwable ignored) {
-            return null;
-        }
-    }
-
-    private String formatRank(String raw) {
-        switch (raw.toLowerCase(Locale.ROOT)) {
-            case "warrior":
-                return ChatColor.GREEN + "Warrior";
-            case "vanguard":
-                return ChatColor.AQUA + "Vanguard";
-            case "serpent":
-                return ChatColor.LIGHT_PURPLE + "Serpent";
-            case "apex":
-                return ChatColor.GOLD + "APEX";
-            case "owner":
-                return ChatColor.DARK_RED + "Manager";
-            case "admin":
-                return ChatColor.RED + "Admin";
-            case "mod":
-                return ChatColor.DARK_GREEN + "Moderator";
-            default:
-                if (raw.isEmpty()) return ChatColor.GRAY + "Player";
-                return ChatColor.GRAY + raw.substring(0, 1).toUpperCase(Locale.ROOT)
-                        + raw.substring(1).toLowerCase(Locale.ROOT);
-        }
+        return RankDisplay.formatFor(plugin, targetId);
     }
 
     @Override

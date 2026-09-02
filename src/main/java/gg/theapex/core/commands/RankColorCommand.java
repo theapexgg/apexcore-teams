@@ -24,7 +24,7 @@ public class RankColorCommand implements CommandExecutor {
 
         Player player = (Player) sender;
         if (!hasAccess(player)) {
-            player.sendMessage(ChatColor.RED + "Only Serpent and APEX can customize rank color.");
+            player.sendMessage(ChatColor.RED + "Only Serpent and APEX can customize name color.");
             return true;
         }
 

@@ -106,8 +106,11 @@ Use on **staging Teams realm** before production. Tick boxes in order; note fail
 - [ ] Rare / super-rare / legendary fish grant **guaranteed TP** (amounts per tier)
 - [ ] Weekly challenge **FISH_CATCHES** increments on catch
 - [ ] Weekly challenge **RARE_FISH** increments on rare+ catch
-- [ ] MobShop sells diamond (unenchanted), Prot/Unb books, XP
-- [ ] MobShop does **not** sell finished P3+ gear or synergy weapons
+- [ ] MobShop Armor sells finished **P3U3** plus Prot III/IV / Unb III books and XP
+- [ ] MobShop does **not** sell finished P4U3 / P5 / named sets or synergy weapons
+- [ ] MobShop Weapons sells Sharp III sword + Sharp V / Power IV / CE books (no clean diamond junk)
+- [ ] MobShop Util always shows heals x8, pearls x4, Web Field (not rotation-only)
+- [ ] Gods are **`/shop` only** (not MobShop)
 - [ ] MobShop GUI lore uses typography helpers
 
 ---

@@ -1,0 +1,51 @@
+# ApexCore — TAB groups (name color only)
+# Paste into TAB `groups.yml`. Rank words are gone from tab + nametag;
+# chat hover shows the rank title. Same color on tabprefix and tagprefix.
+#
+# Preferred: one default that reads ApexCore so /rankcolor matches chat:
+#
+#   _DEFAULT_:
+#     tabprefix: '%apex_prefix%'
+#     tagprefix: '%apex_prefix%'
+#
+# Per-group static colors (if you are not using the placeholder):
+
+owner:
+  tabprefix: '&4'
+  tagprefix: '&4'
+admin:
+  tabprefix: '&c'
+  tagprefix: '&c'
+moderator:
+  tabprefix: '&3'
+  tagprefix: '&3'
+famous:
+  tabprefix: '&e'
+  tagprefix: '&e'
+partner:
+  tabprefix: '&5'
+  tagprefix: '&5'
+apex:
+  tabprefix: '&6'
+  tagprefix: '&6'
+serpent:
+  tabprefix: '&a'
+  tagprefix: '&a'
+vanguard:
+  tabprefix: '&d'
+  tagprefix: '&d'
+warrior:
+  tabprefix: '&b'
+  tagprefix: '&b'
+default:
+  tabprefix: '&7'
+  tagprefix: '&7'
+_DEFAULT_:
+  tabprefix: '&7'
+  tagprefix: '&7'
+admmin:
+  tabprefix: '&6&l'
+  tagprefix: '&6&l'
+toxicrank:
+  tabprefix: '&2'
+  tagprefix: '&2'

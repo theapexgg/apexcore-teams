@@ -80,11 +80,13 @@ public class ApexCore extends JavaPlugin {
     private CommandLogManager commandLogManager;
     private StaffLogManager staffLogManager;
     private KillDeathHistoryManager killDeathHistoryManager;
+    private AnalyticsManager analyticsManager;
     private AltManager altManager;
     private AltAuditManager altAuditManager;
     private GiftManager giftManager;
     private NPCManager npcManager;
     private ClanTopNPCManager clanTopNPCManager;
+    private StatsTopNPCManager statsTopNPCManager;
 
     private SpawnManager spawnManager;
     private KitManager kitManager;
@@ -200,6 +202,7 @@ public class ApexCore extends JavaPlugin {
     private BossModuleEditorGUI bossModuleEditorGUI;
     private PetUpgradeGUI petUpgradeGUI;
     private LeaderboardGUI leaderboardGUI;
+    private StatsGUI statsGUI;
     private RetentionGUI retentionGUI;
     private RetentionAdminGUI retentionAdminGUI;
     private RollbackGUI rollbackGUI;
@@ -296,6 +299,8 @@ public class ApexCore extends JavaPlugin {
         // Stop async tasks that schedule follow-up work or touch Mongo before the client is closed.
         if (balanceTopManager != null) balanceTopManager.shutdown();
         if (leaderboardManager != null) leaderboardManager.shutdown();
+        if (statsTopNPCManager != null) statsTopNPCManager.shutdown();
+        if (analyticsManager != null) analyticsManager.shutdown();
         if (mongoManager != null) mongoManager.shutdown();
 
         if (jailManager != null) jailManager.saveData();
@@ -477,6 +482,7 @@ public class ApexCore extends JavaPlugin {
         this.commandLogManager = new CommandLogManager(this);
         this.staffLogManager = new StaffLogManager(this);
         this.killDeathHistoryManager = new KillDeathHistoryManager(this);
+        this.analyticsManager = new AnalyticsManager(this);
         this.altManager = new AltManager(this);
         this.altAuditManager = new AltAuditManager(this);
         this.clearLagCommand = new ClearLagCommand(this);
@@ -485,6 +491,7 @@ public class ApexCore extends JavaPlugin {
         this.giftManager = new GiftManager(this);
         this.npcManager = new NPCManager(this);
         this.clanTopNPCManager = new ClanTopNPCManager(this);
+        this.statsTopNPCManager = new StatsTopNPCManager(this);
 
         this.inventoryManager = new InventoryManager();
         this.spawnListener = new SpawnListener(this);
@@ -502,6 +509,8 @@ public class ApexCore extends JavaPlugin {
 
     private void setupGUIs() {
         this.leaderboardGUI = new LeaderboardGUI(this);
+        this.statsGUI = new StatsGUI(this);
+        getServer().getPluginManager().registerEvents(this.statsGUI, this);
         this.retentionGUI   = new RetentionGUI(this);
         this.retentionAdminGUI = new RetentionAdminGUI(this);
         getServer().getPluginManager().registerEvents(this.retentionAdminGUI, this);
@@ -1369,6 +1378,7 @@ public class ApexCore extends JavaPlugin {
     public JailGUI getJailGUI() { return jailGUI; }
     public WarpGUI getWarpGUI() { return warpGUI; }
     public LeaderboardGUI getLeaderboardGUI() { return leaderboardGUI; }
+    public StatsGUI getStatsGUI() { return statsGUI; }
     public RetentionGUI getRetentionGUI() { return retentionGUI; }
     public RetentionAdminGUI getRetentionAdminGUI() { return retentionAdminGUI; }
     public ConcurrentHashMap<UUID, Location> getCachedLastLocs() { return cachedLastLocs; }
@@ -1383,6 +1393,7 @@ public class ApexCore extends JavaPlugin {
     public CommandLogManager getCommandLogManager() { return commandLogManager; }
     public StaffLogManager getStaffLogManager() { return staffLogManager; }
     public KillDeathHistoryManager getKillDeathHistoryManager() { return killDeathHistoryManager; }
+    public AnalyticsManager getAnalyticsManager() { return analyticsManager; }
     public StaffLogBrowseGUI getStaffLogBrowseGUI() { return staffLogBrowseGUI; }
     public StaffLogHubGUI getStaffLogHubGUI() { return staffLogHubGUI; }
     public AltManager getAltManager() { return altManager; }
@@ -1395,6 +1406,7 @@ public class ApexCore extends JavaPlugin {
     public GiftManager getGiftManager() { return giftManager; }
     public NPCManager getNPCManager() { return npcManager; }
     public ClanTopNPCManager getClanTopNPCManager() { return clanTopNPCManager; }
+    public StatsTopNPCManager getStatsTopNPCManager() { return statsTopNPCManager; }
     public PetManager getPetManager() { return petManager; }
     public VaultHubGUI getVaultHubGUI() { return vaultHubGUI; }
     public KothFlareScanner getKothFlareScanner() { return kothFlareScanner; }

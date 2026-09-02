@@ -517,17 +517,24 @@ public final class LunarStaffHook {
             String lower = group.toLowerCase(java.util.Locale.ENGLISH);
             if ("owner".equals(lower)) return "\u00A74";
             if ("admin".equals(lower)) return "\u00A7c";
-            if ("mod".equals(lower) || "moderator".equals(lower)) return "\u00A72";
+            if ("mod".equals(lower) || "moderator".equals(lower)) return "\u00A73";
             if ("apex".equals(lower)) return "\u00A76";
-            if ("vanguard".equals(lower)) return "\u00A7b";
-            if ("serpent".equals(lower)) return "\u00A7d";
-            if ("warrior".equals(lower)) return "\u00A7a";
+            if ("serpent".equals(lower)) return "\u00A7a";
+            if ("vanguard".equals(lower)) return "\u00A7d";
+            if ("warrior".equals(lower)) return "\u00A7b";
+            if ("famous".equals(lower)) return "\u00A7e";
+            if ("partner".equals(lower)) return "\u00A75";
+            if ("admmin".equals(lower) || "operator".equals(lower)) return "\u00A76";
+            if ("toxicrank".equals(lower)) return "\u00A72";
             return "\u00A77";
         }
 
         private static String formatGroupName(String group) {
             String normalized = group.trim().replace('_', ' ').replace('-', ' ');
             if ("mod".equalsIgnoreCase(normalized)) return "Moderator";
+            if ("admmin".equalsIgnoreCase(normalized) || "operator".equalsIgnoreCase(normalized)) return "Operator";
+            if ("partner".equalsIgnoreCase(normalized)) return "Media";
+            if ("toxicrank".equalsIgnoreCase(normalized)) return "Toxic";
             StringBuilder result = new StringBuilder();
             for (String part : normalized.split("\\s+")) {
                 if (part.isEmpty()) continue;

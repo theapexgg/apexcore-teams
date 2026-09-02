@@ -96,11 +96,12 @@ public class ApexExpansion extends PlaceholderExpansion {
         }
 
         // ------------------------------------------------------------------ //
-        //  prefix — Vault/LP rank prefix with /rankcolor overlay (for TAB)     //
+        //  prefix — name color only (rank labels are on chat hover)            //
         //  %apex_prefix%                                                       //
         // ------------------------------------------------------------------ //
         if (params.equalsIgnoreCase("prefix")
-                || params.equalsIgnoreCase("rank_prefix")) {
+                || params.equalsIgnoreCase("rank_prefix")
+                || params.equalsIgnoreCase("namecolor")) {
             if (player == null || plugin.getChatTagManager() == null) return "";
             String prefix = plugin.getChatTagManager().getVaultPrefix(player);
             return prefix != null ? prefix : "";

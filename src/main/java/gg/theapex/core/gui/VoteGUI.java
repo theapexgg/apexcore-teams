@@ -90,6 +90,12 @@ public class VoteGUI implements Listener {
         lore.add("");
         lore.add(ChatUtil.color("&fRewards per vote"));
         lore.add(ChatUtil.color(" &8- &e1x Vote Crate Key"));
+        String bookTier = plugin.getConfig().getString("vote.rewards.mystery-book", "Common");
+        if (bookTier != null && !bookTier.trim().isEmpty()) {
+            lore.add(ChatUtil.color(" &8- &f" + bookTier.trim() + " Enchantment Book"));
+        }
+        int xpBottles = plugin.getConfig().getInt("vote.rewards.xp-bottles", 16);
+        lore.add(ChatUtil.color(" &8- &b" + xpBottles + " XP bottles"));
         lore.add(ChatUtil.color(" &8- &6+10 Team Points"));
         lore.add(ChatUtil.color(" &8- &a$" + (int) plugin.getConfig().getDouble("vote.rewards.money", 400)));
         int mobMin = plugin.getConfig().getInt("vote.rewards.mobcoins-min", 50);
@@ -99,6 +105,15 @@ public class VoteGUI implements Listener {
         if (WeekendRewardBoost.isVoteActive(plugin)) {
             lore.add("");
             lore.add(ChatUtil.color("&e&lWEEKEND &8» &aDouble vote rewards active!"));
+        }
+        if (vm.isWarriorGiftEnabled()
+                && !vm.hasClaimedWarriorGift(player)
+                && !VoteManager.alreadyHasWarriorOrHigher(player)) {
+            int need = vm.getWarriorGiftVotesRequired();
+            int have = Math.min(vm.getWarriorGiftProgress(player), need);
+            lore.add("");
+            lore.add(ChatUtil.color("&7Warrior tag (30d) in &d/gifts &7at &e" + need));
+            lore.add(ChatUtil.color(" &8- &e" + have + "&7/&e" + need + " &7votes"));
         }
         lore.add("");
         lore.add(ChatUtil.color("&7Your votes: &e" + vm.getMonthlyVotes(player)));

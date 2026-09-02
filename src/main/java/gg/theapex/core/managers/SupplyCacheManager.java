@@ -78,7 +78,7 @@ public class SupplyCacheManager {
             "Strength 8:00", "Jackpot", "Lucky", "Uncommon", "Usable", "Junk"
     };
 
-    private static final int LOOT_SEED_VERSION = 4;
+    private static final int LOOT_SEED_VERSION = 7;
 
     private final ApexCore plugin;
     private final File supplyFile;
@@ -165,7 +165,7 @@ public class SupplyCacheManager {
 
     /**
      * When loot-seed lags the JAR, rewrite envoy/signal profiles, rarity weights,
-     * roll counts, and airdrop presets from the bundled supply.yml.
+     * roll counts, signal starters / lock, and airdrop presets from the bundled supply.yml.
      * Region / schedule / Y-cap stay.
      */
     private void migrateLootSeed() {
@@ -185,6 +185,11 @@ public class SupplyCacheManager {
         supplyConfig.set("envoy.loot-rolls-max", defaults.getInt("envoy.loot-rolls-max"));
         supplyConfig.set("signal.rolls-min", defaults.getInt("signal.rolls-min"));
         supplyConfig.set("signal.rolls-max", defaults.getInt("signal.rolls-max"));
+        supplyConfig.set("signal.starter-items", defaults.get("signal.starter-items"));
+        supplyConfig.set("signal.owner-lock-seconds", defaults.getInt("signal.owner-lock-seconds"));
+        if (defaults.get("signal.rarity-weights") != null) {
+            supplyConfig.set("signal.rarity-weights", defaults.get("signal.rarity-weights"));
+        }
         if (defaults.get("airdrop.presets") != null) {
             supplyConfig.set("airdrop.presets", defaults.get("airdrop.presets"));
         }
@@ -229,8 +234,8 @@ public class SupplyCacheManager {
                 supplyConfig.getInt("signal.despawn-seconds", 120),
                 supplyConfig.getLong("signal.punch-cooldown-ms", 400L),
                 new ArrayList<>(supplyConfig.getStringList("signal.blocked-regions")),
-                supplyConfig.getInt("signal.rolls-min", 4),
-                supplyConfig.getInt("signal.rolls-max", 6),
+                supplyConfig.getInt("signal.rolls-min", 5),
+                supplyConfig.getInt("signal.rolls-max", 8),
                 supplyConfig.getBoolean("signal.one-emerald-stack-per-cache", true),
                 new ArrayList<>(supplyConfig.getStringList("signal.starter-items"))
         );
@@ -396,9 +401,17 @@ public class SupplyCacheManager {
 
     /** Weighted Common/Rare/Jackpot rarity roll (supply.yml {@code rarity-weights.legendary} is the top key). */
     public SupplyDropLoot.Rarity rollDropRarity(Random random) {
-        int common = Math.max(0, supplyConfig.getInt("rarity-weights.common", 60));
-        int rare = Math.max(0, supplyConfig.getInt("rarity-weights.rare", 30));
-        int legendary = Math.max(0, supplyConfig.getInt("rarity-weights.legendary", 10));
+        return rollDropRarity(random, Profile.ENVOY);
+    }
+
+    public SupplyDropLoot.Rarity rollDropRarity(Random random, Profile profile) {
+        String base = "rarity-weights";
+        if (profile == Profile.SIGNAL && supplyConfig.isSet("signal.rarity-weights.common")) {
+            base = "signal.rarity-weights";
+        }
+        int common = Math.max(0, supplyConfig.getInt(base + ".common", 60));
+        int rare = Math.max(0, supplyConfig.getInt(base + ".rare", 30));
+        int legendary = Math.max(0, supplyConfig.getInt(base + ".legendary", 10));
         int total = common + rare + legendary;
         if (total <= 0) return SupplyDropLoot.Rarity.COMMON;
         int pick = random.nextInt(total);
@@ -447,7 +460,14 @@ public class SupplyCacheManager {
         return resolveEntry(entries.get(0).getEntry(), random);
     }
 
-    public void fillSignalChest(Inventory inv, Random random) {
+    public SupplyDropLoot.Rarity fillSignalChest(Inventory inv, Random random) {
+        SupplyDropLoot.Rarity rarity = rollDropRarity(random, Profile.SIGNAL);
+        fillSignalChest(inv, random, rarity);
+        return rarity;
+    }
+
+    public void fillSignalChest(Inventory inv, Random random, SupplyDropLoot.Rarity rarity) {
+        if (rarity == null) rarity = SupplyDropLoot.Rarity.COMMON;
         inv.clear();
         SignalSettings settings = signalSettings;
         int slot = 0;
@@ -461,12 +481,14 @@ public class SupplyCacheManager {
 
         int rollsMin = settings.getRollsMin();
         int rollsMax = settings.getRollsMax();
-        int rolls = rollsMin + random.nextInt(Math.max(1, rollsMax - rollsMin + 1));
+        int rolls = rollsMin + random.nextInt(Math.max(1, rollsMax - rollsMin + 1))
+                + rarity.getExtraRolls();
         boolean emeraldsPlaced = false;
+        double luck = rarity.getLuckMultiplier();
         for (int i = 0; i < rolls; i++) {
             int empty = firstEmpty(inv);
             if (empty < 0) break;
-            ItemStack item = rollUnique(inv, random, Profile.SIGNAL, emeraldsPlaced);
+            ItemStack item = rollUnique(inv, random, Profile.SIGNAL, emeraldsPlaced, luck);
             inv.setItem(empty, item);
             if (containsGrindEmeralds(item)) emeraldsPlaced = true;
         }
@@ -760,7 +782,17 @@ public class SupplyCacheManager {
                 return rollSupplySword(random, tier.equalsIgnoreCase("jackpot"));
             }
             case "diamond_piece": {
-                return createDiamondPiece(random);
+                boolean p4 = false;
+                Material slot = null;
+                for (int i = 1; i < parts.length; i++) {
+                    if ("p4".equalsIgnoreCase(parts[i])) {
+                        p4 = true;
+                    } else {
+                        Material parsed = parseArmorSlot(parts[i]);
+                        if (parsed != null) slot = parsed;
+                    }
+                }
+                return createDiamondPiece(random, p4, slot);
             }
             case "punch_bow": {
                 int punch = parts.length > 1 ? parseInt(parts[1], 2) : 2;
@@ -783,14 +815,17 @@ public class SupplyCacheManager {
         return key;
     }
 
-    /** 70% Prot III / 30% Prot IV, Unbreaking III — mix-floor scraps, not P1 scraps. */
-    private ItemStack createDiamondPiece(Random random) {
+    /**
+     * Mix scraps: 40% Prot III / 60% Prot IV, Unbreaking III — above spawn P3 mix.
+     * {@code p4Forced} mints P4U3. {@code slot} pins helm/chest/legs/boots; null is a random piece.
+     */
+    private ItemStack createDiamondPiece(Random random, boolean p4Forced, Material slot) {
         Material[] armor = {
                 Material.DIAMOND_HELMET, Material.DIAMOND_CHESTPLATE,
                 Material.DIAMOND_LEGGINGS, Material.DIAMOND_BOOTS
         };
-        Material type = armor[random.nextInt(armor.length)];
-        int prot = random.nextInt(100) < 30 ? 4 : 3;
+        Material type = slot != null ? slot : armor[random.nextInt(armor.length)];
+        int prot = p4Forced ? 4 : (random.nextInt(100) < 60 ? 4 : 3);
         ItemStack piece = new ItemStack(type);
         piece.addUnsafeEnchantment(Enchantment.PROTECTION_ENVIRONMENTAL, prot);
         piece.addUnsafeEnchantment(Enchantment.DURABILITY, 3);
@@ -798,6 +833,21 @@ public class SupplyCacheManager {
         meta.setDisplayName(color("&bSupply " + armorPieceLabel(type)));
         piece.setItemMeta(meta);
         return piece;
+    }
+
+    private static Material parseArmorSlot(String raw) {
+        if (raw == null) return null;
+        String s = raw.toLowerCase().replace("-", "").replace("_", "");
+        if (s.contains("helm")) return Material.DIAMOND_HELMET;
+        if (s.contains("chest")) return Material.DIAMOND_CHESTPLATE;
+        if (s.contains("leg")) return Material.DIAMOND_LEGGINGS;
+        if (s.contains("boot")) return Material.DIAMOND_BOOTS;
+        return null;
+    }
+
+    /** Jackpot Supply Blade (Sharp 5, Fire Aspect II, Unbreaking III, unrepairable). */
+    public ItemStack createJackpotSupplyBlade() {
+        return createCombatSword(2, 3);
     }
 
     private ItemStack rollSupplySword(Random random, boolean jackpot) {

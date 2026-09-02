@@ -112,6 +112,11 @@ public class CombatEnchantListener implements Listener {
     // even if shooter swaps hotbar item before arrow lands.
     private final Map<UUID, ItemStack> projectileBowSnapshot = new ConcurrentHashMap<>();
     private final Set<UUID> combatDebugPlayers = ConcurrentHashMap.newKeySet();
+    private final Map<UUID, ProfilerSession> profilerSessions = new ConcurrentHashMap<>();
+
+    public static final int PROFILER_RADIUS_DEFAULT = 48;
+    public static final int PROFILER_RADIUS_MIN = 8;
+    public static final int PROFILER_RADIUS_MAX = 128;
 
     private static class ComboTracker {
         UUID target;
@@ -474,12 +479,43 @@ public class CombatEnchantListener implements Listener {
         return true;
     }
 
+    public ProfilerSession getProfilerSession(UUID staffId) {
+        return profilerSessions.get(staffId);
+    }
+
+    public ProfilerSession startPlayerProfiler(Player staff, Player target) {
+        return profilerSessions.put(staff.getUniqueId(),
+                ProfilerSession.playerWatch(staff.getUniqueId(), target.getUniqueId(), target.getName()));
+    }
+
+    public ProfilerSession startPairProfiler(Player staff, Player a, Player b) {
+        return profilerSessions.put(staff.getUniqueId(),
+                ProfilerSession.pairWatch(staff.getUniqueId(),
+                        a.getUniqueId(), a.getName(), b.getUniqueId(), b.getName()));
+    }
+
+    public ProfilerSession startRadiusProfiler(Player staff, int radius) {
+        int clamped = Math.max(PROFILER_RADIUS_MIN, Math.min(PROFILER_RADIUS_MAX, radius));
+        return profilerSessions.put(staff.getUniqueId(),
+                ProfilerSession.radiusWatch(staff.getUniqueId(), clamped));
+    }
+
+    public ProfilerSession startGlobalProfiler(Player staff) {
+        return profilerSessions.put(staff.getUniqueId(),
+                ProfilerSession.globalWatch(staff.getUniqueId()));
+    }
+
+    public ProfilerSession stopProfiler(UUID staffId) {
+        return profilerSessions.remove(staffId);
+    }
+
     private void maybeSendCombatDebug(Player attacker, Player victim, double vanillaBase,
                                       double finalPreArmor, int weaponBonus, boolean isBow,
                                       EntityDamageByEntityEvent event) {
         boolean debugAttacker = combatDebugPlayers.contains(attacker.getUniqueId());
         boolean debugVictim = combatDebugPlayers.contains(victim.getUniqueId());
-        if (!debugAttacker && !debugVictim) return;
+        boolean anyProfiler = !profilerSessions.isEmpty();
+        if (!debugAttacker && !debugVictim && !anyProfiler) return;
 
         int strAmp = -1;
         for (PotionEffect pe : attacker.getActivePotionEffects()) {
@@ -490,17 +526,196 @@ public class CombatEnchantListener implements Listener {
         }
         String strLabel = strAmp < 0 ? "none" : strAmp == 0 ? "Str I" : "Str II+";
         double postArmor = event.getFinalDamage();
-        String line = ChatUtil.color("&6Combat &8» &7base &f" + String.format("%.2f", finalPreArmor)
+        String breakdown = combatDebugBreakdown(vanillaBase, finalPreArmor, weaponBonus, isBow, postArmor, strLabel);
+
+        if (debugAttacker) {
+            attacker.sendMessage(ChatUtil.color("&6Combat &8» " + breakdown));
+        }
+        if (debugVictim && !attacker.getUniqueId().equals(victim.getUniqueId())) {
+            victim.sendMessage(ChatUtil.color("&6Combat &8» " + breakdown));
+        }
+
+        if (!anyProfiler) return;
+        String named = ChatUtil.color("&6Combat &8» &f" + attacker.getName()
+                + " &7-> &f" + victim.getName() + " &8| " + breakdown);
+        for (ProfilerSession session : profilerSessions.values()) {
+            Player staff = Bukkit.getPlayer(session.getStaffId());
+            if (staff == null || !staff.isOnline()) continue;
+            if (!session.matches(attacker, victim, staff)) continue;
+            session.record(attacker, postArmor);
+            staff.sendMessage(named);
+        }
+    }
+
+    private static String combatDebugBreakdown(double vanillaBase, double finalPreArmor, int weaponBonus,
+                                                boolean isBow, double postArmor, String strLabel) {
+        return "&7base &f" + String.format("%.2f", finalPreArmor)
                 + " &8| &7final &f" + String.format("%.2f", postArmor)
                 + " &7(~" + String.format("%.2f", postArmor / 2.0D) + " hearts)"
                 + " &8| &7vanilla &f" + String.format("%.2f", vanillaBase)
                 + " &8| &7wpn% &f" + weaponBonus
                 + " &8| &7" + strLabel
-                + (isBow ? " &8(bow)" : " &8(melee)"));
+                + (isBow ? " &8(bow)" : " &8(melee)");
+    }
 
-        if (debugAttacker) attacker.sendMessage(line);
-        if (debugVictim && !attacker.getUniqueId().equals(victim.getUniqueId())) {
-            victim.sendMessage(line);
+    public static final class ProfilerSession {
+        public enum Mode {
+            PLAYER, PAIR, RADIUS, GLOBAL
+        }
+
+        private final UUID staffId;
+        private final Mode mode;
+        private final UUID targetA;
+        private final UUID targetB;
+        private final int radius;
+        private final double radiusSq;
+
+        private int hits;
+        private double sum;
+        private double min = Double.POSITIVE_INFINITY;
+        private double max = Double.NEGATIVE_INFINITY;
+        private final Map<UUID, AttackerStats> byAttacker = new LinkedHashMap<UUID, AttackerStats>();
+
+        private ProfilerSession(UUID staffId, Mode mode, UUID targetA, UUID targetB, int radius) {
+            this.staffId = staffId;
+            this.mode = mode;
+            this.targetA = targetA;
+            this.targetB = targetB;
+            this.radius = radius;
+            this.radiusSq = (double) radius * (double) radius;
+        }
+
+        static ProfilerSession playerWatch(UUID staffId, UUID target, String name) {
+            ProfilerSession s = new ProfilerSession(staffId, Mode.PLAYER, target, null, 0);
+            s.ensureAttacker(target, name);
+            return s;
+        }
+
+        static ProfilerSession pairWatch(UUID staffId, UUID a, String nameA, UUID b, String nameB) {
+            ProfilerSession s = new ProfilerSession(staffId, Mode.PAIR, a, b, 0);
+            s.ensureAttacker(a, nameA);
+            s.ensureAttacker(b, nameB);
+            return s;
+        }
+
+        static ProfilerSession radiusWatch(UUID staffId, int radius) {
+            return new ProfilerSession(staffId, Mode.RADIUS, null, null, radius);
+        }
+
+        static ProfilerSession globalWatch(UUID staffId) {
+            return new ProfilerSession(staffId, Mode.GLOBAL, null, null, 0);
+        }
+
+        public UUID getStaffId() {
+            return staffId;
+        }
+
+        public boolean isPlayer(UUID target) {
+            return mode == Mode.PLAYER && target.equals(targetA);
+        }
+
+        public boolean isPair(UUID a, UUID b) {
+            if (mode != Mode.PAIR) return false;
+            return (targetA.equals(a) && targetB.equals(b)) || (targetA.equals(b) && targetB.equals(a));
+        }
+
+        public boolean isRadius(int r) {
+            return mode == Mode.RADIUS && radius == r;
+        }
+
+        public boolean isGlobal() {
+            return mode == Mode.GLOBAL;
+        }
+
+        public boolean watches(UUID playerId) {
+            if (mode == Mode.PLAYER) return targetA.equals(playerId);
+            if (mode == Mode.PAIR) return targetA.equals(playerId) || targetB.equals(playerId);
+            return false;
+        }
+
+        boolean matches(Player attacker, Player victim, Player staff) {
+            if (mode == Mode.GLOBAL) return true;
+            UUID atk = attacker.getUniqueId();
+            UUID vic = victim.getUniqueId();
+            if (mode == Mode.PLAYER) {
+                return targetA.equals(atk) || targetA.equals(vic);
+            }
+            if (mode == Mode.PAIR) {
+                return (targetA.equals(atk) && targetB.equals(vic))
+                        || (targetA.equals(vic) && targetB.equals(atk));
+            }
+            if (mode == Mode.RADIUS) {
+                Location origin = staff.getLocation();
+                return inRange(origin, attacker.getLocation(), radiusSq)
+                        || inRange(origin, victim.getLocation(), radiusSq);
+            }
+            return false;
+        }
+
+        void record(Player attacker, double postArmor) {
+            hits++;
+            sum += postArmor;
+            if (postArmor < min) min = postArmor;
+            if (postArmor > max) max = postArmor;
+            if (mode != Mode.PLAYER && mode != Mode.PAIR) return;
+            AttackerStats stats = ensureAttacker(attacker.getUniqueId(), attacker.getName());
+            stats.hits++;
+            stats.sum += postArmor;
+            if (postArmor < stats.min) stats.min = postArmor;
+            if (postArmor > stats.max) stats.max = postArmor;
+        }
+
+        private AttackerStats ensureAttacker(UUID id, String name) {
+            AttackerStats stats = byAttacker.get(id);
+            if (stats == null) {
+                stats = new AttackerStats(name);
+                byAttacker.put(id, stats);
+            } else {
+                stats.name = name;
+            }
+            return stats;
+        }
+
+        public String formatStopSummary() {
+            if (hits == 0) {
+                return ChatUtil.color("&7Combat profiler &cOFF&7 — 0 hits.");
+            }
+            if (mode == Mode.RADIUS || mode == Mode.GLOBAL) {
+                return ChatUtil.color("&7Combat profiler &cOFF&7 — " + hits + " hits, avg final "
+                        + fmt(sum / hits) + " (" + fmt(min) + "-" + fmt(max) + ").");
+            }
+            StringBuilder sb = new StringBuilder();
+            sb.append("&7Combat profiler &cOFF&7 — ").append(hits).append(" hits.");
+            for (AttackerStats stats : byAttacker.values()) {
+                if (stats.hits <= 0) continue;
+                sb.append(" ").append(stats.name).append(" avg ").append(fmt(stats.sum / stats.hits))
+                        .append(" final (").append(fmt(stats.min)).append("-").append(fmt(stats.max)).append(").");
+            }
+            return ChatUtil.color(sb.toString());
+        }
+
+        private static boolean inRange(Location origin, Location other, double radiusSq) {
+            if (origin == null || other == null) return false;
+            World ow = origin.getWorld();
+            World tw = other.getWorld();
+            if (ow == null || tw == null || !ow.equals(tw)) return false;
+            return origin.distanceSquared(other) <= radiusSq;
+        }
+
+        private static String fmt(double v) {
+            return String.format("%.2f", v);
+        }
+
+        private static final class AttackerStats {
+            String name;
+            int hits;
+            double sum;
+            double min = Double.POSITIVE_INFINITY;
+            double max = Double.NEGATIVE_INFINITY;
+
+            AttackerStats(String name) {
+                this.name = name;
+            }
         }
     }
 
@@ -844,6 +1059,19 @@ public class CombatEnchantListener implements Listener {
         combos.entrySet().removeIf(entry -> uuid.equals(entry.getValue().target));
         cooldowns.keySet().removeIf(key -> key.startsWith(uuid.toString()));
         stripPassives(e.getPlayer());
+        profilerSessions.remove(uuid);
+        String leftName = e.getPlayer().getName();
+        Iterator<Map.Entry<UUID, ProfilerSession>> it = profilerSessions.entrySet().iterator();
+        while (it.hasNext()) {
+            Map.Entry<UUID, ProfilerSession> entry = it.next();
+            ProfilerSession session = entry.getValue();
+            if (!session.watches(uuid)) continue;
+            it.remove();
+            Player staff = Bukkit.getPlayer(entry.getKey());
+            if (staff == null || !staff.isOnline()) continue;
+            staff.sendMessage(ChatUtil.color("&7Combat profiler &cOFF&7 — &f" + leftName + " &7left."));
+            staff.sendMessage(session.formatStopSummary());
+        }
     }
 
     /** Drop CE Speed / Jump / Fire Res so they are not written into player.dat. */
@@ -1019,5 +1247,6 @@ public class CombatEnchantListener implements Listener {
         combos.clear();
         projectileBowSnapshot.clear();
         combatDebugPlayers.clear();
+        profilerSessions.clear();
     }
 }

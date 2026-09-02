@@ -147,6 +147,7 @@
     </dependencies>
 
     <build>
+        <finalName>ApexCore</finalName>
         <defaultGoal>clean package</defaultGoal>
         <resources>
             <resource>

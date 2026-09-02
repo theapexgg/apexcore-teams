@@ -7,7 +7,7 @@ Server core for **The Apex Teams** realm — a CarbonSpigot **1.8.9** KitPvP net
 | **MC / API** | CarbonSpigot 1.8.9 · Spigot `1.8.8-R0.1-SNAPSHOT` |
 | **Language** | Java 8 |
 | **Build** | Maven (`mvn clean package`) |
-| **Artifact** | `target/ApexCore-1.0-SNAPSHOT.jar` |
+| **Artifact** | `target/ApexCore.jar` |
 | **Main** | `gg.theapex.core.ApexCore` |
 | **Storage** | MongoDB (players, clans, auctions, punishments, staff logs, season archives, …) |
 
@@ -44,7 +44,11 @@ cd apexcore-teams
 mvn clean package
 ```
 
-Copy `target/ApexCore-1.0-SNAPSHOT.jar` into the server `plugins/` folder and restart.
+Artifact is `target/ApexCore.jar`.
+
+**Live Teams (Pterodactyl):** push `main` (or run `scripts/publish-jar.sh` after a local package). CI / the script clobbers the rolling GitHub Release `latest`. Restart the server — startup runs `scripts/ptero-pull-apexcore.sh` and swaps `plugins/ApexCore.jar` before Java boots. Live YAML under `plugins/ApexCore/` is not overwritten. `/reload` is still unsupported.
+
+One-time panel setup: copy the pull script to `/home/container/apex-pull.sh`, prefix the egg startup with `bash /home/container/apex-pull.sh &&`, add a **Contents: Read** PAT as hidden `GITHUB_TOKEN` (optional `APEXCORE_PULL` / `APEXCORE_REPO`). Set `APEXCORE_PULL=0` to pin the current jar.
 
 On enable you should see Mongo connect + `ApexCore successfully initialized in …ms`.
 

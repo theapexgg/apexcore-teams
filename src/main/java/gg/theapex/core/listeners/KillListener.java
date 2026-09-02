@@ -208,6 +208,9 @@ public class KillListener implements Listener {
                     if (plugin.getKillFarmGuard() != null) {
                         plugin.getKillFarmGuard().recordCountedKill(killer.getUniqueId(), victim.getUniqueId());
                     }
+                    if (plugin.getAnalyticsManager() != null) {
+                        plugin.getAnalyticsManager().recordCountedKill(killer.getUniqueId());
+                    }
                 } else {
                     statTrakKills = handleStatTrakAndSetBonuses(killer, victim, 0, false);
                 }

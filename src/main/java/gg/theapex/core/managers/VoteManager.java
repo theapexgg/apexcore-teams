@@ -2,18 +2,23 @@ package gg.theapex.core.managers;
 
 import gg.theapex.core.ApexCore;
 import gg.theapex.core.data.Clan;
+import gg.theapex.core.data.PlayerData;
 import gg.theapex.core.util.WeekendRewardBoost;
 import gg.theapex.core.utils.ChatUtil;
+import gg.theapex.core.utils.StackableItemUtil;
 import gg.theapex.core.utils.VanillaXpUtil;
 import org.bukkit.Bukkit;
 import org.bukkit.ChatColor;
+import org.bukkit.Material;
 import org.bukkit.Sound;
 import org.bukkit.entity.Player;
+import org.bukkit.inventory.ItemStack;
 
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
@@ -48,6 +53,9 @@ public class VoteManager {
     public void processVoteParty() {
         this.partyVotes++;
         serverMeta.saveVotePartyCount(this.partyVotes);
+        if (plugin.getAnalyticsManager() != null) {
+            plugin.getAnalyticsManager().recordVote();
+        }
 
         if (this.partyVotes % 10 == 0 && this.partyVotes != PARTY_GOAL) {
             Bukkit.broadcastMessage(ChatColor.translateAlternateColorCodes('&',
@@ -184,13 +192,24 @@ public class VoteManager {
                 plugin.getMobCoinManager().addMobCoins(player, mobCoins);
             }
 
+            int xpBottles = Math.max(0, plugin.getConfig().getInt("vote.rewards.xp-bottles", 16)) * multiplier;
+            if (xpBottles > 0) {
+                giveOrDrop(player, StackableItemUtil.createVanillaStack(Material.EXP_BOTTLE, xpBottles));
+            }
+            String bookTier = plugin.getConfig().getString("vote.rewards.mystery-book", "Common");
+            if (bookTier != null && !bookTier.trim().isEmpty() && plugin.getItemManager() != null) {
+                giveOrDrop(player, plugin.getItemManager().getMysteryBook(bookTier.trim()));
+            }
+
             if (plugin.getQuestManager() != null) {
                 plugin.getQuestManager().onVote(player);
             }
 
             recordMonthlyVote(player);
+            recordVoteForWarriorGift(player);
 
-            sendVoteRewardSummary(player, money, keys, totalXp, mobCoins, clanPointsGranted, teamTokensGranted, doubleVotesActive);
+            sendVoteRewardSummary(player, money, keys, totalXp, mobCoins, clanPointsGranted, teamTokensGranted,
+                    xpBottles, bookTier, doubleVotesActive);
             player.playSound(player.getLocation(), Sound.LEVEL_UP, 1f, 1.2f);
         } catch (Exception e) {
             player.sendMessage(ChatColor.RED + "An error occurred with your vote rewards. Please contact an admin.");
@@ -199,13 +218,20 @@ public class VoteManager {
     }
 
     public void sendVoteRewardSummary(Player player, double money, int keys, int xp, int mobCoins,
-                                      int clanPointsAwarded, int teamTokensAwarded, boolean doubleActive) {
+                                      int clanPointsAwarded, int teamTokensAwarded, int xpBottles,
+                                      String mysteryBookTier, boolean doubleActive) {
         String moneyStr = String.format(Locale.US, "%,.2f", money);
         String keyWord = keys == 1 ? "vote key" : "vote keys";
         StringBuilder line = new StringBuilder();
         line.append("&a$").append(moneyStr);
         line.append("&7 · &e").append(keys).append(" ").append(keyWord);
         line.append("&7 · &b").append(xp).append(" Apex XP");
+        if (xpBottles > 0) {
+            line.append("&7 · &b").append(xpBottles).append(" XP bottles");
+        }
+        if (mysteryBookTier != null && !mysteryBookTier.trim().isEmpty()) {
+            line.append("&7 · &f").append(mysteryBookTier.trim()).append(" book");
+        }
         if (mobCoins > 0) {
             line.append("&7 · &6").append(mobCoins).append(" MobCoins");
         }
@@ -222,6 +248,16 @@ public class VoteManager {
             player.sendMessage(ChatUtil.color("  &e✦ &7Double vote rewards applied"));
         }
         player.sendMessage("");
+    }
+
+    private static void giveOrDrop(Player p, ItemStack item) {
+        if (p == null || item == null) return;
+        Map<Integer, ItemStack> overflow = p.getInventory().addItem(item);
+        for (ItemStack left : overflow.values()) {
+            if (left != null && left.getType() != Material.AIR) {
+                p.getWorld().dropItemNaturally(p.getLocation(), left);
+            }
+        }
     }
 
     public void broadcastVote(String playerName) {
@@ -246,6 +282,79 @@ public class VoteManager {
     public int getMonthlyVotes(Player player) {
         if (player == null) return 0;
         return serverMeta.getMonthlyVoteCount(player.getUniqueId());
+    }
+
+    public boolean isWarriorGiftEnabled() {
+        return plugin.getConfig().getBoolean("vote.warrior-gift.enabled", true);
+    }
+
+    public int getWarriorGiftVotesRequired() {
+        return Math.max(1, plugin.getConfig().getInt("vote.warrior-gift.votes-required", 5));
+    }
+
+    public int getWarriorGiftProgress(Player player) {
+        PlayerData data = dataFor(player);
+        if (data == null) return 0;
+        seedLifetimeVotes(player, data);
+        return data.getLifetimeVotes();
+    }
+
+    public boolean hasClaimedWarriorGift(Player player) {
+        PlayerData data = dataFor(player);
+        return data != null && data.hasClaimedVoteWarriorGift();
+    }
+
+    public void recordVoteForWarriorGift(Player player) {
+        PlayerData data = dataFor(player);
+        if (data == null) return;
+        data.setLifetimeVotes(data.getLifetimeVotes() + 1);
+        tryGrantWarriorGift(player);
+    }
+
+    public void tryGrantWarriorGift(Player player) {
+        if (player == null || !isWarriorGiftEnabled()) return;
+        PlayerData data = dataFor(player);
+        if (data == null) return;
+
+        seedLifetimeVotes(player, data);
+
+        if (data.hasClaimedVoteWarriorGift()) return;
+        if (data.getLifetimeVotes() < getWarriorGiftVotesRequired()) return;
+        if (alreadyHasWarriorOrHigher(player)) return;
+        if (plugin.getItemManager() == null || plugin.getGiftManager() == null) return;
+
+        synchronized (data) {
+            if (data.hasClaimedVoteWarriorGift()) return;
+            data.setVoteWarriorGiftClaimed(true);
+        }
+        plugin.getPlayerDataManager().savePlayer(player.getUniqueId());
+
+        ItemStack tag = plugin.getItemManager().createRankNametag("Warrior");
+        plugin.getGiftManager().addGift(player.getUniqueId(), tag, null, "APEX");
+
+        player.sendMessage(ChatUtil.color("&d&lGIFT &8» &7Warrior rank (30d). &d/gifts &7to open."));
+        player.playSound(player.getLocation(), Sound.LEVEL_UP, 1f, 1.4f);
+    }
+
+    private void seedLifetimeVotes(Player player, PlayerData data) {
+        if (data.hasClaimedVoteWarriorGift()) return;
+        int monthly = getMonthlyVotes(player);
+        if (monthly > data.getLifetimeVotes()) {
+            data.setLifetimeVotes(monthly);
+        }
+    }
+
+    private PlayerData dataFor(Player player) {
+        if (player == null || plugin.getPlayerDataManager() == null) return null;
+        return plugin.getPlayerDataManager().getData(player.getUniqueId());
+    }
+
+    public static boolean alreadyHasWarriorOrHigher(Player player) {
+        if (player == null) return false;
+        return player.hasPermission("apex.rank.warrior")
+                || player.hasPermission("apex.rank.vanguard")
+                || player.hasPermission("apex.rank.serpent")
+                || player.hasPermission("apex.rank.apex");
     }
 
     public List<MonthlyVoteEntry> getTopMonthlyVotes(int limit) {

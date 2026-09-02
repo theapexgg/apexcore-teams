@@ -8,6 +8,7 @@ import gg.theapex.core.managers.EventManager;
 import gg.theapex.core.utils.TitleUtils;
 import org.bukkit.*;
 import org.bukkit.block.Block;
+import org.bukkit.block.BlockFace;
 import org.bukkit.entity.Player;
 import org.bukkit.entity.Snowball;
 import org.bukkit.event.EventHandler;
@@ -15,13 +16,17 @@ import org.bukkit.event.EventPriority;
 import org.bukkit.event.HandlerList;
 import org.bukkit.event.Listener;
 import org.bukkit.event.block.BlockBreakEvent;
+import org.bukkit.event.entity.EntityDamageByEntityEvent;
 import org.bukkit.event.entity.EntityDamageEvent;
 import org.bukkit.event.entity.ProjectileHitEvent;
+import org.bukkit.event.entity.ProjectileLaunchEvent;
 import org.bukkit.event.player.PlayerMoveEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.scheduler.BukkitRunnable;
 import org.bukkit.scheduler.BukkitTask;
+import org.bukkit.util.BlockIterator;
+import org.bukkit.util.Vector;
 
 import java.util.*;
 import java.util.concurrent.ThreadLocalRandom;
@@ -37,6 +42,8 @@ public class SpleefEvent extends GameEvent implements Listener {
     private boolean gracePeriod = true;
     private boolean ended = false;
     private BukkitTask heartbeatTask;
+    /** 1.8 ProjectileHitEvent can zero velocity — snapshot at throw. */
+    private final Map<UUID, Vector> snowballVelocity = new HashMap<UUID, Vector>();
 
     public SpleefEvent(ApexCore plugin, EventManager manager, String mapName) {
         super(plugin, manager);
@@ -122,6 +129,7 @@ public class SpleefEvent extends GameEvent implements Listener {
         ended = true;
         HandlerList.unregisterAll(this);
         if (heartbeatTask != null) heartbeatTask.cancel();
+        snowballVelocity.clear();
         fillFloor(Material.SNOW_BLOCK);
         alivePlayers.clear();
     }
@@ -137,19 +145,60 @@ public class SpleefEvent extends GameEvent implements Listener {
     }
 
     @EventHandler
+    public void onSnowballLaunch(ProjectileLaunchEvent e) {
+        if (!(e.getEntity() instanceof Snowball)) return;
+        if (!(e.getEntity().getShooter() instanceof Player)) return;
+        Player shooter = (Player) e.getEntity().getShooter();
+        if (!alivePlayers.contains(shooter.getUniqueId())) return;
+        if (gracePeriod || ended) {
+            e.setCancelled(true);
+            return;
+        }
+        snowballVelocity.put(e.getEntity().getUniqueId(), e.getEntity().getVelocity().clone());
+    }
+
+    @EventHandler
     public void onProjectileHit(ProjectileHitEvent e) {
         if (!(e.getEntity() instanceof Snowball)) return;
         Snowball snowball = (Snowball) e.getEntity();
+        Vector velocity = snowballVelocity.remove(snowball.getUniqueId());
+        if (velocity == null) velocity = snowball.getVelocity();
         if (!(snowball.getShooter() instanceof Player)) return;
         Player shooter = (Player) snowball.getShooter();
-        if (!alivePlayers.contains(shooter.getUniqueId()) || gracePeriod) return;
-        // 1.8.9 ProjectileHitEvent has no getHitBlock() — use impact location
-        org.bukkit.Location loc = snowball.getLocation();
-        Block b = loc.getBlock();
-        if (b.getType() == Material.AIR) {
-            b = loc.subtract(0, 1, 0).getBlock();
+        if (!alivePlayers.contains(shooter.getUniqueId()) || gracePeriod || ended) return;
+        Block hit = resolveSnowballBreakBlock(snowball, velocity);
+        if (hit != null) breakSnowBlock(shooter, hit);
+    }
+
+    /**
+     * Snowballs knock alive players (0 HP) and still register if WorldGuard pvp is off.
+     * Other damage stays cancelled so shovels cannot kill.
+     */
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = false)
+    public void onSnowballHitPlayer(EntityDamageByEntityEvent e) {
+        if (!(e.getEntity() instanceof Player)) return;
+        if (!(e.getDamager() instanceof Snowball)) return;
+
+        Player victim = (Player) e.getEntity();
+        Snowball snowball = (Snowball) e.getDamager();
+        if (!alivePlayers.contains(victim.getUniqueId()) || gracePeriod || ended) {
+            e.setCancelled(true);
+            return;
         }
-        if (b.getType() != Material.AIR) breakSnowBlock(shooter, b);
+        if (!(snowball.getShooter() instanceof Player)) {
+            e.setCancelled(true);
+            return;
+        }
+        Player shooter = (Player) snowball.getShooter();
+        if (!alivePlayers.contains(shooter.getUniqueId())
+                || shooter.getUniqueId().equals(victim.getUniqueId())) {
+            e.setCancelled(true);
+            return;
+        }
+
+        e.setCancelled(false);
+        e.setDamage(0.0D);
+        victim.setNoDamageTicks(0);
     }
 
     @EventHandler
@@ -161,12 +210,15 @@ public class SpleefEvent extends GameEvent implements Listener {
         }
     }
 
-    @EventHandler
+    @EventHandler(priority = EventPriority.HIGH)
     public void onDamage(EntityDamageEvent e) {
         if (!(e.getEntity() instanceof Player)) return;
-        if (alivePlayers.contains(e.getEntity().getUniqueId())) {
-            e.setCancelled(true);
+        if (!alivePlayers.contains(e.getEntity().getUniqueId())) return;
+        if (e instanceof EntityDamageByEntityEvent
+                && ((EntityDamageByEntityEvent) e).getDamager() instanceof Snowball) {
+            return;
         }
+        e.setCancelled(true);
     }
 
     @EventHandler
@@ -254,15 +306,94 @@ public class SpleefEvent extends GameEvent implements Listener {
     }
 
     private void breakSnowBlock(Player player, Block b) {
-        if (b.getType() == Material.SNOW_BLOCK && isInRegion(b.getLocation())) {
+        if (isBreakableSnow(b)) {
             b.setType(Material.AIR);
             player.getInventory().addItem(new ItemStack(Material.SNOW_BALL));
         }
     }
 
+    /**
+     * 1.8 has no {@code getHitBlock()} / {@code getHitEntity()}. Ray along throw,
+     * then snow under a nearby player (entity hits eat the projectile first).
+     */
+    private Block resolveSnowballBreakBlock(Snowball snowball, Vector velocity) {
+        Location impact = snowball.getLocation();
+        Block alongRay = findSnowAlongVelocity(impact, velocity);
+        if (alongRay != null) return alongRay;
+
+        Player near = nearestAlivePlayer(impact, 1.75D);
+        if (near != null) {
+            Block under = near.getLocation().getBlock().getRelative(BlockFace.DOWN);
+            if (isBreakableSnow(under)) return under;
+        }
+
+        return findSnowNear(impact);
+    }
+
+    private Block findSnowAlongVelocity(Location impact, Vector velocity) {
+        World world = impact.getWorld();
+        if (world == null || velocity == null || velocity.lengthSquared() < 1.0E-6) return null;
+        Vector dir = velocity.clone().normalize();
+        Vector start = impact.toVector().subtract(dir.clone().multiply(0.75D));
+        try {
+            BlockIterator it = new BlockIterator(world, start, dir, 0.0D, 3);
+            while (it.hasNext()) {
+                Block b = it.next();
+                if (isBreakableSnow(b)) return b;
+                if (b.getType() != Material.AIR) break;
+            }
+        } catch (IllegalStateException ignored) {
+        }
+        return null;
+    }
+
+    private Block findSnowNear(Location impact) {
+        Block origin = impact.getBlock();
+        for (int dy = 0; dy <= 2; dy++) {
+            Block found = firstSnowAround(origin.getRelative(0, -dy, 0));
+            if (found != null) return found;
+        }
+        return null;
+    }
+
+    private Block firstSnowAround(Block origin) {
+        if (isBreakableSnow(origin)) return origin;
+        BlockFace[] faces = {
+                BlockFace.DOWN, BlockFace.UP, BlockFace.NORTH,
+                BlockFace.SOUTH, BlockFace.EAST, BlockFace.WEST
+        };
+        for (int i = 0; i < faces.length; i++) {
+            Block b = origin.getRelative(faces[i]);
+            if (isBreakableSnow(b)) return b;
+        }
+        return null;
+    }
+
+    private Player nearestAlivePlayer(Location loc, double maxDist) {
+        if (loc.getWorld() == null) return null;
+        Player closest = null;
+        double best = maxDist * maxDist;
+        for (UUID uuid : alivePlayers) {
+            Player p = Bukkit.getPlayer(uuid);
+            if (p == null || !p.isOnline()) continue;
+            if (!p.getWorld().equals(loc.getWorld())) continue;
+            double d = p.getLocation().distanceSquared(loc);
+            if (d <= best) {
+                best = d;
+                closest = p;
+            }
+        }
+        return closest;
+    }
+
+    private boolean isBreakableSnow(Block b) {
+        return b != null && b.getType() == Material.SNOW_BLOCK && isInRegion(b.getLocation());
+    }
+
     private void giveSpleefKit(Player p) {
         p.getInventory().clear();
         p.getInventory().setItem(0, new ItemStack(Material.DIAMOND_SPADE));
+        p.getInventory().setItem(1, new ItemStack(Material.SNOW_BALL, 16));
     }
 
     // ── GameEvent Overrides ───────────────────────────────────────────────────

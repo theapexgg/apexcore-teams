@@ -42,6 +42,7 @@ public class TagsGUIListener implements Listener {
         String tagId = null;
         int pageTarget = -1;
         boolean isFilter = false;
+        boolean isClear = false;
 
         if (lore != null) {
             for (String line : lore) {
@@ -59,12 +60,26 @@ public class TagsGUIListener implements Listener {
                 else if (stripped.equals("FILTER")) {
                     isFilter = true;
                 }
+                else if (stripped.equals("CLEAR")) {
+                    isClear = true;
+                }
             }
         }
 
         // 3. HANDLE FILTER BUTTON
         if (isFilter) {
             plugin.getChatTagManager().toggleFilter(player);
+            return;
+        }
+
+        if (isClear) {
+            plugin.getChatTagManager().clearActiveTag(player);
+            int currentPage = 1;
+            try {
+                String pagePart = title.substring(title.indexOf('(') + 1, title.indexOf('/'));
+                currentPage = Integer.parseInt(pagePart);
+            } catch (Exception ignored) {}
+            plugin.getChatTagManager().openTagsGUI(player, currentPage);
             return;
         }
 

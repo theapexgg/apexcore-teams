@@ -346,6 +346,11 @@ public class GiveItemCommand implements CommandExecutor, TabCompleter {
                 return plugin.getItemManager().getMysteryBook("Rare");
             case "book_legendary":
                 return plugin.getItemManager().getMysteryBook("Legendary");
+            case "book_sharp5":
+            case "book_sharpv":
+                return plugin.getItemManager().getSharpnessVBook();
+            case "book_prot1":
+                return plugin.getItemManager().getProtectionIBook();
 
             // ── Combat Items ──────────────────────────────────────────────
             case "combatweb":

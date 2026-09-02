@@ -211,7 +211,7 @@ commands:
     aliases: [ccolor, cchat]
 
   rankcolor:
-    description: Open rank color selector
+    description: Open name color selector
     usage: /rankcolor
     aliases: [rcolor, rankcolour]
 
@@ -362,7 +362,7 @@ commands:
     usage: /<command>
 
   stats:
-    description: View player statistics in chat, or /stats top for leaderboards
+    description: View player stats, or /stats top for leaderboards
     usage: /<command> [player|top]
     aliases: [s, stat]
 
@@ -389,8 +389,8 @@ commands:
     permission: apex.admin
 
   combatdebug:
-    description: Toggle PvP damage breakdown or death drop debug (staff)
-    usage: /<command> [death]
+    description: Toggle PvP damage breakdown, death drop debug, or staff combat profiler
+    usage: /<command> [death|profiler [off|global|radius|player] [player|blocks]]
     permission: apex.admin
 
   trash:

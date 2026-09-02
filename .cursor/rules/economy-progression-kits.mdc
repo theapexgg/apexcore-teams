@@ -18,6 +18,7 @@ Companion to `minecraft-1.8.9.mdc`. CarbonSpigot 1.8.9 / Java 8 only.
 - World loot: **P3/P4 mix scraps**, **P4U3**, **P4U3 special sets**, leftover **P5U5** as trophy
 - 247 / default gear stays **Starter-tagged** (no anvil merge toward P5)
 - Live `kits.yml` migrates via `seed-version` in `KitManager` — bump when loadouts change
+- **`/shop` and `/mobshop`:** mergeable **P3U3** catch-up (not Starter) plus fight util packs (pearls / heals / XP / Web Field). No finished P4U3+ / named sets on the shelf. Gods stay **`/shop` only**. Prot IV books are the slow anvil bump. Live `shop.yml` migrates via `seed-version` in `ShopManager`
 
 ## Economy
 

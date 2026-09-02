@@ -38,6 +38,8 @@ public class MongoManager {
     private MongoCollection<Document> staffLogsCollection;
     private MongoCollection<Document> killDeathHistoryCollection;
     private MongoCollection<Document> seasonArchivesCollection;
+    private MongoCollection<Document> analyticsDailyCollection;
+    private MongoCollection<Document> analyticsUniquesCollection;
 
     /**
      * Dedicated pool for join/quit profile I/O and async upserts.
@@ -101,6 +103,8 @@ public class MongoManager {
             this.staffLogsCollection = database.getCollection("staff_logs");
             this.killDeathHistoryCollection = database.getCollection("kill_death_history");
             this.seasonArchivesCollection = database.getCollection("season_archives");
+            this.analyticsDailyCollection = database.getCollection("analytics_daily");
+            this.analyticsUniquesCollection = database.getCollection("analytics_uniques");
 
             new WebDataIndexService(plugin, this).initializeAsync();
             plugin.getLogger().info("Successfully connected to MongoDB.");
@@ -143,6 +147,8 @@ public class MongoManager {
     public MongoCollection<Document> getStaffLogsCollection() { return staffLogsCollection; }
     public MongoCollection<Document> getKillDeathHistoryCollection() { return killDeathHistoryCollection; }
     public MongoCollection<Document> getSeasonArchivesCollection() { return seasonArchivesCollection; }
+    public MongoCollection<Document> getAnalyticsDailyCollection() { return analyticsDailyCollection; }
+    public MongoCollection<Document> getAnalyticsUniquesCollection() { return analyticsUniquesCollection; }
 
     /** Shared NetworkCore `server_meta` (vote party lives here so Teams + Clash share one meter). */
     public MongoCollection<Document> getNetworkServerMetaCollection() {

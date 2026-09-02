@@ -92,8 +92,8 @@ public final class ShopGUI implements Listener {
 
         inv.setItem(SLOT_PAGE_ITEMS, navItem(Material.CHEST, page == 1,
                 "&e&lItem Shop",
-                "&7Combat gear, pots, pearls,",
-                "&7food, and supplies.",
+                "&7P3 gear, pots, pearls,",
+                "&7and fight restock.",
                 "",
                 page == 1 ? "&aYou are here" : "&eClick to open"));
         inv.setItem(SLOT_PAGE_ENCHANTS, navItem(Material.ENCHANTED_BOOK, page == 2,

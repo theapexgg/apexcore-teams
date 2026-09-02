@@ -7,6 +7,7 @@ import gg.theapex.core.ApexCore;
 import gg.theapex.core.managers.EventManager;
 import gg.theapex.core.utils.ActionBar;
 import gg.theapex.core.utils.ChatUtil;
+import gg.theapex.core.utils.ChunkSectionUpdate;
 import gg.theapex.core.utils.TitleUtils;
 import org.bukkit.*;
 import org.bukkit.block.Block;
@@ -54,8 +55,13 @@ public class BlockPartyEvent extends GameEvent implements Listener {
     private final Map<Byte, String> colorNames = new HashMap<>();
     private final Map<Byte, ChatColor> chatColors = new HashMap<>();
 
-    // Cached floor Y — resolved once per game start, reused every round
+    // Cached floor Y + wool XZ — resolved once per game start, reused every round
     private int cachedFloorY = -1;
+    private int cachedFloorMinX;
+    private int cachedFloorMaxX;
+    private int cachedFloorMinZ;
+    private int cachedFloorMaxZ;
+    private boolean floorBoundsReady;
 
     /** Player inventory slots 0–8 are the hotbar (1.8). */
     private static final int HOTBAR_FIRST = 0;
@@ -230,6 +236,7 @@ public class BlockPartyEvent extends GameEvent implements Listener {
      * Removes all wool that is NOT the target colour and eliminates
      * any player standing on a removed block.
      */
+    @SuppressWarnings("deprecation")
     private void dropOtherColors() {
         if (ended || !manager.isEventRunning()) return;
         isColorDrop = true;
@@ -260,29 +267,18 @@ public class BlockPartyEvent extends GameEvent implements Listener {
         }
         alivePlayers.removeAll(eliminated);
 
-        // ── Remove non-target wool blocks and force client updates ────────
-        ProtectedRegion reg = getRegion();
-        if (reg != null) {
-            BlockVector min = reg.getMinimumPoint();
-            BlockVector max = reg.getMaximumPoint();
-
-            List<Player> onlinePlayers = new ArrayList<>();
-            for (UUID uid : manager.getPlayers()) {
-                Player op = Bukkit.getPlayer(uid);
-                if (op != null && op.isOnline()) onlinePlayers.add(op);
-            }
-
-            for (int x = min.getBlockX(); x <= max.getBlockX(); x++) {
-                for (int z = min.getBlockZ(); z <= max.getBlockZ(); z++) {
+        // ── Remove non-target wool (one MapChunk per dirty chunk, not per block) ──
+        if (floorBoundsReady) {
+            ChunkSectionUpdate update = new ChunkSectionUpdate(world, cachedFloorY);
+            for (int x = cachedFloorMinX; x <= cachedFloorMaxX; x++) {
+                for (int z = cachedFloorMinZ; z <= cachedFloorMaxZ; z++) {
                     Block b = world.getBlockAt(x, cachedFloorY, z);
                     if (b.getType() == Material.WOOL && b.getData() != targetColor) {
-                        b.setType(Material.AIR);
-                        for (Player op : onlinePlayers) {
-                            op.sendBlockChange(b.getLocation(), Material.AIR, (byte) 0);
-                        }
+                        update.set(x, z, Material.AIR, (byte) 0);
                     }
                 }
             }
+            update.flush();
         }
 
         manager.broadcast("&7" + eliminated.size() + " eliminated. &a" + alivePlayers.size() + " surviving.");
@@ -422,8 +418,10 @@ public class BlockPartyEvent extends GameEvent implements Listener {
      * that contains the most wool blocks. This avoids a single-column probe missing
      * the floor when the WG cuboid includes walls, air gaps, or off-corner builds.
      * If there is no wool yet, uses the region's minimum Y (flat floor can be filled).
+     * Also caches the wool XZ bounding box so padded WG cuboids are not rewritten every round.
      */
     private int resolveFloorY() {
+        floorBoundsReady = false;
         ProtectedRegion reg = getRegion();
         if (reg == null) return -1;
         BlockVector min = reg.getMinimumPoint();
@@ -445,90 +443,68 @@ public class BlockPartyEvent extends GameEvent implements Listener {
                 bestY = y;
             }
         }
+
+        cachedFloorMinX = min.getBlockX();
+        cachedFloorMaxX = max.getBlockX();
+        cachedFloorMinZ = min.getBlockZ();
+        cachedFloorMaxZ = max.getBlockZ();
+        if (bestWool > 0) {
+            int woolMinX = Integer.MAX_VALUE;
+            int woolMaxX = Integer.MIN_VALUE;
+            int woolMinZ = Integer.MAX_VALUE;
+            int woolMaxZ = Integer.MIN_VALUE;
+            for (int x = min.getBlockX(); x <= max.getBlockX(); x++) {
+                for (int z = min.getBlockZ(); z <= max.getBlockZ(); z++) {
+                    if (world.getBlockAt(x, bestY, z).getType() == Material.WOOL) {
+                        if (x < woolMinX) woolMinX = x;
+                        if (x > woolMaxX) woolMaxX = x;
+                        if (z < woolMinZ) woolMinZ = z;
+                        if (z > woolMaxZ) woolMaxZ = z;
+                    }
+                }
+            }
+            cachedFloorMinX = woolMinX;
+            cachedFloorMaxX = woolMaxX;
+            cachedFloorMinZ = woolMinZ;
+            cachedFloorMaxZ = woolMaxZ;
+        }
+        floorBoundsReady = true;
         return bestY;
     }
 
-    @SuppressWarnings("deprecation")
     private void fillSolidFloor(byte data) {
-        ProtectedRegion reg = getRegion();
-        if (reg == null || cachedFloorY == -1) return;
-        BlockVector min = reg.getMinimumPoint();
-        BlockVector max = reg.getMaximumPoint();
-
-        // Collect online players in the event for forced client-side refreshes.
-        List<Player> onlinePlayers = new ArrayList<>();
-        for (UUID uid : manager.getPlayers()) {
-            Player p = Bukkit.getPlayer(uid);
-            if (p != null && p.isOnline()) onlinePlayers.add(p);
-        }
-
-        for (int x = min.getBlockX(); x <= max.getBlockX(); x++) {
-            for (int z = min.getBlockZ(); z <= max.getBlockZ(); z++) {
-                Block b = world.getBlockAt(x, cachedFloorY, z);
-                b.setType(Material.WOOL);
-                b.setData(data);
-                // Force all participants to see the new block immediately.
-                for (Player p : onlinePlayers) {
-                    p.sendBlockChange(b.getLocation(), Material.WOOL, data);
-                }
+        if (!floorBoundsReady || cachedFloorY == -1) return;
+        ChunkSectionUpdate update = new ChunkSectionUpdate(world, cachedFloorY);
+        for (int x = cachedFloorMinX; x <= cachedFloorMaxX; x++) {
+            for (int z = cachedFloorMinZ; z <= cachedFloorMaxZ; z++) {
+                update.set(x, z, Material.WOOL, data);
             }
         }
+        update.flush();
     }
 
-    @SuppressWarnings("deprecation")
     private void fillRandomFloor(byte requiredColor) {
-        ProtectedRegion reg = getRegion();
-        if (reg == null || cachedFloorY == -1) return;
-        BlockVector min = reg.getMinimumPoint();
-        BlockVector max = reg.getMaximumPoint();
-
-        List<Player> onlinePlayers = new ArrayList<>();
-        for (UUID uid : manager.getPlayers()) {
-            Player p = Bukkit.getPlayer(uid);
-            if (p != null && p.isOnline()) onlinePlayers.add(p);
-        }
-
+        if (!floorBoundsReady || cachedFloorY == -1) return;
+        ChunkSectionUpdate update = new ChunkSectionUpdate(world, cachedFloorY);
         boolean placedRequiredColor = false;
         ThreadLocalRandom random = ThreadLocalRandom.current();
-        for (int x = min.getBlockX(); x <= max.getBlockX(); x++) {
-            for (int z = min.getBlockZ(); z <= max.getBlockZ(); z++) {
+        for (int x = cachedFloorMinX; x <= cachedFloorMaxX; x++) {
+            for (int z = cachedFloorMinZ; z <= cachedFloorMaxZ; z++) {
                 byte data = (byte) random.nextInt(16);
                 if (data == requiredColor) placedRequiredColor = true;
-                Block b = world.getBlockAt(x, cachedFloorY, z);
-                b.setType(Material.WOOL);
-                b.setData(data);
-                for (Player p : onlinePlayers) {
-                    p.sendBlockChange(b.getLocation(), Material.WOOL, data);
-                }
+                update.set(x, z, Material.WOOL, data);
             }
         }
-
         if (!placedRequiredColor) {
-            int centerX = min.getBlockX() + ((max.getBlockX() - min.getBlockX()) / 2);
-            int centerZ = min.getBlockZ() + ((max.getBlockZ() - min.getBlockZ()) / 2);
-            Block b = world.getBlockAt(centerX, cachedFloorY, centerZ);
-            b.setType(Material.WOOL);
-            b.setData(requiredColor);
-            for (Player p : onlinePlayers) {
-                p.sendBlockChange(b.getLocation(), Material.WOOL, requiredColor);
-            }
+            int centerX = cachedFloorMinX + ((cachedFloorMaxX - cachedFloorMinX) / 2);
+            int centerZ = cachedFloorMinZ + ((cachedFloorMaxZ - cachedFloorMinZ) / 2);
+            update.set(centerX, centerZ, Material.WOOL, requiredColor);
         }
+        update.flush();
     }
 
-    @SuppressWarnings("deprecation")
     private void restoreFloor() {
-        ProtectedRegion reg = getRegion();
-        if (reg == null || cachedFloorY == -1) return;
-        BlockVector min = reg.getMinimumPoint();
-        BlockVector max = reg.getMaximumPoint();
-        for (int x = min.getBlockX(); x <= max.getBlockX(); x++) {
-            for (int z = min.getBlockZ(); z <= max.getBlockZ(); z++) {
-                Block b = world.getBlockAt(x, cachedFloorY, z);
-                b.setType(Material.WOOL);
-                b.setData((byte) 0);
-                // No player send on restore — the event ended so clients will chunk-reload.
-            }
-        }
+        fillSolidFloor((byte) 0);
     }
 
     // ────────────────────────────────────────────────────────────────────────

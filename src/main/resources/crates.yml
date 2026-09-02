@@ -67,7 +67,7 @@ crates:
       items:
       - ENDER_PEARL 8
     - name: '&7&lSlowness Splash (3:00)'
-      chance: 10.5
+      chance: 4.0
       preview-material: POTION 1 16458
       items:
       - POTION 1 16458
@@ -81,8 +81,29 @@ crates:
       preview-material: EXP_BOTTLE
       items:
       - EXP_BOTTLE 16
+    - name: '&e&l32x XP Bottles'
+      chance: 3.5
+      preview-material: EXP_BOTTLE
+      items:
+      - EXP_BOTTLE 32
+    - name: '&f&lCommon Enchantment Book'
+      chance: 7.0
+      commands:
+      - giveitem book_common %player%
+    - name: '&b&lRare Enchantment Book'
+      chance: 2.5
+      commands:
+      - giveitem book_rare %player%
+    - name: '&c&lSharpness V Book'
+      chance: 3.5
+      commands:
+      - giveitem book_sharp5 %player%
+    - name: '&b&lProtection I Book'
+      chance: 4.0
+      commands:
+      - giveitem book_prot1 %player%
     - name: '&a&lSmall Money Pouch'
-      chance: 12.5
+      chance: 8.0
       commands:
       - giveitem money_pouch_small %player%
     - name: '&e&lMedium Money Pouch'
@@ -179,8 +200,29 @@ crates:
       preview-material: EXP_BOTTLE
       items:
       - EXP_BOTTLE 16
+    - name: '&e&l48x XP Bottles'
+      chance: 3.5
+      preview-material: EXP_BOTTLE
+      items:
+      - EXP_BOTTLE 48
+    - name: '&f&lCommon Enchantment Book'
+      chance: 7.0
+      commands:
+      - giveitem book_common %player%
+    - name: '&b&lRare Enchantment Book'
+      chance: 2.5
+      commands:
+      - giveitem book_rare %player%
+    - name: '&c&lSharpness V Book'
+      chance: 3.5
+      commands:
+      - giveitem book_sharp5 %player%
+    - name: '&b&lProtection I Book'
+      chance: 4.0
+      commands:
+      - giveitem book_prot1 %player%
     - name: '&7Slowness Splash (3:00)'
-      chance: 9.0
+      chance: 4.0
       preview-material: POTION 1 16458
       items:
       - POTION 1 16458
@@ -263,7 +305,7 @@ crates:
       - ENDER_CHEST 1 name:&a&lSmall_Money_Pouch lore:&8&mÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇ|__&7A_sealed_&5ender_pouch_&7holding|__&7mystery_currency._Open_it_to|__&7reveal_your_balance_reward.|&a|_&7Small_tier_&8-_&aquick_cash_drops||__&7Possible_payout:|__&a&l$250_&8┬╗_&a&l$1,000||__&7Result_&emay_broadcast_&7to_chat.|&8&mÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇ|__&eRight-click_&7to_open|
         DURABILITY:1
     - name: '&cStrength I (8:00)'
-      chance: 10.0
+      chance: 6.0
       broadcast: false
       items:
       - POTION:73 1 name:&cStrength_I_(8:00)

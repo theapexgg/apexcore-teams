@@ -61,8 +61,7 @@ public class TagsCommand implements CommandExecutor, TabCompleter {
                 return true;
             }
             Player player = (Player) sender;
-            plugin.getChatTagManager().setActiveTag(player, "default");
-            player.sendMessage(PREFIX + ChatColor.GRAY + "Cleared active tag.");
+            plugin.getChatTagManager().clearActiveTag(player);
             return true;
         }
 

@@ -53,15 +53,12 @@ category-aliases:
   "unfair advantage": Cheating
 
 # Broadcast on issue (not on revoke)
-# Placeholders: %player%, %duration_phrase%, %duration_natural%, %category%, %tier%, %reason%, %issuer%
+# Ban / acban look is ApexTheme.announceMiningCamp (JAILED centered stack). YAML announce.ban
+# and announce.cheating are ignored so a live punishments.yml merge does not fight the JAR.
+# Placeholders (mute/blacklist/kick/warn): %player%, %duration_phrase%, %duration_natural%,
+# %category%, %tier%, %reason%, %issuer%
 announce:
   enabled: true
-  cheating:
-    - "&6%player% &7has been sent to the mining camp &c%duration_phrase%&7."
-    - "&8(&7Unfair Advantage)"
-  ban:
-    - "&6%player% &7has been sent to the mining camp &c%duration_phrase%&7."
-    - "&7Offence: &f%category%"
   mute:
     - "&6%player% &7has been &c&lmuted&c%duration_phrase%&7."
     - "&7Offence: &f%category%"

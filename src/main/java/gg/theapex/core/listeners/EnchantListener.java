@@ -785,7 +785,7 @@ public class EnchantListener implements Listener {
     }
 
     /** Max custom enchants per gear piece (must match {@link AnvilListener}). */
-    private static final int MAX_CUSTOM_ENCHANTS = 5;
+    private static final int MAX_CUSTOM_ENCHANTS = 6;
 
     private boolean checkCap(ApexEnchant incoming, ItemStack gear) {
         int cap = MAX_CUSTOM_ENCHANTS;

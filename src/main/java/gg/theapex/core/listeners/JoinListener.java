@@ -109,6 +109,10 @@ public class JoinListener implements Listener {
             data.setLastJoinAt(now);
         }
 
+        if (plugin.getAnalyticsManager() != null) {
+            plugin.getAnalyticsManager().recordJoin(uuid, firstJoin);
+        }
+
         if (firstJoin) {
             e.setJoinMessage("");
             data.setHasPlayed(true);
@@ -132,6 +136,10 @@ public class JoinListener implements Listener {
         }
         if (plugin.getCompetitiveQuestManager() != null) {
             plugin.getCompetitiveQuestManager().applyPendingKothQuestProgress(p);
+        }
+        if (plugin.getVoteManager() != null) {
+            plugin.getVoteManager().checkPending(p);
+            plugin.getVoteManager().tryGrantWarriorGift(p);
         }
 
         // Weekly / daily kit availability reminder (after profile + cooldowns are loaded)

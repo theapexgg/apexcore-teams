@@ -289,6 +289,8 @@ public class PlayerDataManager {
 
                 // Misc
                 data.setClaimedNameMC(doc.getBoolean("claimedNameMC", false));
+                data.setLifetimeVotes(doc.getInteger("lifetimeVotes", 0));
+                data.setVoteWarriorGiftClaimed(doc.getBoolean("voteWarriorGiftClaimed", false));
                 data.setParkourClaimTimes(getDocLongList(doc, "parkourClaims"));
                 Object lpc = doc.get("lastParkourClaim");
                 if (data.getParkourClaimTimes().isEmpty() && lpc instanceof Number) {
@@ -351,7 +353,13 @@ public class PlayerDataManager {
                     for (String tag : (List<String>) doc.get("ownedTags"))
                         data.addOwnedTag(tag);
                 }
-                data.setActiveTag(doc.getString("activeTag"));
+                String loadedTag = doc.getString("activeTag");
+                if (loadedTag != null && (loadedTag.isEmpty()
+                        || loadedTag.equalsIgnoreCase("default")
+                        || loadedTag.equalsIgnoreCase("player"))) {
+                    loadedTag = null;
+                }
+                data.setActiveTag(loadedTag);
 
                 // ── Inventory / vault / ender ──────────────────────────────
                 data.setEnderChestData(doc.getString("enderChestData"));
@@ -587,6 +595,8 @@ public class PlayerDataManager {
         final boolean discordVerifyRewardClaimed = data.isDiscordVerifyRewardClaimed();
         final String  discordIdSnap              = data.getDiscordId();
         final boolean claimedNameMC              = data.hasClaimedNameMC();
+        final int     lifetimeVotes              = data.getLifetimeVotes();
+        final boolean voteWarriorGiftClaimed     = data.hasClaimedVoteWarriorGift();
         final List<Long> parkourClaimsSnap       = new ArrayList<Long>(data.getParkourClaimTimes());
         final int     playtimeSeconds = data.getPlaytimeSeconds();
         final int     dailyStreak     = data.getDailyStreak();
@@ -616,7 +626,12 @@ public class PlayerDataManager {
 
         // Tags
         final List<String> ownedTagsSnap = new ArrayList<>(data.getOwnedTags());
-        final String activeTagSnap       = data.getActiveTag();
+        String activeTagSnap             = data.getActiveTag();
+        if (activeTagSnap != null && (activeTagSnap.isEmpty()
+                || activeTagSnap.equalsIgnoreCase("default")
+                || activeTagSnap.equalsIgnoreCase("player"))) {
+            activeTagSnap = null;
+        }
 
         // Bounty / duels / cf
         final int duelWinsSnap   = data.getDuelWins();
@@ -713,6 +728,8 @@ public class PlayerDataManager {
                         .append("discordVerifyRewardClaimed", discordVerifyRewardClaimed)
                         .append("discordId",       discordIdSnap)
                         .append("claimedNameMC",   claimedNameMC)
+                        .append("lifetimeVotes",   lifetimeVotes)
+                        .append("voteWarriorGiftClaimed", voteWarriorGiftClaimed)
                         .append("parkourClaims",   parkourClaimsSnap)
                         .append("tokens",          tokens)
                         .append("mobCoins",        mobCoins)
@@ -769,6 +786,7 @@ public class PlayerDataManager {
                 if (inventory != null)                  setFields.append("inventory", inventory);
 
                 Document unsetFields = new Document();
+                if (activeTagSnap == null)              unsetFields.append("activeTag", "");
                 if (jailInventoryBackupSnap == null)    unsetFields.append("jailInventoryBackup", "");
                 if (jailArmorBackupSnap == null)        unsetFields.append("jailArmorBackup", "");
                 if (staffInventoryBackupSnap == null)   unsetFields.append("staffInventoryBackup", "");
@@ -1283,7 +1301,7 @@ public class PlayerDataManager {
     public String   getChatColor(UUID uuid)                  { return chatColorMap.getOrDefault(uuid, "&f"); }
     public void     setChatColor(UUID uuid, String color)    { chatColorMap.put(uuid, (color == null || color.isEmpty()) ? "&f" : color); }
 
-    /** Empty string = use LuckPerms prefix color as-is. */
+    /** Empty string = use the rank's default name color. */
     public String   getRankColor(UUID uuid) {
         String c = rankColorMap.get(uuid);
         return c == null ? "" : c;

@@ -6,6 +6,7 @@ import com.google.gson.reflect.TypeToken;
 import gg.theapex.core.ApexCore;
 import gg.theapex.core.data.Punishment;
 import gg.theapex.core.network.NetworkCorePunishmentBridge;
+import gg.theapex.core.utils.ApexTheme;
 import gg.theapex.core.utils.ChatUtil;
 import org.bukkit.Bukkit;
 import org.bukkit.command.CommandSender;
@@ -32,8 +33,6 @@ public class PunishmentManager {
 
     private String anticheatIssuer = "AntiCheat";
 
-    private final List<String> announceBanLines = new ArrayList<>();
-    private final List<String> announceCheatingLines = new ArrayList<>();
     private final List<String> announceMuteLines = new ArrayList<>();
     private final List<String> announceBlacklistLines = new ArrayList<>();
     private final List<String> announceKickLines = new ArrayList<>();
@@ -138,15 +137,11 @@ public class PunishmentManager {
         blacklistKickMessage = config.getString("blacklist.kick-message", blacklistKickMessage);
         anticheatIssuer = plugin.getConfig().getString("punishments.anticheat-issuer", "AntiCheat");
 
-        announceBanLines.clear();
-        announceCheatingLines.clear();
         announceMuteLines.clear();
         announceBlacklistLines.clear();
         announceKickLines.clear();
         announceWarnLines.clear();
         announceEnabled = config.getBoolean("announce.enabled", true);
-        announceBanLines.addAll(config.getStringList("announce.ban"));
-        announceCheatingLines.addAll(config.getStringList("announce.cheating"));
         announceMuteLines.addAll(config.getStringList("announce.mute"));
         announceBlacklistLines.addAll(config.getStringList("announce.blacklist"));
         announceKickLines.addAll(config.getStringList("announce.kick"));
@@ -423,7 +418,7 @@ public class PunishmentManager {
                 target.sendMessage(ChatUtil.color("&8&m--------------------------------------------------"));
             }
 
-            broadcastBanAnnounce(targetName, issuerName, reason, duration, tier);
+            broadcastBanAnnounce(targetName, issuerName, reason, duration);
 
         } else if (type == Punishment.Type.MUTE) {
             if (target != null) {
@@ -933,11 +928,16 @@ public class PunishmentManager {
     }
 
     private void broadcastBanAnnounce(String targetName, String issuerName,
-                                      String reason, long duration, int tier) {
+                                      String reason, long duration) {
+        if (!announceEnabled) return;
         boolean cheating = issuerName.equalsIgnoreCase(anticheatIssuer)
                 || reason.startsWith("Cheating");
-        List<String> lines = cheating ? announceCheatingLines : announceBanLines;
-        broadcastAnnounce(lines, targetName, issuerName, reason, duration, tier);
+        ApexTheme.announceMiningCamp(
+                targetName,
+                formatDurationNatural(duration),
+                parseCategoryFromReason(reason),
+                cheating
+        );
     }
 
     private void broadcastAnnounce(List<String> lines, String targetName, String issuerName,

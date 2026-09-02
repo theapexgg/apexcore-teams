@@ -191,6 +191,41 @@ public final class ApexTheme {
         );
     }
 
+    // ── Jail / ban broadcasts (centered stack, strike style) ─────────────────
+
+    /**
+     * Public jail/ban — {@code JAILED} header, mines in the sentence, offence on hover.
+     * Karhu / {@code acban} always hover as Unfair Advantage; staff {@code /ban} uses the ladder category.
+     */
+    public static void announceMiningCamp(String playerName, String durationNatural,
+                                          String category, boolean cheating) {
+        String offence = cheating ? "Unfair Advantage" : miningCampOffence(category);
+        BroadcastUtil.centeredStackHover(
+                "&c&lJAILED",
+                metaLine("Offence", offence),
+                "&6" + playerName + " &7has been sent to the mines"
+                        + miningCampDuration(durationNatural)
+        );
+    }
+
+    private static String miningCampDuration(String durationNatural) {
+        if (durationNatural == null || durationNatural.isEmpty()
+                || "expired".equalsIgnoreCase(durationNatural.trim())) {
+            return "&7.";
+        }
+        if ("permanent".equalsIgnoreCase(durationNatural.trim())) {
+            return " &cpermanently&7.";
+        }
+        return " for &c" + durationNatural.trim() + "&7.";
+    }
+
+    private static String miningCampOffence(String category) {
+        if (category == null || category.trim().isEmpty()) {
+            return "Ban";
+        }
+        return category.trim();
+    }
+
     // ── Team booster broadcasts (centered stack, outpost style) ───────────────
 
     /** Team Point Booster popped — who used it on hover. */
@@ -298,23 +333,12 @@ public final class ApexTheme {
         );
     }
 
-    /** Player Supply Signal called. */
+    /** Player Supply Signal called. Intentionally silent — flares were chat-spam. */
     public static void announceSupplySignalCalled(String ownerName, String coords, int delaySeconds) {
-        BroadcastUtil.centeredStackHover(
-                "&6&lSUPPLY SIGNAL",
-                "&7Player-called cache\n&7Lands in &e" + delaySeconds + "s",
-                "&f" + ownerName + " &7called a supply cache",
-                "&7Warzone &f" + coords + " &8· &elands in " + delaySeconds + "s"
-        );
     }
 
-    /** Player Supply Signal landed / owner lock. */
+    /** Player Supply Signal landed. Intentionally silent — same as call-in. */
     public static void announceSupplySignalLanded(String ownerName, int ownerLockSeconds) {
-        BroadcastUtil.centeredStack(
-                "&6&lSUPPLY SIGNAL",
-                "&7Supply cache landed",
-                "&f" + ownerName + " &7has &e" + ownerLockSeconds + "s &7first claim"
-        );
     }
 
     /** Locked airdrop inbound warning. */
@@ -327,13 +351,8 @@ public final class ApexTheme {
         );
     }
 
-    /** Locked airdrop touched down. */
+    /** Locked airdrop touched down. Silent — inbound still announces. */
     public static void announceLockedDropLanded(String coords, String lockDuration) {
-        BroadcastUtil.centeredStack(
-                "&5&lLOCKED DROP",
-                "&7Sealed crate down at &f" + coords,
-                "&chold the site &7(" + lockDuration + ")"
-        );
     }
 
     /** Locked airdrop claimed — team points/tokens on hover. */

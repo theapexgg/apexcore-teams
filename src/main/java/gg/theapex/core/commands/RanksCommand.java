@@ -69,20 +69,39 @@ public class RanksCommand implements CommandExecutor, Listener {
 
         inv.setItem(13, buildYourCard(player, tier));
 
-        inv.setItem(19, rankItem(Material.IRON_CHESTPLATE, 0, tier,
-                "&6&lWARRIOR",
-                "&7Entry rank.",
-                "",
-                "&eCommands",
-                "&8┃ &e/kit &7— Warrior always-on, daily, weekly",
-                "&8┃ &e/reclaim &7— map starter keys",
-                "&8┃ &e/ec &7— 54-slot ender chest",
-                "&8┃ &e/pv &7— 3 personal vaults",
-                "&8┃ &e/fix &7— 1 free repair / day",
-                "",
-                "&aFeatures",
-                "&8┃ &7MobCoins &a1.25x",
-                "&8┃ &7Paid /fix: &a$450"));
+        if (tier < 0) {
+            inv.setItem(19, rankItem(Material.IRON_CHESTPLATE, 0, tier,
+                    "&b&lWARRIOR",
+                    "&7Entry rank.",
+                    "",
+                    "&eCommands",
+                    "&8┃ &e/kit &7— Warrior always-on, daily, weekly",
+                    "&8┃ &e/reclaim &7— map starter keys",
+                    "&8┃ &e/ec &7— 54-slot ender chest",
+                    "&8┃ &e/pv &7— 3 personal vaults",
+                    "&8┃ &e/fix &7— 1 free repair / day",
+                    "",
+                    "&aFeatures",
+                    "&8┃ &7MobCoins &a1.25x",
+                    "&8┃ &7Paid /fix: &a$450",
+                    "",
+                    "&8┃ &7Earn a 30d tag: &evote 5 times &8(once)"));
+        } else {
+            inv.setItem(19, rankItem(Material.IRON_CHESTPLATE, 0, tier,
+                    "&b&lWARRIOR",
+                    "&7Entry rank.",
+                    "",
+                    "&eCommands",
+                    "&8┃ &e/kit &7— Warrior always-on, daily, weekly",
+                    "&8┃ &e/reclaim &7— map starter keys",
+                    "&8┃ &e/ec &7— 54-slot ender chest",
+                    "&8┃ &e/pv &7— 3 personal vaults",
+                    "&8┃ &e/fix &7— 1 free repair / day",
+                    "",
+                    "&aFeatures",
+                    "&8┃ &7MobCoins &a1.25x",
+                    "&8┃ &7Paid /fix: &a$450"));
+        }
 
         inv.setItem(21, rankItem(Material.GOLD_CHESTPLATE, 1, tier,
                 "&d&lVANGUARD",
@@ -112,13 +131,13 @@ public class RanksCommand implements CommandExecutor, Listener {
                 "",
                 "&aFeatures",
                 "&8┃ &7Colored chat &8· &e/chatcolor",
-                "&8┃ &7Rank color &8· &e/rankcolor",
+                "&8┃ &7Name color &8· &e/rankcolor",
                 "&8┃ &7Shop discount &a6%",
                 "&8┃ &7MobCoins &a2x",
                 "&8┃ &7Paid /fix: &a$350"));
 
         inv.setItem(25, rankItem(Material.NETHER_STAR, 3, tier,
-                "&c&lAPEX",
+                "&6&lAPEX",
                 "&7Includes Serpent.",
                 "",
                 "&eCommands",
@@ -129,7 +148,7 @@ public class RanksCommand implements CommandExecutor, Listener {
                 "",
                 "&aFeatures",
                 "&8┃ &7Colored chat &8· &e/chatcolor",
-                "&8┃ &7Rank color &8· &e/rankcolor",
+                "&8┃ &7Name color &8· &e/rankcolor",
                 "&8┃ &7Shop discount &a10%",
                 "&8┃ &7Kill gold &a+25%",
                 "&8┃ &7MobCoins &a2x",
@@ -181,10 +200,10 @@ public class RanksCommand implements CommandExecutor, Listener {
 
     private ItemStack buildYourCard(Player player, int tier) {
         String rankName;
-        if (tier == 3) rankName = "&cAPEX";
+        if (tier == 3) rankName = "&6APEX";
         else if (tier == 2) rankName = "&aSerpent";
         else if (tier == 1) rankName = "&dVanguard";
-        else if (tier == 0) rankName = "&6Warrior";
+        else if (tier == 0) rankName = "&bWarrior";
         else rankName = "&7None";
 
         int vaults = plugin.getVaultManager() != null
