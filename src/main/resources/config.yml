@@ -683,7 +683,7 @@ vanilla-xp:
       max: 8
   duel-win: 8
 economy:
-  initial-balance: 250.0
+  initial-balance: 500.0
   season-reset-starting-balance: 250.0
   min-reward: 9.45
   max-reward: 18.05
@@ -2176,3 +2176,21 @@ rollback:
   max-player-backups: 150
 quests: {}
 clanwar: {}
+team-wagers:
+  min-points: 500
+  min-size: 3
+  max-size: 5
+  default-stake: 500
+  stakes:
+  - 250
+  - 500
+  - 1000
+  elo-start: 1000
+  elo-k: 32
+  match-seconds: 480
+  reconnect-seconds: 30
+  ready-seconds: 60
+  queue-idle-seconds: 180
+  pair-cooldown-hours: 12
+  clan-cooldown-hours: 2
+  arena-region: ''
