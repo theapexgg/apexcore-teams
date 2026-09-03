@@ -593,8 +593,8 @@ progression-xp:
   xp-per-level-100-plus-growth: 3000
   xp-per-level-century-bonus: 8000
   prestige-max-steps: 3
-  prestige-hearts-per-step: 1.0
-  prestige-damage-percent-per-step: 1.0
+  prestige-hearts-per-step: 0.5
+  prestige-damage-percent-per-step: 0.5
   profile-xp-scale-tiers:
     level-25: 0.8
     level-50: 0.6

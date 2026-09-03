@@ -262,12 +262,13 @@ public class StatsGUI implements Listener {
         double hpBonus = data.getPrestigeHealthBonusHearts();
         double damageBonus = data.getPrestigeDamageBonus();
         if (hpBonus <= 0.0D && damageBonus <= 0.0D) return null;
-        return "+" + formatCompact(hpBonus) + " HP"
-                + ApexTypography.SEP_META + "+" + formatCompact(damageBonus) + "% DMG";
+        return "+" + formatPrestigeStat(hpBonus) + " HP"
+                + ApexTypography.SEP_META + "+" + formatPrestigeStat(damageBonus) + "% DMG";
     }
 
-    private String formatCompact(double value) {
-        return value == (long) value ? String.valueOf((long) value) : KD.format(value);
+    private String formatPrestigeStat(double value) {
+        if (value == (long) value) return String.valueOf((long) value);
+        return String.format(Locale.US, "%.1f", value);
     }
 
     private String teamRole(Clan clan, UUID targetId) {

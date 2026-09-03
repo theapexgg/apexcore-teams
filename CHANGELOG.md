@@ -2,6 +2,12 @@
 
 Player- and staff-facing notes for shipped changes. Newest first.
 
+## 2026-09-03 — Prestige is +0.5 / +0.5% per 100
+
+### Changed
+- Prestige is **+0.5 HP and +0.5% PvP damage per 100 levels** (was +1 / +1%). Cap still 3 steps — 1.5 HP and 1.5% at 300+.
+
+---
 ## 2026-09-03 — Weekly $ is the map, not Ranked
 
 ### Changed

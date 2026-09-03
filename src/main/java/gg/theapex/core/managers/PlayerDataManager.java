@@ -90,9 +90,22 @@ public class PlayerDataManager {
         PlayerData.configureProgressionCurve(early, mid, late, growthEvery, growthAmount, centuryBonus);
 
         int maxSteps = plugin.getConfig().getInt("progression-xp.prestige-max-steps", 3);
-        double heartsPerStep = plugin.getConfig().getDouble("progression-xp.prestige-hearts-per-step", 1.0D);
-        double dmgPctPerStep = plugin.getConfig().getDouble("progression-xp.prestige-damage-percent-per-step", 1.0D);
+        double heartsPerStep = plugin.getConfig().getDouble("progression-xp.prestige-hearts-per-step", 0.5D);
+        double dmgPctPerStep = plugin.getConfig().getDouble("progression-xp.prestige-damage-percent-per-step", 0.5D);
+        if (Math.abs(heartsPerStep - 1.0D) < 0.0001D
+                && Math.abs(dmgPctPerStep - 1.0D) < 0.0001D) {
+            heartsPerStep = 0.5D;
+            dmgPctPerStep = 0.5D;
+            plugin.getConfig().set("progression-xp.prestige-hearts-per-step", 0.5D);
+            plugin.getConfig().set("progression-xp.prestige-damage-percent-per-step", 0.5D);
+            plugin.saveConfig();
+        }
         PlayerData.configurePrestigeBonuses(maxSteps, heartsPerStep, dmgPctPerStep);
+        for (Player online : Bukkit.getOnlinePlayers()) {
+            if (getData(online) != null) {
+                applyPrestigeAttributes(online);
+            }
+        }
     }
 
     // ─────────────────────────────────────────────────────────────────────────

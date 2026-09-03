@@ -44,8 +44,8 @@ public class PlayerData {
     private static volatile int xpPerLevelLateGrowthAmount = 2000;
     private static volatile int xpPerLevelCenturyBonus = 5000;
     private static volatile int prestigeMaxSteps = 3;
-    private static volatile double prestigeHeartsPerStep = 1.0D;
-    private static volatile double prestigeDamagePercentPerStep = 1.0D;
+    private static volatile double prestigeHeartsPerStep = 0.5D;
+    private static volatile double prestigeDamagePercentPerStep = 0.5D;
 
     /** Legacy setter (kept for compatibility): uses one value for all brackets. */
     public static void setXpPerLevel(int perLevel) {
@@ -377,16 +377,16 @@ public class PlayerData {
     }
 
     /**
-     * +1% PvP damage per effective prestige step (100 profile levels each).
-     * Capped at {@link #prestigeMaxSteps} steps (default 3% at level 300+).
+     * +0.5% PvP damage per effective prestige step (100 profile levels each).
+     * Capped at {@link #prestigeMaxSteps} steps (default 1.5% at level 300+).
      */
     public double getPrestigeDamageBonus() {
         return getEffectivePrestigeSteps() * prestigeDamagePercentPerStep;
     }
 
     /**
-     * +1.0 hearts max health per effective prestige step.
-     * Capped at {@link #prestigeMaxSteps} steps (default 3 hearts at level 300+).
+     * +0.5 hearts max health per effective prestige step.
+     * Capped at {@link #prestigeMaxSteps} steps (default 1.5 hearts at level 300+).
      */
     public double getPrestigeHealthBonusHearts() {
         return getEffectivePrestigeSteps() * prestigeHeartsPerStep;

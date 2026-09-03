@@ -781,13 +781,18 @@ public class PlayerAdminCommand implements CommandExecutor, TabCompleter {
         int bpXp = plugin.getPlayerDataManager().getApexXP(target.uuid);
         int bpReq = plugin.getPlayerDataManager().getXPToNextLevel(bpLevel);
         sender.sendMessage(ChatUtil.color("&7Battle Pass: &6Tier " + bpLevel + " &8(&f" + bpXp + "/" + bpReq + " XP&8)"));
-        sender.sendMessage(ChatUtil.color("&7Prestige: &e+" + String.format("%.0f", dmgBonus) + "% dmg &8| &c+" +
-                String.format("%.0f", hpBonus) + " hearts"));
+        sender.sendMessage(ChatUtil.color("&7Prestige: &e+" + formatPrestigeStat(dmgBonus) + "% dmg &8| &c+" +
+                formatPrestigeStat(hpBonus) + " HP"));
         sender.sendMessage(ChatUtil.color("&7Stats: &c" + kills + " &7kills &8| &7" + deaths + " deaths &8| &e" +
                 String.format("%.2f", kd) + " KD"));
         sender.sendMessage(ChatUtil.color("&7Streak: &6" + streak + " &8(&fbest: &6" + bestStreak + "&8)"));
         sender.sendMessage(ChatUtil.color("&8&m━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"));
         return true;
+    }
+
+    private static String formatPrestigeStat(double value) {
+        if (value == (long) value) return String.valueOf((long) value);
+        return String.format(Locale.US, "%.1f", value);
     }
 
     @Override
