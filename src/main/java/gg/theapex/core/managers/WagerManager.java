@@ -18,6 +18,7 @@ import net.md_5.bungee.api.chat.TextComponent;
 import org.bukkit.Bukkit;
 import org.bukkit.GameMode;
 import org.bukkit.Location;
+import org.bukkit.Material;
 import org.bukkit.Sound;
 import org.bukkit.World;
 import org.bukkit.command.CommandSender;
@@ -29,14 +30,15 @@ import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.entity.EntityDamageByEntityEvent;
+import org.bukkit.event.entity.EntityDamageEvent;
 import org.bukkit.event.entity.PlayerDeathEvent;
 import org.bukkit.event.player.PlayerCommandPreprocessEvent;
+import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerMoveEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.event.player.PlayerRespawnEvent;
 import org.bukkit.event.player.PlayerTeleportEvent;
 import org.bukkit.inventory.ItemStack;
-import org.bukkit.inventory.PlayerInventory;
 import org.bukkit.projectiles.ProjectileSource;
 import org.bukkit.scheduler.BukkitTask;
 
@@ -82,6 +84,7 @@ public class WagerManager implements Listener {
     private final Map<String, List<Long>> pairWinAt = new ConcurrentHashMap<String, List<Long>>();
     private final Map<UUID, ItemStack[]> deathContents = new ConcurrentHashMap<UUID, ItemStack[]>();
     private final Map<UUID, ItemStack[]> deathArmor = new ConcurrentHashMap<UUID, ItemStack[]>();
+    private final Set<UUID> keepKitUntilRespawn = Collections.newSetFromMap(new ConcurrentHashMap<UUID, Boolean>());
     private final Map<UUID, FamilyCache> familyCache = new ConcurrentHashMap<UUID, FamilyCache>();
     private final List<MatchRecord> history = new ArrayList<MatchRecord>();
 
@@ -180,6 +183,11 @@ public class WagerManager implements Listener {
 
     public boolean isInWager(UUID uuid) {
         return uuid != null && live != null && live.contains(uuid);
+    }
+
+    /** True while a Ranked death/end is still holding their kit (skip spawn auto-kit). */
+    public boolean shouldKeepRankedKit(Player p) {
+        return p != null && (isInWager(p) || keepKitUntilRespawn.contains(p.getUniqueId()));
     }
 
     public WagerMatch getLive() {
@@ -784,10 +792,12 @@ public class WagerManager implements Listener {
         Set<UUID> everyone = new HashSet<UUID>(match.rosterA);
         everyone.addAll(match.rosterB);
         everyone.addAll(match.spectators);
+        keepKitUntilRespawn.addAll(everyone);
 
         for (UUID id : everyone) {
             Player p = Bukkit.getPlayer(id);
             if (p == null || !p.isOnline()) continue;
+            restoreInv(p);
             p.setGameMode(GameMode.SURVIVAL);
             p.setAllowFlight(false);
             p.setFlying(false);
@@ -795,8 +805,16 @@ public class WagerManager implements Listener {
                 plugin.getSpawnManager().teleportToSpawn(p);
             }
         }
-        deathContents.clear();
-        deathArmor.clear();
+        Bukkit.getScheduler().runTaskLater(plugin, new Runnable() {
+            @Override
+            public void run() {
+                for (UUID id : everyone) {
+                    deathContents.remove(id);
+                    deathArmor.remove(id);
+                    keepKitUntilRespawn.remove(id);
+                }
+            }
+        }, 60L);
 
         if (refund || winner == null) {
             if (a != null) {
@@ -1185,10 +1203,16 @@ public class WagerManager implements Listener {
 
     private int countAlive(Set<UUID> roster) {
         int n = 0;
+        long now = System.currentTimeMillis();
         for (UUID id : roster) {
             if (live.eliminated.contains(id)) continue;
             Player p = Bukkit.getPlayer(id);
-            if (p != null && p.isOnline()) n++;
+            if (p != null && p.isOnline()) {
+                n++;
+                continue;
+            }
+            Long until = live.disconnected.get(id);
+            if (until != null && until.longValue() > now) n++;
         }
         return n;
     }
@@ -1207,13 +1231,14 @@ public class WagerManager implements Listener {
         if (live == null) return;
         live.eliminated.add(p.getUniqueId());
         live.spectators.add(p.getUniqueId());
+        keepKitUntilRespawn.add(p.getUniqueId());
         Bukkit.getScheduler().runTaskLater(plugin, new Runnable() {
             @Override
             public void run() {
+                restoreInv(p);
                 if (live == null || !live.contains(p.getUniqueId())) return;
                 p.setGameMode(GameMode.SPECTATOR);
                 if (specSpawn != null) p.teleport(specSpawn);
-                restoreInv(p);
             }
         }, 1L);
         checkWipe();
@@ -1238,22 +1263,36 @@ public class WagerManager implements Listener {
         if (sameA || sameB) e.setCancelled(true);
     }
 
-    @EventHandler(priority = EventPriority.HIGHEST)
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onLethal(EntityDamageEvent e) {
+        if (live == null) return;
+        if (!(e.getEntity() instanceof Player)) return;
+        Player p = (Player) e.getEntity();
+        if (!isInWager(p) || live.eliminated.contains(p.getUniqueId())) return;
+        if (p.getHealth() - e.getFinalDamage() > 0.0D) return;
+        snapshotInv(p, null);
+    }
+
+    @EventHandler(priority = EventPriority.LOWEST)
     public void onDeath(PlayerDeathEvent e) {
         Player p = e.getEntity();
         if (!isInWager(p) || live == null || live.eliminated.contains(p.getUniqueId())) return;
-        snapshotInv(p);
+        e.setKeepInventory(true);
+        snapshotInv(p, e);
         e.getDrops().clear();
         e.setDroppedExp(0);
         e.setDeathMessage(null);
+        keepKitUntilRespawn.add(p.getUniqueId());
         eliminate(p);
     }
 
     @EventHandler
     public void onRespawn(PlayerRespawnEvent e) {
         Player p = e.getPlayer();
-        if (live == null || !live.contains(p.getUniqueId())) return;
-        if (specSpawn != null) e.setRespawnLocation(specSpawn);
+        boolean ranked = live != null && live.contains(p.getUniqueId());
+        boolean holdKit = keepKitUntilRespawn.contains(p.getUniqueId());
+        if (!ranked && !holdKit) return;
+        if (ranked && specSpawn != null) e.setRespawnLocation(specSpawn);
         Bukkit.getScheduler().runTaskLater(plugin, new Runnable() {
             @Override
             public void run() {
@@ -1262,6 +1301,31 @@ public class WagerManager implements Listener {
                     p.setGameMode(GameMode.SPECTATOR);
                     if (specSpawn != null) p.teleport(specSpawn);
                 }
+            }
+        }, 1L);
+    }
+
+    @EventHandler
+    public void onJoin(PlayerJoinEvent e) {
+        Player p = e.getPlayer();
+        if (live == null || !live.contains(p.getUniqueId())) return;
+        live.disconnected.remove(p.getUniqueId());
+        final UUID id = p.getUniqueId();
+        Bukkit.getScheduler().runTaskLater(plugin, new Runnable() {
+            @Override
+            public void run() {
+                if (live == null || !live.contains(id)) return;
+                Player back = Bukkit.getPlayer(id);
+                if (back == null || !back.isOnline()) return;
+                restoreInv(back);
+                if (live.eliminated.contains(id)) {
+                    back.setGameMode(GameMode.SPECTATOR);
+                    if (specSpawn != null) back.teleport(specSpawn);
+                    return;
+                }
+                Location pad = live.rosterA.contains(id) ? spawnA : spawnB;
+                if (pad != null) back.teleport(pad);
+                back.setGameMode(GameMode.SURVIVAL);
             }
         }, 1L);
     }
@@ -1310,6 +1374,7 @@ public class WagerManager implements Listener {
         if (!isInWager(p)) return;
         if (e.getCause() == PlayerTeleportEvent.TeleportCause.PLUGIN) return;
         if (e.getCause() == PlayerTeleportEvent.TeleportCause.UNKNOWN) return;
+        if (e.getCause() == PlayerTeleportEvent.TeleportCause.ENDER_PEARL) return;
         if (live.eliminated.contains(p.getUniqueId())) return;
         e.setCancelled(true);
     }
@@ -1330,18 +1395,51 @@ public class WagerManager implements Listener {
 
     // ── Inventory keep ─────────────────────────────────────────────────────
 
-    private void snapshotInv(Player p) {
-        PlayerInventory inv = p.getInventory();
-        deathContents.put(p.getUniqueId(), cloneItems(inv.getContents()));
-        deathArmor.put(p.getUniqueId(), cloneItems(inv.getArmorContents()));
+    private void snapshotInv(Player p, PlayerDeathEvent death) {
+        ItemStack[] contents = cloneItems(p.getInventory().getContents());
+        ItemStack[] armor = cloneItems(p.getInventory().getArmorContents());
+        if (isEmpty(contents) && isEmpty(armor) && death != null && death.getDrops() != null) {
+            contents = packDrops(death.getDrops());
+        }
+        if (isEmpty(contents) && isEmpty(armor)) {
+            if (deathContents.containsKey(p.getUniqueId())) return;
+            return;
+        }
+        deathContents.put(p.getUniqueId(), contents);
+        deathArmor.put(p.getUniqueId(), armor);
     }
 
     private void restoreInv(Player p) {
-        ItemStack[] contents = deathContents.remove(p.getUniqueId());
-        ItemStack[] armor = deathArmor.remove(p.getUniqueId());
-        if (contents != null) p.getInventory().setContents(contents);
-        if (armor != null) p.getInventory().setArmorContents(armor);
+        if (p == null) return;
+        ItemStack[] contents = deathContents.get(p.getUniqueId());
+        ItemStack[] armor = deathArmor.get(p.getUniqueId());
+        if (contents == null && armor == null) return;
+        if (!isEmpty(p.getInventory().getContents()) && !isEmpty(p.getInventory().getArmorContents())) {
+            return;
+        }
+        if (contents != null) p.getInventory().setContents(cloneItems(contents));
+        if (armor != null) p.getInventory().setArmorContents(cloneItems(armor));
         p.updateInventory();
+    }
+
+    private boolean isEmpty(ItemStack[] items) {
+        if (items == null) return true;
+        for (int i = 0; i < items.length; i++) {
+            ItemStack it = items[i];
+            if (it != null && it.getType() != Material.AIR && it.getAmount() > 0) return false;
+        }
+        return true;
+    }
+
+    private ItemStack[] packDrops(java.util.Collection<ItemStack> drops) {
+        ItemStack[] out = new ItemStack[36];
+        int i = 0;
+        for (ItemStack it : drops) {
+            if (it == null || it.getType() == Material.AIR) continue;
+            if (i >= out.length) break;
+            out[i++] = it.clone();
+        }
+        return out;
     }
 
     private ItemStack[] cloneItems(ItemStack[] src) {
