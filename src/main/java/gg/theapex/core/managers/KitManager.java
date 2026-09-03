@@ -213,7 +213,7 @@ public class KitManager {
                 return;
             }
         }
-        if (plugin.getWagerManager() != null && plugin.getWagerManager().isInWager(p)) {
+        if (plugin.getWagerManager() != null && plugin.getWagerManager().shouldKeepRankedKit(p)) {
             return;
         }
         p.getInventory().clear();
@@ -1356,6 +1356,9 @@ public class KitManager {
             sound(p, Sound.LEVEL_UP);
             p.closeInventory();
             kitReminderSignature.remove(uuid);
+            if (plugin.getAnalyticsManager() != null) {
+                plugin.getAnalyticsManager().recordKitClaim();
+            }
             return true;
         } finally {
             claiming.remove(uuid);
