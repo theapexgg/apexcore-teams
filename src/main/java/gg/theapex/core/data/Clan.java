@@ -66,7 +66,8 @@ public class Clan {
     private long weeklyPointsEpochMs;
     private int kothWins;
 
-    /** Ranked Team Wager rating. Start 1000. Pays weekly place, not Team Points. */
+    /** Silent matchmaking rating for team wagers. Not a weekly prize board. */
+    private int wagerElo = 1000;
     private int wagerElo = 1000;
     private int wagerWins;
     private int wagerLosses;

@@ -73,14 +73,12 @@ public class WagerQueueGUI implements Listener {
         ItemStack fill = new ItemBuilder(Material.STAINED_GLASS_PANE, 1, (short) 15).setName(" ").build();
         for (int i = 0; i < 54; i++) inv.setItem(i, fill);
 
-        int place = wager.getRankedPlace(clan);
-        String placeStr = place > 0 ? "#" + place : "-";
         inv.setItem(SLOT_INFO, new ItemBuilder(Material.NETHER_STAR)
-                .setName("&6&lRanked")
+                .setName("&6&lTeam Wager")
                 .setLore(
-                        "&7Rating &8· &f" + clan.getWagerElo() + " &8(" + placeStr + ")",
+                        "&7Own kit. Last standing. Keep items.",
                         "&7Record &8· &f" + clan.getWagerRecord(),
-                        "&7Qualify &8· &f" + wager.getMinPoints() + " Team Points",
+                        "&7Need &f" + wager.getMinPoints() + " &7Team Points to queue.",
                         "&7Yours &8· &f" + (int) clan.getPoints() + " Pts",
                         "",
                         "&7Captain picks &f" + wager.getMinSize() + "&7-&f" + wager.getMaxSize()
@@ -154,7 +152,7 @@ public class WagerQueueGUI implements Listener {
 
         inv.setItem(SLOT_LEAVE, new ItemBuilder(Material.REDSTONE)
                 .setName("&cLeave queue")
-                .setLore("&7Drop Ranked queue or a challenge.")
+                .setLore("&7Drop the queue or a challenge.")
                 .build());
     }
 

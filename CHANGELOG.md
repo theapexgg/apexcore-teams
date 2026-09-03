@@ -2,6 +2,15 @@
 
 Player- and staff-facing notes for shipped changes. Newest first.
 
+## 2026-09-03 — Weekly $ is the map, not Ranked
+
+### Changed
+- Weekly `$` follows **this week's Team Points** (hills / events / bosses). Not Ranked Elo. Not the queue.
+- Scoreboard shows weekly rank + points again. `/team show` no longer lists Elo.
+- Team Wager stays: own kit, last standing, keep items, optional stake. Hidden Elo is matchmaking only.
+
+---
+
 ## 2026-09-02 — Ranked anti-abuse
 
 ### Added

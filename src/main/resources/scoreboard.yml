@@ -25,7 +25,6 @@ combat:
 clan:
   header: "&6&l{clan}"
   ranking: "{detail}&7Ranking: &e#{rank}"
-  ranked: "{detail}&7Ranked: &e{elo} &8({record})"
   points: "{detail}&7Points: &e{points}"
   no-team: "&6No Team"
   no-team-hint-1: "{detail}&7Type &f/team"

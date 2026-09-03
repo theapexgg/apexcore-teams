@@ -59,8 +59,8 @@ import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * Ranked Team Wager — own-kit 3v3 / 4v4 / 5v5. Elo is the payout board.
- * Team Points are the qualify gate and match chip.
+ * Team Wager — own-kit 3v3 / 4v4 / 5v5. Keep items. Last standing.
+ * Team Points are the qualify gate and match chip. Weekly $ is the map sprint board.
  */
 public class WagerManager implements Listener {
 
@@ -556,15 +556,16 @@ public class WagerManager implements Listener {
         int n = Math.min(10, Math.max(1, limit));
         List<Clan> top = getRankedTop(n);
         sender.sendMessage(ChatUtil.color("&8&m----------------------------------"));
-        sender.sendMessage(ChatUtil.color("  &6&lRANKED"));
+        sender.sendMessage(ChatUtil.color("  &6&lTEAM WAGER"));
+        sender.sendMessage(ChatUtil.color("  &7Record only. Weekly $ is the map board."));
         sender.sendMessage("");
         if (top.isEmpty()) {
-            sender.sendMessage(ChatUtil.color("  &7No ratings yet."));
+            sender.sendMessage(ChatUtil.color("  &7No fights yet."));
         } else {
             for (int i = 0; i < top.size(); i++) {
                 Clan c = top.get(i);
                 sender.sendMessage(ChatUtil.color("  &e#" + (i + 1) + " &f" + c.getName()
-                        + " &8[&e" + c.getWagerElo() + " &8· &7" + c.getWagerRecord() + "&8]"));
+                        + " &8[&7" + c.getWagerRecord() + "&8]"));
             }
         }
         sender.sendMessage(ChatUtil.color("&8&m----------------------------------"));
@@ -863,10 +864,9 @@ public class WagerManager implements Listener {
                     + " ended in &f" + (elapsed / 1000L) + "s&7. Check it.");
         }
 
-        String sign = winnerChange >= 0 ? "+" : "";
         Bukkit.broadcastMessage(prefix() + ChatUtil.color("&a" + winner.getName()
                 + " &7beats &c" + loser.getName()
-                + " &8(&a" + sign + winnerChange + " Ranked&8) &8· &e+" + match.stake + " Pts"));
+                + " &8· &e+" + match.stake + " Pts"));
     }
 
     private int eloDelta(int self, int opp, boolean win) {

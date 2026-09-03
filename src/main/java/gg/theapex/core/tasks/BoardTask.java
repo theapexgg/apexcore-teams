@@ -352,12 +352,20 @@ public class BoardTask extends BukkitRunnable {
             if (clan != null) {
                 // Fixed gold — nametag upgrade colour stays on nametags only, not the sidebar.
                 lines.add(layout.format("clan.header", "clan", clan.getName()));
-                lines.add(layout.format("clan.ranked",
-                        "elo", String.valueOf(clan.getWagerElo()),
-                        "record", clan.getWagerRecord()));
+                String weeklyPlace = "-";
+                if (plugin.getClanManager() != null) {
+                    List<Clan> weekly = plugin.getClanManager().getAllClansSortedByWeeklyPoints();
+                    for (int i = 0; i < weekly.size(); i++) {
+                        if (weekly.get(i).getId().equals(clan.getId())) {
+                            weeklyPlace = String.valueOf(i + 1);
+                            break;
+                        }
+                    }
+                }
+                lines.add(layout.format("clan.ranking", "rank", weeklyPlace));
                 double boardPts = plugin.getClanManager() != null
-                        ? plugin.getClanManager().getEffectivePoints(clan)
-                        : clan.getPoints();
+                        ? plugin.getClanManager().getEffectiveWeeklyPoints(clan)
+                        : clan.getWeeklyPoints();
                 lines.add(layout.format("clan.points", "points", formatMoneyShort(boardPts)));
             } else {
                 lines.add(layout.format("clan.no-team"));

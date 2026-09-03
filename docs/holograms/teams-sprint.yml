@@ -2,14 +2,12 @@
 # Copy to: plugins/DecentHolograms/holograms/teams-sprint.yml
 # Requires PlaceholderAPI + ApexCore (%apex_*%)
 #
-# Live weekly Team Points (KoTH / events / outposts). Qualify + wager chips.
-# Weekly $ sits on Ranked now: docs/holograms/teams-ranked.yml
+# Live weekly Team Points (KoTH / Hardpoint / DTC / bosses / events).
+# Weekly $ follows this board. Pay dates: docs/holograms/teams-sprint-dates.yml
 #
-# This week's sprint points (same as %apex_top_clan_*% after the Week 2 remap).
 # Season totals: %apex_top_season_clan_*% (docs/holograms/teams-top.yml).
 #   %apex_top_weekly_clan_name_N% / %apex_top_weekly_clan_value_N%
 #   %apex_sprint_week%  %apex_sprint_reset%
-# Pay dates hologram (beside Ranked): docs/holograms/teams-sprint-dates.yml
 location: world:3994.500:184.950:4739.500
 enabled: true
 display-range: 48
@@ -31,8 +29,8 @@ pages:
     height: 0.30
   - content: ' &7#5 &7%apex_top_weekly_clan_name_5% &8[&7&o%apex_top_weekly_clan_value_5% Pts&8]'
     height: 0.36
-  - content: '&7Qualify Ranked at &f500 Pts &8· &7hills and events'
+  - content: '&7Weekly $ &8» &a#1 $150 &8· &a#2 $100 &8· &a#3 $50'
     height: 0.28
-  - content: '&7Resets &f%apex_sprint_reset%'
+  - content: '&7Hills, events, bosses &8· &7resets &f%apex_sprint_reset%'
     height: 0.28
   actions: {}

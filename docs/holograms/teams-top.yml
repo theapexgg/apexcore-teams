@@ -3,8 +3,8 @@
 # Requires PlaceholderAPI + ApexCore (%apex_*%)
 #
 # Season podium: %apex_top_season_clan_*%  (grind board — no weekly $)
-# Weekly cash follows Ranked: docs/holograms/teams-ranked.yml
-# Payout dates sit beside Ranked: docs/holograms/teams-top-dates.yml
+# Weekly cash follows this week's Team Points: docs/holograms/teams-sprint.yml
+# Payout dates sit beside sprint: docs/holograms/teams-sprint-dates.yml
 location: world:3994.500:184.500:4739.500
 enabled: true
 display-range: 48
@@ -34,7 +34,7 @@ pages:
   - content: '&7%apex_top_season_clan_value_3% &7pts'
     height: 0.30
 
-  - content: '&7Weekly $ follows Ranked place'
+  - content: '&7Weekly $ follows this week''s hills'
     height: 0.28
   - content: '&7Resets &f%apex_sprint_reset%'
     height: 0.24

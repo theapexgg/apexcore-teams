@@ -671,7 +671,6 @@ public class ClanCommand implements CommandExecutor, TabCompleter {
 
         sendInfoBalanceLine(p, clan);
         sendInfoPointsLine(p, clan, seasonRank, leaderViewingOwn);
-        sendInfoRankedLine(p, clan);
         sendInfoTokensLine(p, clan, selfClan);
         sendInfoOutpostsLine(p, heldOutposts);
         sendInfoStatsLine(p, clan, kdrStr);
@@ -912,17 +911,6 @@ public class ClanCommand implements CommandExecutor, TabCompleter {
             click = new ClickEvent(ClickEvent.Action.RUN_COMMAND, "/team top");
         }
         sendLegacyInteractive(p, face.toString(), hover.toString(), click);
-    }
-
-    private void sendInfoRankedLine(Player p, Clan clan) {
-        gg.theapex.core.managers.WagerManager wm = plugin.getWagerManager();
-        int place = wm == null ? -1 : wm.getRankedPlace(clan);
-        String placeStr = place > 0 ? "#" + place : "-";
-        String face = ChatColor.YELLOW + "Ranked: " + ChatColor.GOLD + clan.getWagerElo()
-                + ChatColor.GRAY + " (" + ChatColor.WHITE + clan.getWagerRecord()
-                + ChatColor.GRAY + " · " + placeStr + ChatColor.GRAY + ")";
-        sendLegacyInteractive(p, face, "&7Queue at the Ranked NPC or /team wager",
-                new ClickEvent(ClickEvent.Action.RUN_COMMAND, "/team wager"));
     }
 
     private void sendInfoTokensLine(Player p, Clan clan, Clan selfClan) {
@@ -1632,7 +1620,7 @@ public class ClanCommand implements CommandExecutor, TabCompleter {
         sendHelpLine(p, "kick", "/team kick <player>", "/team kick ", "Kick a member.", false);
         sendHelpLine(p, "info", "/team info [name]", "/team info ", "View team info.", false);
         sendHelpLine(p, "top", "/team top", "/team top", "Season standings.", true);
-        sendHelpLine(p, "wager", "/team wager", "/team wager", "Ranked teamfights.", true);
+        sendHelpLine(p, "wager", "/team wager", "/team wager", "Keep-kit teamfights.", true);
         sendHelpLine(p, "chat", "/team chat <msg>", "/team chat ", "Message your roster.", false);
         sendHelpLine(p, "bank", "/team bank", "/team bank", "View the team bank.", true);
         sendHelpLine(p, "deposit", "/team deposit <amount>", "/team deposit ", "Deposit gold.", false);

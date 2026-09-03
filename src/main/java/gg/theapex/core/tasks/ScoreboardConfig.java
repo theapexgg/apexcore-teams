@@ -91,7 +91,6 @@ public final class ScoreboardConfig {
 
         put("clan.header", "&6&l{clan}");
         put("clan.ranking", "{detail}&7Ranking: &e#{rank}");
-        put("clan.ranked", "{detail}&7Ranked: &e{elo} &8({record})");
         put("clan.points", "{detail}&7Points: &e{points}");
         put("clan.no-team", "&6No Team");
         put("clan.no-team-hint-1", "{detail}&7Type &f/team");
