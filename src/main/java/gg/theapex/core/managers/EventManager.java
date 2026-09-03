@@ -538,9 +538,12 @@ public class EventManager {
             announceMinigameStarting();
         }
         plugin.getLogger().info("[EventManager] Starting event " + currentEvent.getName() + " on map " + currentEvent.getMapName());
-        for (UUID uuid : new HashSet<UUID>(players)) {
-            Player p = Bukkit.getPlayer(uuid);
-            if (p != null) stripEffectsForEventEntry(p);
+        // LMS is own-gear — leave Strength / Speed / gapple hearts on. Minigames still strip.
+        if (!(currentEvent instanceof LMSEvent)) {
+            for (UUID uuid : new HashSet<UUID>(players)) {
+                Player p = Bukkit.getPlayer(uuid);
+                if (p != null) stripEffectsForEventEntry(p);
+            }
         }
         currentEvent.onStart();
 
@@ -1179,8 +1182,8 @@ public class EventManager {
     }
 
     /**
-     * Strip PvP buffs when entering a minigame lobby, LMS, or spectator.
-     * Own-gear LMS gets AutoSpeed back from armor.
+     * Strip PvP buffs when entering a minigame lobby or spectator.
+     * LMS keeps pots — that is a bring-your-own-gear fight.
      */
     public void stripEffectsForEventEntry(Player p) {
         if (p == null || !p.isOnline()) return;

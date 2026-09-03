@@ -2,6 +2,13 @@
 
 Player- and staff-facing notes for shipped changes. Newest first.
 
+## 2026-09-04 — LMS keeps pots
+
+### Fixed
+- **LMS** no longer wipes Strength, Speed, gapple hearts, or other buffs at start. Minigame lobby join still strips them.
+
+---
+
 ## 2026-09-03 — Prestige is +0.5 / +0.5% per 100
 
 ### Changed
