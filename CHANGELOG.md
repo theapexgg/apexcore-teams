@@ -2,6 +2,38 @@
 
 Player- and staff-facing notes for shipped changes. Newest first.
 
+## 2026-09-04 — Hunger Games BR
+
+### Changed
+- **Hunger Games** is a full bowl fight now: loot, hunger, death bags, combat webs in the bowl, chest refill every few minutes, feast at first shrink, deathmatch when three are left or the border bottoms out. Ten minute cap. Compass tracks the nearest alive player.
+
+---
+
+## 2026-09-04 — Team War / HG / stim cleanup
+
+### Fixed
+- **Team War:** DC during match end no longer eats the kit stash. `/cw win` stops the live fight first. Dead specs cannot `/spawn` out. Cross-match hits are blocked.
+- **Hunger Games:** Switch Snowballs only swap alive HG fighters. Empty loot region warns instead of silent empty chests.
+- **Relic:** full inventory no longer bounces the star.
+- **Stims:** delayed Strength restore cannot land in a duel, tournament, or minigame. Chugs are blocked there. LMS still allows them.
+- **Bounty:** a bounty star no longer stacks with the 7% grind-star roll.
+
+---
+
+## 2026-09-04 — Team War arenas
+
+### Added
+- **Team War fights** are real now — multi-arena pads, last team standing, auto bracket advance.
+- Staff picks **Own Items** or a Kit Editor preset (`/cw kit`, panel tile). Wipe or timer → win. `/cw win` stays for disputes.
+- Leaders lock a fight slate with `/cw ready` (or first N online). Staff: `/cw start`, `/cw cancel`, `/cw setspawn`, `/cw setarena`, `/cw arenainfo`.
+
+### Staff setup
+1. Place 1–2 arenas (5v5), optional third for finals: `/cw setspawn <name> a`, `b`, `spec`, then `/cw setarena <name>`.
+2. Open season, set kit, seed, Start from the panel or `/cw start <a> <b>`.
+3. Separate from Ranked pads (`clanwar.arenas` vs Team Wager). See `docs/clanwar-arenas.md`.
+
+---
+
 ## 2026-09-04 — LMS keeps pots
 
 ### Fixed

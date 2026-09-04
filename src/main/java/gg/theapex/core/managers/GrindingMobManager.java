@@ -783,57 +783,86 @@ public class GrindingMobManager implements Listener {
         return createGrindNetherStarStack(Math.max(1, amount));
     }
 
-    private boolean isGrindNetherStar(ItemStack item) {
+    public boolean isGrindNetherStar(ItemStack item) {
         if (item == null || item.getType() != Material.NETHER_STAR || !item.hasItemMeta()) return false;
         ItemMeta a = item.getItemMeta();
         ItemMeta b = grindNetherStarProbe.getItemMeta();
         if (!a.hasDisplayName() || !a.hasLore()) return false;
-        return a.getDisplayName().equals(b.getDisplayName()) && a.getLore().equals(b.getLore());
+        if (!a.getDisplayName().equals(b.getDisplayName())) return false;
+        return loreStartsWith(a.getLore(), b.getLore());
     }
 
     /**
-     * Sells grind-arena Nether Stars (same item as {@link #createGrindNetherStarStack}) for
-     * {@code economy.nether-star-sell-price} each. Runs on the main thread (inventory).
+     * Sells grind Nether Stars plus leftover heads and grind emeralds.
+     * Stars use {@code economy.nether-star-sell-price}; Titan +10% applies to stars only.
      */
     public void sellGrindingNetherStars(Player player) {
-        double priceEach = plugin.getConfig().getDouble("economy.nether-star-sell-price", 8.0);
-        if (priceEach <= 0) {
-            player.sendMessage(ChatUtil.color("&6&lSTAR MERCHANT &8» &cStar sales are turned off right now."));
+        if (plugin.getEconomyManager() == null) {
+            player.sendMessage(ChatUtil.color("&6&lSTAR MERCHANT &8» &cEconomy is unavailable right now."));
             return;
         }
 
-        int sold = 0;
-        double total = 0;
+        double starPrice = plugin.getConfig().getDouble("economy.nether-star-sell-price", 50.0);
+        double emeraldPrice = plugin.getConfig().getDouble("economy.emerald-sell-price", 50.0);
+
+        int starsSold = 0;
+        int emeraldsSold = 0;
+        int headsSold = 0;
+        double starTotal = 0;
+        double leftoverTotal = 0;
         ItemStack[] contents = player.getInventory().getContents();
 
         for (int i = 0; i < contents.length; i++) {
             ItemStack slot = contents[i];
-            if (!isGrindNetherStar(slot)) continue;
-            int amt = slot.getAmount();
-            sold += amt;
-            total += priceEach * amt;
-            player.getInventory().setItem(i, null);
+            if (slot == null) continue;
+
+            if (starPrice > 0 && isGrindNetherStar(slot)) {
+                int amt = slot.getAmount();
+                starsSold += amt;
+                starTotal += starPrice * amt;
+                player.getInventory().setItem(i, null);
+                continue;
+            }
+            if (emeraldPrice > 0 && isGrindEmerald(slot)) {
+                int amt = slot.getAmount();
+                emeraldsSold += amt;
+                leftoverTotal += emeraldPrice * amt;
+                player.getInventory().setItem(i, null);
+                continue;
+            }
+            if (plugin.getItemManager() != null && plugin.getItemManager().isSellablePlayerHead(slot)) {
+                double each = plugin.getItemManager().getHeadSellPrice(slot);
+                if (each <= 0.0D) continue;
+                int amt = Math.max(1, slot.getAmount());
+                headsSold += amt;
+                leftoverTotal += each * amt;
+                player.getInventory().setItem(i, null);
+            }
         }
 
-        if (sold == 0) {
+        if (starsSold == 0 && emeraldsSold == 0 && headsSold == 0) {
             player.sendMessage(ChatUtil.color(
-                    "&6&lSTAR MERCHANT &8» &cNo grind stars to sell. &7These are the gold-named stars from the grind arena."));
+                    "&6&lSTAR MERCHANT &8» &cNothing to sell. &7Grind stars, leftover heads, and emeralds."));
             return;
         }
 
-        SetBonus activeSet = plugin.getSetBonusManager().getActiveSet(player);
-        boolean hasTitanSet = activeSet == SetBonus.ARMANDO;
+        SetBonus activeSet = plugin.getSetBonusManager() != null
+                ? plugin.getSetBonusManager().getActiveSet(player) : null;
+        boolean hasTitanSet = activeSet == SetBonus.ARMANDO && starsSold > 0;
         if (hasTitanSet) {
-            total *= 1.10D; // Titan full set: +10% nether star sell payout.
+            starTotal *= 1.10D; // Titan full set: +10% nether star sell payout.
         }
 
+        double total = starTotal + leftoverTotal;
         plugin.getEconomyManager().deposit(player, total);
         String money = String.format("%,.2f", total);
         player.sendMessage("");
-        player.sendMessage(ChatUtil.color("  &6&lSTAR MERCHANT &8— &eStars sold"));
-        player.sendMessage(ChatUtil.color("  &7You traded &6" + sold + " &7grind star(s) for &a$" + money + "&7."));
+        player.sendMessage(ChatUtil.color("  &6&lSTAR MERCHANT &8— &eSold"));
+        player.sendMessage(ChatUtil.color("  &7You traded "
+                + sellSummary(starsSold, emeraldsSold, headsSold)
+                + " for &a$" + money + "&7."));
         if (hasTitanSet) {
-            player.sendMessage(ChatUtil.color("  &8· &5Titan Set Bonus: &7+10% sell payout applied."));
+            player.sendMessage(ChatUtil.color("  &8· &5Titan Set Bonus: &7+10% star payout applied."));
         }
         player.sendMessage(ChatUtil.color("  &8· &7Funds were added to your balance."));
         player.sendMessage("");
@@ -841,8 +870,26 @@ public class GrindingMobManager implements Listener {
 
         if (plugin.getCommandLogManager() != null) {
             plugin.getCommandLogManager().appendSynthetic(player,
-                    "starmerchant sell " + sold + "x stars -> $" + money);
+                    "starmerchant sell " + starsSold + "x stars "
+                            + emeraldsSold + "x emeralds "
+                            + headsSold + "x heads -> $" + money);
         }
+    }
+
+    private static String sellSummary(int stars, int emeralds, int heads) {
+        StringBuilder sb = new StringBuilder();
+        if (stars > 0) {
+            sb.append("&6").append(stars).append(" &7star").append(stars == 1 ? "" : "s");
+        }
+        if (emeralds > 0) {
+            if (sb.length() > 0) sb.append("&7, ");
+            sb.append("&a").append(emeralds).append(" &7emerald").append(emeralds == 1 ? "" : "s");
+        }
+        if (heads > 0) {
+            if (sb.length() > 0) sb.append("&7, ");
+            sb.append("&e").append(heads).append(" &7head").append(heads == 1 ? "" : "s");
+        }
+        return sb.toString();
     }
 
     // =========================================================

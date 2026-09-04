@@ -61,6 +61,12 @@ public class AnalyticsManager {
     private int deaths;
     private int votes;
     private int uniqueKillers;
+    private int crateOpens;
+    private int kitClaims;
+    private int eventsStarted;
+    private int kothStarts;
+    private long onlineSum;
+    private int onlineSamples;
     private double tpsMin = 20.0D;
     private double tpsSum;
     private int tpsSamples;
@@ -145,6 +151,30 @@ public class AnalyticsManager {
         votes++;
     }
 
+    public synchronized void recordCrateOpen() {
+        if (!ready) return;
+        rolloverIfNeeded();
+        crateOpens++;
+    }
+
+    public synchronized void recordKitClaim() {
+        if (!ready) return;
+        rolloverIfNeeded();
+        kitClaims++;
+    }
+
+    public synchronized void recordEventStart() {
+        if (!ready) return;
+        rolloverIfNeeded();
+        eventsStarted++;
+    }
+
+    public synchronized void recordKothStart() {
+        if (!ready) return;
+        rolloverIfNeeded();
+        kothStarts++;
+    }
+
     private void startTasks() {
         final ApexCore plug = plugin;
         long sampleTicks = Math.max(20L, plug.getConfig().getInt("analytics.sample-seconds", 60) * 20L);
@@ -183,6 +213,8 @@ public class AnalyticsManager {
         int online = Bukkit.getOnlinePlayers().size();
         lastOnline = online;
         if (online > peakOnline) peakOnline = online;
+        onlineSum += online;
+        onlineSamples++;
         playtimeSeconds += (long) online * Math.max(1, plugin.getConfig().getInt("analytics.sample-seconds", 60));
         int hour = ZonedDateTime.now(zone()).getHour();
         if (hour >= 0 && hour < HOURS && online > onlineHours[hour]) {
@@ -224,6 +256,12 @@ public class AnalyticsManager {
         deaths = 0;
         votes = 0;
         uniqueKillers = 0;
+        crateOpens = 0;
+        kitClaims = 0;
+        eventsStarted = 0;
+        kothStarts = 0;
+        onlineSum = 0L;
+        onlineSamples = 0;
         tpsMin = 20.0D;
         tpsSum = 0.0D;
         tpsSamples = 0;
@@ -264,6 +302,12 @@ public class AnalyticsManager {
         deaths = intVal(doc, "deaths");
         votes = intVal(doc, "votes");
         uniqueKillers = intVal(doc, "uniqueKillers");
+        crateOpens = intVal(doc, "crateOpens");
+        kitClaims = intVal(doc, "kitClaims");
+        eventsStarted = intVal(doc, "eventsStarted");
+        kothStarts = intVal(doc, "kothStarts");
+        onlineSum = longVal(doc, "onlineSum");
+        onlineSamples = intVal(doc, "onlineSamples");
         tpsMin = doubleVal(doc, "tpsMin", 20.0D);
         tpsSum = doubleVal(doc, "tpsSum", 0.0D);
         tpsSamples = intVal(doc, "tpsSamples");
@@ -282,19 +326,27 @@ public class AnalyticsManager {
         if (dayId == null || dayId.isEmpty()) return null;
         List<Integer> hours = new ArrayList<Integer>(HOURS);
         for (int i = 0; i < HOURS; i++) hours.add(onlineHours[i]);
-        double avg = tpsSamples > 0 ? tpsSum / (double) tpsSamples : 20.0D;
+        double avgTps = tpsSamples > 0 ? tpsSum / (double) tpsSamples : 20.0D;
+        double avgOnline = onlineSamples > 0 ? (double) onlineSum / (double) onlineSamples : 0.0D;
         return new Document("_id", dayId)
                 .append("uniqueJoins", uniqueJoins)
                 .append("newPlayers", newPlayers)
                 .append("returning", Math.max(0, uniqueJoins - newPlayers))
                 .append("peakOnline", peakOnline)
+                .append("avgOnline", avgOnline)
+                .append("onlineSum", onlineSum)
+                .append("onlineSamples", onlineSamples)
                 .append("playtimeSeconds", playtimeSeconds)
                 .append("kills", kills)
                 .append("deaths", deaths)
                 .append("votes", votes)
                 .append("uniqueKillers", uniqueKillers)
+                .append("crateOpens", crateOpens)
+                .append("kitClaims", kitClaims)
+                .append("eventsStarted", eventsStarted)
+                .append("kothStarts", kothStarts)
                 .append("tpsMin", tpsMin)
-                .append("tpsAvg", avg)
+                .append("tpsAvg", avgTps)
                 .append("tpsSum", tpsSum)
                 .append("tpsSamples", tpsSamples)
                 .append("onlineHours", hours)
@@ -304,6 +356,7 @@ public class AnalyticsManager {
 
     private synchronized Document buildLiveDoc() {
         double tps = tpsSamples > 0 ? tpsSum / (double) tpsSamples : currentTps();
+        double avgOnline = onlineSamples > 0 ? (double) onlineSum / (double) onlineSamples : lastOnline;
         return new Document("_id", LIVE_DOC_ID)
                 .append("online", lastOnline)
                 .append("tps", tps)
@@ -311,7 +364,10 @@ public class AnalyticsManager {
                 .append("uniqueJoinsToday", uniqueJoins)
                 .append("newPlayersToday", newPlayers)
                 .append("peakOnlineToday", peakOnline)
+                .append("avgOnlineToday", avgOnline)
                 .append("killsToday", kills)
+                .append("crateOpensToday", crateOpens)
+                .append("kitClaimsToday", kitClaims)
                 .append("day", dayId)
                 .append("updatedAt", System.currentTimeMillis());
     }

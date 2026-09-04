@@ -29,7 +29,6 @@ import org.bukkit.event.entity.PlayerDeathEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
-import org.bukkit.inventory.meta.SkullMeta;
 import org.bukkit.projectiles.ProjectileSource;
 
 import java.util.List;
@@ -172,6 +171,16 @@ public class KillListener implements Listener {
             assistMap.remove(victim.getUniqueId());
             return;
         }
+        if (plugin.getClanWarManager() != null && plugin.getClanWarManager().getFights() != null
+                && plugin.getClanWarManager().getFights().isInFight(victim)) {
+            event.getDrops().clear();
+            event.setDroppedExp(0);
+            if (plugin.getKillDeathHistoryManager() != null) {
+                plugin.getKillDeathHistoryManager().logDeath(victim, killer, "CLANWAR", false, victimStreakBeforeDeath, -1);
+            }
+            assistMap.remove(victim.getUniqueId());
+            return;
+        }
         // ─────────────────────────────────────────────────────
 
         // Lightning effect at death location (visual only — no fire/damage)
@@ -206,7 +215,7 @@ public class KillListener implements Listener {
                 if (countKill) {
                     handleKillerStats(killer);
                     int flatVanillaXp = handleVanillaKillRewards(killer);
-                    handleCustomDrops(killer, victim, event);
+                    handleCustomDrops(killer, event);
                     killerMoney = handleImmediateRewards(killer, victim);
                     handleDeathTax(killer, victim);
                     handleAssistPayout(killer, victim, killerMoney, flatVanillaXp);
@@ -407,13 +416,21 @@ public class KillListener implements Listener {
     }
 
     // ─────────────────────────────────────────────
-    // CUSTOM DROPS (head + crate key)
+    // CUSTOM DROPS (grind star + crate key)
     // ─────────────────────────────────────────────
 
-    private void handleCustomDrops(Player killer, Player victim, PlayerDeathEvent event) {
-        // BountyListener (HIGH) already claims bounty and adds a head before this runs.
-        if (!hasVictimHeadDrop(event) && ThreadLocalRandom.current().nextInt(100) < 7) {
-            event.getDrops().add(plugin.getItemManager().createHead(victim));
+    private void handleCustomDrops(Player killer, PlayerDeathEvent event) {
+        if (plugin.getGrindingMobManager() != null && ThreadLocalRandom.current().nextInt(100) < 7) {
+            boolean alreadyStar = false;
+            for (ItemStack drop : event.getDrops()) {
+                if (plugin.getGrindingMobManager().isGrindNetherStar(drop)) {
+                    alreadyStar = true;
+                    break;
+                }
+            }
+            if (!alreadyStar) {
+                event.getDrops().add(plugin.getGrindingMobManager().createGrindNetherStarReward(1));
+            }
         }
 
         if (plugin.getCrateManager() != null && ThreadLocalRandom.current().nextInt(100) < 3) {
@@ -421,17 +438,6 @@ public class KillListener implements Listener {
         }
 
         maybeDropKillExpBottles(killer, event);
-    }
-
-    private boolean hasVictimHeadDrop(PlayerDeathEvent event) {
-        Player victim = event.getEntity();
-        for (ItemStack drop : event.getDrops()) {
-            if (drop == null || drop.getType() != Material.SKULL_ITEM) continue;
-            if (!(drop.getItemMeta() instanceof SkullMeta)) continue;
-            SkullMeta meta = (SkullMeta) drop.getItemMeta();
-            if (victim.getName().equals(meta.getOwner())) return true;
-        }
-        return false;
     }
 
     // ─────────────────────────────────────────────

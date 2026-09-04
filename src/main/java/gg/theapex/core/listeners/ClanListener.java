@@ -37,6 +37,8 @@ public class ClanListener implements Listener {
         if (plugin.getDuelManager() != null && plugin.getDuelManager().isActiveFightDeath(victim, killer)) return;
         if (plugin.getTournamentManager() != null && plugin.getTournamentManager().isFighting(victim)) return;
         if (plugin.getWagerManager() != null && plugin.getWagerManager().isInWager(victim)) return;
+        if (plugin.getClanWarManager() != null && plugin.getClanWarManager().getFights() != null
+                && plugin.getClanWarManager().getFights().isInFight(victim)) return;
 
         // Credit death to victim's clan (no Team Points on KitPvP deaths)
         Clan victimClan = plugin.getClanManager().getClanByPlayer(victim);

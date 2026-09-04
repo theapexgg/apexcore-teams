@@ -488,8 +488,7 @@ public class RelicEvent extends GameEvent implements Listener {
         UUID previous = holderId;
         holderId = p.getUniqueId();
         if (!hasRelic(p)) {
-            p.getInventory().addItem(createRelicItem());
-            p.updateInventory();
+            giveRelicItem(p);
         }
         applyCarrierFx(p);
         if (alreadyHolder) return;
@@ -516,8 +515,7 @@ public class RelicEvent extends GameEvent implements Listener {
     private void applyCarrierState(Player p) {
         applyCarrierFx(p);
         if (!hasRelic(p)) {
-            p.getInventory().addItem(createRelicItem());
-            p.updateInventory();
+            giveRelicItem(p);
         }
     }
 
@@ -836,6 +834,24 @@ public class RelicEvent extends GameEvent implements Listener {
             p.setItemOnCursor(null);
         }
         p.updateInventory();
+    }
+
+    private void giveRelicItem(Player p) {
+        if (p == null || hasRelic(p)) return;
+        ItemStack relic = createRelicItem();
+        int empty = p.getInventory().firstEmpty();
+        if (empty >= 0) {
+            p.getInventory().setItem(empty, relic);
+            p.updateInventory();
+            return;
+        }
+        ItemStack displaced = p.getInventory().getItem(8);
+        p.getInventory().setItem(8, relic);
+        p.updateInventory();
+        if (displaced != null && displaced.getType() != Material.AIR && !isRelicStack(displaced)
+                && p.getWorld() != null) {
+            p.getWorld().dropItemNaturally(p.getLocation(), displaced).setPickupDelay(20);
+        }
     }
 
     private boolean hasRelic(Player p) {

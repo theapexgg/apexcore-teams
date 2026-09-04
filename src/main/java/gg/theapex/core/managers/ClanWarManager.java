@@ -1,6 +1,7 @@
 package gg.theapex.core.managers;
 
 import gg.theapex.core.ApexCore;
+import gg.theapex.core.data.Clan;
 import net.md_5.bungee.api.chat.ClickEvent;
 import net.md_5.bungee.api.chat.ComponentBuilder;
 import net.md_5.bungee.api.chat.HoverEvent;
@@ -11,9 +12,11 @@ import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 
 import java.util.*;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.Locale;
 
 /**
- * APEX Team War Series — 5v5 / 10v10 bracket-style seasonal clan tournament.
+ * APEX Team War Series — 5v5 / 10v10 bracket + arena fights.
  *
  * <pre>
  * State machine:
@@ -22,9 +25,7 @@ import java.util.*;
  *                                               PAUSED (pauses in-place)
  * </pre>
  *
- * Staff tools:
- *  openRegistration → registerClan → seedBracket → reportMatchWin (loop) → endSeason
- *  Plus: pause, resume, forfeitClan, resetSeason
+ * Staff: open → register → seed → start arena matches (auto wipe) → end.
  */
 public class ClanWarManager {
 
@@ -43,6 +44,7 @@ public class ClanWarManager {
     // ── State ─────────────────────────────────────────────────────────────────
 
     private final ApexCore plugin;
+    private final ClanWarFightManager fights;
 
     private CWState state        = CWState.IDLE;
     private CWState preState     = CWState.IDLE; // state before pause
@@ -50,9 +52,12 @@ public class ClanWarManager {
     private String  seasonName   = "Season 1";
     private String  prizeInfo    = "$100 PayPal Prize + 500 Team Points";
     private String  prizeDetails = "Staff will contact the winning team via Discord.";
+    private String  activeKitId  = DuelKitManager.OWN_ITEMS_ID;
 
     // Registered clans — tag (lowercase) → confirmed roster UUIDs
     private final Map<String, List<UUID>> registeredClans = new LinkedHashMap<>();
+    // Captain fight slate for the next arena match (tag → selected UUIDs)
+    private final Map<String, LinkedHashSet<UUID>> fightSlates = new ConcurrentHashMap<String, LinkedHashSet<UUID>>();
     // Current round bracket pairs
     private final List<String[]> bracket = new ArrayList<>();
     // Win-count per clan in this season
@@ -66,7 +71,17 @@ public class ClanWarManager {
 
     public ClanWarManager(ApexCore plugin) {
         this.plugin = plugin;
+        this.fights = new ClanWarFightManager(plugin, this);
         loadSeasonData();
+        loadActiveKitFromConfig();
+    }
+
+    public ClanWarFightManager getFights() {
+        return fights;
+    }
+
+    public void shutdown() {
+        if (fights != null) fights.shutdown();
     }
 
     // ── Season lifecycle ──────────────────────────────────────────────────────
@@ -79,16 +94,20 @@ public class ClanWarManager {
             admin.sendMessage(PREFIX + " §cA war series is already active. Use §e/cw end §cto close it.");
             return;
         }
+        if (fights != null) fights.cancelAll("New registration");
         this.teamSize    = (size == 10) ? 10 : 5;
         this.seasonName  = name;
         this.prizeInfo   = prize;
         this.state       = CWState.REGISTRATION;
         this.currentRound = 0;
         registeredClans.clear();
+        fightSlates.clear();
         bracket.clear();
         bracketWins.clear();
+        loadActiveKitFromConfig();
 
         admin.sendMessage(PREFIX + " §7Registration opened — §e" + name + " §8(" + teamSize + "v" + teamSize + ")§7.");
+        admin.sendMessage(PREFIX + " §7Fight kit: §f" + kitDisplayName());
 
         // ── Server-wide announcement ──────────────────────────────────────────
         Bukkit.broadcastMessage(HEADER);
@@ -174,6 +193,7 @@ public class ClanWarManager {
         }
         preState = state;
         state = CWState.PAUSED;
+        if (fights != null) fights.cancelAll("War paused");
         admin.sendMessage(PREFIX + " §e⏸ Team War Series is now §6PAUSED§7.");
         broadcastAll(PREFIX + " §6⏸ The Team War Series has been §e§lPAUSED §8— §7Please stand by.");
     }
@@ -208,9 +228,13 @@ public class ClanWarManager {
             if (pair[0].equalsIgnoreCase(tag)) { opponent = pair[1]; break; }
             if (pair[1].equalsIgnoreCase(tag)) { opponent = pair[0]; break; }
         }
+        if (fights != null && opponent != null) {
+            fights.cancelLive(admin, tag, opponent);
+        }
         // Remove from bracket
         bracket.removeIf(pair -> pair[0].equalsIgnoreCase(tag) || pair[1].equalsIgnoreCase(tag));
         registeredClans.remove(tag);
+        fightSlates.remove(tag);
 
         admin.sendMessage(PREFIX + " §e§l" + clanTag.toUpperCase() + " §7forfeited and removed from the bracket.");
         broadcastAll(PREFIX + " §c§l" + clanTag.toUpperCase()
@@ -248,6 +272,13 @@ public class ClanWarManager {
         if (!registeredClans.containsKey(l)) {
             admin.sendMessage(PREFIX + " §cLoser team §e" + loserTag + " §cnot found in bracket.");
             return;
+        }
+        if (!hasBracketMatch(w, l)) {
+            admin.sendMessage(PREFIX + " §cThat match is not in the current bracket.");
+            return;
+        }
+        if (fights != null) {
+            fights.dismissLive(w, l);
         }
 
         bracketWins.put(w, bracketWins.getOrDefault(w, 0) + 1);
@@ -303,7 +334,9 @@ public class ClanWarManager {
      * End the season, announce champion, award points, print leaderboard.
      */
     public void endSeason(String championTag, CommandSender admin) {
+        if (fights != null) fights.cancelAll("Season ended");
         state = CWState.ENDED;
+        fightSlates.clear();
 
         if (championTag != null) {
             awardClanPoints(championTag, POINTS_CHAMPION, "clanwar-champion");
@@ -459,25 +492,199 @@ public class ClanWarManager {
      * Full reset for a new map season: idle bracket state + remove persisted clanwar.season from config.
      */
     public void hardResetForNewMapSeason() {
+        if (fights != null) fights.cancelAll("Map season reset");
         state = CWState.IDLE;
         preState = CWState.IDLE;
         teamSize = 5;
         seasonName = "Season 1";
         prizeInfo = "$100 PayPal Prize + 500 Team Points";
         prizeDetails = "Staff will contact the winning team via Discord.";
+        activeKitId = DuelKitManager.OWN_ITEMS_ID;
         registeredClans.clear();
+        fightSlates.clear();
         bracket.clear();
         bracketWins.clear();
         seasonPoints.clear();
         currentRound = 0;
         plugin.getConfig().set("clanwar.season", null);
+        plugin.getConfig().set("clanwar.active-kit", activeKitId);
         plugin.saveConfig();
+    }
+
+    // ── Kit mode ──────────────────────────────────────────────────────────────
+
+    public String getActiveKitId() {
+        return activeKitId;
+    }
+
+    public String kitDisplayName() {
+        if (plugin.getDuelKitManager() == null) return activeKitId;
+        return plugin.getDuelKitManager().getDisplayName(activeKitId);
+    }
+
+    public void setKit(String kitId, CommandSender admin) {
+        if (plugin.getDuelKitManager() == null || !plugin.getDuelKitManager().isValidKit(kitId)) {
+            admin.sendMessage(PREFIX + " §cUnknown kit. Use §eown_items §cor a Kit Editor id.");
+            return;
+        }
+        this.activeKitId = plugin.getDuelKitManager().normalizeId(kitId);
+        plugin.getConfig().set("clanwar.active-kit", activeKitId);
+        plugin.saveConfig();
+        admin.sendMessage(PREFIX + " §7Fight kit set to §f" + kitDisplayName() + "§7.");
+        broadcastAll(PREFIX + " §7Season kit: §f" + kitDisplayName());
+    }
+
+    public void cycleKit(CommandSender admin) {
+        List<String> ids = new ArrayList<String>();
+        ids.add(DuelKitManager.OWN_ITEMS_ID);
+        if (plugin.getDuelKitManager() != null) {
+            ids.addAll(plugin.getDuelKitManager().getSelectableKitIds());
+        }
+        int idx = 0;
+        for (int i = 0; i < ids.size(); i++) {
+            if (ids.get(i).equalsIgnoreCase(activeKitId)) {
+                idx = (i + 1) % ids.size();
+                break;
+            }
+        }
+        setKit(ids.get(idx), admin);
+    }
+
+    private void loadActiveKitFromConfig() {
+        String raw = plugin.getConfig().getString("clanwar.active-kit", DuelKitManager.OWN_ITEMS_ID);
+        if (plugin.getDuelKitManager() != null && plugin.getDuelKitManager().isValidKit(raw)) {
+            activeKitId = plugin.getDuelKitManager().normalizeId(raw);
+        } else {
+            activeKitId = DuelKitManager.OWN_ITEMS_ID;
+        }
+    }
+
+    // ── Fight roster / slate ──────────────────────────────────────────────────
+
+    public void markRunning() {
+        if (state == CWState.BRACKET_READY) state = CWState.RUNNING;
+    }
+
+    public boolean hasBracketMatch(String tagA, String tagB) {
+        if (tagA == null || tagB == null) return false;
+        for (String[] pair : bracket) {
+            if (pair[0].equalsIgnoreCase(tagA) && pair[1].equalsIgnoreCase(tagB)) return true;
+            if (pair[0].equalsIgnoreCase(tagB) && pair[1].equalsIgnoreCase(tagA)) return true;
+        }
+        return false;
+    }
+
+    /**
+     * Captain locks the next fight slate. With no names: first {@code teamSize} online roster.
+     * With names: exactly {@code teamSize} online registered members.
+     */
+    public void setFightReady(Player captain, String[] playerNames) {
+        Clan clan = plugin.getClanManager().getClanByPlayer(captain);
+        if (clan == null) {
+            captain.sendMessage(PREFIX + " §cYou are not on a team.");
+            return;
+        }
+        if (!clan.isLeader(captain.getUniqueId())) {
+            captain.sendMessage(PREFIX + " §cOnly the team leader can lock the fight slate.");
+            return;
+        }
+        String tag = clan.getName().toLowerCase(Locale.ROOT);
+        List<UUID> registered = registeredClans.get(tag);
+        if (registered == null) {
+            captain.sendMessage(PREFIX + " §cYour team is not registered for this war.");
+            return;
+        }
+        if (state != CWState.BRACKET_READY && state != CWState.RUNNING) {
+            captain.sendMessage(PREFIX + " §cNo active bracket.");
+            return;
+        }
+
+        LinkedHashSet<UUID> slate = new LinkedHashSet<UUID>();
+        if (playerNames == null || playerNames.length == 0) {
+            for (UUID id : registered) {
+                if (slate.size() >= teamSize) break;
+                Player p = Bukkit.getPlayer(id);
+                if (p != null && p.isOnline()) slate.add(id);
+            }
+        } else {
+            for (String name : playerNames) {
+                Player p = Bukkit.getPlayerExact(name);
+                if (p == null || !p.isOnline()) {
+                    captain.sendMessage(PREFIX + " §cPlayer §e" + name + " §cis not online.");
+                    return;
+                }
+                if (!registered.contains(p.getUniqueId())) {
+                    captain.sendMessage(PREFIX + " §e" + p.getName() + " §cis not on the war roster.");
+                    return;
+                }
+                slate.add(p.getUniqueId());
+            }
+        }
+        if (slate.size() != teamSize) {
+            captain.sendMessage(PREFIX + " §cNeed exactly §e" + teamSize
+                    + " §conline fighters. Locked: §f" + slate.size() + "§c.");
+            return;
+        }
+        fightSlates.put(tag, slate);
+        StringBuilder names = new StringBuilder();
+        for (UUID id : slate) {
+            Player p = Bukkit.getPlayer(id);
+            if (names.length() > 0) names.append("§7, ");
+            names.append("§f").append(p != null ? p.getName() : id.toString().substring(0, 8));
+        }
+        captain.sendMessage(PREFIX + " §aFight slate locked §8(" + teamSize + ")§7: " + names);
+        for (UUID id : slate) {
+            Player p = Bukkit.getPlayer(id);
+            if (p != null && p.isOnline() && !p.equals(captain)) {
+                p.sendMessage(PREFIX + " §7You're on the fight slate for §e" + clan.getName().toUpperCase() + "§7.");
+            }
+        }
+    }
+
+    public List<UUID> resolveFightRoster(String tag) {
+        String key = tag.toLowerCase(Locale.ROOT);
+        LinkedHashSet<UUID> slate = fightSlates.get(key);
+        if (slate != null && !slate.isEmpty()) {
+            return new ArrayList<UUID>(slate);
+        }
+        List<UUID> registered = registeredClans.get(key);
+        List<UUID> out = new ArrayList<UUID>();
+        if (registered == null) return out;
+        for (UUID id : registered) {
+            if (out.size() >= teamSize) break;
+            Player p = Bukkit.getPlayer(id);
+            if (p != null && p.isOnline()) out.add(id);
+        }
+        return out;
+    }
+
+    /**
+     * @return color-coded block reason, or null if OK
+     */
+    public String validateFightRoster(String tag, List<UUID> roster) {
+        String key = tag.toLowerCase(Locale.ROOT);
+        List<UUID> registered = registeredClans.get(key);
+        if (registered == null) return "&c" + tag.toUpperCase() + " is not registered.";
+        if (roster == null || roster.size() != teamSize) {
+            return "&c" + tag.toUpperCase() + " needs exactly &e" + teamSize
+                    + " &conline fighters (&f" + (roster == null ? 0 : roster.size()) + "&c).";
+        }
+        for (UUID id : roster) {
+            if (!registered.contains(id)) {
+                return "&cFight slate has a player not on " + tag.toUpperCase() + "'s roster.";
+            }
+            Player p = Bukkit.getPlayer(id);
+            if (p == null || !p.isOnline()) {
+                return "&c" + tag.toUpperCase() + " slate is not fully online.";
+            }
+        }
+        return null;
     }
 
     // ── Helpers ───────────────────────────────────────────────────────────────
 
     private void awardClanPoints(String clanTag, int pts, String source) {
-        gg.theapex.core.data.Clan clan = plugin.getClanManager().getClanByName(clanTag);
+        Clan clan = plugin.getClanManager().getClanByName(clanTag);
         if (clan != null) {
             plugin.getClanManager().modifyCompetitivePoints(clan, pts, false, source, "system", "Team War Series");
         }

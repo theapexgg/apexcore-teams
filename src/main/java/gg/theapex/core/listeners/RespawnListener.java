@@ -38,6 +38,10 @@ public class RespawnListener implements Listener {
         if (plugin.getTournamentManager() != null && plugin.getTournamentManager().isFighting(player)) {
             return;
         }
+        if (plugin.getClanWarManager() != null && plugin.getClanWarManager().getFights() != null
+                && plugin.getClanWarManager().getFights().isInFight(player)) {
+            return;
+        }
 
         // [BUG FIX] Clear fire ticks and potion effects immediately upon respawn
         player.setFireTicks(0);
@@ -61,7 +65,9 @@ public class RespawnListener implements Listener {
                         || respawnedInMinigame
                         || eventManager.hasStashedInventory(uuid)
                         || eventManager.shouldSuppressRespawnKit(uuid)
-                        || (plugin.getWagerManager() != null && plugin.getWagerManager().shouldKeepRankedKit(player));
+                        || (plugin.getWagerManager() != null && plugin.getWagerManager().shouldKeepRankedKit(player))
+                        || (plugin.getClanWarManager() != null && plugin.getClanWarManager().getFights() != null
+                        && plugin.getClanWarManager().getFights().shouldKeepWarKit(player));
                 // Auto-equip best available kit on respawn (not in events)
                 if (!eventManager.isPlayerInEvent(player) && !skipAutoKit) {
                     plugin.getKitManager().autoEquipRespawnKit(player);

@@ -1,8 +1,8 @@
 package gg.theapex.core.listeners;
 
-import gg.theapex.core.ApexCore;
+import gg.theapex.core.events.HungerGamesEvent;
+import gg.theapex.core.events.RelicEvent;
 import gg.theapex.core.managers.EventManager;
-import gg.theapex.core.utils.ChatUtil;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
@@ -53,14 +53,19 @@ public class GameListener implements Listener {
     @EventHandler
     public void onDrop(PlayerDropItemEvent e) {
         if (!manager.isPlayerInEvent(e.getPlayer())) return;
-        if (isLiveLmsWarzone()) return;
+        if (isLiveLootMinigame(e.getPlayer())) return;
         e.setCancelled(true);
     }
 
     @EventHandler
     public void onPickup(PlayerPickupItemEvent e) {
         if (!manager.isPlayerInEvent(e.getPlayer())) return;
-        if (isLiveLmsWarzone()) return;
+        if (isLiveLootMinigame(e.getPlayer())) return;
+        if (manager.getCurrentEvent() instanceof RelicEvent
+                && e.getItem() != null
+                && RelicEvent.isRelicStack(e.getItem().getItemStack())) {
+            return;
+        }
         e.setCancelled(true);
     }
 
@@ -69,13 +74,15 @@ public class GameListener implements Listener {
         if (!(e.getEntity() instanceof Player)) return;
         Player p = (Player) e.getEntity();
         if (!manager.isPlayerInEvent(p)) return;
-        if (isLiveLmsWarzone()) return;
+        if (isLiveLootMinigame(p)) return;
         e.setCancelled(true);
         p.setFoodLevel(20);
     }
 
-    /** LMS finale uses real KitPvP rules — drops, loot, and hunger apply. */
-    private boolean isLiveLmsWarzone() {
-        return manager.isServerLmsEvent() && manager.isEventRunning();
+    /** LMS and alive Hunger Games after GO use real loot / hunger. Pad lock and specs stay locked. */
+    private boolean isLiveLootMinigame(Player p) {
+        if (manager.isServerLmsEvent() && manager.isEventRunning()) return true;
+        if (!(manager.getCurrentEvent() instanceof HungerGamesEvent)) return false;
+        return ((HungerGamesEvent) manager.getCurrentEvent()).isLootAllowed(p);
     }
 }

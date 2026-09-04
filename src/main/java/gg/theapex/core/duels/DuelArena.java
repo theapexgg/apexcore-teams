@@ -117,9 +117,12 @@ public class DuelArena {
         player.setSaturation(20);
         player.setFireTicks(0);
         player.getActivePotionEffects().forEach(e -> player.removePotionEffect(e.getType()));
+        ApexCore core = ApexCore.getInstance();
+        if (core != null && core.getItemManager() != null) {
+            core.getItemManager().clearStimulantState(player.getUniqueId());
+        }
         clearCraftingGrid(player);
 
-        ApexCore core = ApexCore.getInstance();
         if (core != null && core.getCooldownManager() != null) {
             core.getCooldownManager().clearGodAppleCooldown(player);
         }

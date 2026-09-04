@@ -320,7 +320,12 @@ public class EventManager {
         hover.append("&6&l").append(event.getName()).append("\n\n");
         hover.append("&7Event Details\n");
         hover.append("&8- &7Map: &f").append(mapName).append("\n");
-        hover.append("&8- &7Players: &f").append(minP).append("&7-&f").append(maxP).append("\n\n");
+        hover.append("&8- &7Players: &f").append(minP).append("&7-&f").append(maxP).append("\n");
+        if (event instanceof RelicEvent) {
+            hover.append("&8- &7Hold the Relic to score\n");
+            hover.append("&8- &7Kill the holder to steal it\n");
+        }
+        hover.append("\n");
         hover.append(isTeamMinigame(event) ? "&7Team Rewards" : "&7Winner Rewards").append("\n");
         for (String bullet : formatHostRewardBullets(event)) {
             hover.append(bullet).append("\n");
@@ -546,6 +551,9 @@ public class EventManager {
             }
         }
         currentEvent.onStart();
+        if (plugin.getAnalyticsManager() != null) {
+            plugin.getAnalyticsManager().recordEventStart();
+        }
 
         new BukkitRunnable() {
             @Override
@@ -749,6 +757,10 @@ public class EventManager {
             p.sendMessage(ChatUtil.color("&c&l! &7You cannot join a mini game while in a tournament."));
             return;
         }
+        if (plugin.getWagerManager() != null && plugin.getWagerManager().isInWager(p)) {
+            p.sendMessage(ChatUtil.color("&c&l! &7You cannot join a mini game during Ranked."));
+            return;
+        }
         if (players.contains(p.getUniqueId())) { p.sendMessage(ChatUtil.color("&c&l! &7Already joined.")); return; }
         if (players.size() >= currentEvent.getMaxPlayers()) { p.sendMessage(ChatUtil.color("&c&l! &7This mini game lobby is full.")); return; }
         if (isRunning) { p.sendMessage(ChatUtil.color("&c&l! &7Match in progress.")); return; }
@@ -784,14 +796,31 @@ public class EventManager {
             else if (name.contains("chamber") || name.contains("oitc")) modeKey = "oitc";
             else if (name.contains("parkour")) modeKey = "parkour";
             else if (name.contains("rover")) modeKey = "redrover";
+            else if (name.contains("hunger")) modeKey = "hungergames";
+            else if (name.contains("relic")) modeKey = "relic";
             else if (name.contains("last man") || name.contains("standing")) modeKey = "lms";
 
-            Location lobby = getLocation(modeKey, map, "lobby");
-            if (lobby == null) lobby = getLocation("lobby", "main", "spawn");
-            if (lobby != null) p.teleport(lobby.clone().add(0, 1, 0));
+            Location dest = null;
+            if (currentEvent instanceof HungerGamesEvent) {
+                dest = ((HungerGamesEvent) currentEvent).seatOnJoinPad(p);
+            }
+            if (dest == null) {
+                dest = getLocation(modeKey, map, "lobby");
+                if (dest == null) dest = getLocation("lobby", "main", "spawn");
+                if (dest != null) dest = dest.clone().add(0, 1, 0);
+            }
+            if (dest != null) p.teleport(dest);
         }
 
-        p.sendMessage(ChatUtil.color("&6&lMINIGAME &8| &aYou joined the lobby!"));
+        if (currentEvent instanceof HungerGamesEvent) {
+            p.sendMessage(ChatUtil.color("&6&lHUNGER GAMES &8» &aYou joined. &7Hold your pad."));
+        } else if (currentEvent instanceof RelicEvent) {
+            RelicEvent relic = (RelicEvent) currentEvent;
+            p.sendMessage(ChatUtil.color("&6&lRELIC &8» &aYou joined. &7Hold the nether star to score. First to &e"
+                    + relic.getTargetSeconds() + "s&7."));
+        } else {
+            p.sendMessage(ChatUtil.color("&6&lMINIGAME &8| &aYou joined the lobby!"));
+        }
         plugin.getQueueManager().onPlayerJoin(p);
         if (plugin.getCompetitiveQuestManager() != null) {
             plugin.getCompetitiveQuestManager().addProgress(p, QuestType.PARTICIPATE_EVENTS, 1);
@@ -817,6 +846,9 @@ public class EventManager {
 
         stopSpectatorExitHint(p.getUniqueId());
 
+        if (currentEvent instanceof HungerGamesEvent) {
+            ((HungerGamesEvent) currentEvent).vacateJoinPad(p);
+        }
         if (currentEvent != null && isRunning) currentEvent.onPlayerQuit(p);
 
         players.remove(p.getUniqueId());
@@ -942,6 +974,9 @@ public class EventManager {
         stripEffectsForEventEntry(p);
         p.setGameMode(GameMode.SPECTATOR);
         p.teleport(target.getLocation());
+        if (currentEvent instanceof HungerGamesEvent) {
+            ((HungerGamesEvent) currentEvent).attachWorldBorder(p);
+        }
         p.sendMessage(ChatUtil.color("&6&lSPECTATE &8| &7Watching &f" + target.getName() + "&7."));
         offerSpectatorExit(p, false);
     }
@@ -965,6 +1000,9 @@ public class EventManager {
             Location spawn = getSpawn();
             if (spawn != null) p.teleport(spawn);
             p.sendMessage(ChatUtil.color("&6&lSPECTATE &8| &7Stopped watching."));
+        }
+        if (currentEvent instanceof HungerGamesEvent) {
+            ((HungerGamesEvent) currentEvent).detachWorldBorder(p);
         }
         reassertSurvivalAfterLeave(p);
     }
@@ -1208,6 +1246,9 @@ public class EventManager {
     public void restorePlayer(Player p) {
         // Clear any active potion effects gained during the event (e.g. Strength from FFA/TDM kit)
         removeAllPotionEffects(p);
+        if (plugin.getItemManager() != null) {
+            plugin.getItemManager().clearStimulantState(p.getUniqueId());
+        }
         if (previousGamemodes.containsKey(p.getUniqueId())) p.setGameMode(previousGamemodes.remove(p.getUniqueId()));
 
         Integer savedExp = previousExp.remove(p.getUniqueId());
@@ -1655,6 +1696,11 @@ public class EventManager {
     private void save() { try { eventConfig.save(file); } catch (IOException e) { e.printStackTrace(); } }
     public void broadcastJoinMessage() { if (currentEvent != null) hostEvent(currentEvent); }
     public boolean isEventRunning() { return isRunning; }
+
+    /** Live Hunger Games match (not lobby). Switch snowballs / HG toys are allowed here. */
+    public boolean isLiveHungerGames() {
+        return isRunning && currentEvent instanceof HungerGamesEvent;
+    }
     public GameEvent getCurrentEvent() { return currentEvent; }
     public Set<UUID> getPlayers() { return players; }
     public boolean isPlayerInEvent(Player p) { return players.contains(p.getUniqueId()); }

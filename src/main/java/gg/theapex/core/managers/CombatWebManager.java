@@ -5,6 +5,7 @@ import com.sk89q.worldguard.protection.ApplicableRegionSet;
 import com.sk89q.worldguard.protection.managers.RegionManager;
 import com.sk89q.worldguard.protection.regions.ProtectedRegion;
 import gg.theapex.core.ApexCore;
+import gg.theapex.core.events.HungerGamesEvent;
 import gg.theapex.core.utils.ChatUtil;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
@@ -15,9 +16,11 @@ import org.bukkit.plugin.Plugin;
 import org.bukkit.scheduler.BukkitRunnable;
 
 import java.text.DecimalFormat;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
@@ -59,7 +62,7 @@ public class CombatWebManager {
      * Places Combat Web(s) with cooldown logic and region checks.
      */
     public boolean spawnWeb(Player player, Location centerLocation, boolean isRare) {
-        if (!canPlaceInRegion(centerLocation)) {
+        if (!canPlaceInRegion(centerLocation, player)) {
             deny(player, ChatUtil.color("&7You cannot place webs here."));
             return false;
         }
@@ -82,7 +85,7 @@ public class CombatWebManager {
         boolean placedSuccessfully = false;
 
         if (isRare) {
-            Set<Location> field = placeWebFloor(centerLocation, 3, true);
+            Set<Location> field = placeWebFloor(centerLocation, 3, true, player);
             if (!field.isEmpty()) {
                 placedLocations.addAll(field);
                 placedSuccessfully = true;
@@ -110,6 +113,10 @@ public class CombatWebManager {
      * Only replaces air / tall grass. {@code checkRegion} is for player-placed rare webs.
      */
     public Set<Location> placeWebFloor(Location centerLocation, int size, boolean checkRegion) {
+        return placeWebFloor(centerLocation, size, checkRegion, null);
+    }
+
+    public Set<Location> placeWebFloor(Location centerLocation, int size, boolean checkRegion, Player player) {
         Set<Location> placed = new HashSet<Location>();
         if (centerLocation == null || size < 1) return placed;
         int min = -(size / 2);
@@ -119,7 +126,7 @@ public class CombatWebManager {
                 Location loc = centerLocation.clone().add(x, 0, z);
                 Block block = loc.getBlock();
                 if (block.getType() != Material.AIR && block.getType() != Material.LONG_GRASS) continue;
-                if (checkRegion && !canPlaceInRegion(loc)) continue;
+                if (checkRegion && !canPlaceInRegion(loc, player)) continue;
                 block.setType(Material.WEB);
                 activeWebs.add(loc);
                 placed.add(loc);
@@ -141,6 +148,17 @@ public class CombatWebManager {
     }
 
     private boolean canPlaceInRegion(Location loc) {
+        return canPlaceInRegion(loc, null);
+    }
+
+    private boolean canPlaceInRegion(Location loc, Player player) {
+        if (player != null && plugin.getEventManager() != null
+                && plugin.getEventManager().getCurrentEvent() instanceof HungerGamesEvent) {
+            HungerGamesEvent hg = (HungerGamesEvent) plugin.getEventManager().getCurrentEvent();
+            if (hg.isLootAllowed(player) && hg.isInArena(loc)) {
+                return true;
+            }
+        }
         if (worldGuard == null) return true;
 
         RegionManager rm = worldGuard.getRegionManager(loc.getWorld());
@@ -165,6 +183,28 @@ public class CombatWebManager {
             block.setType(Material.AIR);
         }
         activeWebs.remove(location);
+    }
+
+    /**
+     * Removes combat webs within {@code radius} blocks of {@code center}. Map cobwebs are ignored.
+     *
+     * @return number of webs cleared
+     */
+    public int clearNearby(Location center, double radius) {
+        if (center == null || center.getWorld() == null || radius <= 0) return 0;
+        double r2 = radius * radius;
+        List<Location> toClear = new ArrayList<Location>();
+        for (Location loc : activeWebs) {
+            if (loc == null || loc.getWorld() == null) continue;
+            if (!loc.getWorld().equals(center.getWorld())) continue;
+            if (loc.distanceSquared(center) <= r2) {
+                toClear.add(loc);
+            }
+        }
+        for (Location loc : toClear) {
+            removeWeb(loc);
+        }
+        return toClear.size();
     }
 
     public boolean isCombatWeb(Block block) {

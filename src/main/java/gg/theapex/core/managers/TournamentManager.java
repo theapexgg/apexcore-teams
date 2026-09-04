@@ -1937,6 +1937,9 @@ public class TournamentManager {
         for (PotionEffect effect : p.getActivePotionEffects()) {
             p.removePotionEffect(effect.getType());
         }
+        if (plugin.getItemManager() != null) {
+            plugin.getItemManager().clearStimulantState(uuid);
+        }
 
         spectators.add(uuid);
         p.setGameMode(GameMode.SPECTATOR);
@@ -2006,6 +2009,9 @@ public class TournamentManager {
         player.setFallDistance(0.0F);
         for (PotionEffect effect : player.getActivePotionEffects()) {
             player.removePotionEffect(effect.getType());
+        }
+        if (plugin.getItemManager() != null) {
+            plugin.getItemManager().clearStimulantState(player.getUniqueId());
         }
         PlayerVisibilityUtil.showToAll(player);
         for (Player other : Bukkit.getOnlinePlayers()) {

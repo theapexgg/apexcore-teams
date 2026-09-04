@@ -7,6 +7,7 @@ import gg.theapex.core.sets.SetBonus;
 import gg.theapex.core.utils.ApexTypography;
 import gg.theapex.core.utils.ChatUtil;
 import gg.theapex.core.utils.ItemSinkUtil;
+import gg.theapex.core.utils.SkullTextureUtil;
 import gg.theapex.core.utils.StackableItemUtil;
 import gg.theapex.core.utils.XPBottleUtil;
 import org.bukkit.Bukkit;
@@ -14,6 +15,7 @@ import org.bukkit.ChatColor;
 import org.bukkit.enchantments.Enchantment;
 import org.bukkit.Material;
 import org.bukkit.Sound;
+import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Player;
 import org.bukkit.event.Event;
 import org.bukkit.event.EventHandler;
@@ -21,14 +23,20 @@ import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.block.Action;
 import org.bukkit.event.entity.PlayerDeathEvent;
+import org.bukkit.event.entity.PotionSplashEvent;
 import org.bukkit.event.inventory.InventoryClickEvent;
 import org.bukkit.event.player.AsyncPlayerChatEvent;
 import org.bukkit.event.player.PlayerInteractEntityEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.event.player.PlayerItemBreakEvent;
 import org.bukkit.event.player.PlayerItemConsumeEvent;
+import org.bukkit.event.player.PlayerJoinEvent;
+import org.bukkit.event.player.PlayerPickupItemEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
+import org.bukkit.inventory.ItemFlag;
 import org.bukkit.inventory.ItemStack;
+import org.bukkit.inventory.PlayerInventory;
+import org.bukkit.scheduler.BukkitTask;
 import org.bukkit.inventory.meta.EnchantmentStorageMeta;
 import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.inventory.meta.SkullMeta;
@@ -47,6 +55,9 @@ public class ItemManager implements Listener {
     private final Set<UUID> renameSessions = ConcurrentHashMap.newKeySet();
     private final Map<UUID, Long> specialPotionCooldowns = new ConcurrentHashMap<>();
     private static final long SPECIAL_POTION_COOLDOWN_MS = 8000L;
+    private static final int TITAN_CHUG_TICKS = 20 * 60 * 5;
+    private static final int RAGE_CHUG_TICKS = 20 * 60 * 7;
+    private static final int APEX_CHUG_TICKS = 20 * 60 * 10;
     /**
      * Per-player baseline effects that existed before stimulant overrides.
      * Baselines are captured once per effect type and restored after the last
@@ -57,7 +68,7 @@ public class ItemManager implements Listener {
      * Per-player currently active stimulant effects (tokenized for overlap safety).
      */
     private final Map<UUID, Map<PotionEffectType, ActiveStimEffect>> activeStimEffects = new ConcurrentHashMap<>();
-    private final Random stimulantRng = new Random();
+    private BukkitTask strengthCapTask;
 
     private static final Map<String, String> VOUCHER_KIT_MAP = new HashMap<>();
     static {
@@ -76,6 +87,14 @@ public class ItemManager implements Listener {
 
     public ItemManager(ApexCore plugin) {
         this.plugin = plugin;
+        this.strengthCapTask = Bukkit.getScheduler().runTaskTimer(plugin, new Runnable() {
+            @Override
+            public void run() {
+                for (Player p : Bukkit.getOnlinePlayers()) {
+                    capStrengthToOne(p);
+                }
+            }
+        }, 20L, 20L);
     }
 
     // =========================================================================
@@ -151,6 +170,10 @@ public class ItemManager implements Listener {
     }
 
     public void shutdown() {
+        if (strengthCapTask != null) {
+            strengthCapTask.cancel();
+            strengthCapTask = null;
+        }
         activeSetCache.clear();
         renameSessions.clear();
         specialPotionCooldowns.clear();
@@ -230,13 +253,13 @@ public class ItemManager implements Listener {
         switch (set.getType()) {
             case PVP_DAMAGE:
                 lore.add(ChatColor.translateAlternateColorCodes('&',
-                        accent + "| &7Full set: " + primary + "+" + effectivePercent + "% &7PvP Damage"));
+                        accent + "| &7Full set: " + primary + "+" + effectivePercent + "% &7PvP Damage &8· &7surges"));
                 lore.add(ChatColor.translateAlternateColorCodes('&',
                         accent + "| &7Set Level: " + primary + "Lv" + safeLevel));
                 break;
             case PVP_DAMAGE_COINS:
                 lore.add(ChatColor.translateAlternateColorCodes('&',
-                        accent + "| &7Full set: " + primary + "+" + effectivePercent + "% &7PvP Damage &8+ " + primary + "2x Kill Coins"));
+                        accent + "| &7Full set: " + primary + "+" + effectivePercent + "% &7PvP Damage &8· &7surges &8+ " + primary + "2x Kill Coins"));
                 lore.add(ChatColor.translateAlternateColorCodes('&',
                         accent + "| &7Set Level: " + primary + "Lv" + safeLevel));
                 break;
@@ -254,15 +277,15 @@ public class ItemManager implements Listener {
                 break;
             case PVP_TAKEN_REDUCTION:
                 lore.add(ChatColor.translateAlternateColorCodes('&',
-                        accent + "| &7Full set: " + primary + "-" + effectivePercent + "% &7Incoming PvP Damage"));
+                        accent + "| &7Full set: " + primary + "-" + effectivePercent + "% &7Incoming PvP Damage &8· &7surges"));
                 lore.add(ChatColor.translateAlternateColorCodes('&',
                         accent + "| &7Set Level: " + primary + "Lv" + safeLevel));
                 break;
             case PVP_TUNING_MIRROR:
                 lore.add(ChatColor.translateAlternateColorCodes('&',
-                        accent + "| &7Full set: " + primary + "+" + effectivePercent + "% &7PvP Damage"));
+                        accent + "| &7Full set: " + primary + "+" + effectivePercent + "% &7PvP Damage &8· &7surges"));
                 lore.add(ChatColor.translateAlternateColorCodes('&',
-                        accent + "| &7Full set: " + primary + "-" + effectivePercent + "% &7Incoming PvP Damage"));
+                        accent + "| &7Full set: " + primary + "-" + effectivePercent + "% &7Incoming PvP Damage &8· &7surges"));
                 lore.add(ChatColor.translateAlternateColorCodes('&',
                         accent + "| &7Set Level: " + primary + "Lv" + safeLevel));
                 break;
@@ -542,18 +565,68 @@ public class ItemManager implements Listener {
     }
 
     public ItemStack createHead(String owner) {
-        return createPlayerHead(owner, false);
+        return createPlayerHead(owner, null, null, false);
+    }
+
+    public ItemStack createHead(Player owner) {
+        if (owner == null) return createPlayerHead("Steve", null, null, false);
+        return createPlayerHead(owner.getName(), owner.getUniqueId(), owner, false);
     }
 
     public ItemStack createBountyHead(String owner) {
-        return createPlayerHead(owner, true);
+        return createPlayerHead(owner, null, null, true);
     }
 
-    private ItemStack createPlayerHead(String owner, boolean bounty) {
+    public ItemStack createBountyHead(Player owner) {
+        if (owner == null) return createPlayerHead("Steve", null, null, true);
+        return createPlayerHead(owner.getName(), owner.getUniqueId(), owner, true);
+    }
+
+    /**
+     * Re-bake a Steve/unloaded {@code apex_player_head} when the owner is online.
+     * {@code null} if this is not a head or the skin is already baked.
+     */
+    public ItemStack refreshHeadSkin(ItemStack item) {
+        if (item == null || item.getType() != Material.SKULL_ITEM) return null;
+        String owner;
+        try {
+            NBTItem nbt = new NBTItem(item);
+            if (!nbt.getBoolean("apex_player_head")) return null;
+            owner = nbt.getString("apex_head_owner");
+        } catch (Throwable ignored) {
+            return null;
+        }
+        if (owner == null || owner.isEmpty()) return null;
+        if (item.getItemMeta() instanceof SkullMeta
+                && SkullTextureUtil.hasBakedTexture((SkullMeta) item.getItemMeta())) {
+            return null;
+        }
+
+        Player online = Bukkit.getPlayerExact(owner);
+        if (online == null) return null;
+
+        boolean bounty = false;
+        if (item.hasItemMeta() && item.getItemMeta().hasDisplayName()) {
+            String name = ChatColor.stripColor(item.getItemMeta().getDisplayName());
+            bounty = name != null && name.startsWith("Head of ");
+        }
+        ItemStack fresh = createPlayerHead(owner, online.getUniqueId(), online, bounty);
+        fresh.setAmount(item.getAmount());
+        return fresh;
+    }
+
+    private ItemStack createPlayerHead(String owner, UUID uuid, Player online, boolean bounty) {
         double price = getConfiguredHeadSellPrice();
         ItemStack skull = new ItemStack(Material.SKULL_ITEM, 1, (short) 3);
         SkullMeta meta = (SkullMeta) skull.getItemMeta();
-        meta.setOwner(owner);
+        String texture = null;
+        if (online != null) {
+            SkullTextureUtil.Skin live = SkullTextureUtil.fromOnline(online);
+            if (live != null && live.hasTexture()) {
+                texture = live.texture;
+            }
+        }
+        SkullTextureUtil.apply(meta, uuid, owner, texture);
         if (bounty) {
             meta.setDisplayName(ChatColor.RED.toString() + ChatColor.BOLD + "Head of " + owner);
         } else {
@@ -571,11 +644,7 @@ public class ItemManager implements Listener {
             nbt.setDouble("apex_head_value", price);
             nbt.setString("apex_head_owner", owner != null ? owner : "");
             ItemStack tagged = nbt.getItem();
-            ItemMeta outMeta = tagged.getItemMeta();
-            if (outMeta instanceof SkullMeta) {
-                ((SkullMeta) outMeta).setOwner(owner);
-                tagged.setItemMeta(outMeta);
-            }
+            SkullTextureUtil.reapplyAfterMetaWrite(tagged, skull);
             return tagged;
         } catch (Throwable ignored) {
             return skull;
@@ -694,6 +763,45 @@ public class ItemManager implements Listener {
 
     public boolean isEnchantRemovalToken(ItemStack item) {
         return hasApexItemType(item, "enchant_removal");
+    }
+
+    public ItemStack createSwitchSnowballs(int amount) {
+        ItemStack item = new ItemStack(Material.SNOW_BALL, Math.max(1, Math.min(16, amount)));
+        ItemMeta meta = item.getItemMeta();
+        meta.setDisplayName(ChatColor.translateAlternateColorCodes('&', "&b&lSwitch Snowball"));
+        List<String> lore = new ArrayList<String>();
+        lore.add(ChatColor.translateAlternateColorCodes('&', "&7Hit a player within &f10 blocks"));
+        lore.add(ChatColor.translateAlternateColorCodes('&', "&7to swap places."));
+        lore.add("");
+        lore.add(ChatColor.translateAlternateColorCodes('&', "&7Throw cooldown: &f10s"));
+        meta.setLore(lore);
+        item.setItemMeta(meta);
+        NBTItem nbt = new NBTItem(item);
+        nbt.setString("apex_item_type", "switch_snowball");
+        return nbt.getItem();
+    }
+
+    public boolean isSwitchSnowball(ItemStack item) {
+        return hasApexItemType(item, "switch_snowball");
+    }
+
+    public ItemStack createWebBreaker() {
+        ItemStack item = new ItemStack(Material.SHEARS);
+        ItemMeta meta = item.getItemMeta();
+        meta.setDisplayName(ChatColor.translateAlternateColorCodes('&', "&e&lWeb Breaker"));
+        List<String> lore = new ArrayList<String>();
+        lore.add(ChatColor.translateAlternateColorCodes('&', "&7Clears nearby combat webs."));
+        lore.add("");
+        lore.add(ChatColor.translateAlternateColorCodes('&', "&7Right-click to cut."));
+        meta.setLore(lore);
+        item.setItemMeta(meta);
+        NBTItem nbt = new NBTItem(item);
+        nbt.setString("apex_item_type", "web_breaker");
+        return nbt.getItem();
+    }
+
+    public boolean isWebBreaker(ItemStack item) {
+        return hasApexItemType(item, "web_breaker");
     }
 
     public int getMobcoinBoosterItemSeconds() {
@@ -897,6 +1005,10 @@ public class ItemManager implements Listener {
                 return true;
             }
         } catch (Exception ignored) {
+        }
+
+        if (isSwitchSnowball(item) || isWebBreaker(item)) {
+            return true;
         }
 
         ItemMeta meta = item.getItemMeta();
@@ -1160,73 +1272,52 @@ public class ItemManager implements Listener {
         return bottle;
     }
 
-    // ----- Rage Serum — Strength I, 3-5 seconds -----
+    // ----- Rage Serum — Strength I chug (7:00) -----
     public ItemStack createRageSerum() {
-        // data 8201 = Strength I drinkable
-        ItemStack potion = new ItemStack(Material.POTION, 1, (short) 8201);
-        ItemMeta meta = potion.getItemMeta();
-        meta.setDisplayName(ChatColor.translateAlternateColorCodes('&', "&c&lRage Serum"));
-        List<String> lore = new ArrayList<>();
-        lore.add(ChatColor.translateAlternateColorCodes('&', "&8▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬"));
-        lore.add(ChatColor.translateAlternateColorCodes('&', "&e| &cStrength &41"));
-        lore.add(ChatColor.translateAlternateColorCodes('&', "&e| &7Duration: &f3-5 seconds"));
-        lore.add(ChatColor.translateAlternateColorCodes('&', "&8▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬"));
-        lore.add(ChatColor.translateAlternateColorCodes('&', "&7Drink to consume"));
-        meta.setLore(lore);
-        potion.setItemMeta(meta);
-        NBTItem nbt = new NBTItem(potion);
-        nbt.setString("apex_item_type", "special_potion");
-        nbt.setString("apex_special_potion", "titan");
-        return nbt.getItem();
+        return createStrengthChug("rage_serum", "&c&lRage Serum", "&c", "&4", RAGE_CHUG_TICKS, (short) 8265);
     }
 
     /** @deprecated use {@link #createRageSerum()} */
-    public ItemStack createStrengthIIICombatPotion() { return createTitanStimulant(); }
+    public ItemStack createStrengthIIICombatPotion() { return createRageSerum(); }
 
-    // ----- Titan Stimulant — Strength I, 3-5 seconds -----
+    // ----- Titan Stimulant — Strength I chug (5:00) -----
     public ItemStack createTitanStimulant() {
-        // data 8201 = Strength I drinkable = lighter orange bottle appearance
-        ItemStack potion = new ItemStack(Material.POTION, 1, (short) 8201);
-        ItemMeta meta = potion.getItemMeta();
-        meta.setDisplayName(ChatColor.translateAlternateColorCodes('&', "&6&lTitan Stimulant"));
-        List<String> lore = new ArrayList<>();
-        lore.add(ChatColor.translateAlternateColorCodes('&', "&8▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬"));
-        lore.add(ChatColor.translateAlternateColorCodes('&', "&e| &6Strength &61"));
-        lore.add(ChatColor.translateAlternateColorCodes('&', "&e| &7Duration: &f3-5 seconds"));
-        lore.add(ChatColor.translateAlternateColorCodes('&', "&8▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬"));
-        lore.add(ChatColor.translateAlternateColorCodes('&', "&7Drink to consume"));
-        meta.setLore(lore);
-        potion.setItemMeta(meta);
-        NBTItem nbt = new NBTItem(potion);
-        nbt.setString("apex_item_type", "special_potion");
-        nbt.setString("apex_special_potion", "titan");
-        return nbt.getItem();
+        return createStrengthChug("titan", "&6&lTitan Stimulant", "&6", "&6", TITAN_CHUG_TICKS, (short) 8201);
     }
 
     /** @deprecated use {@link #createTitanStimulant()} */
     public ItemStack createStrengthIIBurstPotion() { return createTitanStimulant(); }
 
-    // ----- Apex Stim — multi-burst, 3-5 seconds -----
+    // ----- Apex Stim — Strength I chug (10:00) -----
     public ItemStack createApexStim() {
-        // data 8257 = Regen II drinkable = magenta bottle appearance (premium look)
-        ItemStack potion = new ItemStack(Material.POTION, 1, (short) 8257);
+        return createStrengthChug("apex_stim", "&d&lApex Stim", "&c", "&c", APEX_CHUG_TICKS, (short) 8257);
+    }
+
+    private ItemStack createStrengthChug(String nbtType, String name, String labelColor, String valueColor,
+                                         int durationTicks, short potionData) {
+        ItemStack potion = new ItemStack(Material.POTION, 1, potionData);
         ItemMeta meta = potion.getItemMeta();
-        meta.setDisplayName(ChatColor.translateAlternateColorCodes('&', "&d&lApex Stim"));
+        meta.setDisplayName(ChatColor.translateAlternateColorCodes('&', name));
+        meta.addItemFlags(ItemFlag.HIDE_POTION_EFFECTS);
         List<String> lore = new ArrayList<>();
         lore.add(ChatColor.translateAlternateColorCodes('&', "&8▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬"));
-        lore.add(ChatColor.translateAlternateColorCodes('&', "&e| &dRegeneration &d4"));
-        lore.add(ChatColor.translateAlternateColorCodes('&', "&e| &cStrength &c1"));
-        lore.add(ChatColor.translateAlternateColorCodes('&', "&e| &7Resistance &f3"));
-        lore.add(ChatColor.translateAlternateColorCodes('&', "&e| &8Slowness 2"));
-        lore.add(ChatColor.translateAlternateColorCodes('&', "&e| &7Duration: &f3-5 seconds"));
+        lore.add(ChatColor.translateAlternateColorCodes('&', "&e| " + labelColor + "Strength " + valueColor + "1"));
+        lore.add(ChatColor.translateAlternateColorCodes('&', "&e| &7Duration: &f" + formatChugClock(durationTicks)));
         lore.add(ChatColor.translateAlternateColorCodes('&', "&8▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬"));
-        lore.add(ChatColor.translateAlternateColorCodes('&', "&7Drink to consume"));
+        lore.add(ChatColor.translateAlternateColorCodes('&', "&7Drink to chug"));
         meta.setLore(lore);
         potion.setItemMeta(meta);
         NBTItem nbt = new NBTItem(potion);
         nbt.setString("apex_item_type", "special_potion");
-        nbt.setString("apex_special_potion", "apex_stim");
+        nbt.setString("apex_special_potion", nbtType);
         return nbt.getItem();
+    }
+
+    private static String formatChugClock(int ticks) {
+        int sec = Math.max(0, ticks / 20);
+        int min = sec / 60;
+        int rem = sec % 60;
+        return min + ":" + (rem < 10 ? "0" : "") + rem;
     }
 
     /** @deprecated use {@link #createApexStim()} */
@@ -1713,8 +1804,7 @@ public class ItemManager implements Listener {
     private static final ApexEnchant[] PREMIUM_WEAPON_CUSTOMS = {
             ApexEnchant.LIFE_LEECH,
             ApexEnchant.PLASMA,
-            ApexEnchant.THUNDERSTRIKE,
-            ApexEnchant.COMBO
+            ApexEnchant.THUNDERSTRIKE
     };
 
     /** APEX crate +10% sword/axe — max-tier custom weapon enchants (see crates.yml). */
@@ -1767,7 +1857,7 @@ public class ItemManager implements Listener {
     // =========================================================================
 
     /**
-     * Stimulants redeem after the drink animation completes (not on right-click start).
+     * Named Strength chugs redeem after the drink animation completes (not on right-click start).
      */
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
     public void onSpecialPotionConsume(PlayerItemConsumeEvent e) {
@@ -1779,6 +1869,13 @@ public class ItemManager implements Listener {
         if (potionType == null) return;
 
         Player p = e.getPlayer();
+        String blocked = stimBlockedReason(p);
+        if (blocked != null) {
+            e.setCancelled(true);
+            p.sendMessage(blocked);
+            p.updateInventory();
+            return;
+        }
         long now = System.currentTimeMillis();
         long cooldownUntil = specialPotionCooldowns.getOrDefault(p.getUniqueId(), 0L);
         if (cooldownUntil > now) {
@@ -1794,16 +1891,85 @@ public class ItemManager implements Listener {
     }
 
     /**
-     * Leftover vanilla Strength II drinks (old fishing 8233 bottles) become Strength I
-     * after the vanilla effect applies. Stimulants are handled above.
+     * Leftover Strength II / III drinks become Strength I after vanilla applies.
+     * Stimulants are handled above (already Strength I).
      */
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void onVanillaStrengthTwoConsume(PlayerItemConsumeEvent e) {
         ItemStack item = e.getItem();
-        if (!isVanillaStrengthTwoPotion(item)) return;
+        if (!isVanillaStrengthAboveOne(item)) return;
 
         final Player p = e.getPlayer();
-        Bukkit.getScheduler().runTaskLater(plugin, () -> downgradeStrengthTwoToOne(p), 1L);
+        Bukkit.getScheduler().runTaskLater(plugin, new Runnable() {
+            @Override
+            public void run() {
+                capStrengthToOne(p);
+            }
+        }, 1L);
+    }
+
+    /** Convert leftover Strength II/III bottles in hand before drink or splash throw. */
+    @EventHandler(priority = EventPriority.LOWEST)
+    public void onHeldStrengthTwoInteract(PlayerInteractEvent e) {
+        if (e.getAction() != Action.RIGHT_CLICK_AIR && e.getAction() != Action.RIGHT_CLICK_BLOCK) return;
+        ItemStack hand = e.getItem();
+        ItemStack converted = downgradeVanillaStrengthPotion(hand);
+        if (converted != hand && converted != null) {
+            e.getPlayer().setItemInHand(converted);
+            e.getPlayer().updateInventory();
+        }
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onStrengthSplash(PotionSplashEvent e) {
+        ItemStack thrown = e.getPotion() != null ? e.getPotion().getItem() : null;
+        if (!isVanillaStrengthAboveOne(thrown)) return;
+        for (LivingEntity entity : e.getAffectedEntities()) {
+            if (!(entity instanceof Player)) continue;
+            final Player p = (Player) entity;
+            Bukkit.getScheduler().runTaskLater(plugin, new Runnable() {
+                @Override
+                public void run() {
+                    capStrengthToOne(p);
+                }
+            }, 1L);
+        }
+    }
+
+    @EventHandler(priority = EventPriority.LOWEST, ignoreCancelled = true)
+    public void onPickupStrengthTwo(PlayerPickupItemEvent e) {
+        ItemStack stack = e.getItem().getItemStack();
+        ItemStack converted = downgradeVanillaStrengthPotion(stack);
+        if (converted != stack) {
+            e.getItem().setItemStack(converted);
+        }
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR)
+    public void onJoinCapStrength(PlayerJoinEvent e) {
+        final Player p = e.getPlayer();
+        Bukkit.getScheduler().runTask(plugin, new Runnable() {
+            @Override
+            public void run() {
+                if (!p.isOnline()) return;
+                convertStrengthPotionsInInventory(p);
+                capStrengthToOne(p);
+            }
+        });
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onInventoryStrengthTwo(InventoryClickEvent e) {
+        if (!(e.getWhoClicked() instanceof Player)) return;
+        if (!isPotion(e.getCurrentItem()) && !isPotion(e.getCursor())) return;
+        final Player p = (Player) e.getWhoClicked();
+        Bukkit.getScheduler().runTask(plugin, new Runnable() {
+            @Override
+            public void run() {
+                if (!p.isOnline()) return;
+                convertStrengthPotionsInInventory(p);
+            }
+        });
     }
 
     /**
@@ -2394,7 +2560,7 @@ public class ItemManager implements Listener {
         // Legacy lore fallback
         if (meta != null && meta.hasLore()) {
             List<String> lore = meta.getLore();
-            if (lore.contains(ChatColor.DARK_GRAY + "SpecialPotion:strength2")) return "strength3";
+            if (lore.contains(ChatColor.DARK_GRAY + "SpecialPotion:strength3")) return "strength3";
             if (lore.contains(ChatColor.DARK_GRAY + "SpecialPotion:strength2")) return "strength2";
             if (lore.contains(ChatColor.DARK_GRAY + "SpecialPotion:hyper")) return "hyper";
         }
@@ -2402,55 +2568,58 @@ public class ItemManager implements Listener {
     }
 
     private void applySpecialPotionEffects(Player p, String potionType) {
-        if ("strength3".equals(potionType) || "rage_serum".equals(potionType)) {
-            int ticks = 60 + stimulantRng.nextInt(41); // 3-5s
-            applyStimulantEffect(p, PotionEffectType.INCREASE_DAMAGE, 0, ticks);
+        int ticks = chugTicksFor(potionType);
+        if (ticks <= 0) return;
+        applyStimulantEffect(p, PotionEffectType.INCREASE_DAMAGE, 0, ticks);
+        if ("hyper".equals(potionType) || "apex_stim".equals(potionType)) {
             p.sendMessage(ChatColor.translateAlternateColorCodes('&',
-                    "&8[&c&lRage Serum&8] &cStrength I &7for &f" + String.format("%.1f", ticks / 20.0D) + "s&7!"));
-        } else if ("strength2".equals(potionType) || "titan".equals(potionType)) {
-            int ticks = 60 + stimulantRng.nextInt(41); // 3-5s
-            applyStimulantEffect(p, PotionEffectType.INCREASE_DAMAGE, 0, ticks);
+                    "&8[&d&lApex Stim&8] &dStrength I &7for &f" + formatChugClock(ticks) + "&7."));
+        } else if ("strength3".equals(potionType) || "rage_serum".equals(potionType)) {
             p.sendMessage(ChatColor.translateAlternateColorCodes('&',
-                    "&8[&6&lTitan Stimulant&8] &6Strength I &7for &f" + String.format("%.1f", ticks / 20.0D) + "s&7!"));
-        } else if ("hyper".equals(potionType) || "apex_stim".equals(potionType)) {
-            int ticks = 60 + stimulantRng.nextInt(41); // 3-5s
-            applyStimulantEffect(p, PotionEffectType.REGENERATION, 3, ticks);
-            applyStimulantEffect(p, PotionEffectType.INCREASE_DAMAGE, 0, ticks);
-            applyStimulantEffect(p, PotionEffectType.DAMAGE_RESISTANCE, 2, ticks);
-            applyStimulantEffect(p, PotionEffectType.SLOW, 1, ticks);
+                    "&8[&c&lRage Serum&8] &cStrength I &7for &f" + formatChugClock(ticks) + "&7."));
+        } else {
             p.sendMessage(ChatColor.translateAlternateColorCodes('&',
-                    "&8[&d&lApex Stim&8] &dBurst effects &7for &f" + String.format("%.1f", ticks / 20.0D) + "s&7!"));
+                    "&8[&6&lTitan Stimulant&8] &6Strength I &7for &f" + formatChugClock(ticks) + "&7."));
         }
         p.playSound(p.getLocation(), Sound.DRINK, 1f, 1.0f);
     }
 
-    /** Removes long vanilla effects from the base potion data value after our burst effects are applied. */
-    private void stripVanillaDrinkEffects(Player p, String potionType) {
-        Bukkit.getScheduler().runTaskLater(plugin, () -> {
-            if (!p.isOnline()) return;
-            int burstMaxTicks = 100;
-            if ("strength3".equals(potionType) || "rage_serum".equals(potionType)
-                    || "strength2".equals(potionType) || "titan".equals(potionType)) {
-                removeIfLongerThanBurst(p, PotionEffectType.INCREASE_DAMAGE, burstMaxTicks);
-            } else if ("hyper".equals(potionType) || "apex_stim".equals(potionType)) {
-                removeIfLongerThanBurst(p, PotionEffectType.REGENERATION, burstMaxTicks);
+    private static int chugTicksFor(String potionType) {
+        if ("strength3".equals(potionType) || "rage_serum".equals(potionType)) return RAGE_CHUG_TICKS;
+        if ("hyper".equals(potionType) || "apex_stim".equals(potionType)) return APEX_CHUG_TICKS;
+        if ("strength2".equals(potionType) || "titan".equals(potionType)) return TITAN_CHUG_TICKS;
+        return 0;
+    }
+
+    /**
+     * Vanilla bottle data still applies a 3:00 Strength or Regen overlay.
+     * Re-assert the chug window next tick and drop leftover Apex cocktail effects.
+     */
+    private void stripVanillaDrinkEffects(Player p, final String potionType) {
+        Bukkit.getScheduler().runTaskLater(plugin, new Runnable() {
+            @Override
+            public void run() {
+                if (!p.isOnline()) return;
+                int ticks = chugTicksFor(potionType);
+                if (ticks > 0) {
+                    applyStimulantEffect(p, PotionEffectType.INCREASE_DAMAGE, 0, ticks);
+                }
+                if ("hyper".equals(potionType) || "apex_stim".equals(potionType)) {
+                    p.removePotionEffect(PotionEffectType.REGENERATION);
+                    p.removePotionEffect(PotionEffectType.DAMAGE_RESISTANCE);
+                    p.removePotionEffect(PotionEffectType.SLOW);
+                }
             }
         }, 1L);
     }
 
-    private void removeIfLongerThanBurst(Player p, PotionEffectType type, int burstMaxTicks) {
-        PotionEffect effect = getCurrentEffect(p, type);
-        if (effect != null && effect.getDuration() > burstMaxTicks) {
-            p.removePotionEffect(type);
-        }
-    }
-
-    /** Vanilla drinkable Strength II (data 8233). Stimulants are not this. */
-    private boolean isVanillaStrengthTwoPotion(ItemStack item) {
+    /** Vanilla Strength II/III drink or splash. Stimulants are not this. */
+    private boolean isVanillaStrengthAboveOne(ItemStack item) {
         if (item == null || item.getType() != Material.POTION) return false;
         ItemMeta meta = item.hasItemMeta() ? item.getItemMeta() : null;
         if (resolveSpecialPotionType(item, meta) != null) return false;
-        if (item.getDurability() == 8233) return true;
+        short data = item.getDurability();
+        if (data == 8233 || data == 16425) return true;
         try {
             Potion potion = Potion.fromItemStack(item);
             return potion != null
@@ -2461,16 +2630,89 @@ public class ItemManager implements Listener {
         }
     }
 
-    private void downgradeStrengthTwoToOne(Player p) {
-        if (p == null || !p.isOnline()) return;
-        PotionEffect effect = getCurrentEffect(p, PotionEffectType.INCREASE_DAMAGE);
+    /**
+     * Leftover Strength II/III bottles become Strength I (same splash / extended flags).
+     * Returns the same instance when no change is needed.
+     */
+    public ItemStack downgradeVanillaStrengthPotion(ItemStack item) {
+        if (!isVanillaStrengthAboveOne(item)) return item;
+        boolean splash = false;
+        boolean extended = false;
+        try {
+            Potion old = Potion.fromItemStack(item);
+            if (old != null) {
+                splash = old.isSplash();
+                try {
+                    extended = old.hasExtendedDuration();
+                } catch (IllegalArgumentException ignored) {
+                    extended = false;
+                }
+            } else {
+                splash = item.getDurability() >= 16384;
+            }
+        } catch (Exception ignored) {
+            splash = item.getDurability() >= 16384;
+        }
+        Potion neu = new Potion(PotionType.STRENGTH, 1, splash, extended);
+        ItemStack out = neu.toItemStack(item.getAmount());
+        if (item.hasItemMeta()) {
+            ItemMeta src = item.getItemMeta();
+            ItemMeta dest = out.getItemMeta();
+            if (src != null && dest != null && src.hasDisplayName()) {
+                dest.setDisplayName(src.getDisplayName());
+                out.setItemMeta(dest);
+            }
+        }
+        return out;
+    }
+
+    /** Strength never applies above I. Amplifier 1+ becomes amplifier 0 for the remaining duration. */
+    public void capStrengthToOne(LivingEntity entity) {
+        if (entity == null) return;
+        PotionEffect effect = getCurrentEffect(entity, PotionEffectType.INCREASE_DAMAGE);
         if (effect == null || effect.getAmplifier() < 1) return;
-        p.removePotionEffect(PotionEffectType.INCREASE_DAMAGE);
-        p.addPotionEffect(new PotionEffect(
+        entity.removePotionEffect(PotionEffectType.INCREASE_DAMAGE);
+        entity.addPotionEffect(new PotionEffect(
                 PotionEffectType.INCREASE_DAMAGE,
                 effect.getDuration(),
                 0,
                 effect.isAmbient()), true);
+    }
+
+    private void convertStrengthPotionsInInventory(Player p) {
+        if (p == null || !p.isOnline()) return;
+        PlayerInventory inv = p.getInventory();
+        ItemStack[] contents = inv.getContents();
+        boolean changed = false;
+        for (int i = 0; i < contents.length; i++) {
+            ItemStack next = downgradeVanillaStrengthPotion(contents[i]);
+            if (next != contents[i]) {
+                contents[i] = next;
+                changed = true;
+            }
+        }
+        if (changed) inv.setContents(contents);
+
+        ItemStack[] armor = inv.getArmorContents();
+        boolean armorChanged = false;
+        for (int i = 0; i < armor.length; i++) {
+            ItemStack next = downgradeVanillaStrengthPotion(armor[i]);
+            if (next != armor[i]) {
+                armor[i] = next;
+                armorChanged = true;
+            }
+        }
+        if (armorChanged) inv.setArmorContents(armor);
+
+        ItemStack cursor = p.getItemOnCursor();
+        ItemStack convertedCursor = downgradeVanillaStrengthPotion(cursor);
+        if (convertedCursor != cursor) {
+            p.setItemOnCursor(convertedCursor);
+        }
+    }
+
+    private static boolean isPotion(ItemStack item) {
+        return item != null && item.getType() == Material.POTION;
     }
 
     /**
@@ -2510,14 +2752,38 @@ public class ItemManager implements Listener {
         Bukkit.getScheduler().runTaskLater(plugin, () -> restoreStimulantBaseline(player, type, token), delay);
     }
 
+    private String stimBlockedReason(Player p) {
+        if (p == null) return null;
+        if (plugin.getDuelManager() != null && plugin.getDuelManager().isInDuel(p)) {
+            return ChatUtil.color("&6&lSTIM &8» &cNot in a duel.");
+        }
+        if (plugin.getTournamentManager() != null && plugin.getTournamentManager().isInTournament(p)) {
+            return ChatUtil.color("&6&lSTIM &8» &cNot in a tournament.");
+        }
+        if (plugin.getEventManager() != null && plugin.getEventManager().isPlayerInEvent(p)
+                && !plugin.getEventManager().isServerLmsEvent()) {
+            return ChatUtil.color("&6&lSTIM &8» &cNot in a mini game.");
+        }
+        return null;
+    }
+
+    private boolean isInStrippedCombatMode(Player player) {
+        if (player == null) return false;
+        if (plugin.getDuelManager() != null && plugin.getDuelManager().isInDuel(player)) return true;
+        if (plugin.getTournamentManager() != null && plugin.getTournamentManager().isInTournament(player)) return true;
+        if (plugin.getEventManager() != null && plugin.getEventManager().isPlayerInEvent(player)
+                && !plugin.getEventManager().isServerLmsEvent()) return true;
+        return false;
+    }
+
     private EffectSnapshot snapshotCurrentEffect(Player player, PotionEffectType type) {
         PotionEffect existing = getCurrentEffect(player, type);
         if (existing == null) return EffectSnapshot.none();
         return EffectSnapshot.of(existing.getAmplifier(), existing.getDuration(), System.currentTimeMillis());
     }
 
-    private PotionEffect getCurrentEffect(Player player, PotionEffectType type) {
-        for (PotionEffect effect : player.getActivePotionEffects()) {
+    private PotionEffect getCurrentEffect(LivingEntity entity, PotionEffectType type) {
+        for (PotionEffect effect : entity.getActivePotionEffects()) {
             if (effect.getType().equals(type)) return effect;
         }
         return null;
@@ -2534,6 +2800,11 @@ public class ItemManager implements Listener {
             return; // stale task from prior overlap window
         }
 
+        if (isInStrippedCombatMode(player)) {
+            clearStimulantState(uuid);
+            return;
+        }
+
         activeMap.remove(type);
         if (activeMap.isEmpty()) activeStimEffects.remove(uuid);
 
@@ -2546,7 +2817,9 @@ public class ItemManager implements Listener {
         long elapsedMs = System.currentTimeMillis() - baseline.capturedAtMs;
         int remainingTicks = (int) Math.max(0L, baseline.originalDurationTicks - (elapsedMs / 50L));
         if (remainingTicks > 0) {
-            player.addPotionEffect(new PotionEffect(type, remainingTicks, baseline.amplifier), true);
+            int amp = baseline.amplifier;
+            if (type.equals(PotionEffectType.INCREASE_DAMAGE) && amp > 0) amp = 0;
+            player.addPotionEffect(new PotionEffect(type, remainingTicks, amp), true);
         } else {
             player.removePotionEffect(type);
         }

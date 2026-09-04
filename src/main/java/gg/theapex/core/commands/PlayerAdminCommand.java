@@ -632,6 +632,9 @@ public class PlayerAdminCommand implements CommandExecutor, TabCompleter {
         for (org.bukkit.potion.PotionEffect effect : target.getActivePotionEffects()) {
             target.removePotionEffect(effect.getType());
         }
+        if (plugin.getItemManager() != null) {
+            plugin.getItemManager().clearStimulantState(target.getUniqueId());
+        }
         sender.sendMessage(ChatUtil.color("&aHealed &f" + target.getName() + "&a."));
         target.sendMessage(ChatUtil.color("&8[&6ADMIN&8] &aYou were healed."));
         return true;

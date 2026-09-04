@@ -40,9 +40,12 @@ public class ClanWarAdminGUI implements InventoryHolder, Listener {
     private static final int SLOT_PAUSE   = 45;
     private static final int SLOT_ADVANCE = 46;
     private static final int SLOT_FORFEIT = 47;
+    private static final int SLOT_KIT     = 48;
     private static final int SLOT_SETPRIZE= 49;
     private static final int SLOT_SEED    = 51;
     private static final int SLOT_END     = 52;
+
+    private static final int[] BRACKET_SLOTS = {19, 20, 21, 22, 23, 24, 25};
 
     private final ApexCore plugin;
     private Inventory inventory;
@@ -112,25 +115,24 @@ public class ClanWarAdminGUI implements InventoryHolder, Listener {
 
         // ── Row 2: Bracket matches ────────────────────────────────────────────
         List<String[]> bracket = cwm.getBracket();
-        int[] bracketSlots = {19, 20, 21, 22, 23, 24, 25};
-        for (int i = 0; i < bracketSlots.length; i++) {
+        for (int i = 0; i < BRACKET_SLOTS.length; i++) {
             if (i < bracket.size()) {
                 String[] m = bracket.get(i);
-                inventory.setItem(bracketSlots[i], makeItem(Material.DIAMOND_SWORD,
+                inventory.setItem(BRACKET_SLOTS[i], makeItem(Material.DIAMOND_SWORD,
                         ChatColor.GOLD + "Match " + (i + 1),
                         ChatColor.RED + "⚔ " + m[0].toUpperCase(),
                         ChatColor.GRAY + "   vs",
                         ChatColor.AQUA + "⚔ " + m[1].toUpperCase(),
                         "",
-                        ChatColor.GRAY + "Use: §e/cw win <w> <l>"));
-                // Add glow
-                ItemStack it = inventory.getItem(bracketSlots[i]);
+                        ChatColor.GREEN + "Click to START fight",
+                        ChatColor.DARK_GRAY + "Override: /cw win <w> <l>"));
+                ItemStack it = inventory.getItem(BRACKET_SLOTS[i]);
                 it.addUnsafeEnchantment(org.bukkit.enchantments.Enchantment.DAMAGE_ALL, 1);
                 ItemMeta m2 = it.getItemMeta();
                 m2.addItemFlags(org.bukkit.inventory.ItemFlag.HIDE_ENCHANTS);
                 it.setItemMeta(m2);
             } else {
-                inventory.setItem(bracketSlots[i], glassPane(8));
+                inventory.setItem(BRACKET_SLOTS[i], glassPane(8));
             }
         }
 
@@ -173,6 +175,13 @@ public class ClanWarAdminGUI implements InventoryHolder, Listener {
                 ChatColor.GRAY + "Click, then type the team tag in chat.",
                 ChatColor.GRAY + "Their bracket opponent gets a BYE."));
 
+        // Season kit cycle
+        inventory.setItem(SLOT_KIT, makeItem(Material.DIAMOND_CHESTPLATE,
+                ChatColor.AQUA + "Fight Kit",
+                ChatColor.GRAY + "Current: " + ChatColor.WHITE + cwm.kitDisplayName(),
+                ChatColor.GRAY + "Click to cycle Own Items / presets.",
+                ChatColor.DARK_GRAY + "Or /cw kit <id>"));
+
         // Set prize
         inventory.setItem(SLOT_SETPRIZE, makeItem(Material.GOLD_NUGGET,
                 ChatColor.GOLD + "✎ Set Prize",
@@ -214,6 +223,19 @@ public class ClanWarAdminGUI implements InventoryHolder, Listener {
 
         if (slot < 0 || slot >= 54) return;
 
+        // Start pending bracket match
+        for (int i = 0; i < BRACKET_SLOTS.length; i++) {
+            if (slot == BRACKET_SLOTS[i]) {
+                List<String[]> bracket = cwm.getBracket();
+                if (i >= bracket.size()) return;
+                String[] m = bracket.get(i);
+                p.closeInventory();
+                cwm.getFights().startMatch(p, m[0], m[1]);
+                scheduleReopen(p);
+                return;
+            }
+        }
+
         // Clan forfeit from clan-row via shift+left
         int[] clanSlots = {28, 29, 30, 31, 32, 33, 34};
         for (int cs : clanSlots) {
@@ -247,6 +269,12 @@ public class ClanWarAdminGUI implements InventoryHolder, Listener {
                 p.closeInventory();
                 awaitingForfeit.add(p.getUniqueId());
                 p.sendMessage(ChatColor.GOLD + "✦ " + ChatColor.GRAY + "Type the §eteam tag §7to forfeit (or §ccancel§7):");
+                break;
+            }
+            case SLOT_KIT: {
+                cwm.cycleKit(p);
+                render(p);
+                p.playSound(p.getLocation(), Sound.NOTE_PLING, 1f, 1.5f);
                 break;
             }
             case SLOT_SETPRIZE: {
