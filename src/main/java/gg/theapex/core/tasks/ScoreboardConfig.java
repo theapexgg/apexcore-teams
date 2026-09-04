@@ -153,10 +153,10 @@ public final class ScoreboardConfig {
         put("oitc.you", "{detail}&7You: &e{kills}&8/{target}");
 
         put("relic.header", "&6&lRELIC");
-        put("relic.target", "{detail}&7First to: &e{target}s");
+        put("relic.target", "{detail}&7Hold to: &e{target}s");
         put("relic.time", "{detail}&7Time: &e{time}");
         put("relic.holder", "{detail}&7Holder: &6{name} &8- &e{seconds}s");
-        put("relic.holder-empty", "{detail}&7Holder: &8---");
+        put("relic.holder-empty", "{detail}&7Relic: &emid");
         put("relic.top", "{detail}&7#1: &e{name} &8- &e{seconds}s");
         put("relic.top-empty", "{detail}&7#1: &8---");
         put("relic.you", "{detail}&7You: &e{seconds}s");

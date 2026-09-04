@@ -206,6 +206,7 @@ public final class LunarNametagHook {
             boolean tdmMatch = tdmSide != null && viewerTdmSide != null;
             boolean teammate = isTeammate(plugin, viewer, clan, player);
             boolean eventTarget = isEventTarget(plugin, player);
+            boolean relicHolder = isRelicHolder(player);
 
             // Relationship colour is the fallback. Like Pool/FFA, an
             // equipped cosmetic tag and Vault rank colour take precedence.
@@ -259,12 +260,19 @@ public final class LunarNametagHook {
                 String display = (tag != null && !tag.isEmpty()) ? tag.toUpperCase() : clan.getName();
                 lines.add(legacy.deserialize("\u00A78[" + relColor + display + "\u00A78]"));
             }
+            if (relicHolder) {
+                lines.add(legacy.deserialize("\u00A76\u00A7l[RELIC]"));
+            }
             return lines;
         }
         private static boolean isEventTarget(ApexCore plugin, Player player) {
             return plugin != null
                     && plugin.getTargetEventManager() != null
                     && plugin.getTargetEventManager().isTarget(player);
+        }
+
+        private static boolean isRelicHolder(Player player) {
+            return gg.theapex.core.events.RelicEvent.isHolder(player);
         }
 
         private static boolean isTeammate(ApexCore plugin, Player viewer, Clan targetClan, Player target) {

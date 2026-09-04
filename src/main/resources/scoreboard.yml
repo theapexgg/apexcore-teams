@@ -100,10 +100,10 @@ oitc:
 
 relic:
   header: "&6&lRELIC"
-  target: "{detail}&7First to: &e{target}s"
+  target: "{detail}&7Hold to: &e{target}s"
   time: "{detail}&7Time: &e{time}"
   holder: "{detail}&7Holder: &6{name} &8- &e{seconds}s"
-  holder-empty: "{detail}&7Holder: &8---"
+  holder-empty: "{detail}&7Relic: &emid"
   top: "{detail}&7#1: &e{name} &8- &e{seconds}s"
   top-empty: "{detail}&7#1: &8---"
   you: "{detail}&7You: &e{seconds}s"

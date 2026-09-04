@@ -51,12 +51,13 @@ public final class EventKits {
         p.updateInventory();
     }
 
-    /** Light Relic kit: iron sword, bow, four arrows. No armor, no gapples. */
+    /** Light Relic kit: iron sword, bow, four arrows, compass to the Relic. No armor, no gapples. */
     public static void applyRelicKit(Player p) {
         p.getInventory().clear();
         p.getInventory().setArmorContents(null);
         p.getInventory().setItem(0, new ItemStack(Material.IRON_SWORD));
         p.getInventory().setItem(1, new ItemStack(Material.BOW));
+        p.getInventory().setItem(7, new ItemStack(Material.COMPASS));
         p.getInventory().setItem(8, new ItemStack(Material.ARROW, 4));
         p.updateInventory();
     }
