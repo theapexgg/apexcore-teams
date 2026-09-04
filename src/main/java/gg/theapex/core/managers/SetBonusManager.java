@@ -27,12 +27,15 @@ import java.util.Locale;
 import java.util.Objects;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ThreadLocalRandom;
 
 public class SetBonusManager implements Listener {
 
     private final ApexCore plugin;
     private final ConcurrentHashMap<UUID, ActiveSetData> activeSetCache = new ConcurrentHashMap<>();
     private final ConcurrentHashMap<UUID, Long> killEffectCooldownUntil = new ConcurrentHashMap<>();
+    private final ConcurrentHashMap<UUID, Long> pvpSurgeUntil = new ConcurrentHashMap<>();
+    private final ConcurrentHashMap<UUID, Long> pvpSurgeCooldownUntil = new ConcurrentHashMap<>();
 
     public static final String TAG_SET = SetBonus.NBT_TAG_SET;
     public static final String TAG_SET_LEVEL = SetBonus.NBT_TAG_SET_LEVEL;
@@ -97,6 +100,46 @@ public class SetBonusManager implements Listener {
 
     public double getEffectiveMultiplier(Player p) {
         return getEffectivePercentBonus(p) / 100.0D;
+    }
+
+    public static boolean isPvpSurgeSet(SetBonus set) {
+        if (set == null) return false;
+        SetBonus.SetType type = set.getType();
+        return type == SetBonus.SetType.PVP_DAMAGE
+                || type == SetBonus.SetType.PVP_DAMAGE_COINS
+                || type == SetBonus.SetType.PVP_TAKEN_REDUCTION
+                || type == SetBonus.SetType.PVP_TUNING_MIRROR;
+    }
+
+    /**
+     * PvP set % is a short surge, not every hit. True if the window is already
+     * up, or this hit starts one. Economy sets and kill effects are unchanged.
+     */
+    public boolean allowPvpSetPercentThisHit(Player p) {
+        if (p == null || !p.isOnline()) return false;
+        SetBonus set = getActiveSet(p);
+        if (!isPvpSurgeSet(set)) return false;
+
+        long now = System.currentTimeMillis();
+        UUID id = p.getUniqueId();
+        Long until = pvpSurgeUntil.get(id);
+        if (until != null && until > now) return true;
+
+        Long cooldownUntil = pvpSurgeCooldownUntil.get(id);
+        if (cooldownUntil != null && cooldownUntil > now) return false;
+
+        double chance = plugin.getConfig().getDouble("combat-balance.set-bonuses.pvp-surge-chance", 0.25D);
+        if (chance <= 0.0D) return false;
+        if (ThreadLocalRandom.current().nextDouble() >= chance) return false;
+
+        long durationMs = plugin.getConfig().getLong("combat-balance.set-bonuses.pvp-surge-duration-ms", 2500L);
+        long cooldownMs = plugin.getConfig().getLong("combat-balance.set-bonuses.pvp-surge-cooldown-ms", 6000L);
+        if (durationMs < 1L) durationMs = 1L;
+        pvpSurgeUntil.put(id, now + durationMs);
+        pvpSurgeCooldownUntil.put(id, now + Math.max(durationMs, cooldownMs));
+        ActionBar.send(p, set.getPrimaryColor() + "&l" + set.getShortName() + " &8» &aSurge");
+        p.playSound(p.getLocation(), Sound.ORB_PICKUP, 0.7f, 1.35f);
+        return true;
     }
 
     /** Live seasonal set from {@code seasonal-sets.current} (Spring unless config is invalid). */
@@ -330,6 +373,8 @@ public class SetBonusManager implements Listener {
     public void onPlayerDeath(PlayerDeathEvent e) {
         UUID uuid = e.getEntity().getUniqueId();
         ActiveSetData oldSet = activeSetCache.remove(uuid);
+        pvpSurgeUntil.remove(uuid);
+        pvpSurgeCooldownUntil.remove(uuid);
         if (oldSet != null) {
             ActionBar.send(e.getEntity(), "&7" + oldSet.getSet().getName()
                     + " &8[&eLv" + oldSet.getLevel() + "&8] &c✗ &7Set Deactivated");
@@ -353,6 +398,8 @@ public class SetBonusManager implements Listener {
         UUID uuid = e.getPlayer().getUniqueId();
         activeSetCache.remove(uuid);
         killEffectCooldownUntil.remove(uuid);
+        pvpSurgeUntil.remove(uuid);
+        pvpSurgeCooldownUntil.remove(uuid);
     }
 
     private boolean isArmorMaterial(Material type) {
@@ -364,6 +411,8 @@ public class SetBonusManager implements Listener {
     public void shutdown() {
         activeSetCache.clear();
         killEffectCooldownUntil.clear();
+        pvpSurgeUntil.clear();
+        pvpSurgeCooldownUntil.clear();
     }
 
     private static class SetPieceData {

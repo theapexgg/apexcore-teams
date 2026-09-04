@@ -201,8 +201,6 @@ public class OutpostGUI {
                 return Material.ENCHANTMENT_TABLE;
             case "mint":
                 return Material.EMERALD;
-            case "drip":
-                return Material.WATCH;
             default:
                 return Material.BEACON;
         }
@@ -211,15 +209,13 @@ public class OutpostGUI {
     private String roleTagline(String id) {
         switch (id.toLowerCase(Locale.ROOT)) {
             case "arsenal":
-                return c("&8Combat &8· &7hit harder");
+                return c("&8Combat &8· &7harder on points");
             case "forge":
                 return c("&8Team points &8· &7season ranking");
             case "shrine":
                 return c("&8XP & defence &8· &7always open");
             case "mint":
                 return c("&8Kill money &8· &7coin multiplier");
-            case "drip":
-                return c("&8Points drip &8· &75+ online");
             default:
                 return null;
         }
@@ -247,9 +243,9 @@ public class OutpostGUI {
     private String formatBuff(BuffConfig buff) {
         switch (buff.getType()) {
             case DAMAGE_BOOST:
-                return c("&c+" + fmtPct(buff.getDouble("percent", 0)) + "% Damage Dealt");
+                return c("&c+" + fmtPct(buff.getDouble("percent", 0)) + "% Damage on capture points");
             case DAMAGE_REDUCTION:
-                return c("&b-" + fmtPct(buff.getDouble("percent", 0)) + "% Damage Taken");
+                return c("&b-" + fmtPct(buff.getDouble("percent", 0)) + "% Damage taken on capture points");
             case COIN_BOOST: {
                 double pct = buff.getDouble("percent", 0);
                 return c("&6" + String.format(Locale.US, "%.2fx", 1.0 + pct / 100.0) + " Kill Money");
@@ -303,7 +299,7 @@ public class OutpostGUI {
                         + reward.getString("crate", "vote").toUpperCase()
                         + " key &7to leader " + cadence);
             case LOOT_DROP:
-                return c("&6Combat supply &7to vault " + cadence);
+                return c("&6Mix plate + util &7to vault " + cadence);
             case CLAN_POINTS_DRIP: {
                 String next = plugin.getOutpostManager().getClanPointsDripNextAmountColored(op.getId());
                 return c(next + " &7team pts " + cadence);
@@ -335,7 +331,6 @@ public class OutpostGUI {
         lore.add(c("&7buffs while you hold it."));
         lore.add("");
         lore.add(c("&7Held sites drop after &f1 hour"));
-        lore.add(c("&7Drip drops after &f30 minutes"));
         lore.add(c("&7Loot to vault. Keys to the team leader."));
         lore.add(RULE);
 

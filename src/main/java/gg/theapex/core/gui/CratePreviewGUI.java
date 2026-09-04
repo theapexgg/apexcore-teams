@@ -445,6 +445,9 @@ public class CratePreviewGUI {
         else if (cmdStr.contains("book_")) icon = new ItemStack(Material.ENCHANTED_BOOK);
         else if (cmdStr.contains("sword") || cmdStr.contains("damagesword")) icon = new ItemStack(Material.DIAMOND_SWORD);
         else if (cmdStr.contains("cleave") || cmdStr.contains("fury") || cmdStr.contains("damageaxe")) icon = new ItemStack(Material.DIAMOND_AXE);
+        else if (cmdStr.contains("web_breaker") || cmdStr.contains("webbreaker")) icon = new ItemStack(Material.SHEARS);
+        else if (cmdStr.contains("switch_snowball") || cmdStr.contains("switcher") || cmdStr.contains("switch_snow"))
+            icon = new ItemStack(Material.SNOW_BALL);
         else if (cmdStr.contains("web")) icon = new ItemStack(Material.WEB);
         else if (cmdStr.contains("flare") || cmdStr.contains("supplysignal")) icon = new ItemStack(Material.REDSTONE_TORCH_ON);
         else if (cmdStr.contains("mobcoin")) icon = new ItemStack(Material.GOLD_NUGGET);

@@ -28,11 +28,3 @@ mint:
     x: 4118.5
     y: 63.0
     z: 4900.5
-drip:
-  owner: 3e4567e2-b936-4693-ae94-7d3e07414abf
-  center:
-    world: world
-    x: 3994.5
-    y: 63.5
-    z: 4653.5
-  captured-at: 1787660327609

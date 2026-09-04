@@ -45,17 +45,23 @@ public final class HiddenItemLore {
         if (armorChanged) inv.setArmorContents(armor);
         Inventory ender = player.getEnderChest();
         if (ender != null) {
-            for (int i = 0; i < ender.getSize(); i++) {
-                ItemStack original = ender.getItem(i);
-                ItemStack cleaned = sanitize(original);
-                if (cleaned != original) ender.setItem(i, cleaned);
-            }
+            sanitizeInventory(ender);
+        }
+    }
+
+    public static void sanitizeInventory(Inventory inventory) {
+        if (inventory == null) return;
+        for (int i = 0; i < inventory.getSize(); i++) {
+            ItemStack original = inventory.getItem(i);
+            ItemStack cleaned = sanitize(original);
+            if (cleaned != original) inventory.setItem(i, cleaned);
         }
     }
 
     public static ItemStack sanitize(ItemStack item) {
         if (item == null || item.getType() == Material.AIR) return item;
         item = restyleSupplyArmorName(item);
+        item = CustomEnchantUtil.stripRetired(item);
         if (!item.hasItemMeta() || item.getItemMeta() == null || !item.getItemMeta().hasLore()) {
             return CustomEnchantUtil.refreshGearLore(item);
         }

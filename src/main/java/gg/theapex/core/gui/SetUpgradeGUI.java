@@ -11,6 +11,8 @@ import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
+import org.bukkit.event.inventory.ClickType;
+import org.bukkit.event.inventory.InventoryAction;
 import org.bukkit.event.inventory.InventoryClickEvent;
 import org.bukkit.event.inventory.InventoryCloseEvent;
 import org.bukkit.event.inventory.InventoryDragEvent;
@@ -188,6 +190,16 @@ public class SetUpgradeGUI implements Listener {
         SetUpgradeHolder holder = (SetUpgradeHolder) top.getHolder();
         int slot = event.getSlot();
         Inventory clickedInv = event.getClickedInventory();
+
+        if (event.getClick() == ClickType.NUMBER_KEY
+                || event.getClick() == ClickType.DOUBLE_CLICK
+                || event.getAction() == InventoryAction.COLLECT_TO_CURSOR
+                || event.getAction() == InventoryAction.HOTBAR_SWAP
+                || event.getAction() == InventoryAction.HOTBAR_MOVE_AND_READD) {
+            event.setCancelled(true);
+            player.updateInventory();
+            return;
+        }
 
         boolean isTopClick = clickedInv != null && clickedInv.equals(top);
 

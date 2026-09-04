@@ -11,6 +11,8 @@ import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
+import org.bukkit.event.inventory.ClickType;
+import org.bukkit.event.inventory.InventoryAction;
 import org.bukkit.event.inventory.InventoryClickEvent;
 import org.bukkit.event.inventory.InventoryCloseEvent;
 import org.bukkit.event.inventory.InventoryDragEvent;
@@ -142,6 +144,16 @@ public class SwordUpgradeGUI implements Listener {
         int topSize = top.getSize();
         boolean isTopClick    = raw < topSize;
         boolean isBottomClick = raw >= topSize;
+
+        if (e.getClick() == ClickType.NUMBER_KEY
+                || e.getClick() == ClickType.DOUBLE_CLICK
+                || e.getAction() == InventoryAction.COLLECT_TO_CURSOR
+                || e.getAction() == InventoryAction.HOTBAR_SWAP
+                || e.getAction() == InventoryAction.HOTBAR_MOVE_AND_READD) {
+            e.setCancelled(true);
+            player.updateInventory();
+            return;
+        }
 
         if (isBottomClick) {
             // Let vanilla move from player inventory only when input is empty.

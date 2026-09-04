@@ -4,6 +4,7 @@ import com.sk89q.worldedit.BlockVector;
 import com.sk89q.worldguard.bukkit.WGBukkit;
 import com.sk89q.worldguard.protection.regions.ProtectedRegion;
 import gg.theapex.core.ApexCore;
+import gg.theapex.core.listeners.SwitchSnowballListener;
 import gg.theapex.core.managers.EventManager;
 import gg.theapex.core.utils.TitleUtils;
 import org.bukkit.*;
@@ -147,6 +148,7 @@ public class SpleefEvent extends GameEvent implements Listener {
     @EventHandler
     public void onSnowballLaunch(ProjectileLaunchEvent e) {
         if (!(e.getEntity() instanceof Snowball)) return;
+        if (SwitchSnowballListener.isSwitchProjectile(e.getEntity())) return;
         if (!(e.getEntity().getShooter() instanceof Player)) return;
         Player shooter = (Player) e.getEntity().getShooter();
         if (!alivePlayers.contains(shooter.getUniqueId())) return;
@@ -161,6 +163,7 @@ public class SpleefEvent extends GameEvent implements Listener {
     public void onProjectileHit(ProjectileHitEvent e) {
         if (!(e.getEntity() instanceof Snowball)) return;
         Snowball snowball = (Snowball) e.getEntity();
+        if (SwitchSnowballListener.isSwitchProjectile(snowball)) return;
         Vector velocity = snowballVelocity.remove(snowball.getUniqueId());
         if (velocity == null) velocity = snowball.getVelocity();
         if (!(snowball.getShooter() instanceof Player)) return;
@@ -181,6 +184,7 @@ public class SpleefEvent extends GameEvent implements Listener {
 
         Player victim = (Player) e.getEntity();
         Snowball snowball = (Snowball) e.getDamager();
+        if (SwitchSnowballListener.isSwitchProjectile(snowball)) return;
         if (!alivePlayers.contains(victim.getUniqueId()) || gracePeriod || ended) {
             e.setCancelled(true);
             return;
@@ -433,5 +437,14 @@ public class SpleefEvent extends GameEvent implements Listener {
 
     public boolean isAlive(UUID uuid) {
         return uuid != null && alivePlayers.contains(uuid);
+    }
+
+    public List<String> getAliveNames() {
+        List<String> names = new ArrayList<String>();
+        for (UUID id : alivePlayers) {
+            Player p = Bukkit.getPlayer(id);
+            names.add(p != null ? p.getName() : "?");
+        }
+        return names;
     }
 }

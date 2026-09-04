@@ -397,8 +397,8 @@ public final class AFKPoolManager implements Listener {
 
     /**
      * Serialized table items are display-only. Pouches need a rolled cash NBT
-     * amount, and Titan Stimulant needs special-potion NBT or it becomes a
-     * vanilla 3-minute Strength drink.
+     * amount, and named stims need special-potion NBT or they become a vanilla
+     * Strength drink.
      */
     private ItemStack toLiveReward(ItemStack reward) {
         if (reward == null || reward.getType() == Material.AIR) return reward;

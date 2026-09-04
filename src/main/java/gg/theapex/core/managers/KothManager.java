@@ -35,10 +35,12 @@ public class KothManager {
     private String kothRegion = "koth1_cap";
     private String endRegion = "koth1_cap";
     private String dinosaurRegion = "koth_dinosaur_cap";
+    private String mesaRegion = "mesa_koth_cap";
     /** If null/empty after load, fall back to {@link KothEvent#buildDisplayName(String)}. */
     private String kothDisplayNameOverride = "Snow KoTH";
     private String endDisplayNameOverride;
     private String dinosaurDisplayNameOverride;
+    private String mesaDisplayNameOverride;
     private String citadelRegion = "conquest_zone";
     private String citadelDisplayNameOverride = "Citadel";
     private int citadelWinSeconds = 720;
@@ -56,10 +58,16 @@ public class KothManager {
     private KothRewards.Set snowRewardSet = KothRewards.Set.defaultsSnow(4000);
     private KothRewards.Set endRewardSet = KothRewards.Set.defaultsEnd(4500);
     private KothRewards.Set dinosaurRewardSet = KothRewards.Set.defaultsDinosaur(7000);
+    private KothRewards.Set mesaRewardSet = KothRewards.Set.defaultsMesa();
     private KothRewards.Set citadelRewardSet = KothRewards.Set.defaultsCitadel();
+    private KothRewards.Set clashRewardSet = KothRewards.Set.defaultsClash();
+    private String clashRegion = "outpost_drip";
+    private String clashDisplayNameOverride = "Clash";
+    private int clashCaptureTime = 90;
 
     private final List<Location> citadelSpawnPoints = new ArrayList<>();
     private final List<Location> dinosaurSpawnPoints = new ArrayList<>();
+    private final List<Location> mesaSpawnPoints = new ArrayList<>();
     private final Map<UUID, BukkitTask> pendingTeleports = new HashMap<>();
 
     public KothManager(ApexCore plugin) {
@@ -70,7 +78,7 @@ public class KothManager {
     }
 
     // -----------------------------------------------------------------------
-    // Citadel / Dinosaur menu-TP spawn points
+    // Citadel / Dinosaur / Mesa menu-TP spawn points
     // -----------------------------------------------------------------------
 
     private void loadSpawnPoints() {
@@ -78,6 +86,12 @@ public class KothManager {
         for (String entry : plugin.getConfig().getStringList("koth.dinosaur-spawn-points")) {
             Location loc = parseLocationString(entry);
             if (loc != null) dinosaurSpawnPoints.add(loc);
+        }
+
+        mesaSpawnPoints.clear();
+        for (String entry : plugin.getConfig().getStringList("koth.mesa-spawn-points")) {
+            Location loc = parseLocationString(entry);
+            if (loc != null) mesaSpawnPoints.add(loc);
         }
 
         citadelSpawnPoints.clear();
@@ -129,6 +143,36 @@ public class KothManager {
 
     public List<Location> getDinosaurSpawnPoints() {
         return dinosaurSpawnPoints;
+    }
+
+    public void addMesaSpawnPoint(Location loc) {
+        mesaSpawnPoints.add(loc.clone());
+        saveMesaSpawnPoints();
+    }
+
+    public void clearMesaSpawnPoints() {
+        mesaSpawnPoints.clear();
+        plugin.getConfig().set("koth.mesa-spawn-points", new ArrayList<>());
+        plugin.saveConfig();
+    }
+
+    /** 1-based index, same as {@code /koth setmesaspawn list}. */
+    public void removeMesaSpawnPoint(int oneBasedIndex) {
+        int i = oneBasedIndex - 1;
+        if (i < 0 || i >= mesaSpawnPoints.size()) return;
+        mesaSpawnPoints.remove(i);
+        saveMesaSpawnPoints();
+    }
+
+    public List<Location> getMesaSpawnPoints() {
+        return mesaSpawnPoints;
+    }
+
+    private void saveMesaSpawnPoints() {
+        List<String> serialized = new ArrayList<>();
+        for (Location loc : mesaSpawnPoints) serialized.add(serializeLocation(loc));
+        plugin.getConfig().set("koth.mesa-spawn-points", serialized);
+        plugin.saveConfig();
     }
 
     private void saveDinosaurSpawnPoints() {
@@ -210,6 +254,20 @@ public class KothManager {
         return true;
     }
 
+    /**
+     * Sets {@code koth.mesa-region} from the highest-priority WG region at the player's block.
+     */
+    public boolean setMesaRegionFromFeet(Player p) {
+        String id = KothRegionUtil.highestPriorityRegionIdAt(p.getLocation());
+        if (id == null) {
+            p.sendMessage(ChatColor.RED + "No WorldGuard region here (excluding __global__). Stand inside the Mesa capture poly.");
+            return false;
+        }
+        setMesaRegion(id);
+        p.sendMessage(ChatColor.RED + "Mesa KoTH capture zone set to " + ChatColor.WHITE + id);
+        return true;
+    }
+
     private String serializeLocation(Location loc) {
         return loc.getWorld().getName() + ":"
                 + loc.getX() + ":" + loc.getY() + ":" + loc.getZ() + ":"
@@ -268,6 +326,24 @@ public class KothManager {
             return;
         }
         teleportWithWarmup(player, dinosaurSpawnPoints, "Dinosaur KoTH");
+    }
+
+    /** Mesa KoTH-only: warmup teleport while that standard hill is live. */
+    public void teleportToMesa(Player player) {
+        if (plugin.getCombatManager() != null && plugin.getCombatManager().blockCombatTeleport(player)) {
+            return;
+        }
+        if (!isRunning() || activeKoth == null
+                || activeKoth.getType() != KothEvent.KothType.STANDARD
+                || activeKoth.getHill() != KothHill.MESA) {
+            player.sendMessage(ChatColor.RED + "Mesa KoTH is not active right now.");
+            return;
+        }
+        if (mesaSpawnPoints.isEmpty()) {
+            player.sendMessage(ChatColor.RED + "No Mesa KoTH spawn points configured. Ask staff to use /koth setmesaspawn add.");
+            return;
+        }
+        teleportWithWarmup(player, mesaSpawnPoints, "Mesa KoTH");
     }
 
     private void teleportWithWarmup(Player player, List<Location> spawnPoints, String eventLabel) {
@@ -344,12 +420,22 @@ public class KothManager {
             activeKoth = null;
         }
 
-        int time = type == KothEvent.KothType.CITADEL ? getCitadelWinSeconds() : captureTime;
+        int time;
+        if (type == KothEvent.KothType.CITADEL) {
+            time = getCitadelWinSeconds();
+        } else if (type == KothEvent.KothType.CLASH) {
+            time = getClashCaptureTime();
+        } else {
+            time = captureTime;
+        }
         KothHill useHill = type == KothEvent.KothType.STANDARD
                 ? (hill != null ? hill : KothHill.SNOW) : null;
         activeKoth = new KothEvent(plugin, time, type, useHill);
         activeKoth.forceActiveState();
         activeKoth.onStart();
+        if (plugin.getAnalyticsManager() != null) {
+            plugin.getAnalyticsManager().recordKothStart();
+        }
 
         kothTask = new BukkitRunnable() {
             @Override
@@ -414,8 +500,12 @@ public class KothManager {
         if (isRunning() && activeKoth != null && activeKoth.getType() == type) {
             if (hill == null || type != KothEvent.KothType.STANDARD || activeKoth.getHill() == hill) {
                 if (type == KothEvent.KothType.CITADEL) return "&6&lACTIVE NOW!";
+                if (type == KothEvent.KothType.CLASH) return "&6&lACTIVE NOW!";
                 return "&a&lACTIVE NOW!";
             }
+        }
+        if (hasPendingSchedule(type, hill)) {
+            return "&eStarting soon";
         }
 
         long totalSeconds = secondsUntilNearestOccurrence(type, hill);
@@ -450,6 +540,18 @@ public class KothManager {
             }
         }
         return secondsUntilNearestOccurrence(type, hill);
+    }
+
+    private boolean hasPendingSchedule(KothEvent.KothType type, KothHill hill) {
+        long nowMs = System.currentTimeMillis();
+        for (KothSchedule schedule : schedules) {
+            if (schedule.getType() != type) continue;
+            if (hill != null && type == KothEvent.KothType.STANDARD && schedule.getHill() != hill) {
+                continue;
+            }
+            if (schedule.isPending(nowMs)) return true;
+        }
+        return false;
     }
 
     private long secondsUntilNearestOccurrence(KothEvent.KothType type) {
@@ -497,6 +599,7 @@ public class KothManager {
         this.kothRegion     = section.getString("region", "koth1_cap");
         this.endRegion      = section.getString("end-region", kothRegion);
         this.dinosaurRegion = section.getString("dinosaur-region", "koth_dinosaur_cap");
+        this.mesaRegion     = section.getString("mesa-region", "mesa_koth_cap");
         this.citadelRegion = section.getString("citadel-region", "conquest_zone");
         this.citadelWinSeconds = section.getInt("citadel-win-seconds", 720);
         this.citadelBleedGraceSeconds = section.getInt("citadel-bleed-grace-seconds", 90);
@@ -511,6 +614,11 @@ public class KothManager {
             citadelMilestones.add(420);
         }
         this.captureTime    = section.getInt("capture-time", 300);
+        this.clashRegion = section.getString("clash-region", "outpost_drip");
+        this.clashCaptureTime = section.getInt("clash-capture-time", 90);
+        String clashDn = section.getString("clash-display-name", "Clash");
+        if (clashDn != null) clashDn = clashDn.trim();
+        this.clashDisplayNameOverride = (clashDn == null || clashDn.isEmpty()) ? null : clashDn;
 
         String dn = section.getString("display-name", "Snow KoTH");
         if (dn != null) dn = dn.trim();
@@ -521,6 +629,9 @@ public class KothManager {
         String dinoDn = section.getString("dinosaur-display-name", "Dinosaur KoTH");
         if (dinoDn != null) dinoDn = dinoDn.trim();
         this.dinosaurDisplayNameOverride = (dinoDn == null || dinoDn.isEmpty()) ? null : dinoDn;
+        String mesaDn = section.getString("mesa-display-name", "Mesa KoTH");
+        if (mesaDn != null) mesaDn = mesaDn.trim();
+        this.mesaDisplayNameOverride = (mesaDn == null || mesaDn.isEmpty()) ? null : mesaDn;
         String citDn = section.getString("citadel-display-name", "Citadel");
         if (citDn != null) citDn = citDn.trim();
         this.citadelDisplayNameOverride = (citDn == null || citDn.isEmpty()) ? null : citDn;
@@ -564,6 +675,8 @@ public class KothManager {
                 }
                 if (typeStr.equalsIgnoreCase("CITADEL")) {
                     parsedType = KothEvent.KothType.CITADEL;
+                } else if (typeStr.equalsIgnoreCase("CLASH")) {
+                    parsedType = KothEvent.KothType.CLASH;
                 }
             }
 
@@ -593,12 +706,15 @@ public class KothManager {
 
         ConfigurationSection rewardsRoot = section != null ? section.getConfigurationSection("rewards") : null;
         KothRewards.Set dinosaurDefaults = KothRewards.Set.defaultsDinosaur(legacyFirst);
+        KothRewards.Set mesaDefaults = KothRewards.Set.defaultsMesa();
 
         if (rewardsRoot == null) {
             snowRewardSet = snowDefaults;
             endRewardSet = endDefaults;
             dinosaurRewardSet = dinosaurDefaults;
+            mesaRewardSet = mesaDefaults;
             citadelRewardSet = citadelDefaults;
+            clashRewardSet = KothRewards.Set.defaultsClash();
             return;
         }
 
@@ -618,7 +734,11 @@ public class KothManager {
         ConfigurationSection dinosaurSection = rewardsRoot.getConfigurationSection("dinosaur");
         dinosaurRewardSet = KothRewards.Set.load(dinosaurSection, dinosaurDefaults);
 
+        ConfigurationSection mesaSection = rewardsRoot.getConfigurationSection("mesa");
+        mesaRewardSet = KothRewards.Set.load(mesaSection, mesaDefaults);
+
         citadelRewardSet = KothRewards.Set.load(rewardsRoot.getConfigurationSection("citadel"), citadelDefaults);
+        clashRewardSet = KothRewards.Set.load(rewardsRoot.getConfigurationSection("clash"), KothRewards.Set.defaultsClash());
     }
 
     public KothRewards.Set getSnowRewards() {
@@ -638,20 +758,31 @@ public class KothManager {
         return citadelRewardSet;
     }
 
+    public KothRewards.Set getClashRewards() {
+        return clashRewardSet;
+    }
+
     public KothRewards.Set getDinosaurRewards() {
         return dinosaurRewardSet;
+    }
+
+    public KothRewards.Set getMesaRewards() {
+        return mesaRewardSet;
     }
 
     public KothRewards.Set getRewardsForHill(KothHill hill) {
         if (hill == KothHill.END) return endRewardSet;
         if (hill == KothHill.DINOSAUR) return dinosaurRewardSet;
+        if (hill == KothHill.MESA) return mesaRewardSet;
         return snowRewardSet;
     }
 
     public KothRewards.Set getRewards(KothRewards.Mode mode) {
         if (mode == KothRewards.Mode.CITADEL) return citadelRewardSet;
+        if (mode == KothRewards.Mode.CLASH) return clashRewardSet;
         if (mode == KothRewards.Mode.END) return endRewardSet;
         if (mode == KothRewards.Mode.DINOSAUR) return dinosaurRewardSet;
+        if (mode == KothRewards.Mode.MESA) return mesaRewardSet;
         return snowRewardSet;
     }
 
@@ -662,11 +793,17 @@ public class KothManager {
             case CITADEL:
                 citadelRewardSet = copy;
                 break;
+            case CLASH:
+                clashRewardSet = copy;
+                break;
             case END:
                 endRewardSet = copy;
                 break;
             case DINOSAUR:
                 dinosaurRewardSet = copy;
+                break;
+            case MESA:
+                mesaRewardSet = copy;
                 break;
             default:
                 snowRewardSet = copy;
@@ -686,11 +823,17 @@ public class KothManager {
             case CITADEL:
                 key = "citadel";
                 break;
+            case CLASH:
+                key = "clash";
+                break;
             case END:
                 key = "end";
                 break;
             case DINOSAUR:
                 key = "dinosaur";
+                break;
+            case MESA:
+                key = "mesa";
                 break;
             default:
                 key = "snow";
@@ -711,18 +854,36 @@ public class KothManager {
         schedulerTask = new BukkitRunnable() {
             @Override
             public void run() {
-                if (isRunning()) return;
                 ZonedDateTime zoned = ZonedDateTime.now(scheduleZone);
                 LocalTime now = zoned.toLocalTime().truncatedTo(ChronoUnit.MINUTES);
                 DayOfWeek today = zoned.getDayOfWeek();
+                long nowMs = System.currentTimeMillis();
+                int catchupMin = Math.max(1, plugin.getConfig().getInt("koth.schedule-catchup-minutes", 90));
+                long catchupMs = catchupMin * 60L * 1000L;
 
                 for (KothSchedule schedule : schedules) {
-                    if (schedule.shouldStart(now, today)) {
-                        if (OnlinePopulation.allow(plugin, "KOTH")) {
-                            startEvent(schedule.getType(), schedule.getHill());
-                        }
-                        break;
+                    if (schedule.isDueThisMinute(now, today)) {
+                        schedule.markPending(nowMs + catchupMs);
                     }
+                }
+
+                if (isRunning()) return;
+
+                for (KothSchedule schedule : schedules) {
+                    if (!schedule.isDueThisMinute(now, today) && !schedule.isPending(nowMs)) {
+                        continue;
+                    }
+                    if (schedule.getType() == KothEvent.KothType.CLASH
+                            && plugin.getHardpointManager() != null
+                            && plugin.getHardpointManager().isActive()) {
+                        continue;
+                    }
+                    if (!OnlinePopulation.allow(plugin, "KOTH")) {
+                        continue;
+                    }
+                    startEvent(schedule.getType(), schedule.getHill());
+                    schedule.markStarted(now);
+                    break;
                 }
             }
         }.runTaskTimer(plugin, 1200L, 1200L);
@@ -738,6 +899,23 @@ public class KothManager {
         this.citadelRegion = region;
         plugin.getConfig().set("koth.citadel-region", region);
         plugin.saveConfig();
+    }
+
+    public void setClashRegion(String region) {
+        this.clashRegion = region;
+        plugin.getConfig().set("koth.clash-region", region);
+        plugin.saveConfig();
+    }
+
+    public boolean setClashRegionFromFeet(Player p) {
+        String id = KothRegionUtil.highestPriorityRegionIdAt(p.getLocation());
+        if (id == null) {
+            p.sendMessage(ChatColor.RED + "No WorldGuard region here (excluding __global__).");
+            return false;
+        }
+        setClashRegion(id);
+        p.sendMessage(ChatColor.GOLD + "Clash zone set to " + ChatColor.WHITE + id);
+        return true;
     }
 
     public boolean setCitadelRegionFromFeet(Player p) {
@@ -760,6 +938,12 @@ public class KothManager {
     public void setDinosaurRegion(String region) {
         this.dinosaurRegion = region;
         plugin.getConfig().set("koth.dinosaur-region", region);
+        plugin.saveConfig();
+    }
+
+    public void setMesaRegion(String region) {
+        this.mesaRegion = region;
+        plugin.getConfig().set("koth.mesa-region", region);
         plugin.saveConfig();
     }
 
@@ -801,10 +985,14 @@ public class KothManager {
             entry.put("days", dayNames);
             if (schedule.getType() == KothEvent.KothType.CITADEL) {
                 entry.put("type", "CITADEL");
+            } else if (schedule.getType() == KothEvent.KothType.CLASH) {
+                entry.put("type", "CLASH");
             } else if (schedule.getHill() == KothHill.END) {
                 entry.put("hill", "end");
             } else if (schedule.getHill() == KothHill.DINOSAUR) {
                 entry.put("hill", "dinosaur");
+            } else if (schedule.getHill() == KothHill.MESA) {
+                entry.put("hill", "mesa");
             }
             serialized.add(entry);
         }
@@ -900,8 +1088,24 @@ public class KothManager {
     public String getKothRegion() { return kothRegion; }
     public String getEndRegion() { return (endRegion != null && !endRegion.isEmpty()) ? endRegion : kothRegion; }
     public String getDinosaurRegion() { return (dinosaurRegion != null && !dinosaurRegion.isEmpty()) ? dinosaurRegion : kothRegion; }
+    public String getMesaRegion() { return (mesaRegion != null && !mesaRegion.isEmpty()) ? mesaRegion : kothRegion; }
     public String getCitadelRegion() {
         return (citadelRegion != null && !citadelRegion.isEmpty()) ? citadelRegion : "conquest_zone";
+    }
+
+    public String getClashRegion() {
+        return (clashRegion != null && !clashRegion.isEmpty()) ? clashRegion : "outpost_drip";
+    }
+
+    public int getClashCaptureTime() {
+        return Math.max(30, clashCaptureTime);
+    }
+
+    public String getClashDisplayName() {
+        if (clashDisplayNameOverride != null && !clashDisplayNameOverride.isEmpty()) {
+            return ChatUtil.color(clashDisplayNameOverride);
+        }
+        return "Clash";
     }
 
     public int getCitadelWinSeconds() { return Math.max(60, citadelWinSeconds); }
@@ -913,6 +1117,7 @@ public class KothManager {
     public String getRegionForHill(KothHill hill) {
         if (hill == KothHill.END) return getEndRegion();
         if (hill == KothHill.DINOSAUR) return getDinosaurRegion();
+        if (hill == KothHill.MESA) return getMesaRegion();
         return kothRegion;
     }
 
@@ -933,6 +1138,12 @@ public class KothManager {
                 return ChatUtil.color(dinosaurDisplayNameOverride);
             }
             return KothEvent.buildDisplayName(getDinosaurRegion());
+        }
+        if (hill == KothHill.MESA) {
+            if (mesaDisplayNameOverride != null && !mesaDisplayNameOverride.isEmpty()) {
+                return ChatUtil.color(mesaDisplayNameOverride);
+            }
+            return KothEvent.buildDisplayName(getMesaRegion());
         }
         if (kothDisplayNameOverride != null && !kothDisplayNameOverride.isEmpty()) {
             return ChatUtil.color(kothDisplayNameOverride);
@@ -956,6 +1167,9 @@ public class KothManager {
         if (hill == KothHill.DINOSAUR) {
             return dinosaurDisplayNameOverride != null ? dinosaurDisplayNameOverride : "";
         }
+        if (hill == KothHill.MESA) {
+            return mesaDisplayNameOverride != null ? mesaDisplayNameOverride : "";
+        }
         return kothDisplayNameOverride != null ? kothDisplayNameOverride : "";
     }
 
@@ -977,6 +1191,10 @@ public class KothManager {
             if (stored == null) stored = "Dinosaur KoTH";
             this.dinosaurDisplayNameOverride = stored;
             plugin.getConfig().set("koth.dinosaur-display-name", stored);
+        } else if (hill == KothHill.MESA) {
+            if (stored == null) stored = "Mesa KoTH";
+            this.mesaDisplayNameOverride = stored;
+            plugin.getConfig().set("koth.mesa-display-name", stored);
         } else {
             if (stored == null) stored = "Snow KoTH";
             this.kothDisplayNameOverride = stored;
@@ -1010,6 +1228,7 @@ public class KothManager {
         private final KothEvent.KothType type;
         private final KothHill hill;
         private LocalTime lastStartTime = null;
+        private long pendingUntilMs = 0L;
 
         public KothSchedule(String timeStr, List<String> dayStrs, KothEvent.KothType type, KothHill hill) {
             this.type = type;
@@ -1022,15 +1241,28 @@ public class KothManager {
             }).filter(Objects::nonNull).collect(Collectors.toList());
         }
 
-        public boolean shouldStart(LocalTime now, DayOfWeek today) {
+        public boolean isDueThisMinute(LocalTime now, DayOfWeek today) {
             if (!days.contains(today)) return false;
-            if (now.getHour() == time.getHour() && now.getMinute() == time.getMinute()) {
-                LocalTime nowMinute = now.truncatedTo(ChronoUnit.MINUTES);
-                if (lastStartTime != null && lastStartTime.equals(nowMinute)) return false;
-                lastStartTime = nowMinute;
-                return true;
-            }
-            return false;
+            if (now.getHour() != time.getHour() || now.getMinute() != time.getMinute()) return false;
+            LocalTime nowMinute = now.truncatedTo(ChronoUnit.MINUTES);
+            return lastStartTime == null || !lastStartTime.equals(nowMinute);
+        }
+
+        public void markPending(long untilMs) {
+            if (untilMs > pendingUntilMs) pendingUntilMs = untilMs;
+        }
+
+        public boolean isPending(long nowMs) {
+            return pendingUntilMs > nowMs;
+        }
+
+        public void markStarted(LocalTime now) {
+            lastStartTime = now.truncatedTo(ChronoUnit.MINUTES);
+            pendingUntilMs = 0L;
+        }
+
+        public boolean shouldStart(LocalTime now, DayOfWeek today) {
+            return isDueThisMinute(now, today);
         }
 
         public int getWeekdayOccurrences() {
@@ -1124,19 +1356,25 @@ public class KothManager {
             if (type == KothEvent.KothType.CITADEL) {
                 type = KothEvent.KothType.STANDARD;
                 hill = KothHill.SNOW;
+            } else if (type == KothEvent.KothType.CLASH) {
+                type = KothEvent.KothType.CITADEL;
             } else if (hill == KothHill.SNOW) {
                 hill = KothHill.END;
             } else if (hill == KothHill.END) {
                 hill = KothHill.DINOSAUR;
+            } else if (hill == KothHill.DINOSAUR) {
+                hill = KothHill.MESA;
             } else {
-                type = KothEvent.KothType.CITADEL;
+                type = KothEvent.KothType.CLASH;
             }
         }
 
         public String eventLabel() {
             if (type == KothEvent.KothType.CITADEL) return "Citadel";
+            if (type == KothEvent.KothType.CLASH) return "Clash";
             if (hill == KothHill.END) return "End KoTH";
             if (hill == KothHill.DINOSAUR) return "Dinosaur KoTH";
+            if (hill == KothHill.MESA) return "Mesa KoTH";
             return "Snow KoTH";
         }
 

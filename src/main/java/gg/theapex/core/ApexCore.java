@@ -14,6 +14,7 @@ import gg.theapex.core.pets.*;
 import gg.theapex.core.tasks.*;
 import gg.theapex.core.tournament.*;
 import gg.theapex.core.utils.ChatUtil;
+import gg.theapex.core.utils.HiddenItemLore;
 import gg.theapex.core.utils.StaffVisibilityUtil;
 import gg.theapex.core.commands.*;
 import gg.theapex.core.discordlink.DiscordLinkHttpServer;
@@ -286,7 +287,9 @@ public class ApexCore extends JavaPlugin {
         if (combatEnchantListener != null) combatEnchantListener.clearPassivesOnShutdown();
         if (eventManager != null) eventManager.endEvent("Plugin Disabled", true);
         if (wagerManager != null) wagerManager.shutdown();
+        if (clanWarManager != null) clanWarManager.shutdown();
         if (playerDataManager != null && !mongoWritesSuspended) {
+            persistOpenItemStores(true);
             for (Player p : Bukkit.getOnlinePlayers()) {
                 if (playerDataManager.getData(p) != null) {
                     playerDataManager.saveInventoryToData(p);
@@ -672,6 +675,7 @@ public class ApexCore extends JavaPlugin {
             }
 
             JoinListener.stripLegacyNightVision(p);
+            HiddenItemLore.sanitizePlayer(p);
 
             if (jailManager.isJailed(p)) {
                 p.kickPlayer(ChatUtil.color("&c&lJAIL SYSTEM &8» &7Server reloaded. Please rejoin to continue your labor."));
@@ -1162,6 +1166,7 @@ public class ApexCore extends JavaPlugin {
             @Override
             public void run() {
                 if (isMongoWritesSuspended()) return;
+                persistOpenItemStores(false);
                 // Step 1: Sync — grab inventory snapshots on main thread
                 for (Player p : Bukkit.getOnlinePlayers()) {
                     if (playerDataManager.getData(p) != null) {
@@ -1263,6 +1268,30 @@ public class ApexCore extends JavaPlugin {
 
     public gg.theapex.core.gui.KitEditorGUIHandler getKitEditorGUIHandler() { return kitEditorGUIHandler; }
     public VaultManager getVaultManager() { return vaultManager; }
+    public EnderChestCommand getEnderChestCommand() { return enderChestCommand; }
+
+    /**
+     * Flush virtual inventories (PV, /ec, staff invsee) into PlayerData before
+     * snapshotting live inventories. Otherwise a restart or autosave can keep the
+     * old stash while the items are already on the player.
+     */
+    public void persistOpenItemStores(boolean closeSessions) {
+        if (vaultManager != null) vaultManager.flushOpenVaults(closeSessions);
+        if (enderChestCommand != null) enderChestCommand.flushOpenChests(closeSessions);
+        if (adminInventoryListener != null) adminInventoryListener.flushOpenEditors(closeSessions);
+    }
+
+    /** Quit path: persist only this player's open stores before {@code unloadData}. */
+    public void persistOpenItemStores(Player player, boolean closeSessions) {
+        if (player == null) {
+            persistOpenItemStores(closeSessions);
+            return;
+        }
+        if (vaultManager != null) vaultManager.persistOpenIfAny(player, closeSessions);
+        if (enderChestCommand != null) enderChestCommand.persistIfOpen(player, closeSessions);
+        if (adminInventoryListener != null) adminInventoryListener.persistOpenOfflineInventories(player, closeSessions);
+    }
+
     public ShopManager getShopManager() { return shopManager; }
     public TargetEventManager getTargetEventManager() { return targetEventManager; }
     public BloodbathManager getBloodbathManager() { return bloodbathManager; }

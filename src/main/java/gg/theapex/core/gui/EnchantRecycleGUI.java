@@ -512,6 +512,7 @@ public class EnchantRecycleGUI implements Listener {
     private int gearXp(ItemStack item) {
         int total = 0;
         for (ApexEnchant ae : ApexEnchant.values()) {
+            if (ae.getWeight() <= 0) continue;
             if (CustomEnchantUtil.getLevel(item, ae) <= 0) continue;
             total += namedXp(ae.getRarityTier());
         }
@@ -520,10 +521,7 @@ public class EnchantRecycleGUI implements Listener {
 
     private static boolean hasCustomEnchants(ItemStack item) {
         if (item == null) return false;
-        for (ApexEnchant ae : ApexEnchant.values()) {
-            if (CustomEnchantUtil.getLevel(item, ae) > 0) return true;
-        }
-        return false;
+        return CustomEnchantUtil.countCustomEnchants(item) > 0;
     }
 
     private int namedXp(int tier) {

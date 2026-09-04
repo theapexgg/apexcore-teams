@@ -225,7 +225,7 @@ rotating:
       ZWJzIQ==
   - name: Apex Stim
     cost: 190
-    description: Regen IV + Str III + Resist III
+    description: Strength I chug (10:00)
     item-base64: |
       rO0ABXcEAAAAAXNyABpvcmcuYnVra2l0LnV0aWwuaW8uV3JhcHBlcvJQR+zxEm8FAgABTAADbWFw
       dAAPTGphdmEvdXRpbC9NYXA7eHBzcgA1Y29tLmdvb2dsZS5jb21tb24uY29sbGVjdC5JbW11dGFi
@@ -247,7 +247,7 @@ rotating:
       QlZsNElRSWxtVG1NZ0FBSHhiWDYwWUFBQUE9
   - name: Rage Serum
     cost: 120
-    description: Strength III burst (3-5s)
+    description: Strength I chug (7:00)
     item-base64: |
       rO0ABXcEAAAAAXNyABpvcmcuYnVra2l0LnV0aWwuaW8uV3JhcHBlcvJQR+zxEm8FAgABTAADbWFw
       dAAPTGphdmEvdXRpbC9NYXA7eHBzcgA1Y29tLmdvb2dsZS5jb21tb24uY29sbGVjdC5JbW11dGFi
@@ -268,7 +268,7 @@ rotating:
       NHRLczFsQUFCd0tyRUdSd0FBQUE9PQ==
   - name: Titan Stimulant x2
     cost: 100
-    description: Strength II burst (3-5s)
+    description: Strength I chug (5:00)
     item-base64: |
       rO0ABXcEAAAAAXNyABpvcmcuYnVra2l0LnV0aWwuaW8uV3JhcHBlcvJQR+zxEm8FAgABTAADbWFw
       dAAPTGphdmEvdXRpbC9NYXA7eHBzcgA1Y29tLmdvb2dsZS5jb21tb24uY29sbGVjdC5JbW11dGFi
@@ -1038,7 +1038,7 @@ mobshop:
     '9':
       name: Titan Stimulant x2
       cost: 5200
-      description: Strength II burst (3-5s)
+      description: Strength I chug (5:00)
       item-base64: |
         rO0ABXcEAAAAAXNyABpvcmcuYnVra2l0LnV0aWwuaW8uV3JhcHBlcvJQR+zxEm8FAgABTAADbWFw
         dAAPTGphdmEvdXRpbC9NYXA7eHBzcgA1Y29tLmdvb2dsZS5jb21tb24uY29sbGVjdC5JbW11dGFi

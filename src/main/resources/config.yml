@@ -78,16 +78,24 @@ events:
     max_players: 24
     target-seconds: 45
     duration-seconds: 240
+    countdown-seconds: 5
     pickup-delay-ticks: 40
     return-seconds: 12
     slowness-amplifier: 0
   hungergames:
     min_players: 4
     max_players: 24
-    grace-seconds: 18
-    duration-seconds: 420
+    max-spawn-points: 24
+    grace-seconds: 12
+    start-countdown-seconds: 3
+    duration-seconds: 600
     start-radius: 80
     final-radius: 12
+    deathmatch-alive: 3
+    refill-interval-min: 240
+    refill-interval-max: 360
+    feast:
+      chests: 4
     shrink:
       delay-seconds: 108
       interval-seconds: 20
@@ -96,32 +104,34 @@ events:
       damage: 2.0
     regions: {}
     loot:
-      slots-min: 3
-      slots-max: 6
+      slots-min: 4
+      slots-max: 7
       items:
-      - { material: WOOD_SWORD, weight: 20 }
-      - { material: STONE_SWORD, weight: 12 }
-      - { material: IRON_SWORD, weight: 6 }
-      - { material: WOOD_HELMET, weight: 10 }
-      - { material: WOOD_CHESTPLATE, weight: 10 }
-      - { material: WOOD_LEGGINGS, weight: 10 }
-      - { material: WOOD_BOOTS, weight: 10 }
-      - { material: LEATHER_HELMET, weight: 8 }
-      - { material: LEATHER_CHESTPLATE, weight: 8 }
-      - { material: IRON_HELMET, weight: 5 }
-      - { material: IRON_CHESTPLATE, weight: 4 }
-      - { material: IRON_LEGGINGS, weight: 4 }
-      - { material: IRON_BOOTS, weight: 4 }
-      - { material: DIAMOND_SWORD, weight: 1, diamond: true }
-      - { material: DIAMOND_HELMET, weight: 1, diamond: true }
-      - { material: BOW, weight: 8 }
-      - { material: ARROW, amount: 8, weight: 10 }
-      - { material: FISHING_ROD, weight: 6 }
-      - { material: GOLDEN_APPLE, amount: 1, weight: 4 }
-      - { material: BREAD, amount: 8, weight: 16 }
-      - { material: COOKED_BEEF, amount: 8, weight: 12 }
-      - { material: WEB, amount: 2, weight: 5 }
-      - { material: SNOW_BALL, amount: 8, weight: 6 }
+      - { material: IRON_SWORD, weight: 12 }
+      - { material: STONE_SWORD, weight: 8 }
+      - { material: WOOD_SWORD, weight: 5 }
+      - { material: IRON_HELMET, weight: 8 }
+      - { material: IRON_CHESTPLATE, weight: 8 }
+      - { material: IRON_LEGGINGS, weight: 8 }
+      - { material: IRON_BOOTS, weight: 8 }
+      - { material: BOW, weight: 10 }
+      - { material: ARROW, amount: 16, weight: 12 }
+      - { material: FISHING_ROD, weight: 8 }
+      - { material: GOLDEN_APPLE, amount: 2, weight: 8 }
+      - { material: COOKED_BEEF, amount: 8, weight: 10 }
+      - { material: BREAD, amount: 8, weight: 6 }
+      - { material: SNOW_BALL, amount: 8, weight: 5 }
+      - { apex: splash_heal, amount: 2, weight: 7 }
+      - { apex: speed, weight: 5 }
+      - { apex: combat_web, amount: 2, weight: 8 }
+      - { apex: switch_snowball, amount: 2, weight: 3 }
+      - { apex: web_breaker, weight: 2 }
+      - { apex: power_bow, weight: 3 }
+      - { apex: p3_armor, weight: 4, diamond: true }
+      - { apex: sharp_sword, weight: 2, diamond: true }
+      - { material: DIAMOND_SWORD, weight: 2, diamond: true }
+      - { material: DIAMOND_HELMET, weight: 2, diamond: true }
+      - { apex: special_set, weight: 1, diamond: true }
   fishingcontest:
     enabled: true
     duration: 300
@@ -437,7 +447,7 @@ messages:
   first-join-welcome: '&eWelcome to APEX, &f%player%&e!'
   first-join-rules-hint: true
   first-join-broadcast-enabled: true
-  first-join-broadcast: '&7%player% &7has joined &6APEX &7for the first time! &8(#%number%)'
+  first-join-broadcast: '&7%player% &7has joined &6APEX &7for the first time! &8(#%number%)' # staff only
   first-join-counter-offset: 0
   join-broadcast: '&8[&a+&8] &a%player%'
   quit-broadcast: '&8[&c-&8] &c%player%'
@@ -504,6 +514,25 @@ team-sprints:
   timezone: Europe/Berlin
   start: 2026-08-21T20:00
   first-reset: 2026-08-31T00:00
+  # Weekly $ only mirrors these Team Point sources (prefix match). Season totals still get everything.
+  weekly-sources:
+  - koth-
+  - citadel-
+  - clash-
+  - hardpoint-
+  - dtc-
+  - boss-
+  - bloodbath
+  - target-event
+  - locked-airdrop
+  - clanwar-
+contest-presence:
+  enabled: true
+  min-seconds: 5
+  scale:
+    1: 0.50
+    2: 0.75
+    3: 1.00
 tebex:
   enabled: true
   secret: 87e18db8cca928333351236e05c5f944fe07e919
@@ -688,7 +717,7 @@ economy:
   min-reward: 9.45
   max-reward: 18.05
   kill-message: '&6&l┬╗ &7You killed &e%victim% &7and received &a$%amount%&7'
-  nether-star-sell-price: 12
+  nether-star-sell-price: 50
   head-sell-price: 50
   fishing-sell-multiplier: 1.32
   auction-listing-fee-percent: 7.0
@@ -748,6 +777,9 @@ combat-balance:
   set-bonuses:
     level-bonus-percent-per-level: 0.5
     dr-cap-percent: 8
+    pvp-surge-chance: 0.25
+    pvp-surge-duration-ms: 2500
+    pvp-surge-cooldown-ms: 6000
     blackbeard-percent: 3
     barbossa-percent: 4
     aether-percent: 4
@@ -1011,6 +1043,9 @@ parkour:
 koth:
   # Clock: Europe/Berlin. Overnight 00:00ÔÇô08:00 = NA evening (ET/PT).
   timezone: Europe/Berlin
+  # If a slot is blocked (live hill / Hardpoint / pop gate), retry this long so Clash does not gap.
+  # 90m covers a max Citadel so Sat 21:15 Clash still fires after 21:00 Citadel.
+  schedule-catchup-minutes: 90
   auto-cancel-minutes: 55
   region: koth_colosseum
   display-name: Colosseum KoTH
@@ -1019,6 +1054,9 @@ koth:
   dinosaur-region: koth_dinosaur_cap
   dinosaur-display-name: Dinosaur KoTH
   dinosaur-spawn-points: []
+  mesa-region: mesa_koth_cap
+  mesa-display-name: Mesa KoTH
+  mesa-spawn-points: []
   start-announce:
     title: '&6&lKOTH HAS BEGUN'
     subtitle: '&f{name} &8| &7{x}, {y}, {z}'
@@ -1044,6 +1082,11 @@ koth:
   - world:638.8805542528332:55.0:1820.1304910425333:0.7406616:5.40001
   - world:433.783587175789:55.0:1997.9839069416687:-90.308685:-3.44996
   capture-time: 300
+  clash-display-name: Clash
+  clash-region: outpost_drip
+  clash-capture-time: 90
+  clash-auto-cancel-minutes: 15
+  clash-spawn-points: []
   # Seconds a team can step off cap before the consecutive streak resets (pearl/jump/WG flicker).
   empty-grace-seconds: 3
   # Uncontested hold seconds before "is capturing" broadcasts. Instant hop-on/off stays silent.
@@ -1112,6 +1155,25 @@ koth:
         max-keys: 1
         clan-points: 200
         key-type: koth
+    mesa:
+      first:
+        money: 4500
+        min-keys: 2
+        max-keys: 3
+        clan-points: 1000
+        key-type: koth
+      second:
+        money: 2000
+        min-keys: 1
+        max-keys: 2
+        clan-points: 400
+        key-type: koth
+      third:
+        money: 1000
+        min-keys: 1
+        max-keys: 1
+        clan-points: 200
+        key-type: koth
     citadel:
       first:
         money: 8000
@@ -1150,7 +1212,26 @@ koth:
         max-keys: 1
         clan-points: 100
         key-type: koth
-  # Clock: Europe/Berlin. 00:30ÔÇô08:00 = NA evening; 11:00ÔÇô23:30 = EU peak.
+    clash:
+      first:
+        money: 1200
+        min-keys: 1
+        max-keys: 1
+        clan-points: 300
+        key-type: event
+      second:
+        money: 500
+        min-keys: 0
+        max-keys: 1
+        clan-points: 120
+        key-type: event
+      third:
+        money: 250
+        min-keys: 0
+        max-keys: 0
+        clan-points: 60
+        key-type: event
+  # Clock: Europe/Berlin. 00:30-08:00 = NA evening; 11:00-23:30 = EU peak.
   schedules:
   - time: '00:30'
     days:
@@ -1272,6 +1353,96 @@ koth:
     - SATURDAY
     - SUNDAY
     hill: end
+  - time: '01:20'
+    days:
+    - MONDAY
+    - TUESDAY
+    - WEDNESDAY
+    - THURSDAY
+    - FRIDAY
+    - SATURDAY
+    - SUNDAY
+    type: CLASH
+  - time: '05:20'
+    days:
+    - MONDAY
+    - TUESDAY
+    - WEDNESDAY
+    - THURSDAY
+    - FRIDAY
+    - SATURDAY
+    - SUNDAY
+    type: CLASH
+  - time: '07:20'
+    days:
+    - MONDAY
+    - TUESDAY
+    - WEDNESDAY
+    - THURSDAY
+    - FRIDAY
+    - SATURDAY
+    - SUNDAY
+    type: CLASH
+  - time: '09:30'
+    days:
+    - MONDAY
+    - TUESDAY
+    - WEDNESDAY
+    - THURSDAY
+    - FRIDAY
+    - SATURDAY
+    - SUNDAY
+    type: CLASH
+  - time: '12:15'
+    days:
+    - MONDAY
+    - TUESDAY
+    - WEDNESDAY
+    - THURSDAY
+    - FRIDAY
+    - SATURDAY
+    - SUNDAY
+    type: CLASH
+  - time: '13:20'
+    days:
+    - MONDAY
+    - TUESDAY
+    - WEDNESDAY
+    - THURSDAY
+    - FRIDAY
+    - SATURDAY
+    - SUNDAY
+    type: CLASH
+  - time: '16:00'
+    days:
+    - MONDAY
+    - TUESDAY
+    - WEDNESDAY
+    - THURSDAY
+    - FRIDAY
+    - SATURDAY
+    - SUNDAY
+    type: CLASH
+  - time: '18:30'
+    days:
+    - MONDAY
+    - TUESDAY
+    - WEDNESDAY
+    - THURSDAY
+    - FRIDAY
+    - SATURDAY
+    - SUNDAY
+    type: CLASH
+  - time: '21:15'
+    days:
+    - MONDAY
+    - TUESDAY
+    - WEDNESDAY
+    - THURSDAY
+    - FRIDAY
+    - SATURDAY
+    - SUNDAY
+    type: CLASH
   auto-start: false
   auto-interval-minutes: 45
 hardpoint:
@@ -1364,10 +1535,12 @@ outposts:
   idle-neutralize-ms: 7200000
   max-hold-minutes: 60
   reward-upcoming-warn-ms: 300000
+  # After a take, players on the plate cannot start another site for this long. Defend still allowed.
+  player-capture-lock-ms: 600000
   # Seconds to fill or drain the plate (1/s). Neutral cap = this. Peel = drain, then recap.
   arsenal:
     name: The Arsenal
-    region: thearsenal
+    region: thearsenal_cap
     capture-time: 20
     max-hold-minutes: 60
     coords:
@@ -1383,11 +1556,16 @@ outposts:
     rewards:
       loot_drop:
         interval: 300
-        picks: 3
+        picks: 1
+        guaranteed-plate: mix
+        plate-bias: gaps
+        loot-seed: 2
         items:
-        - LEGENDARY:GOLDEN_APPLE:8:12
+        - COMMON:GOLDEN_APPLE:8:12
+        - COMMON:EXP_BOTTLE:16:24
         - RARE:ENDER_PEARL:4:8
-        - COMMON:EXP_BOTTLE:8:16
+        - RARE:item:web:2:3
+        - LEGENDARY:ENDER_PEARL:8:12
         interval-min-seconds: 1200
         interval-max-seconds: 1800
         first-interval: 600
@@ -1463,34 +1641,6 @@ outposts:
       coin_boost:
         percent: 20.0
     rewards: {}
-    center:
-      world: world
-      x: 1884.3513919167165
-      y: 20.0
-      z: 1961.0272336971066
-  drip:
-    name: The Drip
-    max-hold-minutes: 30
-    # Lockless Team Points ticker. Closed below this many online (0 = always on).
-    min-online: 5
-    capture-team-points: 8
-    periodic-team-points: 8
-    capture-points: 75
-    region: outpost_drip
-    capture-time: 20
-    coords:
-      x: 3994
-      y: 63
-      z: 4653
-    hidden: false
-    post-capture-lock-mode: none
-    owner: None
-    buffs: {}
-    rewards:
-      clan_points_drip:
-        interval: 120
-        first-interval: 120
-        amount: 8.0
     center:
       world: world
       x: 1884.3513919167165
@@ -2046,6 +2196,7 @@ combat:
   - koth1_cap
   - koth_end_cap
   - koth_dinosaur_cap
+  - mesa_koth_cap
   - thearsenal_cap
   - theforge_cap
   - outpostshrine_cap
@@ -2116,6 +2267,7 @@ warzone:
   - koth_colosseum
   - koth_end_cap
   - koth_dinosaur_cap
+  - mesa_koth_cap
   - end_koth_zone
   - conquest_zone
   - thearsenal
@@ -2175,7 +2327,11 @@ rollback:
   keep-snapshots-hours: 72
   max-player-backups: 150
 quests: {}
-clanwar: {}
+clanwar:
+  active-kit: own_items
+  match-seconds: 540
+  reconnect-seconds: 30
+  arenas: {}
 team-wagers:
   min-points: 500
   min-size: 3
@@ -2202,3 +2358,4 @@ team-wagers:
   short-match-seconds: 20
   history-limit: 50
   arena-region: ''
+

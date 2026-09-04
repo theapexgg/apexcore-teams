@@ -125,16 +125,24 @@ public class ApexExpansion extends PlaceholderExpansion {
         }
 
         // ------------------------------------------------------------------ //
-        //  tab_prefix — tab list: &8[TAG&8] + rank color                      //
-        //  nametag_prefix — above-head rank color only                         //
+        //  tab_prefix / tab_suffix — tab list: Name [TAG]                      //
+        //  nametag_prefix / nametag_suffix — same above head                   //
         // ------------------------------------------------------------------ //
         if (params.equalsIgnoreCase("tab_prefix")) {
             if (player == null) return "&7";
             return NametagHook.tabListPrefixLegacy(plugin, player, safeGetClan(player));
         }
+        if (params.equalsIgnoreCase("tab_suffix")) {
+            if (player == null) return "";
+            return NametagHook.tabListSuffixLegacy(plugin, player, safeGetClan(player));
+        }
         if (params.equalsIgnoreCase("nametag_prefix")) {
             if (player == null) return "&7";
             return NametagHook.nametagPrefixLegacy(plugin, player, safeGetClan(player));
+        }
+        if (params.equalsIgnoreCase("nametag_suffix")) {
+            if (player == null) return "";
+            return NametagHook.nametagSuffixLegacy(plugin, player, safeGetClan(player));
         }
 
         // ------------------------------------------------------------------ //
@@ -298,6 +306,13 @@ public class ApexExpansion extends PlaceholderExpansion {
         }
         if (params.equalsIgnoreCase("citadel_progress_bar")) {
             return citadelProgressBar();
+        }
+        if (params.equalsIgnoreCase("clash_next")) {
+            return ChatColor.translateAlternateColorCodes('&',
+                    plugin.getKothManager().getNextEventFormatted(KothEvent.KothType.CLASH));
+        }
+        if (params.equalsIgnoreCase("clash_progress_bar")) {
+            return clashProgressBar();
         }
 
         if (params.startsWith("koth_")) {
@@ -564,7 +579,12 @@ public class ApexExpansion extends PlaceholderExpansion {
 
             // One-line Drip / shrine holo (random points + random interval aware)
             if (params.equalsIgnoreCase("outpost_drip_line")) {
-                return om.getClanPointsDripHologramLine("drip");
+                if (plugin.getKothManager() != null) {
+                    return ChatColor.translateAlternateColorCodes('&',
+                            "&dClash &8» " + plugin.getKothManager().getNextEventFormatted(
+                                    KothEvent.KothType.CLASH));
+                }
+                return "";
             }
             if (params.equalsIgnoreCase("outpost_shrine_line")) {
                 return om.getClanPointsDripHologramLine("shrine");
@@ -1315,6 +1335,21 @@ public class ApexExpansion extends PlaceholderExpansion {
         }
     }
 
+    private String clashProgressBar() {
+        try {
+            KothManager km = plugin.getKothManager();
+            if (km == null || !km.isRunning()) return emptyKothBar();
+            KothEvent koth = km.getActiveKoth();
+            if (koth == null || koth.getType() != KothEvent.KothType.CLASH) return emptyKothBar();
+            int maxTime = Math.max(koth.getMaxTime(), 1);
+            int timeHeld = koth.getCapStreakSeconds();
+            if (timeHeld <= 0) return emptyKothBar();
+            return ChatColor.translateAlternateColorCodes('&', "&8[" + buildBar(timeHeld, maxTime) + "&8]");
+        } catch (Exception e) {
+            return emptyKothBar();
+        }
+    }
+
     private String buildBar(int current, int max) {
         if (max <= 0) max = 1;
         int filled = Math.max(0, Math.min(20, (int) ((double) current / max * 20)));
@@ -1441,6 +1476,7 @@ public class ApexExpansion extends PlaceholderExpansion {
 
         if (km != null) {
             rows.add(new UpcomingEventRow(3, "Citadel", km.getSecondsUntilNext(KothEvent.KothType.CITADEL)));
+            rows.add(new UpcomingEventRow(11, "Clash", km.getSecondsUntilNext(KothEvent.KothType.CLASH)));
         }
 
         if (plugin.getBossManager() != null) {

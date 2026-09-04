@@ -18,6 +18,18 @@ import java.util.UUID;
  */
 public final class RankDisplay {
 
+    /**
+     * Staff, then creator, then paid. Famous must sit above APEX so inherited
+     * donor perks do not steal the yellow name.
+     */
+    private static final String[] DISPLAY_PRIORITY = {
+            "owner", "admin", "moderator", "mod",
+            "admmin", "operator",
+            "famous", "partner",
+            "toxicrank",
+            "apex", "serpent", "vanguard", "warrior"
+    };
+
     private RankDisplay() {}
 
     /**
@@ -66,9 +78,16 @@ public final class RankDisplay {
         return format(vaultPrimary(Bukkit.getOfflinePlayer(uuid)));
     }
 
-    /** Highest-weight group when possible; else Vault primary. */
+    /**
+     * Display rank. Creator ranks (Famous / Media) beat inherited paid ranks,
+     * so a Famous player who inherits APEX does not show as gold APEX.
+     */
     public static String resolveGroup(Player player) {
         if (player == null) return "default";
+        for (int i = 0; i < DISPLAY_PRIORITY.length; i++) {
+            String id = DISPLAY_PRIORITY[i];
+            if (inGroup(player, id)) return id;
+        }
         if (hasPapi() && Bukkit.isPrimaryThread()) {
             try {
                 String highest = PlaceholderAPI.setPlaceholders(player, "%luckperms_highest_group_by_weight%");
@@ -88,14 +107,14 @@ public final class RankDisplay {
      */
     public static String colorForGroup(String groupId) {
         String id = normalizeGroup(groupId);
-        if ("owner".equals(id)) return "&4";
-        if ("admin".equals(id)) return "&c";
-        if ("moderator".equals(id) || "mod".equals(id)) return "&3";
+        if ("owner".equals(id)) return "&4&o";
+        if ("admin".equals(id)) return "&c&o";
+        if ("moderator".equals(id) || "mod".equals(id)) return "&3&o";
         if ("apex".equals(id)) return "&6";
         if ("serpent".equals(id)) return "&a";
         if ("vanguard".equals(id)) return "&d";
         if ("warrior".equals(id)) return "&b";
-        if ("famous".equals(id)) return "&e";
+        if ("famous".equals(id)) return "&f";
         if ("partner".equals(id)) return "&5";
         if ("admmin".equals(id) || "operator".equals(id)) return "&6&l";
         if ("toxicrank".equals(id)) return "&2";
@@ -148,6 +167,39 @@ public final class RankDisplay {
         if (rsp == null || rsp.getProvider() == null) return "&7";
         String prefix = rsp.getProvider().getPlayerPrefix(player);
         return RankPrefixUtil.lastAmpersandColors(prefix);
+    }
+
+    private static boolean inGroup(Player player, String group) {
+        if (player == null || group == null || group.isEmpty()) return false;
+        RegisteredServiceProvider<Permission> rsp =
+                Bukkit.getServicesManager().getRegistration(Permission.class);
+        if (rsp == null || rsp.getProvider() == null) return false;
+        Permission perm = rsp.getProvider();
+        try {
+            if (containsGroup(perm.getPlayerGroups((String) null, player), group)) return true;
+        } catch (Throwable ignored) {
+        }
+        try {
+            if (containsGroup(perm.getPlayerGroups(player), group)) return true;
+        } catch (Throwable ignored) {
+        }
+        try {
+            if (perm.playerInGroup((String) null, player, group)) return true;
+        } catch (Throwable ignored) {
+        }
+        try {
+            return perm.playerInGroup(player, group);
+        } catch (Throwable ignored) {
+            return false;
+        }
+    }
+
+    private static boolean containsGroup(String[] groups, String want) {
+        if (groups == null) return false;
+        for (int i = 0; i < groups.length; i++) {
+            if (groups[i] != null && want.equalsIgnoreCase(groups[i])) return true;
+        }
+        return false;
     }
 
     private static String vaultPrimary(OfflinePlayer target) {

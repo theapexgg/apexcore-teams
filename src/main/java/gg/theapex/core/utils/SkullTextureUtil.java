@@ -172,6 +172,16 @@ public final class SkullTextureUtil {
         }
     }
 
+    /** True when the skull already has a textures property (not waiting on {@code setOwner}). */
+    public static boolean hasBakedTexture(SkullMeta meta) {
+        GameProfile profile = readProfile(meta);
+        if (profile == null) return false;
+        Collection<Property> textures = profile.getProperties().get("textures");
+        if (textures == null || textures.isEmpty()) return false;
+        Property prop = textures.iterator().next();
+        return prop != null && prop.getValue() != null && !prop.getValue().isEmpty();
+    }
+
     /**
      * Copy a baked GameProfile from {@code source} onto {@code target}.
      * Needed after 1.8 {@code setItemMeta} strips skull textures when rewriting lore.

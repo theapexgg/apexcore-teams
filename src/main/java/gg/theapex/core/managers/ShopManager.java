@@ -247,7 +247,6 @@ public class ShopManager {
         added += putCeIfEmpty(32, new ShopItem(createMysteryBook("Common"), 1500.0, "Common", null, -1));
         added += putCeIfEmpty(33, new ShopItem(createMysteryBook("Rare"), 4000.0, "Rare", null, -1));
         added += putCeIfEmpty(34, new ShopItem(createMysteryBook("Legendary"), 12000.0, "Legendary", null, -1));
-        added += putCeIfEmpty(16, namedCe(ApexEnchant.REPULSE, 1, 6500.0));
         added += putCeIfEmpty(37, namedCe(ApexEnchant.POISON, 1, 2500.0));
         added += putCeIfEmpty(38, namedCe(ApexEnchant.CRIPPLE, 1, 2500.0));
         added += putCeIfEmpty(39, namedCe(ApexEnchant.AUTOSPEED, 1, 2500.0));
@@ -388,6 +387,7 @@ public class ShopManager {
         }
         int level = intFrom(m.get("potion-level"), 1);
         if (level < 1) level = 1;
+        if (pt == PotionType.STRENGTH && level > 1) level = 1;
         boolean extended = Boolean.TRUE.equals(m.get("extended"));
         String display = str(m, "display-name");
         if (display == null) display = "&fPotion";
@@ -807,6 +807,7 @@ public class ShopManager {
     }
 
     private ItemStack createSplashPotion(PotionType type, int level, String name) {
+        if (type == PotionType.STRENGTH && level > 1) level = 1;
         Potion pot = new Potion(type, level);
         pot.setSplash(true);
         ItemStack item = pot.toItemStack(1);
@@ -817,6 +818,7 @@ public class ShopManager {
     }
 
     private ItemStack createPotion(PotionType type, int level, boolean extended, String name) {
+        if (type == PotionType.STRENGTH && level > 1) level = 1;
         Potion pot = new Potion(type, level);
         pot.setSplash(false);
         if (extended) pot.setHasExtendedDuration(true);

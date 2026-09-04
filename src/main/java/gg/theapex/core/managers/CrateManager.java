@@ -234,7 +234,7 @@ public class CrateManager {
                 rewards.add(reward);
             }
 
-            int defaultMin = "apex".equalsIgnoreCase(id) ? 3 : 1;
+            int defaultMin = "apex".equalsIgnoreCase(id) ? 4 : 1;
             int defaultMax = "apex".equalsIgnoreCase(id) ? 6 : 1;
             int rewardsMin = cratesConfig.getInt(path + ".rewards-min", defaultMin);
             int rewardsMax = cratesConfig.getInt(path + ".rewards-max", defaultMax);
@@ -1225,6 +1225,9 @@ public class CrateManager {
 
             if (!loreLines.isEmpty()) meta.setLore(loreLines);
             item.setItemMeta(meta);
+            if (mat == Material.POTION && plugin.getItemManager() != null) {
+                item = plugin.getItemManager().downgradeVanillaStrengthPotion(item);
+            }
             return StackableItemUtil.withoutEnchantedGoldenApple(StackableItemUtil.normalize(item));
 
         } catch (Exception e) {
@@ -1410,6 +1413,10 @@ public class CrateManager {
             rewardLabels.add(ChatColor.stripColor(ChatColor.translateAlternateColorCodes('&', name)));
         }
         if (rewardLabels.isEmpty()) return;
+
+        if (plugin.getAnalyticsManager() != null) {
+            plugin.getAnalyticsManager().recordCrateOpen();
+        }
 
         synchronized (recentOpens) {
             recentOpens.addFirst(new CrateOpenLogEntry(

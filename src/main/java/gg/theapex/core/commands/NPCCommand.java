@@ -320,7 +320,7 @@ public class NPCCommand implements CommandExecutor, TabCompleter {
         p.sendMessage(ChatUtil.color(" &6/npc delcmd \"<name>\" <index> &8- &7Delete one command by index"));
         p.sendMessage(ChatUtil.color(" &6/npc add \"<name>\" cooldown <sec> &8- &7Set click cooldown"));
         p.sendMessage(ChatUtil.color(" &6/npc clantop <spawn|move|remove|refresh> &8- &7Manage top-3 team podium NPCs"));
-        p.sendMessage(ChatUtil.color(" &6/npc top <spawn|move|remove|refresh> <kills|ks|fishing> &8- &7Place #1 stat NPCs"));
+        p.sendMessage(ChatUtil.color(" &6/npc top <spawn|move|remove|refresh> <" + StatsTopNPCManager.boardList() + "> &8- &7Place #1 stat NPCs"));
         p.sendMessage(ChatUtil.color("&8&m---------------------------------------"));
     }
 
@@ -337,12 +337,12 @@ public class NPCCommand implements CommandExecutor, TabCompleter {
         }
         if (action.equals("spawn") || action.equals("move")) {
             if (args.size() < 3) {
-                p.sendMessage(ChatUtil.color("&cUsage: /npc top " + action + " <kills|ks|fishing>"));
+                p.sendMessage(ChatUtil.color("&cUsage: /npc top " + action + " <" + StatsTopNPCManager.boardList() + ">"));
                 return;
             }
             StatsTopNPCManager.Board board = StatsTopNPCManager.parseBoard(args.get(2));
             if (board == null) {
-                p.sendMessage(ChatUtil.color("&cBoard must be kills, ks, or fishing."));
+                p.sendMessage(ChatUtil.color("&cBoard must be " + StatsTopNPCManager.boardList().replace("|", ", ") + "."));
                 return;
             }
             if (action.equals("spawn")) plugin.getStatsTopNPCManager().spawnOne(p, board);
@@ -354,7 +354,8 @@ public class NPCCommand implements CommandExecutor, TabCompleter {
             if (args.size() >= 3) {
                 board = StatsTopNPCManager.parseBoard(args.get(2));
                 if (board == null) {
-                    p.sendMessage(ChatUtil.color("&cBoard must be kills, ks, or fishing (or omit to remove all)."));
+                    p.sendMessage(ChatUtil.color("&cBoard must be " + StatsTopNPCManager.boardList().replace("|", ", ")
+                            + " (or omit to remove all)."));
                     return;
                 }
             }
@@ -365,10 +366,10 @@ public class NPCCommand implements CommandExecutor, TabCompleter {
     }
 
     private void sendStatsTopUsage(Player p) {
-        p.sendMessage(ChatUtil.color("&cUsage: /npc top <spawn|move|remove|refresh> [kills|ks|fishing]"));
+        p.sendMessage(ChatUtil.color("&cUsage: /npc top <spawn|move|remove|refresh> [" + StatsTopNPCManager.boardList() + "]"));
         p.sendMessage(ChatUtil.color("  &8» &7Stand where you want the NPC, then &f/npc top spawn kills&7."));
-        p.sendMessage(ChatUtil.color("  &8» &7Same for &fks &7(killstreak) and &ffishing&7. Looks at whoever is #1."));
-        p.sendMessage(ChatUtil.color("  &8» &7remove [board] removes that NPC, or all three if no board given."));
+        p.sendMessage(ChatUtil.color("  &8» &7Also &fks&7, &ffishing&7, &fplaytime&7, &fkdr&7, &ftarget&7, &fsilvermite&7."));
+        p.sendMessage(ChatUtil.color("  &8» &7Looks at whoever is #1. remove [board] removes that NPC, or all if omitted."));
     }
 
     @Override
@@ -390,7 +391,7 @@ public class NPCCommand implements CommandExecutor, TabCompleter {
         if (args.length == 3 && args[0].equalsIgnoreCase("top")
                 && (args[1].equalsIgnoreCase("spawn") || args[1].equalsIgnoreCase("move") || args[1].equalsIgnoreCase("remove"))) {
             return StringUtil.copyPartialMatches(args[2],
-                    Arrays.asList("kills", "ks", "fishing"),
+                    Arrays.asList("kills", "ks", "fishing", "playtime", "kdr", "target", "silvermite"),
                     new ArrayList<>());
         }
 

@@ -224,6 +224,7 @@ public class EnchantRemovalGUI implements Listener {
         if (item == null || item.getType() == Material.AIR) return list;
 
         for (ApexEnchant ae : ApexEnchant.values()) {
+            if (ae.getWeight() <= 0) continue;
             int level = CustomEnchantUtil.getLevel(item, ae);
             if (level > 0) {
                 list.add(RemovableEnchant.ofCustom(ae, level));

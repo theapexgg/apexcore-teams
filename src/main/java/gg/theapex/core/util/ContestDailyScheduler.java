@@ -18,6 +18,9 @@ import java.util.List;
  */
 public final class ContestDailyScheduler {
 
+    /** Catch a slot if the tick loop skipped across it (lag / first pass after enable). */
+    public static final long CATCH_UP_MILLIS = 60_000L;
+
     private final ApexCore plugin;
     private final ZoneId zoneId;
     private final List<LocalTime> slots;
@@ -58,6 +61,34 @@ public final class ContestDailyScheduler {
             }
         }
         return out;
+    }
+
+    /**
+     * True when {@code now} is inside the same clock minute as {@code slot}.
+     */
+    public static boolean inSlotMinute(LocalTime slot, ZonedDateTime now) {
+        if (slot == null || now == null) return false;
+        LocalTime current = now.toLocalTime().withSecond(0).withNano(0);
+        return current.equals(slot.withSecond(0).withNano(0));
+    }
+
+    /**
+     * Slot occurrence in {@code (from, now]} (or the last {@code catchUpMillis}
+     * when {@code from} is null). Used by boss rotation so a lagged tick still fires.
+     */
+    public static ZonedDateTime dueOccurrence(LocalTime slot, ZoneId zone,
+            ZonedDateTime from, ZonedDateTime now, long catchUpMillis) {
+        if (slot == null || zone == null || now == null) return null;
+        LocalTime clean = slot.withSecond(0).withNano(0);
+        ZonedDateTime occ = now.toLocalDate().atTime(clean).atZone(zone);
+        if (occ.isAfter(now)) occ = occ.minusDays(1);
+        ZonedDateTime windowStart = from;
+        if (windowStart == null) {
+            long window = Math.max(0L, catchUpMillis);
+            windowStart = now.minus(Duration.ofMillis(window));
+        }
+        if (occ.isAfter(windowStart) && !occ.isAfter(now)) return occ;
+        return null;
     }
 
     public void start() {

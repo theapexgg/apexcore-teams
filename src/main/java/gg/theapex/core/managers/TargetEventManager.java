@@ -55,7 +55,7 @@ public class TargetEventManager implements Listener {
             "arena", "end_area", "silvermite_spawn",
             "portal_to_end", "end_portal", "silverfish_portal",
             "koth1", "koth1_cap",
-            "koth_colosseum", "koth_end_cap", "koth_dinosaur_cap",
+            "koth_colosseum", "koth_end_cap", "koth_dinosaur_cap", "mesa_koth_cap",
             "end_koth_zone", "conquest_zone",
             "thearsenal", "thearsenal_cap", "theforge_cap",
             "outpostshrine_cap", "outpost_mint", "outpost_drip",
@@ -729,8 +729,10 @@ public class TargetEventManager implements Listener {
             if (tabPlayer != null) {
                 if (TabAPI.getInstance().getNameTagManager() != null)
                     TabAPI.getInstance().getNameTagManager().setPrefix(tabPlayer, null);
-                if (TabAPI.getInstance().getTabListFormatManager() != null)
+                if (TabAPI.getInstance().getTabListFormatManager() != null) {
                     TabAPI.getInstance().getTabListFormatManager().setPrefix(tabPlayer, null);
+                    TabAPI.getInstance().getTabListFormatManager().setSuffix(tabPlayer, null);
+                }
             }
         } catch (Throwable ignored) {}
 
@@ -746,8 +748,10 @@ public class TargetEventManager implements Listener {
                 String prefix = ChatColor.translateAlternateColorCodes('&', "&4&lTARGET &7");
                 if (TabAPI.getInstance().getNameTagManager() != null)
                     TabAPI.getInstance().getNameTagManager().setPrefix(tabPlayer, prefix);
-                if (TabAPI.getInstance().getTabListFormatManager() != null)
+                if (TabAPI.getInstance().getTabListFormatManager() != null) {
                     TabAPI.getInstance().getTabListFormatManager().setPrefix(tabPlayer, prefix);
+                    TabAPI.getInstance().getTabListFormatManager().setSuffix(tabPlayer, "");
+                }
             }
         } catch (Throwable ignored) {}
 

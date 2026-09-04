@@ -37,7 +37,7 @@ public class OutpostManager {
 
     /** Retired outpost config ids — never loaded or shown in /outpost menu. */
     private static final Set<String> DEPRECATED_OUTPOST_IDS = Collections.unmodifiableSet(
-            new HashSet<>(Collections.singletonList("vault")));
+            new HashSet<>(Arrays.asList("vault", "drip")));
 
     private final ApexCore plugin;
     private static OutpostManager instance;
@@ -102,12 +102,12 @@ public class OutpostManager {
     /** Throttle post-capture lock action bars: key {@code outpostId:playerUuid}. */
     private final Map<String, Long> lockActionbarThrottle = new ConcurrentHashMap<>();
 
+    /** Per-player capture lock after finishing a take. Restart clears. */
+    private final Map<UUID, Long> playerCaptureLockUntil = new ConcurrentHashMap<>();
+
     // Domination tracking: clans that have already received a domination broadcast this session
     private final Set<String> dominationAlerted = Collections.newSetFromMap(new ConcurrentHashMap<>());
 
-    private BukkitTask dripTeamTickerTask;
-
-    /** One global "~2 min until auto-neutral" warning per max-hold window. */
     private final Set<String> holdNeutralWarnSent = Collections.newSetFromMap(new ConcurrentHashMap<String, Boolean>());
 
     // Buff tracking
@@ -172,6 +172,7 @@ public class OutpostManager {
         lastHolderCache.clear();
         capturedAtTime.clear();
         holdNeutralWarnSent.clear();
+        playerCaptureLockUntil.clear();
         loadOutpostStateFile();
         loadOutpostsFromConfig();
         rebuildRegionIndex();
@@ -213,6 +214,7 @@ public class OutpostManager {
         lastHolderCache.clear();
         capturedAtTime.clear();
         holdNeutralWarnSent.clear();
+        playerCaptureLockUntil.clear();
 
         saveOutpostStateFile();
         plugin.getLogger().info("[OutpostManager] Cleared all outpost owners for season reset.");
@@ -407,11 +409,17 @@ public class OutpostManager {
             return;
         }
 
-        // Any players present: refresh contest timestamp to reset idle neutralize window.
+        Map<UUID, List<Player>> contesting = contestingBodies(outpost, byClan);
+        if (contesting == null || contesting.isEmpty()) {
+            tickPassive(outpost);
+            return;
+        }
+
+        // Unlocked bodies present: refresh contest timestamp to reset idle neutralize window.
         lastContestTime.put(outpost.getId(), System.currentTimeMillis());
 
         // Contested broadcast: 2+ different clans in zone — throttled to once per 30s
-        if (byClan.size() >= 2) {
+        if (contesting.size() >= 2) {
             long now = System.currentTimeMillis();
             long contestedCooldown = plugin.getConfig().getLong("outposts.contested-broadcast-cooldown-ms", 30_000L);
             if (contestedCooldown < 5_000L) contestedCooldown = 5_000L;
@@ -419,7 +427,7 @@ public class OutpostManager {
             if (now - lastAlert > contestedCooldown) {
                 lastContestedBroadcastTime.put(outpost.getId(), now);
                 ApexTheme.announceOutpostContested(
-                        formatContestedBroadcast(outpost, byClan, clanLookup));
+                        formatContestedBroadcast(outpost, contesting, clanLookup));
             }
         }
 
@@ -433,11 +441,17 @@ public class OutpostManager {
             }
         }
 
-        // Elect capper
+        if (controllerId == null && outpost.getCapper() != null
+                && !contesting.containsKey(outpost.getCapper())) {
+            outpost.setCapper(null);
+            capperCache.remove(outpost.getId());
+        }
+
+        // Elect capper from unlocked bodies only
         if (controllerId == null && outpost.getCapper() == null) {
             UUID leadingId = null;
             int leadingCount = 0;
-            for (Map.Entry<UUID, List<Player>> e : byClan.entrySet()) {
+            for (Map.Entry<UUID, List<Player>> e : contesting.entrySet()) {
                 if (e.getValue().size() > leadingCount) {
                     leadingCount = e.getValue().size();
                     leadingId = e.getKey();
@@ -457,10 +471,10 @@ public class OutpostManager {
         int enemyStrength = 0;
         UUID capperId = outpost.getCapper();
         int pct = outpost.getPercentage();
-        boolean zoneContested = byClan.size() >= 2;
+        boolean zoneContested = contesting.size() >= 2;
         String siteName = outpost.getDisplayName();
 
-        for (Map.Entry<UUID, List<Player>> entry : byClan.entrySet()) {
+        for (Map.Entry<UUID, List<Player>> entry : contesting.entrySet()) {
             UUID clanId = entry.getKey();
             List<Player> players = entry.getValue();
 
@@ -471,12 +485,16 @@ public class OutpostManager {
             String verb = resolveOutpostActionVerb(controllerId != null, isFriendly, zoneContested);
             String bar = ApexTheme.barOutpost(siteName, verb, pct);
 
-            if (isFriendly) {
-                friendlyStrength += players.size();
-            } else {
-                enemyStrength += players.size();
+            int activeBodies = players.size();
+            for (Player p : players) {
+                TitleUtils.sendActionBar(p, bar);
             }
-            for (Player p : players) TitleUtils.sendActionBar(p, bar);
+
+            if (isFriendly) {
+                friendlyStrength += activeBodies;
+            } else {
+                enemyStrength += activeBodies;
+            }
         }
 
         // Outpost Alarm: owning team is alerted when enemies begin pushing the bar.
@@ -529,7 +547,7 @@ public class OutpostManager {
                         winner = clanLookup.get(capperId);
                     }
                     if (winner != null) {
-                        handleCapture(outpost, winner);
+                        handleCapture(outpost, winner, byClan.get(capperId));
                     } else {
                         plugin.getLogger().warning("[OutpostManager] Capture on '" + outpost.getId()
                                 + "' aborted: capper clan " + capperId + " has no online members. Resetting.");
@@ -549,8 +567,7 @@ public class OutpostManager {
     }
 
     /**
-     * Drip (and any site with {@code min-online}) stays dead until the server is busy enough
-     * that the Team Points ticker is a fight, not a night-shift farm.
+     * Sites with {@code min-online} stay dead until the server is busy enough.
      */
     private void tickPopulationClosed(Outpost outpost, Map<UUID, List<Player>> byClan) {
         if (outpost.getController() != null) {
@@ -629,11 +646,6 @@ public class OutpostManager {
         if (outpost.getController() != null) {
             Long lastContest = lastContestTime.get(outpost.getId());
             long now = System.currentTimeMillis();
-            if ("drip".equalsIgnoreCase(outpost.getId())) {
-                // Drip only drops from the max-hold timer — not the global idle-neutralize rule.
-                outpost.incrementCap();
-                return;
-            }
 
             // Full idle neutralize: if no player has been in the zone for idle-neutralize-ms, drop the site.
             // Garrison extends the idle window for the owning team (default 2h → 3h).
@@ -717,7 +729,7 @@ public class OutpostManager {
     // CAPTURE / NEUTRALIZE
     // =========================================================================
 
-    private void handleCapture(Outpost outpost, Clan clan) {
+    private void handleCapture(Outpost outpost, Clan clan, List<Player> onPlate) {
         UUID clanId = safeClanUuid(clan);
         if (clanId == null) {
             plugin.getLogger().warning("[OutpostManager] handleCapture: invalid clan UUID for '"
@@ -755,21 +767,22 @@ public class OutpostManager {
             outpostLocks.remove(outpost.getId());
         }
 
+        applyPlayerCaptureLocks(clan, onPlate);
+
         // Capture counts as activity — reset idle neutralize window.
         lastContestTime.put(outpost.getId(), System.currentTimeMillis());
 
         saveOutpostsDeferred();
 
-        // Per-site capture bonus. Drip pays hold ticker only — capture TP was lockless-flip farm.
         double captureBonus = plugin.getConfig().getDouble(
                 "outposts." + outpost.getId().toLowerCase(Locale.ENGLISH) + ".capture-points", 0.0);
-        if (captureBonus > 0 && !"drip".equalsIgnoreCase(outpost.getId())) {
+        if (captureBonus > 0) {
             plugin.getClanManager().modifyCompetitivePoints(clan, captureBonus, true,
                     "outpost-capture", "system", outpost.getId() + " capture bonus");
         }
 
         StringBuilder captureHover = new StringBuilder();
-        if (captureBonus > 0 && !"drip".equalsIgnoreCase(outpost.getId())) {
+        if (captureBonus > 0) {
             captureHover.append("&6+").append((int) captureBonus).append(" team points &7for the capture.");
         }
         if (appliedLockMs > 0L) {
@@ -783,10 +796,6 @@ public class OutpostManager {
                 clan.getName(),
                 outpost.getDisplayName(),
                 captureHover.toString());
-
-        if ("drip".equalsIgnoreCase(outpost.getId())) {
-            ensureDripTeamTicker();
-        }
 
         int progressionXp = plugin.getConfig().getInt("progression-xp.outpost-capture", 120);
         int vanillaXp = plugin.getConfig().getInt("vanilla-xp.outpost-capture", 12);
@@ -807,30 +816,67 @@ public class OutpostManager {
         }
     }
 
-    /** +8 TP / 2min team chat while The Drip is held. */
-    private void ensureDripTeamTicker() {
-        if (dripTeamTickerTask != null) return;
-        dripTeamTickerTask = new BukkitRunnable() {
-            @Override
-            public void run() {
-                Outpost drip = outposts.get("drip");
-                if (drip == null || drip.getController() == null) {
-                    cancel();
-                    dripTeamTickerTask = null;
-                    return;
+    /**
+     * Unlocked bodies per clan. Locked players get the lock bar and do not fill, drain,
+     * or elect capper. Defend-own-site still counts (lock exception).
+     */
+    private Map<UUID, List<Player>> contestingBodies(Outpost outpost, Map<UUID, List<Player>> byClan) {
+        if (byClan == null || byClan.isEmpty()) return byClan;
+        Map<UUID, List<Player>> active = new HashMap<UUID, List<Player>>();
+        for (Map.Entry<UUID, List<Player>> entry : byClan.entrySet()) {
+            List<Player> unlocked = new ArrayList<Player>();
+            for (Player p : entry.getValue()) {
+                if (isPlayerBlockedFromContesting(p, outpost)) {
+                    sendPlayerCapLockBar(p, outpost);
+                    continue;
                 }
-                Clan owner = controllerCache.get("drip");
-                if (owner == null) return;
-                if (isPopulationClosed(drip)) return;
-                double dripTp = plugin.getConfig().getDouble("outposts.drip.periodic-team-points", 8.0);
-                if (dripTp > 0) {
-                    plugin.getClanManager().modifyCompetitivePoints(owner, dripTp, false,
-                            "drip-ticker", "system", "Drip hold ticker");
-                    owner.broadcast(ChatUtil.color("&d&lDrip &8» &7Your team earned &6+" + (int) dripTp
-                            + " &7team points &8(&7hold ticker&8)."));
-                }
+                unlocked.add(p);
             }
-        }.runTaskTimer(plugin, 2400L, 2400L);
+            if (!unlocked.isEmpty()) {
+                active.put(entry.getKey(), unlocked);
+            }
+        }
+        return active;
+    }
+
+    private void applyPlayerCaptureLocks(Clan clan, List<Player> onPlate) {
+        long lockMs = plugin.getConfig().getLong("outposts.player-capture-lock-ms", 600000L);
+        if (lockMs <= 0L || clan == null || onPlate == null || onPlate.isEmpty()) return;
+        long until = System.currentTimeMillis() + lockMs;
+        for (Player player : onPlate) {
+            if (player == null || !player.isOnline()) continue;
+            if (!clan.getMembers().containsKey(player.getUniqueId())) continue;
+            playerCaptureLockUntil.put(player.getUniqueId(), until);
+        }
+    }
+
+    private boolean isPlayerBlockedFromContesting(Player player, Outpost site) {
+        if (player == null || site == null) return false;
+        Long until = playerCaptureLockUntil.get(player.getUniqueId());
+        if (until == null) return false;
+        if (until <= System.currentTimeMillis()) {
+            playerCaptureLockUntil.remove(player.getUniqueId());
+            return false;
+        }
+        Clan clan = plugin.getClanManager().getClanByPlayer(player);
+        if (clan != null && site.getController() != null && site.getController().equals(clan.getId())) {
+            return false;
+        }
+        return true;
+    }
+
+    private void sendPlayerCapLockBar(Player player, Outpost site) {
+        Long until = playerCaptureLockUntil.get(player.getUniqueId());
+        if (until == null) return;
+        long remain = Math.max(0L, (until - System.currentTimeMillis()) / 1000L);
+        long now = System.currentTimeMillis();
+        long throttleMs = plugin.getConfig().getLong("outposts.lock-actionbar-interval-ms", 4000L);
+        if (throttleMs < 1500L) throttleMs = 1500L;
+        String tKey = "pcap:" + site.getId() + ":" + player.getUniqueId();
+        Long last = lockActionbarThrottle.get(tKey);
+        if (last != null && now - last < throttleMs) return;
+        lockActionbarThrottle.put(tKey, now);
+        TitleUtils.sendActionBar(player, ApexTheme.barPlayerCapLock(site.getDisplayName(), formatLockCountdown(remain)));
     }
 
     private long resolveAppliedPostCaptureLockMs(Outpost outpost, long intendedLockMs) {
@@ -980,12 +1026,6 @@ public class OutpostManager {
                 String cycleKey = rewardWarnCycleKey(outpostId, te.getKey(), at);
                 if (rewardUpcomingWarnSentForCycle.containsKey(cycleKey)) continue;
                 rewardUpcomingWarnSentForCycle.put(cycleKey, now);
-
-                // S3: Drip ticks every 2 minutes — a pre-warn would spam every cycle.
-                // Its global pings are the capture announce + the ~2-min-to-neutral alert.
-                if ("drip".equalsIgnoreCase(outpostId) && te.getKey() == OutpostRewardType.CLAN_POINTS_DRIP) {
-                    continue;
-                }
 
                 String detail = formatUpcomingRewardDetail(op, te.getKey());
                 long minsLeft = Math.max(1L, (diff + 59_999L) / 60_000L);
@@ -1423,11 +1463,6 @@ public class OutpostManager {
 
             case CLAN_POINTS_DRIP: {
                 Double preview = nextClanPointsDripPreview.remove(outpost.getId());
-                if ("drip".equalsIgnoreCase(outpost.getId())) {
-                    // Hold ticker is the sole +8 TP path; this cycle only advances holo preview.
-                    nextClanPointsDripPreview.put(outpost.getId(), rollClanPointsDripAmount(config));
-                    break;
-                }
                 double points = preview != null ? preview : rollClanPointsDripAmount(config);
                 double applied = plugin.getClanManager().modifyCompetitivePoints(owner, points, true,
                         "outpost-drip", "system", outpost.getId());
@@ -1529,36 +1564,183 @@ public class OutpostManager {
     private List<ItemStack> generateLoot(RewardConfig config) {
         List<ItemStack> items = new ArrayList<>();
         ThreadLocalRandom r = ThreadLocalRandom.current();
-        List<String> lootTable = config.getStringList("items");
 
+        String plate = config.getString("guaranteed-plate", "");
+        if (plate != null && !plate.trim().isEmpty() && !"none".equalsIgnoreCase(plate.trim())) {
+            ItemStack mix = mintGuaranteedPlate(
+                    plate.trim().toLowerCase(Locale.ROOT),
+                    config.getString("plate-bias", ""),
+                    r);
+            if (mix != null) items.add(mix);
+        }
+
+        List<String> lootTable = config.getStringList("items");
         if (lootTable.isEmpty()) {
-            items.add(new ItemStack(Material.DIAMOND, 1 + r.nextInt(4)));
-            items.add(new ItemStack(Material.GOLDEN_APPLE, r.nextInt(1, 3)));
+            if (items.isEmpty()) {
+                items.add(new ItemStack(Material.DIAMOND, 1 + r.nextInt(4)));
+                items.add(new ItemStack(Material.GOLDEN_APPLE, r.nextInt(1, 3)));
+            }
             return items;
         }
 
-        int picks = config.getInt("picks", 4); // How many items to pull per drop
-
-        // Shuffle and pick N random items from the table
-        List<String> shuffled = new ArrayList<>(lootTable);
-        Collections.shuffle(shuffled);
-
-        for (int i = 0; i < Math.min(picks, shuffled.size()); i++) {
-            LootDropEntry entry = parseLootDropEntry(shuffled.get(i));
-            if (entry == null) continue;
-            int amount = entry.minAmount + r.nextInt(entry.maxAmount - entry.minAmount + 1);
-            items.add(new ItemStack(entry.material, amount));
+        int picks = Math.max(0, config.getInt("picks", 4));
+        List<LootDropEntry> parsed = new ArrayList<LootDropEntry>();
+        for (String raw : lootTable) {
+            LootDropEntry entry = parseLootDropEntry(raw);
+            if (entry != null) parsed.add(entry);
         }
+        if (parsed.isEmpty() || picks <= 0) return items;
 
+        for (int i = 0; i < picks; i++) {
+            LootDropEntry picked = pickWeightedLoot(parsed, r);
+            if (picked == null) continue;
+            ItemStack stack = mintLootItem(picked, r);
+            if (stack != null) items.add(stack);
+        }
         return items;
+    }
+
+    private LootDropEntry pickWeightedLoot(List<LootDropEntry> table, ThreadLocalRandom r) {
+        int roll = r.nextInt(100);
+        String want;
+        if (roll < 65) want = "COMMON";
+        else if (roll < 93) want = "RARE";
+        else want = "LEGENDARY";
+        List<LootDropEntry> pool = entriesWithRarity(table, want);
+        if (pool.isEmpty() && !"COMMON".equals(want)) {
+            pool = entriesWithRarity(table, "COMMON");
+        }
+        if (pool.isEmpty()) pool = table;
+        if (pool.isEmpty()) return null;
+        return pool.get(r.nextInt(pool.size()));
+    }
+
+    private List<LootDropEntry> entriesWithRarity(List<LootDropEntry> table, String rarity) {
+        List<LootDropEntry> out = new ArrayList<LootDropEntry>();
+        for (LootDropEntry entry : table) {
+            if (rarity.equals(entry.rarity)) out.add(entry);
+        }
+        return out;
+    }
+
+    private ItemStack mintGuaranteedPlate(String kind, ThreadLocalRandom r) {
+        return mintGuaranteedPlate(kind, "", r);
+    }
+
+    private ItemStack mintGuaranteedPlate(String kind, String bias, ThreadLocalRandom r) {
+        boolean p4;
+        if ("mix".equals(kind) || "mix_plate".equals(kind)) {
+            p4 = r.nextDouble() < 0.60D;
+        } else if ("p4u3".equals(kind) || "p4".equals(kind)) {
+            p4 = true;
+        } else if ("p3u3".equals(kind) || "p3".equals(kind)) {
+            p4 = false;
+        } else {
+            return null;
+        }
+        return mintNamedPlate(p4, plateSlotForBias(bias, r));
+    }
+
+    /** Weekly kits skip helm/boots — bias Arsenal plates toward those slots. */
+    private String plateSlotForBias(String bias, ThreadLocalRandom r) {
+        if (bias == null) return null;
+        String b = bias.trim().toLowerCase(Locale.ROOT);
+        if (!"gaps".equals(b) && !"helm-boots".equals(b)) return null;
+        int roll = r.nextInt(100);
+        if (roll < 40) return "helm";
+        if (roll < 80) return "boots";
+        if (roll < 90) return "chest";
+        return "legs";
+    }
+
+    private ItemStack mintNamedPlate(boolean p4, String slot) {
+        if (plugin.getItemManager() == null) return null;
+        Material type = armorSlotMaterial(slot);
+        ItemStack plate = p4
+                ? plugin.getItemManager().createP4U3Armor(type)
+                : plugin.getItemManager().createP3U3Armor(type);
+        if (plate == null) return null;
+        org.bukkit.inventory.meta.ItemMeta meta = plate.getItemMeta();
+        if (meta != null) {
+            meta.setDisplayName(ChatColor.translateAlternateColorCodes('&',
+                    "&cArsenal " + armorSlotLabel(type)));
+            plate.setItemMeta(meta);
+        }
+        return plate;
+    }
+
+    private Material armorSlotMaterial(String slot) {
+        if (slot != null) {
+            String s = slot.toLowerCase(Locale.ROOT);
+            if (s.startsWith("helm")) return Material.DIAMOND_HELMET;
+            if (s.startsWith("chest")) return Material.DIAMOND_CHESTPLATE;
+            if (s.startsWith("leg")) return Material.DIAMOND_LEGGINGS;
+            if (s.startsWith("boot")) return Material.DIAMOND_BOOTS;
+        }
+        Material[] slots = {
+                Material.DIAMOND_HELMET, Material.DIAMOND_CHESTPLATE,
+                Material.DIAMOND_LEGGINGS, Material.DIAMOND_BOOTS
+        };
+        return slots[ThreadLocalRandom.current().nextInt(slots.length)];
+    }
+
+    private static String armorSlotLabel(Material type) {
+        if (type == Material.DIAMOND_HELMET) return "Helmet";
+        if (type == Material.DIAMOND_CHESTPLATE) return "Chestplate";
+        if (type == Material.DIAMOND_LEGGINGS) return "Leggings";
+        if (type == Material.DIAMOND_BOOTS) return "Boots";
+        return "Plate";
+    }
+
+    private ItemStack mintLootItem(LootDropEntry entry, ThreadLocalRandom r) {
+        int amount = entry.minAmount + r.nextInt(entry.maxAmount - entry.minAmount + 1);
+        if ("web".equals(entry.token)) {
+            if (plugin.getItemManager() == null) return new ItemStack(Material.WEB, amount);
+            return plugin.getItemManager().getCombatWeb(amount);
+        }
+        if ("mix_plate".equals(entry.token)) {
+            return mintGuaranteedPlate("mix", r);
+        }
+        if ("p3u3".equals(entry.token)) {
+            return mintNamedPlate(false, entry.slot);
+        }
+        if ("p4u3".equals(entry.token)) {
+            return mintNamedPlate(true, entry.slot);
+        }
+        if (entry.material == null || entry.material == Material.AIR) return null;
+        return new ItemStack(entry.material, amount);
     }
 
     private LootDropEntry parseLootDropEntry(String raw) {
         if (raw == null || raw.trim().isEmpty()) return null;
         String[] parts = raw.trim().split(":");
         int offset = 0;
-        if (parts.length >= 4 && isLootRarity(parts[0])) {
+        String rarity = "COMMON";
+        if (parts.length >= 2 && isLootRarity(parts[0])) {
+            rarity = parts[0].toUpperCase(Locale.ROOT);
             offset = 1;
+        }
+        if (offset < parts.length && "item".equalsIgnoreCase(parts[offset])) {
+            if (parts.length <= offset + 1) return null;
+            String token = parts[offset + 1].toLowerCase(Locale.ROOT);
+            String slot = null;
+            int min = 1;
+            int max = 1;
+            int numStart = offset + 2;
+            if ("p3u3".equals(token) || "p4u3".equals(token) || "mix_plate".equals(token)) {
+                if (parts.length > offset + 2 && !isInt(parts[offset + 2])) {
+                    slot = parts[offset + 2];
+                    numStart = offset + 3;
+                }
+            }
+            if (parts.length > numStart) {
+                min = Math.max(1, parseIntSafe(parts[numStart], 1));
+                max = min;
+            }
+            if (parts.length > numStart + 1) {
+                max = Math.max(min, parseIntSafe(parts[numStart + 1], min));
+            }
+            return LootDropEntry.token(rarity, token, slot, min, max);
         }
         try {
             Material material = Material.valueOf(parts[offset].toUpperCase(Locale.ROOT));
@@ -1571,10 +1753,28 @@ public class OutpostManager {
                 min = Math.max(1, Integer.parseInt(parts[offset + 1]));
                 max = min;
             }
-            return new LootDropEntry(material, min, max);
+            return LootDropEntry.vanilla(rarity, material, min, max);
         } catch (Exception ignored) {
             plugin.getLogger().warning("[Outpost] Invalid loot drop entry: " + raw);
             return null;
+        }
+    }
+
+    private static boolean isInt(String raw) {
+        if (raw == null || raw.isEmpty()) return false;
+        try {
+            Integer.parseInt(raw);
+            return true;
+        } catch (NumberFormatException e) {
+            return false;
+        }
+    }
+
+    private static int parseIntSafe(String raw, int fallback) {
+        try {
+            return Integer.parseInt(raw);
+        } catch (Exception e) {
+            return fallback;
         }
     }
 
@@ -1585,14 +1785,28 @@ public class OutpostManager {
     }
 
     private static final class LootDropEntry {
+        private final String rarity;
         private final Material material;
+        private final String token;
+        private final String slot;
         private final int minAmount;
         private final int maxAmount;
 
-        private LootDropEntry(Material material, int minAmount, int maxAmount) {
+        private LootDropEntry(String rarity, Material material, String token, String slot, int minAmount, int maxAmount) {
+            this.rarity = rarity == null ? "COMMON" : rarity;
             this.material = material;
+            this.token = token;
+            this.slot = slot;
             this.minAmount = minAmount;
             this.maxAmount = maxAmount;
+        }
+
+        static LootDropEntry vanilla(String rarity, Material material, int min, int max) {
+            return new LootDropEntry(rarity, material, null, null, min, max);
+        }
+
+        static LootDropEntry token(String rarity, String token, String slot, int min, int max) {
+            return new LootDropEntry(rarity, null, token, slot, min, max);
         }
     }
 
@@ -1674,6 +1888,7 @@ public class OutpostManager {
 
     // Public buff getters for combat integration
     public double getDamageBoost(Player p) {
+        if (!gg.theapex.core.utils.LiveCaptureZones.isOnLiveCap(plugin, p)) return 0.0;
         Clan clan = plugin.getClanManager().getClanByPlayer(p);
         if (clan == null) return 0.0;
 
@@ -1711,6 +1926,7 @@ public class OutpostManager {
     }
 
     public double getDamageReduction(Player p) {
+        if (!gg.theapex.core.utils.LiveCaptureZones.isOnLiveCap(plugin, p)) return 0.0;
         Clan clan = plugin.getClanManager().getClanByPlayer(p);
         if (clan == null) return 0.0;
 
@@ -1811,7 +2027,7 @@ public class OutpostManager {
 
     private void loadOutpostsFromConfig() {
         purgeDeprecatedOutpostConfig();
-        migrateDripMaxHold();
+        migrateArsenalLootSeed();
 
         ConfigurationSection sec = plugin.getConfig().getConfigurationSection("outposts");
         if (sec == null) {
@@ -2172,24 +2388,42 @@ public class OutpostManager {
     }
 
     /**
-     * One-shot: live configs still on the old 45m Drip hold get the 30m retune.
-     * Leaves any other custom value alone.
+     * Live configs still on the gapple/pearl/XP bundle (or whole-building WG region)
+     * get mix plate biased to helm/boots plus shop-scale util.
      */
-    private void migrateDripMaxHold() {
-        int current = plugin.getConfig().getInt("outposts.drip.max-hold-minutes", 45);
-        if (current != 45) return;
-        plugin.getConfig().set("outposts.drip.max-hold-minutes", 30);
+    private void migrateArsenalLootSeed() {
+        int current = plugin.getConfig().getInt("outposts.arsenal.rewards.loot_drop.loot-seed", 0);
+        String region = plugin.getConfig().getString("outposts.arsenal.region", "thearsenal");
+        boolean regionGap = region == null || "thearsenal".equalsIgnoreCase(region.trim());
+        if (current >= 2 && !regionGap) return;
+        String path = "outposts.arsenal.rewards.loot_drop";
+        plugin.getConfig().set("outposts.arsenal.region", "thearsenal_cap");
+        plugin.getConfig().set(path + ".picks", 1);
+        plugin.getConfig().set(path + ".guaranteed-plate", "mix");
+        plugin.getConfig().set(path + ".plate-bias", "gaps");
+        plugin.getConfig().set(path + ".loot-seed", 2);
+        List<String> items = new ArrayList<String>();
+        items.add("COMMON:GOLDEN_APPLE:8:12");
+        items.add("COMMON:EXP_BOTTLE:16:24");
+        items.add("RARE:ENDER_PEARL:4:8");
+        items.add("RARE:item:web:2:3");
+        items.add("LEGENDARY:ENDER_PEARL:8:12");
+        plugin.getConfig().set(path + ".items", items);
         plugin.saveConfig();
-        plugin.getLogger().info("[OutpostManager] Drip max hold 45m -> 30m.");
+        plugin.getLogger().info("[OutpostManager] Arsenal loot-seed -> 2 (helm/boots mix plate + fight util, cap region).");
     }
 
-    /** Removes legacy {@code outposts.vault} (and similar) blocks from disk config. */
+    /** Removes legacy {@code outposts.vault} / {@code outposts.drip} from disk config and saved owners. */
     private void purgeDeprecatedOutpostConfig() {
         boolean dirty = false;
         for (String id : DEPRECATED_OUTPOST_IDS) {
             if (plugin.getConfig().isConfigurationSection("outposts." + id)) {
                 plugin.getConfig().set("outposts." + id, null);
                 dirty = true;
+            }
+            if (outpostState != null && outpostState.contains(id)) {
+                outpostState.set(id, null);
+                saveOutpostStateFile();
             }
         }
         if (dirty) {
@@ -2573,9 +2807,9 @@ public class OutpostManager {
             case NO_HUNGER:
                 return ChatColor.GREEN + "No Hunger";
             case DAMAGE_BOOST:
-                return ChatColor.RED + "+" + (int) buff.getDouble("percent", 0) + "% Damage";
+                return ChatColor.RED + "+" + (int) buff.getDouble("percent", 0) + "% Dmg on points";
             case DAMAGE_REDUCTION:
-                return ChatColor.BLUE + "+" + (int) buff.getDouble("percent", 0) + "% DR";
+                return ChatColor.BLUE + "+" + (int) buff.getDouble("percent", 0) + "% DR on points";
             default:
                 return ChatColor.GRAY + type.name();
         }
@@ -2913,8 +3147,8 @@ public class OutpostManager {
 
     public int getPopulationMinOnline(Outpost op) {
         if (op == null) return 0;
-        if (!"drip".equalsIgnoreCase(op.getId())) return 0;
-        return Math.max(0, plugin.getConfig().getInt("outposts.drip.min-online", 5));
+        return Math.max(0, plugin.getConfig().getInt(
+                "outposts." + op.getId().toLowerCase(Locale.ROOT) + ".min-online", 0));
     }
 
     public void setOutpostRegion(String id, String regionName, Location center) {

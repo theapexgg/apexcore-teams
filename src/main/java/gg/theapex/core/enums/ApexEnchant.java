@@ -33,8 +33,9 @@ public enum ApexEnchant {
             "Chance to web the target on arrow hit.", 45),
     BLAZE("Blaze", "blaze", 1, EnchantType.ARMOR, EnchantRarity.RARE,
             "Grants Fire Resistance while equipped.", 60),
+    /** Legacy — no longer rolls or knocks back. Kept so old gear lore still parses. */
     REPULSE("Repulse", "repulse", 3, EnchantType.ARMOR, EnchantRarity.RARE,
-            "Has a chance to knock back attackers when hit.", 40),
+            "Retired. No longer applies in combat.", 0),
     LOOTER("Looter", "looter", 3, EnchantType.FISHING_ROD, EnchantRarity.RARE,
             "Improves your odds of fishing rare loot.", 50),
 
@@ -43,7 +44,7 @@ public enum ApexEnchant {
     // ===================================
     LIFE_LEECH("Life Leech", "life_leech", 2, EnchantType.WEAPON, EnchantRarity.LEGENDARY,
             "Drains a small amount of health from enemies you hit.", 16),
-    PLASMA("Plasma", "plasma", 2, EnchantType.WEAPON, EnchantRarity.LEGENDARY,
+    PLASMA("Plasma", "plasma", 1, EnchantType.WEAPON, EnchantRarity.LEGENDARY,
             "Has a rare chance to deal bonus damage on hit (armor still applies).", 12),
     THUNDERSTRIKE("Thunderstrike", "thunderstrike", 3, EnchantType.WEAPON, EnchantRarity.LEGENDARY,
             "Has a rare chance to strike lightning and briefly slow foes.", 16),
@@ -56,8 +57,9 @@ public enum ApexEnchant {
             "Reduces PvP damage taken. Wearing all 4 pieces adds a bonus.", 18),
     QUICK_BITE("QuickBite", "quickbite", 3, EnchantType.FISHING_ROD, EnchantRarity.LEGENDARY,
             "Shortens how long you wait for a bite.", 40),
+    /** Legacy — no longer rolls or adds combo damage. Kept so old gear lore still parses. */
     COMBO("Combo", "combo", 2, EnchantType.WEAPON, EnchantRarity.LEGENDARY,
-            "Bonus damage when you land 3 or more hits in a row on the same target.", 30);
+            "Retired. No longer applies in combat.", 0);
 
     // ===================================
     // FIELDS
@@ -151,20 +153,20 @@ public enum ApexEnchant {
         switch (this) {
             // WEAPON
             case LIFE_LEECH:    return safeLevel == 1 ? 0.3 : 0.5; // half-hearts drained from target
-            case PLASMA:        return safeLevel == 1 ? 0.5 : 0.75; // bonus dmg half-hearts (armor applies)
+            case PLASMA:        return 0.5;              // bonus dmg half-hearts (armor applies), I only
             case THUNDERSTRIKE: return safeLevel * 15;   // slow ticks
             case EXECUTE:       return 0;                // retired
             case POISON:        return safeLevel * 15;   // ticks
             case WISDOM:        return safeLevel * 5;    // extra vanilla XP per silvermite kill: 5/10/15
             case WITHER:        return safeLevel * 12;   // ticks
-            case COMBO:         return safeLevel * 0.6;  // max bonus half-hearts per chain
+            case COMBO:         return 0;                // retired
             // BOW
             case CRIPPLE:       return safeLevel * 20;   // slow ticks: 20/40/60
             case WEB:           return safeLevel >= 3 ? 3 : 2; // seconds: 2/2/3
             case EXPLOSIVE:     return 0.6 + safeLevel * 0.1; // Y launch velocity
             // ARMOR
 
-            case REPULSE:       return 1.2 + safeLevel * 0.3; // knockback: 1.5/1.8/2.1
+            case REPULSE:       return 0;                // retired
             // % PvP damage reduction per armor piece (see CombatEnchantListener)
             case INSULATION:    return safeLevel == 1 ? 0.75 : safeLevel == 2 ? 1.0 : 1.25;
 

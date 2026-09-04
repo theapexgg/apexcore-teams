@@ -74,7 +74,9 @@ public class KothEvent extends GameEvent {
     private Player citadelDominantPlayer   = null;
     private Clan   citadelCappingClan      = null;
 
-    public enum KothType { STANDARD, CITADEL }
+    /** Seconds a unique player stood on the objective during this event. */
+    private final Map<UUID, Integer> objectiveSeconds = new HashMap<>();
+    public enum KothType { STANDARD, CITADEL, CLASH }
     public enum KothStatus { IDLE, ACTIVE, CONTESTED, GRACE }
 
     private KothStatus kothStatus = KothStatus.IDLE;
@@ -99,6 +101,10 @@ public class KothEvent extends GameEvent {
             this.regionName = plugin.getKothManager().getCitadelRegion();
             this.displayName = plugin.getKothManager().getCitadelDisplayName();
             this.prefix = "&6&lCITADEL &8» &r";
+        } else if (type == KothType.CLASH) {
+            this.regionName = plugin.getKothManager().getClashRegion();
+            this.displayName = plugin.getKothManager().getClashDisplayName();
+            this.prefix = "&6&lCLASH &8» &r";
         } else {
             this.regionName = plugin.getKothManager().getRegionForHill(this.hill);
             this.displayName = plugin.getKothManager().getDisplayNameForHill(this.hill);
@@ -153,6 +159,7 @@ public class KothEvent extends GameEvent {
     @Override
     public String getName() {
         if (type == KothType.CITADEL) return "Citadel";
+        if (type == KothType.CLASH) return "Clash";
         return "KoTH";
     }
 
@@ -195,8 +202,13 @@ public class KothEvent extends GameEvent {
             kothClanNames.clear();
             kothRepresentatives.clear();
             standardCaptureWinnerKey = null;
+            objectiveSeconds.clear();
 
-            announceStandardKothStart();
+            if (type == KothType.CLASH) {
+                announceClashStart();
+            } else {
+                announceStandardKothStart();
+            }
         }
     }
 
@@ -234,6 +246,28 @@ public class KothEvent extends GameEvent {
         KothRewards.Set rewards = plugin.getKothManager().getRewardsForHill(rewardHill);
         String rewardsLine = rewards != null ? rewards.formatBroadcastLine() : null;
         ApexTheme.announceKothStart(displayName, maxTime, coordsChat, rewardsLine);
+    }
+
+    private void announceClashStart() {
+        gg.theapex.core.managers.KothManager km = plugin.getKothManager();
+        Location center = resolveRegionCenter(regionName);
+        int x = 0, y = 0, z = 0;
+        boolean haveCoords = center != null;
+        if (haveCoords) {
+            x = center.getBlockX();
+            y = center.getBlockY();
+            z = center.getBlockZ();
+        }
+        String coordsChat = haveCoords
+                ? "&7Coordinates: &f" + x + " / " + y + " / " + z
+                : null;
+        KothRewards.Set rewards = km.getClashRewards();
+        String rewardsLine = rewards != null ? rewards.formatBroadcastLine() : null;
+        ApexTheme.announceClashStart(displayName, maxTime, coordsChat, rewardsLine);
+        for (Player p : Bukkit.getOnlinePlayers()) {
+            TitleUtils.sendTitle(p, cc("&6&lCLASH HAS BEGUN"),
+                    cc("&f" + displayName + " &8| &7" + x + ", " + y + ", " + z), 10, 45, 15);
+        }
     }
 
     /** First world that has this WG region, then its center. */
@@ -334,6 +368,8 @@ public class KothEvent extends GameEvent {
             if (clan != null) {
                 clan.deposit(deposit, "Citadel " + placements[rank]);
                 if (pts > 0) {
+                    int present = uniquePresent(clan);
+                    pts = gg.theapex.core.utils.ContestPresence.scaleTeamPoints(plugin, pts, present);
                     plugin.getClanManager().modifyCompetitivePoints(clan, pts, true,
                             "citadel-" + placements[rank].toLowerCase().replace(' ', '-'),
                             rep != null ? rep.getName() : "system", "Citadel " + placements[rank]);
@@ -438,8 +474,9 @@ public class KothEvent extends GameEvent {
         }
 
         String winnerRewardLine = null;
-        KothHill rewardHill = hill != null ? hill : KothHill.SNOW;
-        KothRewards.Set rewards = plugin.getKothManager().getRewardsForHill(rewardHill);
+        KothRewards.Set rewards = type == KothType.CLASH
+                ? plugin.getKothManager().getClashRewards()
+                : plugin.getKothManager().getRewardsForHill(hill != null ? hill : KothHill.SNOW);
         String[] places = {"#1", "#2", "#3"};
 
         // S3: every standard hill pays top 3 (#2/#3 by hold time, min 30s held).
@@ -487,11 +524,20 @@ public class KothEvent extends GameEvent {
             }
 
             if (clan != null) {
-                clan.deposit(deposit, "KoTH " + places[rank]);
+                clan.deposit(deposit, (type == KothType.CLASH ? "Clash " : "KoTH ") + places[rank]);
                 if (pts > 0) {
+                    int present = uniquePresent(clan);
+                    pts = gg.theapex.core.utils.ContestPresence.scaleTeamPoints(plugin, pts, present);
+                    String source;
+                    if (type == KothType.CLASH) {
+                        source = captureWin ? "clash-win" : ("clash-" + places[rank].toLowerCase().replace(' ', '-'));
+                    } else {
+                        source = captureWin ? "koth-win" : ("koth-" + places[rank].toLowerCase().replace(' ', '-'));
+                    }
                     plugin.getClanManager().modifyCompetitivePoints(clan, pts, true,
-                            captureWin ? "koth-win" : ("koth-" + places[rank].toLowerCase().replace(' ', '-')),
-                            rep != null ? rep.getName() : "system", "KoTH " + places[rank]);
+                            source,
+                            rep != null ? rep.getName() : "system",
+                            (type == KothType.CLASH ? "Clash " : "KoTH ") + places[rank]);
                 }
                 if (captureWin) {
                     clan.addKothWin();
@@ -622,7 +668,8 @@ public class KothEvent extends GameEvent {
             if (type == KothType.CITADEL && citadelDominantPlayer != null && citadelDominantPlayer.isOnline()) {
                 return citadelDominantPlayer;
             }
-            if (type == KothType.STANDARD && dominantPlayer != null && dominantPlayer.isOnline()) {
+            if ((type == KothType.STANDARD || type == KothType.CLASH)
+                    && dominantPlayer != null && dominantPlayer.isOnline()) {
                 return dominantPlayer;
             }
         }
@@ -773,6 +820,7 @@ public class KothEvent extends GameEvent {
 
         long now = System.currentTimeMillis();
         List<Player> playersInZone = getPlayersInZone(regionName);
+        recordObjectivePresence(playersInZone);
         Set<String> keys = new HashSet<>();
         Map<String, String> resolvedNames = new HashMap<>();
         Map<String, Player> keyRep = new HashMap<>();
@@ -906,9 +954,16 @@ public class KothEvent extends GameEvent {
     private void tickStandard() {
         // Auto-cancel if nobody completes a capture within the timeout (default 55m).
         standardElapsedSeconds++;
-        int cancelSeconds = plugin.getConfig().getInt("koth.auto-cancel-minutes", 55) * 60;
+        int cancelMinutes = type == KothType.CLASH
+                ? plugin.getConfig().getInt("koth.clash-auto-cancel-minutes", 15)
+                : plugin.getConfig().getInt("koth.auto-cancel-minutes", 55);
+        int cancelSeconds = cancelMinutes * 60;
         if (cancelSeconds > 0 && standardElapsedSeconds >= cancelSeconds && standardCaptureWinnerKey == null) {
-            ApexTheme.announceKothCancelled(displayName, cancelSeconds / 60);
+            if (type == KothType.CLASH) {
+                ApexTheme.announceClashCancelled(displayName, cancelMinutes);
+            } else {
+                ApexTheme.announceKothCancelled(displayName, cancelMinutes);
+            }
             plugin.getKothManager().stopKoth();
             return;
         }
@@ -920,6 +975,7 @@ public class KothEvent extends GameEvent {
         }
 
         List<Player> playersInZone = getPlayersInZone();
+        recordObjectivePresence(playersInZone);
         Set<String> entitiesInZone = buildEntitySet(playersInZone);
 
         if (entitiesInZone.isEmpty()) {
@@ -1011,7 +1067,11 @@ public class KothEvent extends GameEvent {
         }
         lastCapAnnounceId = cappingId;
         lastCapAnnounceMs = now;
-        ApexTheme.announceKothCapActive(cappingName, displayName);
+        if (type == KothType.CLASH) {
+            ApexTheme.announceClashCapActive(cappingName, displayName);
+        } else {
+            ApexTheme.announceKothCapActive(cappingName, displayName);
+        }
     }
 
     private void completeStandardCapture(String timeKey) {
@@ -1024,6 +1084,19 @@ public class KothEvent extends GameEvent {
     // -----------------------------------------------------------------------
     // SHARED UTILITIES
     // -----------------------------------------------------------------------
+
+    private void recordObjectivePresence(List<Player> playersInZone) {
+        if (playersInZone == null) return;
+        for (Player p : playersInZone) {
+            if (p == null || !isValid(p)) continue;
+            gg.theapex.core.utils.ContestPresence.tick(objectiveSeconds, p.getUniqueId());
+        }
+    }
+
+    private int uniquePresent(Clan clan) {
+        return gg.theapex.core.utils.ContestPresence.countClanMembers(
+                objectiveSeconds, clan, gg.theapex.core.utils.ContestPresence.minSeconds(plugin));
+    }
 
     private List<Player> getPlayersInZone() {
         return getPlayersInZone(regionName);
@@ -1291,7 +1364,7 @@ public class KothEvent extends GameEvent {
     public int getCapStreakSeconds() { return capStreakSeconds; }
     /** Current capper cumulative held seconds (total across all uncontested sessions). */
     public int getCurrentCapperTotalSeconds() {
-        if (type != KothType.STANDARD || cappingId == null) return 0;
+        if (type == KothType.CITADEL || cappingId == null) return 0;
         String key = cappingClan != null ? cappingClan.getId()
                 : (dominantPlayer != null ? "SOLO_" + dominantPlayer.getUniqueId() : null);
         if (key == null) return 0;
@@ -1299,7 +1372,7 @@ public class KothEvent extends GameEvent {
     }
     /** Current leader cumulative held seconds (best total among all clans/players). */
     public int getLeadingHoldSeconds() {
-        if (type != KothType.STANDARD || kothTimeHeld.isEmpty()) return 0;
+        if (type == KothType.CITADEL || kothTimeHeld.isEmpty()) return 0;
         return kothTimeHeld.values().stream().mapToInt(Integer::intValue).max().orElse(0);
     }
     public int getMaxTime() { return maxTime; }

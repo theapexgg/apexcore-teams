@@ -749,6 +749,7 @@ public class AnvilListener implements Listener {
 
         // Prefer NBT custom enchants, then lore fallback
         for (ApexEnchant ae : ApexEnchant.values()) {
+            if (ae.getWeight() <= 0) continue;
             int nbtLevel = gg.theapex.core.utils.CustomEnchantUtil.getLevel(item, ae);
             if (nbtLevel > 0) {
                 if (!map.containsKey(ae)) map.put(ae, nbtLevel);
@@ -761,7 +762,7 @@ public class AnvilListener implements Listener {
             String dn = meta.getDisplayName();
             if (dn.endsWith(" Book")) dn = dn.substring(0, dn.length() - 5);
             ApexEnchant ae = parseEnchantFromLore(dn);
-            if (ae != null) {
+            if (ae != null && ae.getWeight() > 0) {
                 int level = parseLevelFromLore(dn, ae);
                 if (!map.containsKey(ae)) map.put(ae, level);
                 else mergeIntoMap(map, ae, level);

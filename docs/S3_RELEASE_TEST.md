@@ -92,9 +92,13 @@ Use on **staging Teams realm** before production. Tick boxes in order; note fail
 
 ## 8. Outposts
 
-- [ ] Capture each outpost (Arsenal, Forge, Shrine, Mint, Drip) — rewards match S3 config
-- [ ] **Drip**: no TP on cap; team ticker +8 TP / 2m while held
-- [ ] Drip neutral warn ~2m before idle neutralize
+- [ ] Capture each outpost (Arsenal, Forge, Shrine, Mint) — rewards match S3 config
+- [ ] **Clash**: 90s consecutive hold on `outpost_drip`; chat/holo say Clash, never The Drip
+- [ ] After an outpost take, winning-team players on the plate cannot contest other sites for 10m (defend owned still works)
+- [ ] Arsenal +5% dmg and Shrine DR only on live capture points
+- [ ] Arsenal loot: mix plate + one util (loot-seed 1)
+- [ ] Hill Team Points scale by teammates on the objective ≥5s (1=50%, 2=75%, 3+=100%)
+- [ ] Weekly $ only from contested sources (hills / Clash / events / bosses), not outpost tickers or votes
 - [ ] Forge / Shrine / Mint interval rewards fire
 - [ ] Outpost GUI shows **Coordinates**
 - [ ] Cap region: no KB velocity

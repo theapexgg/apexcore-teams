@@ -58,21 +58,6 @@ pages:
   - content: '&8&m                              '
     height: 0.18
 
-  - content: '&d&lThe Drip &8[&eW&8]'
-    height: 0.25
-  - content: '%apex_outpost_holo_status_drip%'
-    height: 0.22
-  - content: '%apex_outpost_holo_lock_drip%'
-    height: 0.18
-  - content: '%apex_outpost_holo_perks_drip%'
-    height: 0.20
-  - content: '%apex_outpost_holo_points_drip%'
-    height: 0.30
-  - content: '%apex_outpost_holo_reward_drip_money%'
-    height: 0.30
-  - content: '&8&m                              '
-    height: 0.18
-
   - content: '&b&lThe Shrine &8[&eNW&8]'
     height: 0.25
   - content: '%apex_outpost_holo_status_shrine%'

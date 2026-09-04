@@ -83,6 +83,8 @@ public class KothCommand implements CommandExecutor {
                 if (args.length > 1) {
                     if (args[1].equalsIgnoreCase("citadel")) {
                         type = KothEvent.KothType.CITADEL;
+                    } else if (args[1].equalsIgnoreCase("clash")) {
+                        type = KothEvent.KothType.CLASH;
                     } else {
                         hill = KothHill.fromConfig(args[1]);
                     }
@@ -90,6 +92,7 @@ public class KothCommand implements CommandExecutor {
                 plugin.getKothManager().startEvent(type, hill);
                 String eventLabel;
                 if (type == KothEvent.KothType.CITADEL) eventLabel = "CITADEL";
+                else if (type == KothEvent.KothType.CLASH) eventLabel = "CLASH";
                 else eventLabel = hill.name() + " KoTH";
                 sender.sendMessage(c("&a✓ Force-started &e" + eventLabel + "&a!"));
                 break;
@@ -104,12 +107,12 @@ public class KothCommand implements CommandExecutor {
                 sender.sendMessage(c("&c✗ Stopped active KoTH."));
                 break;
 
-            // /koth setregion <snow|end|dinosaur|citadel|koth> [regionName]
+            // /koth setregion <snow|end|dinosaur|mesa|citadel|koth> [regionName]
             // /koth setregion <regionName>   (backwards-compat — sets snow region)
             case "setregion":
                 if (!checkPerm(sender)) return true;
                 if (args.length < 2) {
-                    sender.sendMessage(c("&cUsage: /koth setregion <snow|end|dinosaur|citadel> [region]"));
+                    sender.sendMessage(c("&cUsage: /koth setregion <snow|end|dinosaur|mesa|citadel|clash> [region]"));
                     sender.sendMessage(c("&7Omit region while standing in the cap to use WG at your feet."));
                     return true;
                 }
@@ -123,6 +126,15 @@ public class KothCommand implements CommandExecutor {
                         kmSet.setCitadelRegionFromFeet((Player) sender);
                     } else {
                         sender.sendMessage(c("&cUsage: /koth setregion citadel <region>"));
+                    }
+                } else if (zone.equals("clash")) {
+                    if (args.length >= 3) {
+                        kmSet.setClashRegion(args[2]);
+                        sender.sendMessage(c("&a✓ Clash region set to &f" + args[2]));
+                    } else if (sender instanceof Player) {
+                        kmSet.setClashRegionFromFeet((Player) sender);
+                    } else {
+                        sender.sendMessage(c("&cUsage: /koth setregion clash <region>"));
                     }
                 } else if (zone.equals("end")) {
                     if (args.length >= 3) {
@@ -141,6 +153,15 @@ public class KothCommand implements CommandExecutor {
                         kmSet.setDinosaurRegionFromFeet((Player) sender);
                     } else {
                         sender.sendMessage(c("&cUsage: /koth setregion dinosaur <region>"));
+                    }
+                } else if (zone.equals("mesa") || zone.equals("mesakoth")) {
+                    if (args.length >= 3) {
+                        kmSet.setMesaRegion(args[2]);
+                        sender.sendMessage(c("&a✓ Mesa KoTH region set to &f" + args[2]));
+                    } else if (sender instanceof Player) {
+                        kmSet.setMesaRegionFromFeet((Player) sender);
+                    } else {
+                        sender.sendMessage(c("&cUsage: /koth setregion mesa <region>"));
                     }
                 } else if (zone.equals("snow") || zone.equals("koth")) {
                     if (args.length >= 3) {
@@ -165,6 +186,11 @@ public class KothCommand implements CommandExecutor {
             case "setdinosaurspawn":
                 if (!checkPerm(sender)) return true;
                 handleDinosaurSpawn(sender, args);
+                break;
+
+            case "setmesaspawn":
+                if (!checkPerm(sender)) return true;
+                handleMesaSpawn(sender, args);
                 break;
 
             case "setup":
@@ -306,10 +332,12 @@ public class KothCommand implements CommandExecutor {
             else if (koth.getKothStatus() == KothEvent.KothStatus.GRACE) status = "&e&lGRACE PERIOD";
 
             boolean citadel = koth.getType() == KothEvent.KothType.CITADEL;
+            boolean clash = koth.getType() == KothEvent.KothType.CLASH;
             String modeName;
             if (citadel) modeName = "&6&lCitadel";
+            else if (clash) modeName = "&6&lClash";
             else modeName = "&e&lKing of the Hill";
-            String label = citadel ? "Zone" : "KoTH";
+            String label = citadel ? "Zone" : (clash ? "Clash" : "KoTH");
 
             sender.sendMessage(c(" &7Mode    &8\u00BB " + modeName));
             sender.sendMessage(c(" &7" + label + "    &8\u00BB &f" + koth.getDisplayName()));
@@ -356,18 +384,21 @@ public class KothCommand implements CommandExecutor {
         sender.sendMessage(c(" &7Snow Region:     &f" + km.getKothRegion()));
         sender.sendMessage(c(" &7End Region:       &f" + km.getEndRegion()));
         sender.sendMessage(c(" &7Dinosaur Region: &f" + km.getDinosaurRegion()));
+        sender.sendMessage(c(" &7Mesa Region:     &f" + km.getMesaRegion()));
         sender.sendMessage(c(" &7Citadel Region:  &f" + km.getCitadelRegion()));
         sender.sendMessage(c(" &7Citadel Spawns:  &f" + km.getCitadelSpawnPoints().size() + " configured"));
         sender.sendMessage(c(" &7Dinosaur Spawns: &f" + km.getDinosaurSpawnPoints().size() + " configured"));
+        sender.sendMessage(c(" &7Mesa Spawns:     &f" + km.getMesaSpawnPoints().size() + " configured"));
         sender.sendMessage(c(" &7KoTH Capture:    &f" + km.getCaptureTimeSeconds() + " sec"));
         sender.sendMessage(c(" &7Event Running:   " + (km.isRunning() ? "&a✓ Yes" : "&c✗ No")));
         sender.sendMessage(c(""));
         sender.sendMessage(c("&eAdmin Commands:"));
-        sender.sendMessage(c("  &f/koth start [snow|end|dinosaur|citadel] &8— &7Force-start"));
+        sender.sendMessage(c("  &f/koth start [snow|end|dinosaur|mesa|citadel|clash] &8— &7Force-start"));
         sender.sendMessage(c("  &f/koth stop               &8— &7Force-stop current event"));
-        sender.sendMessage(c("  &f/koth setregion <snow|end|dinosaur|citadel> [region]"));
+        sender.sendMessage(c("  &f/koth setregion <snow|end|dinosaur|mesa|citadel|clash> [region]"));
         sender.sendMessage(c("  &f/koth setcitadelspawn add|clear|list|remove <#>"));
         sender.sendMessage(c("  &f/koth setdinosaurspawn add|clear|list|remove <#>"));
+        sender.sendMessage(c("  &f/koth setmesaspawn add|clear|list|remove <#>"));
         sender.sendMessage(c("  &f/koth editor             &8— &7Interactive editor (zones, names, timing, start/stop)"));
         sender.sendMessage(c("  &f/koth where              &8— &7WG regions at feet"));
         sender.sendMessage(c("  &f/koth schedule gui        &8— &7Edit auto-start times"));
@@ -392,6 +423,7 @@ public class KothCommand implements CommandExecutor {
                 String time = schedule.getTime().format(DateTimeFormatter.ofPattern("HH:mm"));
                 String typeCol;
                 if (schedule.getType() == KothEvent.KothType.CITADEL) typeCol = "&6[Citadel]";
+                else if (schedule.getType() == KothEvent.KothType.CLASH) typeCol = "&d[Clash]";
                 else typeCol = schedule.getHill().scheduleTag();
                 sender.sendMessage(c(" &f" + time + " &8\u00BB " + typeCol + " &7" + getDayDisplay(schedule)));
             });
@@ -479,6 +511,56 @@ public class KothCommand implements CommandExecutor {
                 break;
             default:
                 sp.sendMessage(c("&7Usage: &f/koth setdinosaurspawn <add|clear|list|remove <#>>"));
+        }
+    }
+
+    private void handleMesaSpawn(CommandSender sender, String[] args) {
+        if (!(sender instanceof Player)) {
+            sender.sendMessage(c("&cPlayers only."));
+            return;
+        }
+        Player sp = (Player) sender;
+        KothManager km = plugin.getKothManager();
+        String spawnSub = args.length > 1 ? args[1].toLowerCase() : "help";
+        switch (spawnSub) {
+            case "add":
+                km.addMesaSpawnPoint(sp.getLocation());
+                sp.sendMessage(c("&a✓ Added Mesa KoTH spawn &8(#"
+                        + km.getMesaSpawnPoints().size() + "&8) &aat your location."));
+                break;
+            case "clear":
+                km.clearMesaSpawnPoints();
+                sp.sendMessage(c("&c✗ Cleared all Mesa KoTH spawn points."));
+                break;
+            case "remove":
+                if (args.length < 3) {
+                    sp.sendMessage(c("&cUsage: &f/koth setmesaspawn remove <#> &7(see list)"));
+                    break;
+                }
+                try {
+                    int n = Integer.parseInt(args[2]);
+                    List<Location> ptsR = km.getMesaSpawnPoints();
+                    if (n < 1 || n > ptsR.size()) {
+                        sp.sendMessage(c("&cInvalid index. You have &f" + ptsR.size() + " &cspawns."));
+                        break;
+                    }
+                    km.removeMesaSpawnPoint(n);
+                    sp.sendMessage(c("&a✓ Removed Mesa KoTH spawn &f#" + n + "&a."));
+                } catch (NumberFormatException ex) {
+                    sp.sendMessage(c("&cInvalid number."));
+                }
+                break;
+            case "list":
+                List<Location> pts = km.getMesaSpawnPoints();
+                sp.sendMessage(c("&c&lMesa KoTH Spawns &8(" + pts.size() + " configured):"));
+                for (int i = 0; i < pts.size(); i++) {
+                    Location l = pts.get(i);
+                    sp.sendMessage(c("  &8#" + (i + 1) + " &7" + l.getWorld().getName()
+                            + " &f" + Math.round(l.getX()) + " " + Math.round(l.getY()) + " " + Math.round(l.getZ())));
+                }
+                break;
+            default:
+                sp.sendMessage(c("&7Usage: &f/koth setmesaspawn <add|clear|list|remove <#>>"));
         }
     }
 

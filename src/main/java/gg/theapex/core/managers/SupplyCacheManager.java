@@ -78,7 +78,7 @@ public class SupplyCacheManager {
             "Strength 8:00", "Jackpot", "Lucky", "Uncommon", "Usable", "Junk"
     };
 
-    private static final int LOOT_SEED_VERSION = 7;
+    private static final int LOOT_SEED_VERSION = 8;
 
     private final ApexCore plugin;
     private final File supplyFile;
@@ -193,6 +193,10 @@ public class SupplyCacheManager {
         if (defaults.get("airdrop.presets") != null) {
             supplyConfig.set("airdrop.presets", defaults.get("airdrop.presets"));
         }
+        if (defaults.contains("signal.one-netherstar-stack-per-cache")) {
+            supplyConfig.set("signal.one-netherstar-stack-per-cache",
+                    defaults.getBoolean("signal.one-netherstar-stack-per-cache"));
+        }
         supplyConfig.set("loot-seed", LOOT_SEED_VERSION);
         saveConfig();
         plugin.getLogger().info("[SupplyCache] Migrating loot-seed " + current + " -> " + LOOT_SEED_VERSION);
@@ -236,7 +240,8 @@ public class SupplyCacheManager {
                 new ArrayList<>(supplyConfig.getStringList("signal.blocked-regions")),
                 supplyConfig.getInt("signal.rolls-min", 5),
                 supplyConfig.getInt("signal.rolls-max", 8),
-                supplyConfig.getBoolean("signal.one-emerald-stack-per-cache", true),
+                supplyConfig.getBoolean("signal.one-netherstar-stack-per-cache",
+                        supplyConfig.getBoolean("signal.one-emerald-stack-per-cache", true)),
                 new ArrayList<>(supplyConfig.getStringList("signal.starter-items"))
         );
     }
@@ -483,14 +488,14 @@ public class SupplyCacheManager {
         int rollsMax = settings.getRollsMax();
         int rolls = rollsMin + random.nextInt(Math.max(1, rollsMax - rollsMin + 1))
                 + rarity.getExtraRolls();
-        boolean emeraldsPlaced = false;
+        boolean starsPlaced = false;
         double luck = rarity.getLuckMultiplier();
         for (int i = 0; i < rolls; i++) {
             int empty = firstEmpty(inv);
             if (empty < 0) break;
-            ItemStack item = rollUnique(inv, random, Profile.SIGNAL, emeraldsPlaced, luck);
+            ItemStack item = rollUnique(inv, random, Profile.SIGNAL, starsPlaced, luck);
             inv.setItem(empty, item);
-            if (containsGrindEmeralds(item)) emeraldsPlaced = true;
+            if (containsGrindStars(item)) starsPlaced = true;
         }
     }
 
@@ -561,42 +566,42 @@ public class SupplyCacheManager {
 
     public void fillEnvoyChest(Inventory inv, Random random, int rolls, double luckMult) {
         inv.clear();
-        boolean emeraldsPlaced = false;
+        boolean starsPlaced = false;
         for (int i = 0; i < rolls; i++) {
-            ItemStack item = rollUnique(inv, random, Profile.ENVOY, emeraldsPlaced, luckMult);
+            ItemStack item = rollUnique(inv, random, Profile.ENVOY, starsPlaced, luckMult);
             inv.addItem(item);
-            if (containsGrindEmeralds(item)) emeraldsPlaced = true;
+            if (containsGrindStars(item)) starsPlaced = true;
         }
     }
 
-    private ItemStack rollUnique(Inventory inv, Random random, Profile profile, boolean emeraldsPlaced) {
-        return rollUnique(inv, random, profile, emeraldsPlaced, 1.0);
+    private ItemStack rollUnique(Inventory inv, Random random, Profile profile, boolean starsPlaced) {
+        return rollUnique(inv, random, profile, starsPlaced, 1.0);
     }
 
-    private ItemStack rollUnique(Inventory inv, Random random, Profile profile, boolean emeraldsPlaced, double luckMult) {
+    private ItemStack rollUnique(Inventory inv, Random random, Profile profile, boolean starsPlaced, double luckMult) {
         SignalSettings settings = signalSettings;
         ItemStack item = roll(random, profile, luckMult).item;
-        if (!settings.isOneEmeraldStackPerCache() || !emeraldsPlaced || !containsGrindEmeralds(item)) {
+        if (!settings.isOneEmeraldStackPerCache() || !starsPlaced || !containsGrindStars(item)) {
             return item;
         }
         for (int attempt = 0; attempt < 12; attempt++) {
             item = roll(random, profile, luckMult).item;
-            if (!containsGrindEmeralds(item)) return item;
+            if (!containsGrindStars(item)) return item;
         }
         return StackableItemUtil.createVanillaStack(Material.EXP_BOTTLE, 2 + random.nextInt(3));
     }
 
     public List<ItemStack> previewRolls(Profile profile, Random random, int count) {
         List<ItemStack> items = new ArrayList<>();
-        boolean emeraldsPlaced = false;
+        boolean starsPlaced = false;
         for (int i = 0; i < count; i++) {
             SupplyDropLoot.RollOutcome outcome = roll(random, profile);
             ItemStack item = outcome.item;
-            if (signalSettings.isOneEmeraldStackPerCache() && emeraldsPlaced && containsGrindEmeralds(item)) {
+            if (signalSettings.isOneEmeraldStackPerCache() && starsPlaced && containsGrindStars(item)) {
                 outcome = roll(random, profile);
                 item = outcome.item;
             }
-            if (containsGrindEmeralds(item)) emeraldsPlaced = true;
+            if (containsGrindStars(item)) starsPlaced = true;
             items.add(item);
         }
         return items;
@@ -727,6 +732,9 @@ public class SupplyCacheManager {
         ItemMeta meta = pot.getItemMeta();
         if (name != null) meta.setDisplayName(color(name));
         pot.setItemMeta(meta);
+        if (plugin.getItemManager() != null) {
+            pot = plugin.getItemManager().downgradeVanillaStrengthPotion(pot);
+        }
         return pot;
     }
 
@@ -748,12 +756,13 @@ public class SupplyCacheManager {
                 }
                 return plugin.getItemManager().getMysteryBook(tier);
             }
+            case "grind_netherstar":
             case "grind_emerald": {
                 int amount = parts.length > 1 ? parseAmountRange(parts[1], random) : 3 + random.nextInt(4);
                 if (plugin.getGrindingMobManager() != null) {
-                    return plugin.getGrindingMobManager().createGrindEmeraldStack(amount);
+                    return plugin.getGrindingMobManager().createGrindNetherStarReward(amount);
                 }
-                return StackableItemUtil.createVanillaStack(Material.EMERALD, amount);
+                return StackableItemUtil.createVanillaStack(Material.NETHER_STAR, amount);
             }
             case "crate_key": {
                 String crateId = parts.length > 1 ? parts[1] : "vote";
@@ -913,10 +922,10 @@ public class SupplyCacheManager {
         return name.replace("DIAMOND_", "").replace("IRON_", "").replace('_', ' ');
     }
 
-    private boolean containsGrindEmeralds(ItemStack item) {
-        if (item == null || item.getType() != Material.EMERALD) return false;
+    private boolean containsGrindStars(ItemStack item) {
+        if (item == null || item.getType() != Material.NETHER_STAR) return false;
         if (plugin.getGrindingMobManager() != null) {
-            return plugin.getGrindingMobManager().isGrindEmerald(item);
+            return plugin.getGrindingMobManager().isGrindNetherStar(item);
         }
         return item.hasItemMeta() && item.getItemMeta().hasDisplayName();
     }

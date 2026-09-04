@@ -75,10 +75,12 @@ public class AdminItemGUI implements Listener {
         registerItem(AdminCategory.COMBAT, plugin.getKitManager().createApexGodBow(), "apex_god_bow");
         registerItem(AdminCategory.COMBAT, plugin.getItemManager().getCombatWeb(8), "combatweb");
         registerItem(AdminCategory.COMBAT, plugin.getItemManager().getRareCombatWeb(4), "rarecombatweb");
+        registerItem(AdminCategory.COMBAT, plugin.getItemManager().createSwitchSnowballs(8), "switch_snowball");
+        registerItem(AdminCategory.COMBAT, plugin.getItemManager().createWebBreaker(), "web_breaker");
 
-        registerItem(AdminCategory.POTIONS, plugin.getItemManager().createStrengthIIICombatPotion(), "pot_strength3");
-        registerItem(AdminCategory.POTIONS, plugin.getItemManager().createStrengthIIBurstPotion(), "pot_strength2_burst");
-        registerItem(AdminCategory.POTIONS, plugin.getItemManager().createHyperPotion(), "pot_hyper");
+        registerItem(AdminCategory.POTIONS, plugin.getItemManager().createRageSerum(), "pot_strength3");
+        registerItem(AdminCategory.POTIONS, plugin.getItemManager().createTitanStimulant(), "pot_strength2_burst");
+        registerItem(AdminCategory.POTIONS, plugin.getItemManager().createApexStim(), "pot_hyper");
 
         registerFullSet(SetBonus.BLACKBEARD, "blackbeard");
         registerFullSet(SetBonus.BARBOSSA, "barbossa");

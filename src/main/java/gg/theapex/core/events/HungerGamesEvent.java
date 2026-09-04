@@ -51,6 +51,7 @@ import org.bukkit.scheduler.BukkitTask;
 import org.bukkit.util.Vector;
 
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -673,7 +674,6 @@ public class HungerGamesEvent extends GameEvent implements Listener {
 
     private void spawnFeast() {
         if (feastDone || center == null || world == null) return;
-        feastDone = true;
         List<LootEntry> table = loadLootTable();
         int slotsMin = plugin.getConfig().getInt("events.hungergames.loot.slots-min", 3);
         int slotsMax = plugin.getConfig().getInt("events.hungergames.loot.slots-max", 6);
@@ -696,6 +696,8 @@ public class HungerGamesEvent extends GameEvent implements Listener {
             queueHolo(block.getLocation(), "&6Feast");
             placed++;
         }
+        if (placed <= 0) return;
+        feastDone = true;
         manager.broadcast("&6&lHUNGER GAMES &8» &6Feast at mid.");
         playSound(Sound.LEVEL_UP, 1.2F);
     }
@@ -782,6 +784,9 @@ public class HungerGamesEvent extends GameEvent implements Listener {
         String id = HOLO_PREFIX + chest.getWorld().getName() + "-"
                 + chest.getBlockX() + "-" + chest.getBlockY() + "-" + chest.getBlockZ();
         pendingHolos.add(new HoloJob(id, chest.clone().add(0.5D, 1.35D, 0.5D), ChatUtil.color(line)));
+        if (holoTask == null) {
+            startHoloTask();
+        }
     }
 
     private void startHoloTask() {
@@ -790,7 +795,8 @@ public class HungerGamesEvent extends GameEvent implements Listener {
             @Override
             public void run() {
                 if (ended || pendingHolos.isEmpty()) {
-                    if (ended || pendingHolos.isEmpty()) cancel();
+                    cancel();
+                    holoTask = null;
                     return;
                 }
                 int n = 0;

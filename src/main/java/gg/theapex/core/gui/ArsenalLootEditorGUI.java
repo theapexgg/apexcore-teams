@@ -250,9 +250,23 @@ public class ArsenalLootEditorGUI implements Listener {
         if (raw == null) return entry;
         String[] parts = raw.split(":");
         int offset = 0;
-        if (parts.length >= 4 && isRarity(parts[0])) {
+        if (parts.length >= 2 && isRarity(parts[0])) {
             entry.rarity = parts[0].toUpperCase(Locale.ROOT);
             offset = 1;
+        }
+        if (offset < parts.length && "item".equalsIgnoreCase(parts[offset])) {
+            if (parts.length > offset + 1) {
+                entry.token = parts[offset + 1].toLowerCase(Locale.ROOT);
+                entry.material = tokenMaterial(entry.token);
+            }
+            int numStart = offset + 2;
+            try {
+                if (parts.length > numStart) entry.min = Math.max(1, Integer.parseInt(parts[numStart]));
+                if (parts.length > numStart + 1) entry.max = Math.max(entry.min, Integer.parseInt(parts[numStart + 1]));
+                else entry.max = entry.min;
+            } catch (Exception ignored) {
+            }
+            return entry;
         }
         try {
             entry.material = Material.valueOf(parts[offset].toUpperCase(Locale.ROOT));
@@ -262,6 +276,22 @@ public class ArsenalLootEditorGUI implements Listener {
         } catch (Exception ignored) {
         }
         return entry;
+    }
+
+    private Material tokenMaterial(String token) {
+        if ("web".equals(token)) return Material.WEB;
+        if ("mix_plate".equals(token) || "p3u3".equals(token) || "p4u3".equals(token)) {
+            return Material.DIAMOND_CHESTPLATE;
+        }
+        return Material.DIAMOND;
+    }
+
+    private String tokenLabel(String token) {
+        if ("web".equals(token)) return "Web Field";
+        if ("mix_plate".equals(token)) return "Mix plate";
+        if ("p3u3".equals(token)) return "P3U3 plate";
+        if ("p4u3".equals(token)) return "P4U3 plate";
+        return token;
     }
 
     private boolean isRarity(String value) {
@@ -283,7 +313,7 @@ public class ArsenalLootEditorGUI implements Listener {
     private ItemStack buildRewardItem(int index, LootEntry entry) {
         ItemStack item = new ItemStack(entry.material, Math.max(1, Math.min(64, entry.max)));
         ItemMeta meta = item.getItemMeta();
-        meta.setDisplayName(color(rarityColor(entry.rarity) + "&l" + entry.rarity + " &8» &f" + entry.material.name()));
+        meta.setDisplayName(color(rarityColor(entry.rarity) + "&l" + entry.rarity + " &8» &f" + displayName(entry)));
         List<String> lore = new ArrayList<String>();
         lore.add(color("&7Index: &f" + (index + 1)));
         lore.add(color("&7Amount: &f" + entry.min + "&7-&f" + entry.max));
@@ -339,11 +369,21 @@ public class ArsenalLootEditorGUI implements Listener {
     private static class LootEntry {
         String rarity;
         Material material;
+        String token;
         int min;
         int max;
 
         String serialize() {
-            return rarity.toUpperCase(Locale.ROOT) + ":" + material.name() + ":" + min + ":" + max;
+            String rarityPart = rarity.toUpperCase(Locale.ROOT);
+            if (token != null && !token.isEmpty()) {
+                return rarityPart + ":item:" + token + ":" + min + ":" + max;
+            }
+            return rarityPart + ":" + material.name() + ":" + min + ":" + max;
         }
+    }
+
+    private String displayName(LootEntry entry) {
+        if (entry.token != null && !entry.token.isEmpty()) return tokenLabel(entry.token);
+        return entry.material.name();
     }
 }

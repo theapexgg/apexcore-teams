@@ -386,7 +386,7 @@ public class StaffManager {
     /**
      * Hides or shows a vanished staff member in neznamy TAB's tab list and nametag.
      * For non-staff viewers: clears their suffix so the player appears anonymous;
-     * on unvanish: restores clan-based suffix via NametagHook.
+     * on unvanish: restores clan prefix + bounty suffix via NametagHook.
      * TAB's own vanish support (metadata "vanished" = true) handles tab list entry visibility
      * if the TAB config has vanish integration enabled.
      */

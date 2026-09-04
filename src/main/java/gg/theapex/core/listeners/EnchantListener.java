@@ -6,6 +6,7 @@ import gg.theapex.core.gui.EnchantCombineGUI;
 import gg.theapex.core.managers.EnchantManager;
 import gg.theapex.core.managers.EnchantSettings;
 import gg.theapex.core.quests.QuestType;
+import gg.theapex.core.utils.HiddenItemLore;
 import org.bukkit.Bukkit;
 import org.bukkit.ChatColor;
 import org.bukkit.Location;
@@ -18,8 +19,13 @@ import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.block.Action;
 import org.bukkit.event.inventory.InventoryClickEvent;
+import org.bukkit.event.inventory.InventoryOpenEvent;
+import org.bukkit.event.inventory.InventoryType;
 import org.bukkit.event.player.PlayerInteractEvent;
+import org.bukkit.event.player.PlayerPickupItemEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
+import org.bukkit.inventory.Inventory;
+import org.bukkit.inventory.InventoryHolder;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.EnchantmentStorageMeta;
 import org.bukkit.inventory.meta.ItemMeta;
@@ -619,6 +625,16 @@ public class EnchantListener implements Listener {
         }
         if (foundEnchant == null || foundLevel <= 0) return;
 
+        if (foundEnchant.getWeight() <= 0) {
+            if (!(e.getWhoClicked() instanceof Player)) return;
+            Player p = (Player) e.getWhoClicked();
+            denyApply(p, e, book.clone());
+            p.sendMessage(ChatColor.RED + foundEnchant.getDisplayName() + " was retired.");
+            p.playSound(p.getLocation(), Sound.VILLAGER_NO, 1f, 1f);
+            return;
+        }
+        foundLevel = Math.min(foundLevel, foundEnchant.getMaxLevel());
+
         if (!(e.getWhoClicked() instanceof Player)) return;
         Player p = (Player) e.getWhoClicked();
         final ItemStack bookRefund = book.clone();
@@ -803,6 +819,35 @@ public class EnchantListener implements Listener {
         if (n == 2) return "II";
         if (n == 3) return "III";
         return String.valueOf(n);
+    }
+
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onPickupStripRetired(PlayerPickupItemEvent e) {
+        ItemStack stack = e.getItem().getItemStack();
+        ItemStack cleaned = HiddenItemLore.sanitize(stack);
+        if (cleaned != stack) e.getItem().setItemStack(cleaned);
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onOpenStripRetired(InventoryOpenEvent e) {
+        Inventory inv = e.getInventory();
+        if (inv == null) return;
+        if (!isWorldContainer(inv)) return;
+        HiddenItemLore.sanitizeInventory(inv);
+    }
+
+    private static boolean isWorldContainer(Inventory inv) {
+        InventoryType type = inv.getType();
+        if (type == InventoryType.ENDER_CHEST) return true;
+        InventoryHolder holder = inv.getHolder();
+        if (holder instanceof org.bukkit.block.Chest) return true;
+        if (holder instanceof org.bukkit.block.DoubleChest) return true;
+        if (holder instanceof org.bukkit.block.Hopper) return true;
+        if (holder instanceof org.bukkit.block.Dispenser) return true;
+        if (holder instanceof org.bukkit.block.Dropper) return true;
+        if (holder instanceof org.bukkit.entity.minecart.StorageMinecart) return true;
+        if (holder instanceof org.bukkit.entity.minecart.HopperMinecart) return true;
+        return false;
     }
 
     @EventHandler

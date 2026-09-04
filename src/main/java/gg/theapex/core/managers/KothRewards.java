@@ -10,7 +10,7 @@ import java.util.concurrent.ThreadLocalRandom;
 /** Config-backed #1 / #2 / #3 payout tables for standard KoTH and Citadel. */
 public final class KothRewards {
 
-    public enum Mode { SNOW, END, DINOSAUR, CITADEL }
+    public enum Mode { SNOW, END, DINOSAUR, MESA, CITADEL, CLASH }
 
     private static final String[] KEY_TYPE_CYCLE = {"koth", "conquest", "event", "basic", "rare"};
 
@@ -157,11 +157,28 @@ public final class KothRewards {
             );
         }
 
+        /** Same live table as Dinosaur KoTH ($4500 / $2000 / $1000). */
+        public static Set defaultsMesa() {
+            return new Set(
+                    new Tier(4500, 2, 3, 1000, "koth"),
+                    new Tier(2000, 1, 2, 400, "koth"),
+                    new Tier(1000, 1, 1, 200, "koth")
+            );
+        }
+
         public static Set defaultsCitadel() {
             return new Set(
                     new Tier(12000, 4, 4, 3000, "conquest"),
                     new Tier(6000, 2, 2, 1200, "conquest"),
                     new Tier(3000, 1, 1, 600, "conquest")
+            );
+        }
+
+        public static Set defaultsClash() {
+            return new Set(
+                    new Tier(1200, 1, 1, 300, "event"),
+                    new Tier(500, 0, 1, 120, "event"),
+                    new Tier(250, 0, 0, 60, "event")
             );
         }
 

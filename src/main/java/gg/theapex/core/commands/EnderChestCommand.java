@@ -3,6 +3,7 @@ package gg.theapex.core.commands;
 import gg.theapex.core.ApexCore;
 import gg.theapex.core.data.PlayerData;
 import gg.theapex.core.utils.BukkitSerialization;
+import gg.theapex.core.utils.HiddenItemLore;
 import org.bukkit.Bukkit;
 import org.bukkit.ChatColor;
 import org.bukkit.command.Command;
@@ -31,6 +32,8 @@ public class EnderChestCommand implements CommandExecutor, Listener {
 
     private static final String TITLE = ChatColor.GOLD + "Enderchest";
     public static final ConcurrentMap<UUID, Boolean> OPEN_CHESTS = new ConcurrentHashMap<>();
+    /** owner UUID -> viewer UUID. Blocks player /ec vs staff offline EC at the same time. */
+    private final ConcurrentMap<UUID, UUID> chestLocks = new ConcurrentHashMap<UUID, UUID>();
 
     private final ApexCore plugin;
     private final Map<UUID, Integer> openSizes = new HashMap<>();
@@ -90,6 +93,11 @@ public class EnderChestCommand implements CommandExecutor, Listener {
             }
         }
 
+        if (plugin.getPetManager() != null) {
+            plugin.getPetManager().repairInventory(inv);
+        }
+        HiddenItemLore.sanitizeInventory(inv);
+
         openSizes.put(player.getUniqueId(), size);
         player.openInventory(inv);
     }
@@ -110,24 +118,58 @@ public class EnderChestCommand implements CommandExecutor, Listener {
 
     @EventHandler(priority = EventPriority.MONITOR)
     public void onQuit(PlayerQuitEvent event) {
-        Player player = event.getPlayer();
-        UUID uuid = player.getUniqueId();
+        persistIfOpen(event.getPlayer(), true);
+    }
 
-        if (OPEN_CHESTS.containsKey(uuid)) {
-            Integer size = openSizes.get(uuid);
-            if (size != null && TITLE.equals(player.getOpenInventory().getTitle())) {
-                persistEnderChest(uuid, player.getOpenInventory().getTopInventory(), size);
+    /**
+     * Writes an open custom ender chest into PlayerData. Autosave must pass
+     * {@code endSession=false} so the live GUI stays locked.
+     */
+    public void persistIfOpen(Player player, boolean endSession) {
+        if (player == null) return;
+        UUID uuid = player.getUniqueId();
+        Integer size = openSizes.get(uuid);
+        if (size != null) {
+            try {
+                if (TITLE.equals(player.getOpenInventory().getTitle())) {
+                    persistEnderChest(uuid, player.getOpenInventory().getTopInventory(), size);
+                }
+            } catch (Exception ignored) {
             }
         }
+        if (endSession) {
+            openSizes.remove(uuid);
+            endSession(uuid);
+        }
+    }
 
-        openSizes.remove(uuid);
-        endSession(uuid);
+    public void flushOpenChests(boolean endSessions) {
+        for (Player player : Bukkit.getOnlinePlayers()) {
+            persistIfOpen(player, endSessions);
+        }
+    }
+
+    public boolean tryLockChest(UUID ownerId, UUID viewerId) {
+        if (ownerId == null || viewerId == null) return false;
+        UUID existing = chestLocks.putIfAbsent(ownerId, viewerId);
+        return existing == null || existing.equals(viewerId);
+    }
+
+    public void unlockChest(UUID ownerId, UUID viewerId) {
+        if (ownerId == null || viewerId == null) return;
+        chestLocks.remove(ownerId, viewerId);
+    }
+
+    public boolean isChestLocked(UUID ownerId) {
+        return ownerId != null && chestLocks.containsKey(ownerId);
     }
 
     private void persistEnderChest(UUID uuid, Inventory inventory, int size) {
+        if (inventory == null) return;
         PlayerData data = plugin.getPlayerDataManager().getData(uuid);
         if (data == null) return;
 
+        HiddenItemLore.sanitizeInventory(inventory);
         ItemStack[] contents = inventory.getContents();
         ItemStack[] truncated = new ItemStack[size];
         System.arraycopy(contents, 0, truncated, 0, Math.min(contents.length, size));
@@ -137,15 +179,21 @@ public class EnderChestCommand implements CommandExecutor, Listener {
 
     private boolean tryBeginSession(Player player) {
         UUID uuid = player.getUniqueId();
-        if (OPEN_CHESTS.putIfAbsent(uuid, true) != null) {
+        if (OPEN_CHESTS.containsKey(uuid)) {
             player.sendMessage(ChatColor.RED + "You already have an ender chest open.");
             return false;
         }
+        if (!tryLockChest(uuid, uuid)) {
+            player.sendMessage(ChatColor.RED + "Your ender chest is already open.");
+            return false;
+        }
+        OPEN_CHESTS.put(uuid, true);
         return true;
     }
 
     private void endSession(UUID uuid) {
         OPEN_CHESTS.remove(uuid);
+        unlockChest(uuid, uuid);
     }
 
     private int getEnderChestSize(Player player) {

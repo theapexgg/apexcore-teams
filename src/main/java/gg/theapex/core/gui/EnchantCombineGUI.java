@@ -367,6 +367,10 @@ public class EnchantCombineGUI implements Listener {
                     + " only applies to " + data.enchant.getTypeDisplayName() + ".");
         }
 
+        if (data.enchant.getWeight() <= 0) {
+            return CombinePreview.failure(data.enchant.getDisplayName() + " was retired.");
+        }
+
         ApexEnchant conflict = getConflict(data.enchant, gear);
         if (conflict != null) {
             return CombinePreview.failure(data.enchant.getDisplayName()
@@ -440,6 +444,12 @@ public class EnchantCombineGUI implements Listener {
         int poisonLevel = 0;
         int witherLevel = 0;
         for (ApexEnchant enchant : ApexEnchant.values()) {
+            if (enchant.getWeight() <= 0) {
+                if (CustomEnchantUtil.getStoredLevel(result, enchant) > 0) {
+                    result = CustomEnchantUtil.clearLevel(result, enchant);
+                }
+                continue;
+            }
             int current = CustomEnchantUtil.getLevel(target, enchant);
             int incoming = CustomEnchantUtil.getLevel(sacrifice, enchant);
             if (incoming > 0 && !canApply(enchant, target.getType())) {

@@ -3,7 +3,11 @@ package gg.theapex.core.gui;
 import gg.theapex.core.ApexCore;
 import gg.theapex.core.commands.GiveItemCommand;
 import gg.theapex.core.managers.MoneyPouchManager;
+import gg.theapex.core.pets.PetManager;
+import gg.theapex.core.pets.PetType;
+import gg.theapex.core.utils.ApexTypography;
 import gg.theapex.core.utils.BroadcastUtil;
+import gg.theapex.core.utils.ChatUtil;
 import gg.theapex.core.utils.HiddenItemLore;
 import gg.theapex.core.utils.StackableItemUtil;
 import gg.theapex.core.crates.Crate;
@@ -257,21 +261,8 @@ public class CrateOpenGUI implements Listener {
             for (CrateReward r : apexWinners) log.append(r.getName()).append(", ");
             ApexCore.getInstance().getLogger().info(log.toString());
 
-            p.sendMessage("");
-            p.sendMessage(ChatColor.translateAlternateColorCodes('&', "&d&l✦ APEX CRATE OPENED ✦"));
-            p.sendMessage(ChatColor.translateAlternateColorCodes('&', "&7You received &d" + rewardCount + " rewards&7:"));
-
-            for (CrateReward winner : apexWinners) {
-                giveRewardSilent(p, winner, crate);
-                p.sendMessage(ChatColor.translateAlternateColorCodes('&', "  &8▪ &f" + winner.getName()));
-            }
-            p.sendMessage("");
-
-            boolean shouldBroadcast = apexWinners.stream().anyMatch(CrateReward::isBroadcast);
-            if (shouldBroadcast) {
-                BroadcastUtil.inlineChannel("CRATES",
-                        "&f" + p.getName() + " &7opened an &d&lApex Crate &7and won &d" + rewardCount + " &7rewards");
-            }
+            sendApexRewardLines(p, crate, apexWinners);
+            broadcastApexOpen(p, apexWinners);
             recordOpen(p, crate, apexWinners);
         }
 
@@ -368,6 +359,9 @@ public class CrateOpenGUI implements Listener {
             GiveItemCommand giveItem = ApexCore.getInstance().getGiveItemCommand();
             for (String cmd : reward.getCommands()) {
                 for (String resolved : resolveCrateCommand(cmd, p.getName())) {
+                    if (trySilentPetGive(p, resolved)) {
+                        continue;
+                    }
                     if (giveItem != null && GiveItemCommand.isSilentGiveItemCommand(resolved)) {
                         String itemId = GiveItemCommand.extractGiveItemIdFromCommand(resolved);
                         if (itemId != null && giveItem.giveToPlayerSilent(p, itemId)) {
@@ -554,20 +548,8 @@ public class CrateOpenGUI implements Listener {
             for (CrateReward r : apexWinners) log.append(r.getName()).append(", ");
             ApexCore.getInstance().getLogger().info(log.toString());
 
-            p.sendMessage("");
-            p.sendMessage(ChatColor.translateAlternateColorCodes('&', "&d&l✦ APEX CRATE OPENED ✦"));
-            p.sendMessage(ChatColor.translateAlternateColorCodes('&', "&7You received &d" + rewardCount + " rewards&7:"));
-            for (CrateReward winner : apexWinners) {
-                giveRewardSilent(p, winner, crate);
-                p.sendMessage(ChatColor.translateAlternateColorCodes('&', "  &8▪ &f" + winner.getName()));
-            }
-            p.sendMessage("");
-
-            boolean shouldBroadcast = apexWinners.stream().anyMatch(CrateReward::isBroadcast);
-            if (shouldBroadcast) {
-                BroadcastUtil.inlineChannel("CRATES",
-                        "&f" + p.getName() + " &7opened an &d&lApex Crate &7and won &d" + rewardCount + " &7rewards");
-            }
+            sendApexRewardLines(p, crate, apexWinners);
+            broadcastApexOpen(p, apexWinners);
             recordOpen(p, crate, apexWinners);
         } else {
             CrateReward winner = pickWeightedReward(crate);
@@ -583,9 +565,9 @@ public class CrateOpenGUI implements Listener {
         ApexCore.getInstance().getCrateManager().removeOpener(p);
     }
 
-    /** APEX crate: rewards-min to rewards-max from crates.yml (default 3-6). */
+    /** APEX crate: rewards-min to rewards-max from crates.yml (default 4-6). */
     public static int rollApexRewardCount(Crate crate) {
-        int min = 3;
+        int min = 4;
         int max = 6;
         if (crate != null) {
             min = Math.max(1, crate.getRewardsMin());
@@ -642,7 +624,71 @@ public class CrateOpenGUI implements Listener {
                 || item.getType() == Material.ENCHANTED_BOOK;
     }
 
-    static void safeGive(Player p, ItemStack item) {
+    private static void sendApexRewardLines(Player p, Crate crate, List<CrateReward> winners) {
+        int rewardCount = winners.size();
+        p.sendMessage("");
+        p.sendMessage(ChatUtil.color("&5&lAPEX CRATE OPENED"));
+        p.sendMessage(ChatUtil.color("&7You received &f" + rewardCount + " rewards&7:"));
+        for (CrateReward winner : winners) {
+            giveRewardSilent(p, winner, crate);
+            p.sendMessage(ChatUtil.color("  " + ApexTypography.SEP_META.trim() + " &f" + winner.getName()));
+        }
+        p.sendMessage("");
+    }
+
+    private static void broadcastApexOpen(Player p, List<CrateReward> winners) {
+        boolean shouldBroadcast = false;
+        for (CrateReward reward : winners) {
+            if (reward.isBroadcast()) {
+                shouldBroadcast = true;
+                break;
+            }
+        }
+        if (!shouldBroadcast) return;
+        BroadcastUtil.inlineChannel("CRATES",
+                "&f" + p.getName() + " &7opened an &5&lAPEX &7crate"
+                        + ApexTypography.SEP_META + "&f" + winners.size() + " &7rewards");
+    }
+
+    /**
+     * Gives pet crate rewards through PetManager + {@link #safeGive} so a full inventory
+     * drops the skull at the player's feet instead of vanishing inside {@code /pet give}.
+     *
+     * @return true when the command was a pet give (even if Lion is refused)
+     */
+    private static boolean trySilentPetGive(Player p, String resolved) {
+        if (resolved == null) return false;
+        String trimmed = resolved.trim();
+        if (!trimmed.toLowerCase(Locale.ROOT).startsWith("pet give ")) return false;
+
+        String[] parts = trimmed.split("\\s+");
+        if (parts.length < 4) return false;
+
+        PetManager pets = ApexCore.getInstance().getPetManager();
+        if (pets == null) return false;
+
+        try {
+            PetType type = PetType.valueOf(parts[3].toUpperCase(Locale.ROOT));
+            if (type == PetType.LION) {
+                Bukkit.getLogger().warning("[Crates] Refused retired Lion pet for " + p.getName());
+                return true;
+            }
+            int level = 1;
+            if (parts.length >= 5) {
+                level = Integer.parseInt(parts[4]);
+            }
+            if (level < 1) level = 1;
+            if (level > 3) level = 3;
+            ItemStack pet = pets.createPetItem(type, level);
+            if (pet == null) return false;
+            safeGive(p, pet);
+            return true;
+        } catch (Exception ignored) {
+            return false;
+        }
+    }
+
+    public static void safeGive(Player p, ItemStack item) {
         item = HiddenItemLore.sanitize(item);
         if (StackableItemUtil.isStackableVanillaMaterial(item.getType())) {
             StackableItemUtil.giveToPlayer(p, item);

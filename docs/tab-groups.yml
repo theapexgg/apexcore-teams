@@ -1,51 +1,75 @@
-# ApexCore — TAB groups (name color only)
-# Paste into TAB `groups.yml`. Rank words are gone from tab + nametag;
-# chat hover shows the rank title. Same color on tabprefix and tagprefix.
-#
-# Preferred: one default that reads ApexCore so /rankcolor matches chat:
+# ApexCore — TAB groups (paste into TAB groups.yml)
+# Tab list + nametag: Name [TAG] in team nametag colour.
+# Rank /rankcolor if solo.
 #
 #   _DEFAULT_:
-#     tabprefix: '%apex_prefix%'
-#     tagprefix: '%apex_prefix%'
-#
-# Per-group static colors (if you are not using the placeholder):
+#     tabprefix: '%apex_tab_prefix%'
+#     tabsuffix: '%apex_tab_suffix%'
+#     tagprefix: '%apex_nametag_prefix%'
+#     tagsuffix: '%apex_nametag_suffix%'
 
 owner:
-  tabprefix: '&4'
-  tagprefix: '&4'
+  tabprefix: '%apex_tab_prefix%'
+  tabsuffix: '%apex_tab_suffix%'
+  tagprefix: '%apex_nametag_prefix%'
+  tagsuffix: '%apex_nametag_suffix%'
 admin:
-  tabprefix: '&c'
-  tagprefix: '&c'
+  tabprefix: '%apex_tab_prefix%'
+  tabsuffix: '%apex_tab_suffix%'
+  tagprefix: '%apex_nametag_prefix%'
+  tagsuffix: '%apex_nametag_suffix%'
 moderator:
-  tabprefix: '&3'
-  tagprefix: '&3'
+  tabprefix: '%apex_tab_prefix%'
+  tabsuffix: '%apex_tab_suffix%'
+  tagprefix: '%apex_nametag_prefix%'
+  tagsuffix: '%apex_nametag_suffix%'
 famous:
-  tabprefix: '&e'
-  tagprefix: '&e'
+  tabprefix: '%apex_tab_prefix%'
+  tabsuffix: '%apex_tab_suffix%'
+  tagprefix: '%apex_nametag_prefix%'
+  tagsuffix: '%apex_nametag_suffix%'
 partner:
-  tabprefix: '&5'
-  tagprefix: '&5'
+  tabprefix: '%apex_tab_prefix%'
+  tabsuffix: '%apex_tab_suffix%'
+  tagprefix: '%apex_nametag_prefix%'
+  tagsuffix: '%apex_nametag_suffix%'
 apex:
-  tabprefix: '&6'
-  tagprefix: '&6'
+  tabprefix: '%apex_tab_prefix%'
+  tabsuffix: '%apex_tab_suffix%'
+  tagprefix: '%apex_nametag_prefix%'
+  tagsuffix: '%apex_nametag_suffix%'
 serpent:
-  tabprefix: '&a'
-  tagprefix: '&a'
+  tabprefix: '%apex_tab_prefix%'
+  tabsuffix: '%apex_tab_suffix%'
+  tagprefix: '%apex_nametag_prefix%'
+  tagsuffix: '%apex_nametag_suffix%'
 vanguard:
-  tabprefix: '&d'
-  tagprefix: '&d'
+  tabprefix: '%apex_tab_prefix%'
+  tabsuffix: '%apex_tab_suffix%'
+  tagprefix: '%apex_nametag_prefix%'
+  tagsuffix: '%apex_nametag_suffix%'
 warrior:
-  tabprefix: '&b'
-  tagprefix: '&b'
+  tabprefix: '%apex_tab_prefix%'
+  tabsuffix: '%apex_tab_suffix%'
+  tagprefix: '%apex_nametag_prefix%'
+  tagsuffix: '%apex_nametag_suffix%'
 default:
-  tabprefix: '&7'
-  tagprefix: '&7'
+  tabprefix: '%apex_tab_prefix%'
+  tabsuffix: '%apex_tab_suffix%'
+  tagprefix: '%apex_nametag_prefix%'
+  tagsuffix: '%apex_nametag_suffix%'
 _DEFAULT_:
-  tabprefix: '&7'
-  tagprefix: '&7'
+  tabprefix: '%apex_tab_prefix%'
+  tabsuffix: '%apex_tab_suffix%'
+  tagprefix: '%apex_nametag_prefix%'
+  tagsuffix: '%apex_nametag_suffix%'
 admmin:
-  tabprefix: '&6&l'
-  tagprefix: '&6&l'
+  tabprefix: '%apex_tab_prefix%'
+  tabsuffix: '%apex_tab_suffix%'
+  tagprefix: '%apex_nametag_prefix%'
+  tagsuffix: '%apex_nametag_suffix%'
 toxicrank:
-  tabprefix: '&2'
-  tagprefix: '&2'
+  tabprefix: '%apex_tab_prefix%'
+  tabsuffix: '%apex_tab_suffix%'
+  tagprefix: '%apex_nametag_prefix%'
+  tagsuffix: '%apex_nametag_suffix%'

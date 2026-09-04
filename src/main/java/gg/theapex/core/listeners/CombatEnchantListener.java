@@ -52,9 +52,6 @@ public class CombatEnchantListener implements Listener {
     // key = playerUUID + enchantKey, value = expiry timestamp
     private final Map<String, Long> cooldowns = new ConcurrentHashMap<>();
 
-    // Combo tracker per attacker
-    private final Map<UUID, ComboTracker> combos = new ConcurrentHashMap<>();
-
     private double pvpMeleeDamageMultiplier = 1.00D;
     private double maxCombinedOffensePercent = 6.0D;
     private int weaponDamageCapPercent = 5;
@@ -64,7 +61,6 @@ public class CombatEnchantListener implements Listener {
     private double plasmaProcChanceBase = 0.02D;
     private double plasmaProcChancePerLevel = 0.01D;
     private double plasmaBonusDamageLevel1 = 0.5D;
-    private double plasmaBonusDamageLevel2 = 0.75D;
     private long plasmaCooldownMs = 8000L;
     private double lifeLeechProcChanceBase = 0.025D;
     private double lifeLeechProcChancePerLevel = 0.01D;
@@ -83,12 +79,6 @@ public class CombatEnchantListener implements Listener {
     private double thunderProcChancePerLevel = 0.01D;
     private int thunderSlowTicksPerLevel = 15;
     private long thunderCooldownMs = 10000L;
-    private double repulseProcChanceBase = 0.06D;
-    private double repulseProcChancePerLevel = 0.015D;
-    private double repulseKnockbackBase = 1.0D;
-    private double repulseKnockbackPerLevel = 0.12D;
-    private double repulseKnockbackY = 0.3D;
-    private long repulseCooldownMs = 10000L;
     private double insulationMaxPercent = 4.0D;
     private double insulationFullSetMultiplier = 1.10D;
 
@@ -104,10 +94,6 @@ public class CombatEnchantListener implements Listener {
     private double multiCatchProcChanceBase = 0.12D;
     private double multiCatchProcChancePerLevel = 0.05D;
 
-    private int comboWindowMs = 2500;
-    private int comboStartHits = 3;
-    private double comboBonusPerLevel = 0.12;
-    private double comboMaxBonusPerLevel = 0.6;
     // Snapshot bow used for each projectile so enchants remain accurate
     // even if shooter swaps hotbar item before arrow lands.
     private final Map<UUID, ItemStack> projectileBowSnapshot = new ConcurrentHashMap<>();
@@ -118,26 +104,14 @@ public class CombatEnchantListener implements Listener {
     public static final int PROFILER_RADIUS_MIN = 8;
     public static final int PROFILER_RADIUS_MAX = 128;
 
-    private static class ComboTracker {
-        UUID target;
-        int hits;
-        long lastHit;
-        ComboTracker(UUID target, long time) {
-            this.target  = target;
-            this.hits    = 1;
-            this.lastHit = time;
-        }
-    }
-
     public CombatEnchantListener(ApexCore plugin) {
         this.plugin = plugin;
         reloadCombatBalanceSettings();
-        // Purge expired cooldowns / idle combo streaks / stale bow snapshots
+        // Purge expired cooldowns
         new BukkitRunnable() {
             @Override public void run() {
                 long now = System.currentTimeMillis();
                 cooldowns.entrySet().removeIf(e -> e.getValue() < now);
-                combos.entrySet().removeIf(e -> now - e.getValue().lastHit > comboWindowMs * 2L);
             }
         }.runTaskTimerAsynchronously(plugin, 1200L, 1200L);
     }
@@ -212,13 +186,12 @@ public class CombatEnchantListener implements Listener {
                 }
             }
 
-            // ── PLASMA (armor-respecting bonus on this hit — no Prot skip) ──
-            int plasma = getEnchantLevel(weapon, ApexEnchant.PLASMA);
+            // ── PLASMA (armor-respecting bonus on this hit — I only) ────────
+            int plasma = Math.min(getEnchantLevel(weapon, ApexEnchant.PLASMA), 1);
             if (plasma > 0 && !onCooldown(victim, "plasma")) {
                 double chance = plasmaProcChanceBase + plasma * plasmaProcChancePerLevel;
                 if (roll(chance)) {
-                    double bonus = plasma == 1 ? plasmaBonusDamageLevel1 : plasmaBonusDamageLevel2;
-                    finalDamage += bonus;
+                    finalDamage += plasmaBonusDamageLevel1;
                     victim.getWorld().spigot().playEffect(
                             victim.getLocation().add(0, 1.2, 0),
                             Effect.WITCH_MAGIC, 0, 0, 0.4f, 0.4f, 0.4f, 0.1f, 20, 30);
@@ -265,44 +238,6 @@ public class CombatEnchantListener implements Listener {
                     victim.addPotionEffect(new PotionEffect(PotionEffectType.SLOW, slowTicks, 0, true));
                     setCooldown(victim, "thunder", thunderCooldownMs);
                     notifyEnchantProc(attacker, "&6Used Thunderstrike");
-                }
-            }
-
-            // ── COMBO ───────────────────────────────────────────────────────
-            // Consecutive hits vs same target within combo.window-ms (config.yml).
-            int comboLevel = getEnchantLevel(weapon, ApexEnchant.COMBO);
-            if (comboLevel > 0) {
-                UUID attackerUUID = attacker.getUniqueId();
-                UUID victimUUID   = victim.getUniqueId();
-                long now = System.currentTimeMillis();
-                final double[] bonusOut = {0};
-                final int[] hitsOut = {0};
-
-                combos.compute(attackerUUID, (id, existing) -> {
-                    ComboTracker tracker;
-                    if (existing == null || !existing.target.equals(victimUUID)
-                            || now - existing.lastHit > comboWindowMs) {
-                        tracker = new ComboTracker(victimUUID, now);
-                    } else {
-                        existing.hits++;
-                        existing.lastHit = now;
-                        tracker = existing;
-                    }
-                    if (tracker.hits >= comboStartHits) {
-                        double bonusPerHit = comboLevel * comboBonusPerLevel;
-                        double maxBonus = comboLevel * comboMaxBonusPerLevel;
-                        bonusOut[0] = Math.min(
-                                (tracker.hits - (comboStartHits - 1)) * bonusPerHit,
-                                maxBonus);
-                        hitsOut[0] = tracker.hits;
-                    }
-                    return tracker;
-                });
-
-                if (bonusOut[0] > 0) {
-                    finalDamage += bonusOut[0];
-                    notifyEnchantProc(attacker, "&6Combo &8x" + hitsOut[0]
-                            + " &e+" + String.format("%.1f", bonusOut[0]));
                 }
             }
             } // end weapon != AIR
@@ -391,7 +326,8 @@ public class CombatEnchantListener implements Listener {
                     boolean immortalOffenseMode = vt == SetBonus.SetType.PVP_TUNING_MIRROR
                             && victimArmorSet == SetBonus.IMMORTAL
                             && plugin.getItemManager().isImmortalSynergyBlade(victim.getItemInHand());
-                    if (!immortalOffenseMode) {
+                    if (!immortalOffenseMode
+                            && plugin.getSetBonusManager().allowPvpSetPercentThisHit(victim)) {
                         setDrPct = Math.min(
                                 plugin.getSetBonusManager().getEffectiveMultiplier(victim),
                                 plugin.getSetBonusManager().getDrCapMultiplier()) * 100.0D;
@@ -405,23 +341,6 @@ public class CombatEnchantListener implements Listener {
             finalDamage *= (1.0 - (totalCustomDrPct / 100.0D));
         }
 
-        // ── REPULSE ─────────────────────────────────────────────────────────
-        int repulse = getArmorEnchantMax(victim, ApexEnchant.REPULSE);
-        if (repulse > 0 && !onCooldown(victim, "repulse")
-                && (plugin.getCombatManager() == null
-                || !plugin.getCombatManager().isCapKnockbackDisabled(victim))) {
-            double chance = repulseProcChanceBase + repulse * repulseProcChancePerLevel;
-            if (roll(chance)) {
-                Vector push = attacker.getLocation().subtract(victim.getLocation())
-                        .toVector().normalize()
-                        .multiply(repulseKnockbackBase + repulse * repulseKnockbackPerLevel)
-                        .setY(repulseKnockbackY);
-                attacker.setVelocity(push);
-                victim.getWorld().playSound(victim.getLocation(), Sound.IRONGOLEM_THROW, 0.8f, 1f);
-                setCooldown(victim, "repulse", repulseCooldownMs);
-            }
-        }
-
         // ═══════════════════════════════════════════════════════════════════
         // SET BONUS MULTIPLIER + UNCONDITIONAL DAMAGE WRITE
         // ═══════════════════════════════════════════════════════════════════
@@ -431,11 +350,13 @@ public class CombatEnchantListener implements Listener {
                 SetBonus.SetType type = attackerSet.getType();
                 double rawSetMultiplier = 0.0D;
                 if (type == SetBonus.SetType.PVP_DAMAGE || type == SetBonus.SetType.PVP_DAMAGE_COINS) {
-                    rawSetMultiplier = plugin.getSetBonusManager().getEffectiveMultiplier(attacker);
+                    if (plugin.getSetBonusManager().allowPvpSetPercentThisHit(attacker)) {
+                        rawSetMultiplier = plugin.getSetBonusManager().getEffectiveMultiplier(attacker);
+                    }
                 } else if (type == SetBonus.SetType.PVP_TUNING_MIRROR) {
                     if (plugin.getItemManager().isImmortalSynergyAxe(attacker.getItemInHand())) {
                         rawSetMultiplier = 0.0D;
-                    } else {
+                    } else if (plugin.getSetBonusManager().allowPvpSetPercentThisHit(attacker)) {
                         rawSetMultiplier = Math.min(
                                 plugin.getSetBonusManager().getEffectiveMultiplier(attacker),
                                 plugin.getSetBonusManager().getDrCapMultiplier());
@@ -451,7 +372,7 @@ public class CombatEnchantListener implements Listener {
             }
         }
 
-        // Prestige scaling: +1% damage per 100 profile levels (capped, default 3% at 300+).
+        // Prestige scaling: +0.5% damage per 100 profile levels (capped, default 1.5% at 300+).
         double prestigeDmgPct = plugin.getPlayerDataManager().getPrestigeDamageBonus(attacker);
         if (prestigeDmgPct > 0.0D) {
             finalDamage *= (1.0D + prestigeDmgPct / 100.0D);
@@ -1055,8 +976,6 @@ public class CombatEnchantListener implements Listener {
     @EventHandler
     public void onPlayerQuit(PlayerQuitEvent e) {
         UUID uuid = e.getPlayer().getUniqueId();
-        combos.remove(uuid);
-        combos.entrySet().removeIf(entry -> uuid.equals(entry.getValue().target));
         cooldowns.keySet().removeIf(key -> key.startsWith(uuid.toString()));
         stripPassives(e.getPlayer());
         profilerSessions.remove(uuid);
@@ -1114,8 +1033,6 @@ public class CombatEnchantListener implements Listener {
         plasmaProcChancePerLevel = plugin.getConfig().getDouble(root + "plasma.proc-chance-per-level", 0.01D);
         plasmaBonusDamageLevel1 = plugin.getConfig().getDouble(root + "plasma.bonus-damage-hearts-level-1",
                 plugin.getConfig().getDouble(root + "plasma.true-damage-hearts-level-1", 0.5D));
-        plasmaBonusDamageLevel2 = plugin.getConfig().getDouble(root + "plasma.bonus-damage-hearts-level-2",
-                plugin.getConfig().getDouble(root + "plasma.true-damage-hearts-level-2", 0.75D));
         plasmaCooldownMs = plugin.getConfig().getLong(root + "plasma.cooldown-ms", 8000L);
         lifeLeechProcChanceBase = plugin.getConfig().getDouble(root + "life-leech.proc-chance-base", 0.025D);
         lifeLeechProcChancePerLevel = plugin.getConfig().getDouble(root + "life-leech.proc-chance-per-level", 0.01D);
@@ -1137,20 +1054,8 @@ public class CombatEnchantListener implements Listener {
         thunderSlowTicksPerLevel = plugin.getConfig().getInt(root + "thunderstrike.slow-ticks-per-level",
                 plugin.getConfig().getInt(root + "thunderstrike.blind-ticks-per-level", 15));
         thunderCooldownMs = plugin.getConfig().getLong(root + "thunderstrike.cooldown-ms", 10000L);
-        repulseProcChanceBase = plugin.getConfig().getDouble(root + "repulse.proc-chance-base", 0.06D);
-        repulseProcChancePerLevel = plugin.getConfig().getDouble(root + "repulse.proc-chance-per-level", 0.015D);
-        repulseKnockbackBase = plugin.getConfig().getDouble(root + "repulse.knockback-base", 1.0D);
-        repulseKnockbackPerLevel = plugin.getConfig().getDouble(root + "repulse.knockback-per-level", 0.12D);
-        repulseKnockbackY = plugin.getConfig().getDouble(root + "repulse.knockback-y", 0.3D);
-        repulseCooldownMs = plugin.getConfig().getLong(root + "repulse.cooldown-ms", 10000L);
         insulationMaxPercent = plugin.getConfig().getDouble(root + "insulation.max-percent", 4.0D);
         insulationFullSetMultiplier = plugin.getConfig().getDouble(root + "insulation.full-set-multiplier", 1.10D);
-        comboWindowMs = plugin.getConfig().getInt(root + "combo.window-ms", 2500);
-        comboStartHits = plugin.getConfig().getInt(root + "combo.start-hits", 3);
-        comboBonusPerLevel = plugin.getConfig().getDouble(root + "combo.bonus-per-level", 0.12D);
-        comboMaxBonusPerLevel = plugin.getConfig().getDouble(root + "combo.max-bonus-per-level", 0.6D);
-        comboStartHits = Math.max(1, comboStartHits);
-        comboWindowMs = Math.max(500, comboWindowMs);
         weaponDamageCapPercent = Math.max(1, weaponDamageCapPercent);
         maxCombinedOffensePercent = Math.max(0.0D, maxCombinedOffensePercent);
     }
@@ -1166,7 +1071,6 @@ public class CombatEnchantListener implements Listener {
         applyProc(settings, ApexEnchant.POISON);
         applyProc(settings, ApexEnchant.WITHER);
         applyProc(settings, ApexEnchant.THUNDERSTRIKE);
-        applyProc(settings, ApexEnchant.REPULSE);
         applyProc(settings, ApexEnchant.CRIPPLE);
         applyProc(settings, ApexEnchant.WEB);
         applyProc(settings, ApexEnchant.EXPLOSIVE);
@@ -1201,11 +1105,6 @@ public class CombatEnchantListener implements Listener {
                 thunderProcChanceBase = p.chanceBase;
                 thunderProcChancePerLevel = p.chancePerLevel;
                 thunderCooldownMs = p.cooldownMs;
-                break;
-            case REPULSE:
-                repulseProcChanceBase = p.chanceBase;
-                repulseProcChancePerLevel = p.chancePerLevel;
-                repulseCooldownMs = p.cooldownMs;
                 break;
             case CRIPPLE:
                 crippleProcChanceBase = p.chanceBase;
@@ -1244,7 +1143,6 @@ public class CombatEnchantListener implements Listener {
 
     public void shutdown() {
         cooldowns.clear();
-        combos.clear();
         projectileBowSnapshot.clear();
         combatDebugPlayers.clear();
         profilerSessions.clear();

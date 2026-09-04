@@ -1,13 +1,14 @@
 package gg.theapex.core.pets;
 
-import com.mojang.authlib.GameProfile;
-import com.mojang.authlib.properties.Property;
 import de.tr7zw.changeme.nbtapi.NBTItem;
 import gg.theapex.core.ApexCore;
 import gg.theapex.core.managers.CombatManager;
 import gg.theapex.core.util.PetUseRegionUtil;
+import gg.theapex.core.data.PlayerData;
 import gg.theapex.core.utils.AbsorptionUtil;
+import gg.theapex.core.utils.BukkitSerialization;
 import gg.theapex.core.utils.ChatUtil;
+import gg.theapex.core.utils.SkullTextureUtil;
 import gg.theapex.core.utils.TitleUtils;
 import org.bukkit.*;
 import org.bukkit.block.Block;
@@ -33,10 +34,11 @@ import org.bukkit.potion.PotionEffect;
 import org.bukkit.potion.PotionEffectType;
 import org.bukkit.scheduler.BukkitRunnable;
 
-import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 public class PetManager implements Listener {
 
@@ -97,13 +99,23 @@ public class PetManager implements Listener {
     }
 
     /** Find a combat pet in either hand; {@code offHand} is where to write durability back. */
-    private static HeldPet findHeldPet(PlayerInteractEvent event, Player p) {
+    private HeldPet findHeldPet(PlayerInteractEvent event, Player p) {
         boolean offPrimary = isOffHandInteract(event);
         ItemStack a = primaryInteractStack(event, p);
-        if (isPetStack(a)) return new HeldPet(a, offPrimary);
+        HeldPet fromA = petOrRepair(p, a, offPrimary);
+        if (fromA != null) return fromA;
 
         ItemStack b = offPrimary ? p.getItemInHand() : getOffHandItem(p);
-        if (isPetStack(b)) return new HeldPet(b, !offPrimary);
+        return petOrRepair(p, b, !offPrimary);
+    }
+
+    private HeldPet petOrRepair(Player p, ItemStack stack, boolean offHand) {
+        if (isPetStack(stack)) return new HeldPet(stack, offHand);
+        ItemStack repaired = repairStack(stack);
+        if (repaired != null && isPetStack(repaired)) {
+            setPetSlot(p, offHand, repaired);
+            return new HeldPet(repaired, offHand);
+        }
         return null;
     }
 
@@ -152,6 +164,9 @@ public class PetManager implements Listener {
     private static final int    CAGE_BOX_HEIGHT               = 4;
     private static final int    CAGE_CENTER_SEARCH_RADIUS     = 2;
     private static final double DURABILITY_WARN_THRESHOLD     = 0.25;
+    private static final Pattern LEVEL_PATTERN = Pattern.compile("(?i)lvl\\s*(\\d+)");
+    private static final Pattern LORE_LEVEL_PATTERN = Pattern.compile("(?i)level:\\s*(\\d+)");
+    private static final Pattern DURABILITY_PATTERN = Pattern.compile("(?i)durability:\\s*(\\d+)\\s*/");
 
     public PetManager(ApexCore plugin) {
         this.plugin = plugin;
@@ -195,41 +210,80 @@ public class PetManager implements Listener {
      */
     private static void applyPetSkullMeta(SkullMeta meta, PetType type) {
         if (meta == null || type == null) return;
-        GameProfile profile = new GameProfile(type.getSkullId(), type.getSkullOwner());
-        profile.getProperties().put("textures", new Property("textures", type.getSkullTexture()));
-        Class<?> clazz = meta.getClass();
-        while (clazz != null) {
-            Field[] fields = clazz.getDeclaredFields();
-            for (int i = 0; i < fields.length; i++) {
-                Field field = fields[i];
-                if (!GameProfile.class.isAssignableFrom(field.getType())) continue;
-                field.setAccessible(true);
-                try {
-                    field.set(meta, profile);
-                    return;
-                } catch (Exception ignored) {
-                }
-            }
-            clazz = clazz.getSuperclass();
-        }
-        meta.setOwner(type.getSkullOwner());
+        SkullTextureUtil.apply(meta, type.getSkullId(), type.getSkullOwner(), type.getSkullTexture());
     }
 
-    /** Rewrite existing pet items so baked skins apply on login. */
-    public void refreshPlayerPets(Player player) {
-        if (player == null) return;
-        PlayerInventory inv = player.getInventory();
-        for (int i = 0; i < inv.getSize(); i++) {
-            ItemStack refreshed = refreshPetStack(inv.getItem(i));
-            if (refreshed != null) inv.setItem(i, refreshed);
+    public static final class RepairCounts {
+        public int refreshed;
+        public int legacy;
+        public int heads;
+
+        public int pets() {
+            return refreshed + legacy;
         }
+
+        public int total() {
+            return refreshed + legacy + heads;
+        }
+    }
+
+    /** Rewrite existing pet items so baked skins apply on login. Also migrates lore-only pets. */
+    public void refreshPlayerPets(Player player) {
+        repairPlayerPets(player);
+    }
+
+    public RepairCounts repairPlayerPets(Player player) {
+        RepairCounts counts = new RepairCounts();
+        if (player == null) return counts;
+
+        PlayerInventory inv = player.getInventory();
+        ItemStack[] storage = inv.getContents();
+        if (repairContents(storage, counts)) {
+            inv.setContents(storage);
+        }
+
+        ItemStack[] armor = inv.getArmorContents();
+        if (repairContents(armor, counts)) {
+            inv.setArmorContents(armor);
+        }
+
         Inventory ender = player.getEnderChest();
         if (ender != null) {
-            for (int i = 0; i < ender.getSize(); i++) {
-                ItemStack refreshed = refreshPetStack(ender.getItem(i));
-                if (refreshed != null) ender.setItem(i, refreshed);
-            }
+            repairInventory(ender, counts);
         }
+
+        repairPersistedEnderChest(player, counts);
+        player.updateInventory();
+        return counts;
+    }
+
+    public int repairInventory(Inventory inventory) {
+        RepairCounts counts = new RepairCounts();
+        repairInventory(inventory, counts);
+        return counts.total();
+    }
+
+    public void repairInventory(Inventory inventory, RepairCounts counts) {
+        if (inventory == null) return;
+        ItemStack[] contents = inventory.getContents();
+        if (repairContents(contents, counts)) {
+            inventory.setContents(contents);
+        }
+    }
+
+    /**
+     * Held pet with NBT restored / skin rebaked. {@code null} if the hand is not a pet.
+     */
+    public ItemStack ensureRepairedPetInHand(Player player) {
+        if (player == null) return null;
+        ItemStack hand = player.getItemInHand();
+        ItemStack repaired = repairStack(hand);
+        if (repaired != null) {
+            player.setItemInHand(repaired);
+            player.updateInventory();
+            return isPetStack(repaired) ? repaired : null;
+        }
+        return isPetStack(hand) ? hand : null;
     }
 
     @EventHandler
@@ -238,28 +292,235 @@ public class PetManager implements Listener {
         Bukkit.getScheduler().runTask(plugin, new Runnable() {
             @Override
             public void run() {
-                if (player.isOnline()) refreshPlayerPets(player);
+                if (!player.isOnline()) return;
+                RepairCounts counts = repairPlayerPets(player);
+                if (counts.legacy > 0) {
+                    player.sendMessage(ChatUtil.color(
+                            "&6&lPET &8» &aRestored &f" + counts.legacy
+                                    + " &apet item(s) that lost their data."));
+                }
             }
         });
+    }
+
+    /**
+     * Rebuild NBT pets, migrate lore-only lookalikes, and bake Steve player heads
+     * when the owner is online. {@code null} if the stack does not need a rewrite.
+     */
+    public ItemStack repairStack(ItemStack stack) {
+        if (stack == null || stack.getType() == Material.AIR) return null;
+
+        if (isPetStack(stack)) {
+            ItemStack fresh = refreshPetStack(stack);
+            return fresh;
+        }
+
+        if (isLegacyPetLookalike(stack)) {
+            ItemStack migrated = migrateLegacyPet(stack);
+            if (migrated != null) {
+                migrated.setAmount(stack.getAmount());
+            }
+            return migrated;
+        }
+
+        if (plugin.getItemManager() != null) {
+            return plugin.getItemManager().refreshHeadSkin(stack);
+        }
+        return null;
+    }
+
+    private boolean repairContents(ItemStack[] contents, RepairCounts counts) {
+        if (contents == null) return false;
+        boolean changed = false;
+        for (int i = 0; i < contents.length; i++) {
+            ItemStack original = contents[i];
+            if (original == null || original.getType() == Material.AIR) continue;
+
+            boolean legacy = !isPetStack(original) && isLegacyPetLookalike(original);
+            boolean pet = isPetStack(original);
+            ItemStack repaired = repairStack(original);
+            if (repaired == null) continue;
+
+            contents[i] = repaired;
+            changed = true;
+            if (legacy) {
+                counts.legacy++;
+            } else if (pet) {
+                boolean missingSkin = !(original.getItemMeta() instanceof SkullMeta)
+                        || !SkullTextureUtil.hasBakedTexture((SkullMeta) original.getItemMeta());
+                if (missingSkin) counts.refreshed++;
+            } else {
+                counts.heads++;
+            }
+        }
+        return changed;
+    }
+
+    private void repairPersistedEnderChest(Player player, RepairCounts counts) {
+        if (plugin.getPlayerDataManager() == null) return;
+        PlayerData data = plugin.getPlayerDataManager().getData(player);
+        if (data == null || data.getEnderChestData() == null || data.getEnderChestData().isEmpty()) {
+            return;
+        }
+        try {
+            ItemStack[] stacks = BukkitSerialization.itemStackArrayFromBase64(data.getEnderChestData());
+            if (!repairContents(stacks, counts)) return;
+            data.setEnderChestData(BukkitSerialization.toBase64(stacks));
+            plugin.getPlayerDataManager().saveDataDirectly(data);
+        } catch (Exception ignored) {
+        }
     }
 
     /** Rebuild a pet stack so baked skull skins stay current (login + shop load). */
     public ItemStack refreshPetStack(ItemStack stack) {
         if (!isPetStack(stack)) return null;
         NBTItem nbt = new NBTItem(stack);
-        PetType type;
-        try {
-            type = PetType.valueOf(nbt.getString("apex_pet"));
-        } catch (Exception ignored) {
-            return null;
+        PetType type = parsePetType(nbt.getString("apex_pet"));
+        if (type == null) {
+            type = parseTypeFromMeta(stack);
         }
+        if (type == null) return null;
         int level = nbt.getInteger("apex_pet_lvl");
+        if (level < 1 || level > 3) {
+            Integer parsed = parseLevel(stack);
+            level = parsed != null ? parsed : 1;
+        }
+        level = Math.max(1, Math.min(3, level));
         int uses = nbt.hasKey("apex_pet_uses")
                 ? nbt.getInteger("apex_pet_uses")
                 : type.getMaxUses(level);
         ItemStack fresh = createPetItem(type, level, uses);
         fresh.setAmount(stack.getAmount());
         return fresh;
+    }
+
+    public boolean isLegacyPetLookalike(ItemStack item) {
+        if (item == null || item.getType() != Material.SKULL_ITEM) return false;
+        try {
+            if (new NBTItem(item).hasKey("apex_pet")) return false;
+        } catch (Exception ignored) {
+        }
+
+        ItemMeta meta = item.getItemMeta();
+        if (meta == null) return false;
+
+        if (meta.hasLore() && meta.getLore() != null) {
+            for (String line : meta.getLore()) {
+                String plain = ChatColor.stripColor(line);
+                if (plain != null && plain.trim().equalsIgnoreCase("Combat Pet")) {
+                    return true;
+                }
+            }
+        }
+
+        if (meta.hasDisplayName()) {
+            String name = ChatColor.stripColor(meta.getDisplayName());
+            if (name != null) {
+                String lower = name.toLowerCase();
+                return lower.contains(" pet ") && lower.contains("lvl");
+            }
+        }
+        return false;
+    }
+
+    public ItemStack migrateLegacyPet(ItemStack item) {
+        if (!isLegacyPetLookalike(item)) return null;
+
+        PetType type = parseTypeFromMeta(item);
+        Integer level = parseLevel(item);
+        if (type == null || level == null) return null;
+
+        int clampedLevel = Math.max(1, Math.min(3, level));
+        int maxUses = type.getMaxUses(clampedLevel);
+        int uses = parseUses(item, maxUses);
+        return createPetItem(type, clampedLevel, uses);
+    }
+
+    private static PetType parsePetType(String raw) {
+        if (raw == null || raw.isEmpty()) return null;
+        try {
+            return PetType.valueOf(raw.trim().toUpperCase());
+        } catch (Exception ignored) {
+            return null;
+        }
+    }
+
+    private PetType parseTypeFromMeta(ItemStack item) {
+        ItemMeta meta = item.getItemMeta();
+        if (meta == null || !meta.hasDisplayName()) return null;
+        String display = ChatColor.stripColor(meta.getDisplayName());
+        if (display == null) return null;
+        String upper = display.toUpperCase();
+
+        for (PetType type : PetType.values()) {
+            if (upper.contains(type.name() + " PET")) {
+                return type;
+            }
+        }
+        return null;
+    }
+
+    private Integer parseLevel(ItemStack item) {
+        ItemMeta meta = item.getItemMeta();
+        if (meta == null) return null;
+
+        if (meta.hasDisplayName()) {
+            String display = ChatColor.stripColor(meta.getDisplayName());
+            if (display != null) {
+                Matcher m = LEVEL_PATTERN.matcher(display);
+                if (m.find()) {
+                    try {
+                        return Integer.parseInt(m.group(1));
+                    } catch (NumberFormatException ignored) {
+                    }
+                }
+            }
+        }
+
+        if (meta.hasLore() && meta.getLore() != null) {
+            for (String line : meta.getLore()) {
+                String plain = ChatColor.stripColor(line);
+                if (plain == null) continue;
+                Matcher m = LORE_LEVEL_PATTERN.matcher(plain);
+                if (m.find()) {
+                    try {
+                        return Integer.parseInt(m.group(1));
+                    } catch (NumberFormatException ignored) {
+                    }
+                }
+            }
+        }
+        return null;
+    }
+
+    private int parseUses(ItemStack item, int defaultUses) {
+        ItemMeta meta = item.getItemMeta();
+        if (meta == null || !meta.hasLore() || meta.getLore() == null) {
+            return defaultUses;
+        }
+
+        List<String> lore = meta.getLore();
+        for (String line : lore) {
+            String plain = ChatColor.stripColor(line);
+            if (plain == null) continue;
+
+            Matcher m = DURABILITY_PATTERN.matcher(plain);
+            if (m.find()) {
+                try {
+                    int parsed = Integer.parseInt(m.group(1));
+                    return Math.max(0, Math.min(defaultUses, parsed));
+                } catch (NumberFormatException ignored) {
+                }
+            }
+        }
+
+        for (String line : lore) {
+            String plain = ChatColor.stripColor(line);
+            if (plain != null && plain.toUpperCase().contains("BROKEN")) {
+                return 0;
+            }
+        }
+        return defaultUses;
     }
 
     private List<String> buildLore(PetType type, int level, int uses) {

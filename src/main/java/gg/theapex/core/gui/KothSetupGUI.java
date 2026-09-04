@@ -31,7 +31,7 @@ import java.util.UUID;
  * Interactive KoTH editor ({@code /koth editor} / {@code /koth setup}).
  *
  * One hub for everything KoTH:
- *  - Live controls — start Snow / End / Dinosaur / Citadel, stop the active event, live status.
+ *  - Live controls — start Snow / End / Dinosaur / Mesa / Clash / Citadel, stop the active event, live status.
  *  - Zones — WG capture zones, Citadel zone, menu-TP spawns.
  *  - Names — player-facing labels used in titles, chat, and the scoreboard.
  *  - Timing — capture time, uncaptured auto-cancel.
@@ -49,14 +49,16 @@ public class KothSetupGUI implements Listener {
 
     // Row 1 — zones
     private static final int SLOT_KOTH_REGION = 10;
-    private static final int SLOT_DINOSAUR_REGION = 11;
-    private static final int SLOT_END_REGION = 12;
-    private static final int SLOT_CITADEL_REGION = 13;
-    private static final int SLOT_ADD_CITADEL_SPAWN = 14;
-    private static final int SLOT_ADD_DINOSAUR_SPAWN = 15;
+    private static final int SLOT_END_REGION = 11;
+    private static final int SLOT_DINOSAUR_REGION = 12;
+    private static final int SLOT_MESA_REGION = 13;
+    private static final int SLOT_CITADEL_REGION = 14;
+    private static final int SLOT_ADD_CITADEL_SPAWN = 15;
+    private static final int SLOT_ADD_DINOSAUR_SPAWN = 16;
 
     // Row 2 — lists
     private static final int SLOT_LIST_REGIONS = 19;
+    private static final int SLOT_ADD_MESA_SPAWN = 20;
     private static final int SLOT_LIST_SPAWNS = 21;
     private static final int SLOT_RENAME = 22;
 
@@ -68,34 +70,37 @@ public class KothSetupGUI implements Listener {
     private static final int SLOT_START_ANNOUNCE = 33;
 
     // Row 4 — live controls
+    private static final int SLOT_START_CLASH = 36;
     private static final int SLOT_START_SNOW = 37;
     private static final int SLOT_START_END = 38;
     private static final int SLOT_START_DINOSAUR = 39;
-    private static final int SLOT_START_CITADEL = 40;
-    private static final int SLOT_STOP = 41;
+    private static final int SLOT_START_MESA = 40;
+    private static final int SLOT_START_CITADEL = 41;
+    private static final int SLOT_STOP = 42;
 
     private static final int[] CONTENT_SLOTS = {
             SLOT_STATUS,
-            SLOT_KOTH_REGION, SLOT_DINOSAUR_REGION, SLOT_END_REGION, SLOT_CITADEL_REGION,
-            SLOT_ADD_CITADEL_SPAWN, SLOT_ADD_DINOSAUR_SPAWN,
+            SLOT_KOTH_REGION, SLOT_END_REGION, SLOT_DINOSAUR_REGION, SLOT_MESA_REGION, SLOT_CITADEL_REGION,
+            SLOT_ADD_CITADEL_SPAWN, SLOT_ADD_DINOSAUR_SPAWN, SLOT_ADD_MESA_SPAWN,
             SLOT_LIST_REGIONS, SLOT_LIST_SPAWNS, SLOT_RENAME,
             SLOT_CAPTURE_TIME, SLOT_REWARDS, SLOT_SCHEDULE, SLOT_AUTO_CANCEL,
             SLOT_START_ANNOUNCE,
-            SLOT_START_SNOW, SLOT_START_END, SLOT_START_DINOSAUR, SLOT_START_CITADEL, SLOT_STOP
+            SLOT_START_CLASH, SLOT_START_SNOW, SLOT_START_END, SLOT_START_DINOSAUR, SLOT_START_MESA, SLOT_START_CITADEL, SLOT_STOP
     };
 
     private static final int NAMES_SIZE = 27;
     private static final int SLOT_NAME_SNOW = 10;
     private static final int SLOT_NAME_END = 11;
     private static final int SLOT_NAME_DINOSAUR = 12;
-    private static final int SLOT_NAME_CITADEL = 13;
+    private static final int SLOT_NAME_MESA = 13;
+    private static final int SLOT_NAME_CITADEL = 14;
     private static final int SLOT_NAMES_BACK = 22;
 
     private static final int DISPLAY_NAME_MAX_STRIPPED = 32;
 
     private enum AwaitingInput {
         TITLE, SUBTITLE, COORDS_LINE,
-        NAME_SNOW, NAME_END, NAME_DINOSAUR, NAME_CITADEL
+        NAME_SNOW, NAME_END, NAME_DINOSAUR, NAME_MESA, NAME_CITADEL
     }
 
     private final Map<UUID, AwaitingInput> awaiting = new HashMap<>();
@@ -120,18 +125,24 @@ public class KothSetupGUI implements Listener {
                 "&7Current: &f" + km.getKothRegion(),
                 "",
                 "&aClick &7— stand inside the Snow hill poly."));
-        inv.setItem(SLOT_DINOSAUR_REGION, icon(Material.MONSTER_EGG, "&2&lSet Dinosaur KoTH zone",
-                "&7WG region at your feet",
-                "&7saved as &fkoth.dinosaur-region&7.",
-                "&7Current: &f" + km.getDinosaurRegion(),
-                "",
-                "&2Click &7— stand inside the Dinosaur hill poly."));
         inv.setItem(SLOT_END_REGION, icon(Material.ENDER_STONE, "&b&lSet End KoTH zone",
                 "&7Same as Snow: WG region at your feet",
                 "&7saved as &fkoth.end-region&7.",
                 "&7Current: &f" + km.getEndRegion(),
                 "",
                 "&bClick &7— stand inside the End hill poly."));
+        inv.setItem(SLOT_DINOSAUR_REGION, icon(Material.MONSTER_EGG, "&2&lSet Dinosaur KoTH zone",
+                "&7WG region at your feet",
+                "&7saved as &fkoth.dinosaur-region&7.",
+                "&7Current: &f" + km.getDinosaurRegion(),
+                "",
+                "&2Click &7— stand inside the Dinosaur hill poly."));
+        inv.setItem(SLOT_MESA_REGION, icon(Material.RED_SANDSTONE, "&c&lSet Mesa KoTH zone",
+                "&7WG region at your feet",
+                "&7saved as &fkoth.mesa-region&7.",
+                "&7Current: &f" + km.getMesaRegion(),
+                "",
+                "&cClick &7— stand inside the Mesa hill poly."));
         inv.setItem(SLOT_CITADEL_REGION, icon(Material.GOLD_BLOCK, "&6&lSet Citadel zone",
                 "&7Single hold zone at your feet",
                 "&7saved as &fkoth.citadel-region&7.",
@@ -159,16 +170,23 @@ public class KothSetupGUI implements Listener {
                 "",
                 "&eClick"));
         inv.setItem(SLOT_LIST_SPAWNS, icon(Material.BOOK, "&6&lList menu TP spawns",
-                "&7Citadel + Dinosaur landing points.",
-                "&f/koth setcitadelspawn &7| &fsetdinosaurspawn",
+                "&7Citadel + Dino + Mesa landing points.",
+                "&f/koth setcitadelspawn &7| &fsetdinosaurspawn &7| &fsetmesaspawn",
                 "",
                 "&eClick"));
+        inv.setItem(SLOT_ADD_MESA_SPAWN, icon(Material.SLIME_BALL, "&c&lAdd Mesa spawn",
+                "&7Mesa KoTH &fmenu teleport &7only",
+                "&7when that hill is live.",
+                "&7Current: &f" + km.getMesaSpawnPoints().size(),
+                "",
+                "&cClick"));
         inv.setItem(SLOT_RENAME, icon(Material.NAME_TAG, "&e&lRename events",
                 "&7Player-facing names for titles, chat,",
                 "&7and the scoreboard.",
                 "&7Snow: &f" + km.getDisplayNameForHill(KothHill.SNOW),
                 "&7End: &f" + km.getDisplayNameForHill(KothHill.END),
                 "&7Dinosaur: &f" + km.getDisplayNameForHill(KothHill.DINOSAUR),
+                "&7Mesa: &f" + km.getDisplayNameForHill(KothHill.MESA),
                 "&7Citadel: &f" + km.getCitadelDisplayName(),
                 "",
                 "&eClick to edit"));
@@ -176,7 +194,7 @@ public class KothSetupGUI implements Listener {
         // ── Timing ───────────────────────────────────────────────────────────
         inv.setItem(SLOT_CAPTURE_TIME, icon(Material.WATCH, "&e&lCapture time",
                 "&7Consecutive hold seconds to win",
-                "&7Snow / End / Dinosaur KoTHs.",
+                "&7Snow / End / Dinosaur / Mesa KoTHs.",
                 "&7Current: &e" + formatSeconds(km.getCaptureTimeSeconds()),
                 "",
                 "&eLeft/Right: &7±30s",
@@ -193,7 +211,7 @@ public class KothSetupGUI implements Listener {
         // ── Sub-editors ──────────────────────────────────────────────────────
         inv.setItem(SLOT_SCHEDULE, icon(Material.WATCH, "&e&lEdit schedule",
                 "&7Add, edit, or remove auto-start times",
-                "&7for Snow, End, Dinosaur, and Citadel.",
+                "&7for Snow, End, Dinosaur, Mesa, and Citadel.",
                 "",
                 "&aClick"));
         inv.setItem(SLOT_REWARDS, icon(Material.GOLD_INGOT, "&6&lEdit rewards",
@@ -217,6 +235,10 @@ public class KothSetupGUI implements Listener {
                 "&eShift-Right &7— edit coords line"));
 
         // ── Live controls ────────────────────────────────────────────────────
+        inv.setItem(SLOT_START_CLASH, icon(Material.DIAMOND_SWORD, "&d&lStart Clash",
+                "&7Force-starts Clash (90s consecutive hold).",
+                "",
+                "&aClick to start"));
         inv.setItem(SLOT_START_SNOW, icon(Material.SNOW_BLOCK, "&f&lStart Snow KoTH",
                 "&7Force-starts &f" + km.getDisplayNameForHill(KothHill.SNOW) + "&7.",
                 "",
@@ -227,6 +249,10 @@ public class KothSetupGUI implements Listener {
                 "&aClick to start"));
         inv.setItem(SLOT_START_DINOSAUR, icon(Material.BONE, "&2&lStart Dinosaur KoTH",
                 "&7Force-starts &f" + km.getDisplayNameForHill(KothHill.DINOSAUR) + "&7.",
+                "",
+                "&aClick to start"));
+        inv.setItem(SLOT_START_MESA, icon(Material.RED_SANDSTONE, "&c&lStart Mesa KoTH",
+                "&7Force-starts &f" + km.getDisplayNameForHill(KothHill.MESA) + "&7.",
                 "",
                 "&aClick to start"));
         inv.setItem(SLOT_START_CITADEL, icon(Material.GOLD_BLOCK, "&6&lStart Citadel",
@@ -256,6 +282,8 @@ public class KothSetupGUI implements Listener {
                 nameLore(km.getDisplayNameForHill(KothHill.END), km.getRawDisplayNameForHill(KothHill.END))));
         inv.setItem(SLOT_NAME_DINOSAUR, icon(Material.BONE, "&2&lDinosaur KoTH",
                 nameLore(km.getDisplayNameForHill(KothHill.DINOSAUR), km.getRawDisplayNameForHill(KothHill.DINOSAUR))));
+        inv.setItem(SLOT_NAME_MESA, icon(Material.RED_SANDSTONE, "&c&lMesa KoTH",
+                nameLore(km.getDisplayNameForHill(KothHill.MESA), km.getRawDisplayNameForHill(KothHill.MESA))));
         inv.setItem(SLOT_NAME_CITADEL, icon(Material.GOLD_BLOCK, "&6&lCitadel",
                 nameLore(km.getCitadelDisplayName(), km.getRawCitadelDisplayName())));
         inv.setItem(SLOT_NAMES_BACK, icon(Material.ARROW, "&7&lBack",
@@ -293,6 +321,10 @@ public class KothSetupGUI implements Listener {
             lore.add("&7Mode: &6Citadel &8(&7hold&8)");
             lore.add("&7Holding: &f" + active.getCitadelControllerName());
             lore.add("&7To win: &e" + formatSeconds(active.getCitadelTimeRemaining()));
+        } else if (active.getType() == KothEvent.KothType.CLASH) {
+            lore.add("&7Mode: &dClash &8(&7consecutive hold&8)");
+            lore.add("&7Capper: &f" + active.getCapperName());
+            lore.add("&7Capture in: &e" + formatSeconds(active.getTimer()));
         } else {
             lore.add("&7Capper: &f" + active.getCapperName());
             lore.add("&7Capture in: &e" + formatSeconds(active.getTimer()));
@@ -382,13 +414,17 @@ public class KothSetupGUI implements Listener {
                 p.closeInventory();
                 sound(p, km.setKothRegionFromFeet(p));
                 return;
+            case SLOT_END_REGION:
+                p.closeInventory();
+                sound(p, km.setEndRegionFromFeet(p));
+                return;
             case SLOT_DINOSAUR_REGION:
                 p.closeInventory();
                 sound(p, km.setDinosaurRegionFromFeet(p));
                 return;
-            case SLOT_END_REGION:
+            case SLOT_MESA_REGION:
                 p.closeInventory();
-                sound(p, km.setEndRegionFromFeet(p));
+                sound(p, km.setMesaRegionFromFeet(p));
                 return;
             case SLOT_CITADEL_REGION:
                 p.closeInventory();
@@ -406,6 +442,13 @@ public class KothSetupGUI implements Listener {
                 km.addDinosaurSpawnPoint(p.getLocation());
                 p.sendMessage(ChatColor.GREEN + "✓ Added Dinosaur KoTH spawn #"
                         + km.getDinosaurSpawnPoints().size() + " at your location.");
+                p.playSound(p.getLocation(), Sound.ORB_PICKUP, 0.6f, 1.2f);
+                return;
+            case SLOT_ADD_MESA_SPAWN:
+                p.closeInventory();
+                km.addMesaSpawnPoint(p.getLocation());
+                p.sendMessage(ChatColor.GREEN + "✓ Added Mesa KoTH spawn #"
+                        + km.getMesaSpawnPoints().size() + " at your location.");
                 p.playSound(p.getLocation(), Sound.ORB_PICKUP, 0.6f, 1.2f);
                 return;
 
@@ -497,6 +540,12 @@ public class KothSetupGUI implements Listener {
             case SLOT_START_DINOSAUR:
                 startFromEditor(p, km, KothEvent.KothType.STANDARD, KothHill.DINOSAUR);
                 return;
+            case SLOT_START_MESA:
+                startFromEditor(p, km, KothEvent.KothType.STANDARD, KothHill.MESA);
+                return;
+            case SLOT_START_CLASH:
+                startFromEditor(p, km, KothEvent.KothType.CLASH, null);
+                return;
             case SLOT_START_CITADEL:
                 startFromEditor(p, km, KothEvent.KothType.CITADEL, null);
                 return;
@@ -520,6 +569,7 @@ public class KothSetupGUI implements Listener {
         km.startEvent(type, hill);
         String label;
         if (type == KothEvent.KothType.CITADEL) label = "CITADEL";
+        else if (type == KothEvent.KothType.CLASH) label = "CLASH";
         else label = km.getDisplayNameForHill(hill != null ? hill : KothHill.SNOW);
         p.sendMessage(ChatColor.GREEN + "✓ Force-started " + ChatColor.YELLOW + label + ChatColor.GREEN + "!");
         p.playSound(p.getLocation(), Sound.LEVEL_UP, 0.5f, 1.4f);
@@ -553,6 +603,9 @@ public class KothSetupGUI implements Listener {
                 return;
             case SLOT_NAME_DINOSAUR:
                 promptRename(p, AwaitingInput.NAME_DINOSAUR, "Dinosaur KoTH", km.getRawDisplayNameForHill(KothHill.DINOSAUR));
+                return;
+            case SLOT_NAME_MESA:
+                promptRename(p, AwaitingInput.NAME_MESA, "Mesa KoTH", km.getRawDisplayNameForHill(KothHill.MESA));
                 return;
             case SLOT_NAME_CITADEL:
                 promptRename(p, AwaitingInput.NAME_CITADEL, "Citadel", km.getRawCitadelDisplayName());
@@ -644,6 +697,7 @@ public class KothSetupGUI implements Listener {
         return type == AwaitingInput.NAME_SNOW
                 || type == AwaitingInput.NAME_END
                 || type == AwaitingInput.NAME_DINOSAUR
+                || type == AwaitingInput.NAME_MESA
                 || type == AwaitingInput.NAME_CITADEL;
     }
 
@@ -676,6 +730,9 @@ public class KothSetupGUI implements Listener {
             case NAME_DINOSAUR:
                 km.setDisplayNameForHill(KothHill.DINOSAUR, stored);
                 break;
+            case NAME_MESA:
+                km.setDisplayNameForHill(KothHill.MESA, stored);
+                break;
             case NAME_CITADEL:
                 km.setCitadelDisplayName(stored);
                 break;
@@ -686,6 +743,7 @@ public class KothSetupGUI implements Listener {
         if (type == AwaitingInput.NAME_CITADEL) shown = km.getCitadelDisplayName();
         else if (type == AwaitingInput.NAME_END) shown = km.getDisplayNameForHill(KothHill.END);
         else if (type == AwaitingInput.NAME_DINOSAUR) shown = km.getDisplayNameForHill(KothHill.DINOSAUR);
+        else if (type == AwaitingInput.NAME_MESA) shown = km.getDisplayNameForHill(KothHill.MESA);
         else shown = km.getDisplayNameForHill(KothHill.SNOW);
         player.sendMessage(ChatColor.GREEN + "Name saved: " + ChatColor.RESET + shown);
         player.playSound(player.getLocation(), Sound.LEVEL_UP, 0.4f, 1.4f);
@@ -725,6 +783,16 @@ public class KothSetupGUI implements Listener {
         }
         if (dinoPts.isEmpty()) {
             p.sendMessage(ChatColor.DARK_GRAY + "  Use slime ball in this menu or /koth setdinosaurspawn add");
+        }
+        List<org.bukkit.Location> mesaPts = km.getMesaSpawnPoints();
+        p.sendMessage(ChatColor.RED + "Mesa KoTH menu TP spawns (" + mesaPts.size() + "):");
+        for (int i = 0; i < mesaPts.size(); i++) {
+            org.bukkit.Location l = mesaPts.get(i);
+            p.sendMessage(ChatColor.GRAY + "  #" + (i + 1) + " " + ChatColor.WHITE + l.getWorld().getName()
+                    + " " + Math.round(l.getX()) + " " + Math.round(l.getY()) + " " + Math.round(l.getZ()));
+        }
+        if (mesaPts.isEmpty()) {
+            p.sendMessage(ChatColor.DARK_GRAY + "  Use slime ball in this menu or /koth setmesaspawn add");
         }
         p.playSound(p.getLocation(), Sound.CLICK, 0.5f, 1.2f);
     }

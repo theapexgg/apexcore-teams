@@ -2,8 +2,10 @@ package gg.theapex.core.managers;
 
 import gg.theapex.core.ApexCore;
 import gg.theapex.core.data.PlayerData;
+import gg.theapex.core.enums.ApexEnchant;
 import gg.theapex.core.utils.BukkitSerialization;
 import gg.theapex.core.utils.ChatUtil;
+import gg.theapex.core.utils.CustomEnchantUtil;
 import gg.theapex.core.utils.ItemBuilder;
 import gg.theapex.core.utils.ItemSinkUtil;
 import gg.theapex.core.utils.StackableItemUtil;
@@ -91,7 +93,7 @@ public class KitManager {
     };
 
     /** Bump when default/rank/special seed loadouts change so live kits.yml migrates. */
-    private static final int KIT_SEED_VERSION = 14;
+    private static final int KIT_SEED_VERSION = 15;
 
     private static final String[] REMOVED_MONTHLY_KIT_IDS = {
             "defaultmonthly", "warriormonthly", "vanguardmonthly", "serpentmonthly", "apexmonthly"
@@ -214,6 +216,10 @@ public class KitManager {
             }
         }
         if (plugin.getWagerManager() != null && plugin.getWagerManager().shouldKeepRankedKit(p)) {
+            return;
+        }
+        if (plugin.getClanWarManager() != null && plugin.getClanWarManager().getFights() != null
+                && plugin.getClanWarManager().getFights().shouldKeepWarKit(p)) {
             return;
         }
         p.getInventory().clear();
@@ -434,10 +440,9 @@ public class KitManager {
     // KIT REGISTRATION (seed defaults when kits.yml is empty / seed-version bump)
     // ==========================================================================
 
-    // Ladder: full diamond (armor + sword) on every cadence. Spawn/247 is P3 mix;
-    // weeklies are P3/P4 mix. Paid weeklies still spike util (pearls / Speed II / XP / heals).
-    // God apples stay in /shop. P5 not from /kit. Special sets stay crates/events.
-    // Monthly kits removed. 247 gear stays Starter-tagged (no anvil merge).
+    // Ladder: 247 is full diamond P3 (Starter-tagged). Daily is fight-back util only.
+    // Weekly is a partial mergeable P3/P4 set (never 4/4) plus books. God apples stay
+    // in /shop. P5 not from /kit. Special sets stay crates/events. Monthly kits removed.
     private void seedDefaultKits() {
 
         // ── Free kits ──────────────────────────────────────────────────────────
@@ -458,18 +463,14 @@ public class KitManager {
                 new KitLoadout()
                         .extra(gapple(16), enderPearl(8), speed(2, 2), instantHeal(8), expBottle(16)));
 
-        reg("defaultweekly", "&aWeekly Kit", "&7P3/P4 mix, Common, Prot I, Sharp V.\n&7Free once per &e7 days&7.",
-                Material.DIAMOND_HELMET, 604800, null, 0,
+        reg("defaultweekly", "&aWeekly Kit", "&7Chest + legs P3, Sharp III, Common, Prot I.\n&7Free once per &e7 days&7.",
+                Material.DIAMOND_CHESTPLATE, 604800, null, 0,
                 new KitLoadout()
-                        .helm(armor(Material.DIAMOND_HELMET, 3, 3))
-                        .chest(armor(Material.DIAMOND_CHESTPLATE, 4, 3))
-                        .legs(armor(Material.DIAMOND_LEGGINGS, 4, 3))
-                        .boots(armor(Material.DIAMOND_BOOTS, 3, 3))
+                        .chest(armor(Material.DIAMOND_CHESTPLATE, 3, 3))
+                        .legs(armor(Material.DIAMOND_LEGGINGS, 3, 3))
                         .weapon(weapon(Material.DIAMOND_SWORD, 3, 0, 0))
-                        .bow(bow(3, 0, 0))
                         .extra(gapple(24), carrots(32), arrows(40), fishrod(), enderPearl(8), speed(2, 4),
-                                instantHeal(8), expBottle(32), mysteryBook("Common"), prot1Book(), sharp5Book(),
-                                armor(Material.DIAMOND_CHESTPLATE, 4, 3)));
+                                instantHeal(8), expBottle(32), mysteryBook("Common"), prot1Book()));
 
         // ── Warrior ───────────────────────────────────────────────────────────
         reg("warrior247", "&6Warrior &7Default", "&7Diamond P3 U3 + Sharp II.\n&7Always-on rank kit.",
@@ -484,31 +485,20 @@ public class KitManager {
                         .extra(gapple(28), carrots(32), arrows(40), fishrod(), enderPearl(6), speed(2, 2),
                                 instantHeal(8), expBottle(20)));
 
-        reg("warriordaily", "&6Warrior &7Daily", "&7P3 U2 + Common, Prot I, Sharp V.\n&7Cooldown: &e24h&7.",
-                Material.DIAMOND_HELMET, 86400, "apex.donator.daily", 0,
+        reg("warriordaily", "&6Warrior &7Daily", "&7Pearls, heals, XP, gapples.\n&7Cooldown: &e24h&7.",
+                Material.GOLDEN_APPLE, 86400, "apex.donator.daily", 0,
                 new KitLoadout()
-                        .helm(armor(Material.DIAMOND_HELMET, 3, 2))
-                        .chest(armor(Material.DIAMOND_CHESTPLATE, 3, 2))
-                        .legs(armor(Material.DIAMOND_LEGGINGS, 3, 2))
-                        .boots(armor(Material.DIAMOND_BOOTS, 3, 2))
-                        .weapon(weapon(Material.DIAMOND_SWORD, 2, 0, 0))
-                        .bow(bow(2, 0, 0))
-                        .extra(gapple(24), carrots(32), arrows(40), fishrod(), enderPearl(4), speed(2, 3),
-                                instantHeal(6), expBottle(24), mysteryBook("Common"), prot1Book(), sharp5Book(),
-                                armor(Material.DIAMOND_CHESTPLATE, 3, 3)));
+                        .extra(gapple(20), enderPearl(10), speed(2, 3), instantHeal(8), expBottle(24)));
 
-        reg("warriorweekly", "&6Warrior &7Weekly", "&7P3/P4 mix + Common, Sharp V.\n&7Cooldown: &e7 days&7.",
+        reg("warriorweekly", "&6Warrior &7Weekly", "&7P4 chest + P3 legs, Sharp V, Power III Punch II.\n&7Cooldown: &e7 days&7.",
                 Material.DIAMOND_CHESTPLATE, 604800, "apex.donator.weekly", 0,
                 new KitLoadout()
-                        .helm(armor(Material.DIAMOND_HELMET, 3, 3))
                         .chest(armor(Material.DIAMOND_CHESTPLATE, 4, 3))
-                        .legs(armor(Material.DIAMOND_LEGGINGS, 4, 3))
-                        .boots(armor(Material.DIAMOND_BOOTS, 3, 3))
-                        .weapon(weapon(Material.DIAMOND_SWORD, 3, 0, 0))
-                        .bow(bow(3, 1, 0))
-                        .extra(gapple(32), carrots(32), arrows(48), fishrod(), enderPearl(16), speed(2, 6),
-                                instantHeal(8), expBottle(64), mysteryBook("Common"), sharp5Book(),
-                                armor(Material.DIAMOND_CHESTPLATE, 4, 3)));
+                        .legs(armor(Material.DIAMOND_LEGGINGS, 3, 3))
+                        .weapon(weapon(Material.DIAMOND_SWORD, 5, 0, 0))
+                        .bow(bow(3, 2, 0))
+                        .extra(gapple(28), carrots(32), arrows(48), fishrod(), enderPearl(10), speed(2, 4),
+                                instantHeal(8), expBottle(40), mysteryBook("Common"), sharp5Book()));
 
         // ── Vanguard ──────────────────────────────────────────────────────────
         reg("vanguard247", "&dVanguard &7Default", "&7Diamond P3 U3 + Sharp II.\n&7Always-on rank kit.",
@@ -523,31 +513,21 @@ public class KitManager {
                         .extra(gapple(24), carrots(32), arrows(48), fishrod(), enderPearl(6), speed(2, 3),
                                 instantHeal(5), expBottle(12)));
 
-        reg("vanguarddaily", "&dVanguard &7Daily", "&7P3 U3 + Common, Prot I, Sharp V.\n&7Cooldown: &e24h&7.",
-                Material.DIAMOND_HELMET, 86400, "apex.donator.daily", 0,
+        reg("vanguarddaily", "&dVanguard &7Daily", "&7Pearls, heals, XP, gapples.\n&7Cooldown: &e24h&7.",
+                Material.GOLDEN_APPLE, 86400, "apex.donator.daily", 0,
                 new KitLoadout()
-                        .helm(armor(Material.DIAMOND_HELMET, 3, 3))
-                        .chest(armor(Material.DIAMOND_CHESTPLATE, 3, 3))
-                        .legs(armor(Material.DIAMOND_LEGGINGS, 3, 3))
-                        .boots(armor(Material.DIAMOND_BOOTS, 3, 3))
-                        .weapon(weapon(Material.DIAMOND_SWORD, 2, 0, 0))
-                        .bow(bow(3, 0, 0))
-                        .extra(gapple(28), carrots(32), arrows(48), fishrod(), enderPearl(6), speed(2, 4),
-                                instantHeal(6), expBottle(32), mysteryBook("Common"), prot1Book(), sharp5Book(),
-                                armor(Material.DIAMOND_CHESTPLATE, 3, 3)));
+                        .extra(gapple(24), enderPearl(10), speed(2, 4), instantHeal(8), expBottle(32)));
 
-        reg("vanguardweekly", "&dVanguard &7Weekly", "&7P3/P4 mix + Common/Rare, Sharp V.\n&7Cooldown: &e7 days&7.",
+        reg("vanguardweekly", "&dVanguard &7Weekly", "&7P4 chest + legs, Sharp III, AutoSpeed II.\n&7Cooldown: &e7 days&7.",
                 Material.DIAMOND_CHESTPLATE, 604800, "apex.donator.weekly", 0,
                 new KitLoadout()
-                        .helm(armor(Material.DIAMOND_HELMET, 3, 3))
                         .chest(armor(Material.DIAMOND_CHESTPLATE, 4, 3))
                         .legs(armor(Material.DIAMOND_LEGGINGS, 4, 3))
-                        .boots(armor(Material.DIAMOND_BOOTS, 3, 3))
                         .weapon(weapon(Material.DIAMOND_SWORD, 3, 0, 0))
-                        .bow(bow(4, 1, 0))
-                        .extra(gapple(40), carrots(32), arrows(48), fishrod(), enderPearl(16), speed(2, 6),
-                                instantHeal(10), expBottle(64), mysteryBook("Common"), mysteryBook("Rare"), sharp5Book(),
-                                armor(Material.DIAMOND_CHESTPLATE, 4, 3)));
+                        .bow(bow(3, 0, 0))
+                        .extra(gapple(32), carrots(32), arrows(48), fishrod(), enderPearl(10), speed(2, 5),
+                                instantHeal(8), expBottle(40), mysteryBook("Common"), mysteryBook("Rare"),
+                                autoSpeed2Book()));
 
         // ── Serpent ───────────────────────────────────────────────────────────
         reg("serpent247", "&aSerpent &7Default", "&7Diamond P3 U3 + Power III.\n&7Always-on rank kit.",
@@ -562,32 +542,22 @@ public class KitManager {
                         .extra(gapple(28), carrots(32), arrows(48), fishrod(), enderPearl(6), speed(2, 3),
                                 instantHeal(6), expBottle(16)));
 
-        reg("serpentdaily", "&aSerpent &7Daily", "&7P3 U3 + Common, Prot I, Sharp V.\n&7Cooldown: &e24h&7.",
-                Material.DIAMOND_HELMET, 86400, "apex.donator.daily", 0,
+        reg("serpentdaily", "&aSerpent &7Daily", "&7Pearls, heals, XP, gapples.\n&7Cooldown: &e24h&7.",
+                Material.GOLDEN_APPLE, 86400, "apex.donator.daily", 0,
                 new KitLoadout()
-                        .helm(armor(Material.DIAMOND_HELMET, 3, 3))
-                        .chest(armor(Material.DIAMOND_CHESTPLATE, 3, 3))
-                        .legs(armor(Material.DIAMOND_LEGGINGS, 3, 3))
-                        .boots(armor(Material.DIAMOND_BOOTS, 3, 3))
-                        .weapon(weapon(Material.DIAMOND_SWORD, 3, 0, 0))
-                        .bow(bow(3, 0, 0))
-                        .extra(gapple(32), carrots(32), arrows(48), fishrod(), enderPearl(8), speed(2, 4),
-                                instantHeal(8), expBottle(40), mysteryBook("Common"), prot1Book(), sharp5Book(),
-                                armor(Material.DIAMOND_CHESTPLATE, 3, 3)));
+                        .extra(gapple(28), enderPearl(12), speed(2, 4), instantHeal(10), expBottle(40)));
 
-        reg("serpentweekly", "&aSerpent &7Weekly", "&7P3/P4 mix + books, Sharp V.\n&7Cooldown: &e7 days&7.",
+        reg("serpentweekly", "&aSerpent &7Weekly", "&7P4 chest/legs + P3 boots, Sharp V.\n&7Cooldown: &e7 days&7.",
                 Material.DIAMOND_CHESTPLATE, 604800, "apex.donator.weekly", 0,
                 new KitLoadout()
-                        .helm(armor(Material.DIAMOND_HELMET, 3, 3))
                         .chest(armor(Material.DIAMOND_CHESTPLATE, 4, 3))
                         .legs(armor(Material.DIAMOND_LEGGINGS, 4, 3))
                         .boots(armor(Material.DIAMOND_BOOTS, 3, 3))
-                        .weapon(weapon(Material.DIAMOND_SWORD, 3, 0, 0))
-                        .bow(bow(4, 1, 1))
-                        .extra(gapple(48), carrots(32), arrows(64), fishrod(), enderPearl(16), speed(2, 6),
-                                instantHeal(10), expBottle(64), mysteryBook("Common"), mysteryBook("Common"),
-                                mysteryBook("Rare"), sharp5Book(),
-                                armor(Material.DIAMOND_CHESTPLATE, 4, 3)));
+                        .weapon(weapon(Material.DIAMOND_SWORD, 5, 0, 0))
+                        .bow(bow(4, 2, 0))
+                        .extra(gapple(36), carrots(32), arrows(48), fishrod(), enderPearl(12), speed(2, 5),
+                                instantHeal(10), expBottle(48), mysteryBook("Common"), mysteryBook("Rare"),
+                                autoSpeed2Book()));
 
         // ── Apex ──────────────────────────────────────────────────────────────
         reg("apex247", "&cAPEX &7Default", "&7P3 U3 mix (chest P4) + Sharp III.\n&7Always-on rank kit.",
@@ -602,35 +572,26 @@ public class KitManager {
                         .extra(gapple(32), carrots(32), arrows(48), fishrod(), enderPearl(6), speed(2, 3),
                                 instantHeal(6), expBottle(24)));
 
-        reg("apexdaily", "&cAPEX &7Daily", "&7P3 U3 + Common, Prot I, Sharp V.\n&7Cooldown: &e24h&7.",
-                Material.DIAMOND_HELMET, 86400, "apex.donator.daily", 0,
+        reg("apexdaily", "&cAPEX &7Daily", "&7Pearls, heals, XP, gapples.\n&7Cooldown: &e24h&7.",
+                Material.GOLDEN_APPLE, 86400, "apex.donator.daily", 0,
                 new KitLoadout()
-                        .helm(armor(Material.DIAMOND_HELMET, 3, 3))
-                        .chest(armor(Material.DIAMOND_CHESTPLATE, 3, 3))
-                        .legs(armor(Material.DIAMOND_LEGGINGS, 3, 3))
-                        .boots(armor(Material.DIAMOND_BOOTS, 3, 3))
-                        .weapon(weapon(Material.DIAMOND_SWORD, 3, 0, 0))
-                        .bow(bow(3, 1, 0))
-                        .extra(gapple(32), carrots(32), arrows(48), fishrod(), enderPearl(8), speed(2, 5),
-                                instantHeal(8), expBottle(48), mysteryBook("Common"), prot1Book(), sharp5Book(),
-                                armor(Material.DIAMOND_CHESTPLATE, 3, 3)));
+                        .extra(gapple(32), enderPearl(12), speed(2, 5), instantHeal(10), expBottle(48)));
 
-        // Ceiling: P3/P4 mix (3x P4 + helm P3) + biggest util dump on long weekly CD.
-        reg("apexweekly", "&cAPEX &7Weekly", "&7P4 mix + Common/Rare, Sharp V.\n&7Cooldown: &e7 days&7.",
-                Material.DIAMOND_SWORD, 604800, "apex.donator.weekly", 0,
+        // Ceiling: 3/4 P4 (no helm) so paid weekly is not a finished kit.
+        reg("apexweekly", "&cAPEX &7Weekly", "&7P4 chest/legs/boots, Sharp V. No helm.\n&7Cooldown: &e7 days&7.",
+                Material.DIAMOND_CHESTPLATE, 604800, "apex.donator.weekly", 0,
                 new KitLoadout()
-                        .helm(armor(Material.DIAMOND_HELMET, 3, 3))
                         .chest(armor(Material.DIAMOND_CHESTPLATE, 4, 3))
                         .legs(armor(Material.DIAMOND_LEGGINGS, 4, 3))
                         .boots(armor(Material.DIAMOND_BOOTS, 4, 3))
-                        .weapon(weapon(Material.DIAMOND_SWORD, 3, 0, 1))
-                        .bow(bow(4, 2, 1))
-                        .extra(gapple(48), carrots(48), arrows(64), fishrod(), enderPearl(16), speed(2, 8),
-                                instantHeal(12), expBottle(64), mysteryBook("Common"), mysteryBook("Rare"), sharp5Book(),
-                                armor(Material.DIAMOND_CHESTPLATE, 4, 3)));
+                        .weapon(weapon(Material.DIAMOND_SWORD, 5, 0, 1))
+                        .bow(bow(4, 2, 0))
+                        .extra(gapple(40), carrots(32), arrows(48), fishrod(), enderPearl(12), speed(2, 6),
+                                instantHeal(10), expBottle(48), mysteryBook("Common"), mysteryBook("Rare"),
+                                sharp5Book()));
 
         // ── Special Kit (loadout voucher only — not in /kit menu) ─────────────
-        // Same P3/P4 mix as weeklies.
+        // Full P3/P4 mix — voucher/seasonal kits stay complete sets.
         regHidden("specialkit", "&6&lSpecial &7Kit",
                 "&7Voucher loadout.\n&7P3/P4 mix + Sharp III.",
                 Material.GOLDEN_CARROT, 604800, "apex.kit.voucher.special", 0,
@@ -714,7 +675,7 @@ public class KitManager {
 
         gui.setItem(HUB_SLOT_FREE, buildHubCategoryItem(p, "free", Material.DIAMOND_SWORD,
                 "&f&lStarter & Rewards",
-                "Diamond starter plus free weekly set.",
+                "Starter P3, daily restock, weekly pieces.",
                 "&7Everyone can use these.",
                 freeReady, true));
 
@@ -722,7 +683,7 @@ public class KitManager {
         if (hasRank) {
             gui.setItem(HUB_SLOT_RANK, buildHubCategoryItem(p, "rank", Material.DIAMOND_CHESTPLATE,
                     "&e&lRank Kits",
-                    "Diamond kits — paid weeklies dump util (P3/P4 mix).",
+                    "Always-on P3. Daily restock. Weekly pieces to build a set.",
                     "&aUnlocked &8— &f" + ChatColor.stripColor(getRankLabel(p)),
                     rankReady, true));
         } else {
@@ -951,7 +912,7 @@ public class KitManager {
         switch (category) {
             case "free":
                 titleLine = "&fStarter Kits";
-                subtitle = "&7Diamond starter and free weekly set.";
+                subtitle = "&7Starter P3, daily restock, weekly pieces.";
                 break;
             case "rank":
             case "donator":
@@ -2504,6 +2465,33 @@ public class KitManager {
     private ItemStack sharp5Book() {
         return vanillaBook(Enchantment.DAMAGE_ALL, 5, "&cSharpness V Book");
     }
+
+    /** AutoSpeed II CE book. Built locally — KitManager seeds before EnchantManager exists. */
+    private ItemStack autoSpeed2Book() {
+        ApexEnchant enchant = ApexEnchant.AUTOSPEED;
+        int level = 2;
+        if (plugin.getEnchantManager() != null) {
+            return plugin.getEnchantManager().createSecureBook(enchant, level);
+        }
+        ItemStack book = new ItemStack(Material.ENCHANTED_BOOK);
+        ItemMeta meta = book.getItemMeta();
+        if (meta == null) return book;
+        meta.setDisplayName(enchant.getRarity().getColor() + enchant.getDisplayName(level));
+        List<String> lore = new ArrayList<String>();
+        lore.addAll(CustomEnchantUtil.descriptionBulletLines(enchant));
+        lore.add("");
+        lore.add(ChatColor.YELLOW + "Drag & Drop to Apply!");
+        meta.setLore(lore);
+        book.setItemMeta(meta);
+        try {
+            de.tr7zw.changeme.nbtapi.NBTItem nbt = new de.tr7zw.changeme.nbtapi.NBTItem(book);
+            nbt.setInteger(CustomEnchantUtil.nbtKey(enchant), level);
+            return nbt.getItem();
+        } catch (Throwable ignored) {
+            return book;
+        }
+    }
+
     private ItemStack enderPearl(int n) {
         return StackableItemUtil.createVanillaStack(Material.ENDER_PEARL, n);
     }

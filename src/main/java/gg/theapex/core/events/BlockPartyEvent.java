@@ -601,6 +601,15 @@ public class BlockPartyEvent extends GameEvent implements Listener {
         return uuid != null && alivePlayers.contains(uuid);
     }
 
+    public List<String> getAliveNames() {
+        List<String> names = new ArrayList<String>();
+        for (UUID id : alivePlayers) {
+            Player p = Bukkit.getPlayer(id);
+            names.add(p != null ? p.getName() : "?");
+        }
+        return names;
+    }
+
     public boolean isGracePeriod() {
         return gracePeriod;
     }

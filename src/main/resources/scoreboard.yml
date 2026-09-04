@@ -52,13 +52,14 @@ wager:
   stake: "{detail}&7Stake: &e{stake} Pts"
 
 koth:
-  # Standard hills: Status / Capper / Capture / At HUD ({status} is colored in Java)
+  # Standard hills: Status / Capper / Capture / X / Z HUD ({status} is colored in Java)
   status: "{detail}&7Status: {status}"
   capper: "{detail}&7Capper: &6{name}"
   capper-empty: "{detail}&7Capper: &8---"
   capture: "{detail}&7Capture: &f{time}"
   capture-empty: "{detail}&7Capture: &8---"
-  at: "{detail}&7At: &f{x}&7, &f{y}&7, &f{z}"
+  x: "{detail}&7X: &f{x}"
+  z: "{detail}&7Z: &f{z}"
   # Citadel: Time + top 3
   time: "{detail}&7Time: &f{time}"
   entry: "{detail}&e#{rank}: &6{name} &7({value})"
@@ -67,21 +68,24 @@ koth:
 hardpoint:
   header: "&6&lHARDPOINT"
   zone: "{detail}&7Zone: &f{zone}"
-  at: "{detail}&7At: &f{x}&7, &f{y}&7, &f{z}"
+  x: "{detail}&7X: &f{x}"
+  z: "{detail}&7Z: &f{z}"
   rotate: "{detail}&7Rotate: &e{time}"
   ends: "{detail}&7Ends: &e{time}"
 
 dtc:
   header: "&6&lDTC"
   lives: "{detail}&7Lives: {color}{health}&7/&f{max}"
-  at: "{detail}&7At: &f{x}&7, &f{y}&7, &f{z}"
+  x: "{detail}&7X: &f{x}"
+  z: "{detail}&7Z: &f{z}"
   top: "{detail}&7#1: &6{name} &8- &d{breaks}"
   top-empty: "{detail}&7#1: &8---"
 
 kotl:
   header: "&e&lKing of the Ladder"
   time: "{detail}&7Time: &e{time}"
-  at: "{detail}&7At: &f{x}&7, &f{y}&7, &f{z}"
+  x: "{detail}&7X: &f{x}"
+  z: "{detail}&7Z: &f{z}"
   on-peak: "{detail}&7On peak: &a{seconds}s"
   climb: "{detail}&7Climb the iron peak!"
 
@@ -94,9 +98,7 @@ boss:
 oitc:
   header: "&e&lOITC"
   target: "{detail}&7Target: &c{target}"
-  top: "{detail}&7#1: &e{name} &8- &c{kills}"
-  top-empty: "{detail}&7#1: &8---"
-  you: "{detail}&7You: &e{kills}&8/{target}"
+  entry: "{detail}&f{name} &8- &c{kills}"
 
 relic:
   header: "&6&lRELIC"
@@ -104,30 +106,23 @@ relic:
   time: "{detail}&7Time: &e{time}"
   holder: "{detail}&7Holder: &6{name} &8- &e{seconds}s"
   holder-empty: "{detail}&7Relic: &emid"
-  top: "{detail}&7#1: &e{name} &8- &e{seconds}s"
-  top-empty: "{detail}&7#1: &8---"
-  you: "{detail}&7You: &e{seconds}s"
+  entry: "{detail}&f{name} &8- &e{seconds}s"
 
 hungergames:
   header: "&6&lHUNGER GAMES"
   alive: "{detail}&7Alive: &f{alive}"
-  border: "{detail}&7Circle: &f{border}"
+  border: "{detail}&7Border: &f{border}"
   grace: "{detail}&7Grace"
   time: "{detail}&7Time: &e{time}"
-  top: "{detail}&7#1: &e{name} &8- &c{kills}"
-  top-empty: "{detail}&7#1: &8---"
-  you-alive: "{detail}&7You: &e{kills} &7kills"
-  you-spectating: "{detail}&7You: &7Spectating"
+  refill: "{detail}&7Refill: &e{time}"
+  feast: "{detail}&6Feast"
+  deathmatch: "{detail}&cDeathmatch"
 
 lms:
   header: "&6&lLMS"
   alive: "{detail}&7Alive: &f{alive}"
   border: "{detail}&7Border: &f{border}"
   time: "{detail}&7Time: &e{time}"
-  top: "{detail}&7#1: &e{name} &8- &c{kills}"
-  top-empty: "{detail}&7#1: &8---"
-  you-alive: "{detail}&7You: &e{kills} &7kills"
-  you-spectating: "{detail}&7You: &7Spectating"
 
 tdm:
   header: "&6&lTDM"
@@ -137,22 +132,18 @@ tdm:
   team-blue: "{detail}&7Team: &9BLUE"
   team-spec: "{detail}&7Team: &7Spec"
   alive: "{detail}&7Alive: &c{red} &8vs &9{blue}"
-  you: "{detail}&7You: &e{kills} &7kills"
 
 minigame:
   waiting: "{detail}&7Waiting for players"
   starting: "{detail}&7Starts: &e{time}s"
   players: "{detail}&7Players: &f{joined}&7/&f{max}"
   map: "{detail}&7Map: &f{map}"
+  entry: "{detail}&f{name}"
 
 ffa:
   header: "&b&lFFA"
   alive: "{detail}&7Alive: &f{alive}"
   time: "{detail}&7Time: &e{time}"
-  top: "{detail}&7#1: &e{name} &8- &c{kills}"
-  top-empty: "{detail}&7#1: &8---"
-  you: "{detail}&7You: &e{kills} &7kills"
-  you-spectating: "{detail}&7You: &7Spectating"
 
 sumo:
   header: "&6&lSUMO"
@@ -161,16 +152,12 @@ sumo:
   fight: "{detail}&aFight!"
   next: "{detail}&7Next round"
   queue: "{detail}&7Queue: &f{queue}"
-  you-fight: "{detail}&7You: &aFighting"
-  you-wait: "{detail}&7You: &7Waiting"
 
 spleef:
   header: "&b&lSPLEEF"
   alive: "{detail}&7Alive: &f{alive}"
   grace: "{detail}&7Grace"
   go: "{detail}&aDig!"
-  you-alive: "{detail}&7You: &aAlive"
-  you-spectating: "{detail}&7You: &7Spectating"
 
 blockparty:
   header: "&d&lBLOCK PARTY"
@@ -179,7 +166,6 @@ blockparty:
   color: "{detail}&7Stand: {color}"
   time: "{detail}&7Time: &e{time}s"
   alive: "{detail}&7Alive: &f{alive}"
-  you-spectating: "{detail}&7You: &7Spectating"
 
 redrover:
   header: "&6&lRED ROVER"

@@ -4,6 +4,7 @@ import de.tr7zw.changeme.nbtapi.NBTItem;
 import gg.theapex.core.ApexCore;
 import gg.theapex.core.utils.ChatUtil;
 import gg.theapex.core.utils.ItemBuilder;
+import gg.theapex.core.utils.SkullTextureUtil;
 import org.bukkit.Bukkit;
 import org.bukkit.Material;
 import org.bukkit.Sound;
@@ -48,6 +49,7 @@ public class PetUpgradeGUI implements Listener {
     // ─────────────────────────────────────────────
 
     public void openUpgradeGUI(Player player) {
+        plugin.getPetManager().ensureRepairedPetInHand(player);
         ItemStack hand = player.getItemInHand();
 
         if (hand == null || hand.getType() == Material.AIR) {
@@ -83,6 +85,7 @@ public class PetUpgradeGUI implements Listener {
 
         // Pet preview (center top)
         ItemStack petPreview = plugin.getPetManager().createPetItem(type, level);
+        ItemStack profileSource = petPreview.clone();
         ItemMeta previewMeta = petPreview.getItemMeta();
         List<String> previewLore = previewMeta.getLore() == null ? new ArrayList<>() : previewMeta.getLore();
         previewLore.add("");
@@ -90,6 +93,7 @@ public class PetUpgradeGUI implements Listener {
         previewLore.add(ChatUtil.color("&7Cost: &6$" + String.format("%,d", cost)));
         previewMeta.setLore(previewLore);
         petPreview.setItemMeta(previewMeta);
+        SkullTextureUtil.reapplyAfterMetaWrite(petPreview, profileSource);
         gui.setItem(13, petPreview);
 
         // CONFIRM — Green block (slot 11)

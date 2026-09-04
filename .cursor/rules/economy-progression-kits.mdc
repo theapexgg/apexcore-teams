@@ -9,7 +9,7 @@ Companion to `minecraft-1.8.9.mdc`. CarbonSpigot 1.8.9 / Java 8 only.
 
 ## Kit ladder invariants
 
-- **247 / daily / weekly:** full diamond (armor + sword) on every cadence. Spawn / 247 is **P3 mix**; weeklies are **P3/P4 mix** (chest/legs often P4U3). Kit ceiling is **P4U3 mix**, not P5
+- **247:** full diamond **P3 mix**, Starter-tagged. **Daily:** fight-back util only (pearls / heals / XP / gapples). **Weekly:** partial mergeable **P3/P4** (2–3 pieces, never 4/4) plus books. Kit ceiling is **P4U3 mix**, not P5
 - **No iron gear in seeded kits** — armor and swords are diamond; Sharp scales by rank / cooldown
 - **No monthly kits** — do not re-add `*monthly` seed IDs
 - Prefer normal golden apples + golden carrots on kits; enchanted golden apples (god apples) are **`/shop` only**

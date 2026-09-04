@@ -2,10 +2,31 @@
 
 Player- and staff-facing notes for shipped changes. Newest first.
 
+## 2026-09-04 — Bug hunt
+
+### Fixed
+- **Hunger Games:** death bags drop on the ground again (event guard was wiping them).
+- **Vault / `/ec`:** crash/kick with the GUI open saves before unload, so items no longer clone.
+- **Hills:** Team Points stay at 0 when nobody stood on the plate for 5s. One body is still 50%.
+- **Outposts:** a 10m capture lock no longer freezes the bar. Locked bodies cannot fill or drain.
+- **Clash:** a live hill, Hardpoint, or pop gate no longer burns the slot. It retries for **90 minutes** so Saturday Citadel cannot skip Clash.
+- **Team War:** DC restore no longer skips KitPvP auto-kit forever. `/networkcore:spawn` cannot leave the fight.
+- **Arsenal:** loot is mix plate biased to helm/boots (the weekly gaps) plus shop-scale pearls / XP / gapples / webs. Combat buff is the plate (`thearsenal_cap`), not the whole building.
+
+---
+
+## 2026-09-04 — Scoreboard coords fit
+
+### Changed
+- KoTH, Hardpoint, DTC, and King of the Ladder sidebars show **X:** and **Z:** on two lines instead of one long `At: x, y, z`.
+
+---
+
 ## 2026-09-04 — Hunger Games BR
 
 ### Changed
 - **Hunger Games** is a full bowl fight now: loot, hunger, death bags, combat webs in the bowl, chest refill every few minutes, feast at first shrink, deathmatch when three are left or the border bottoms out. Ten minute cap. Compass tracks the nearest alive player.
+- Minigame sidebars show the match and who is in it. Warzone stats and personal `#1` / `You` lines stay off those boards.
 
 ---
 
@@ -13,10 +34,65 @@ Player- and staff-facing notes for shipped changes. Newest first.
 
 ### Fixed
 - **Team War:** DC during match end no longer eats the kit stash. `/cw win` stops the live fight first. Dead specs cannot `/spawn` out. Cross-match hits are blocked.
-- **Hunger Games:** Switch Snowballs only swap alive HG fighters. Empty loot region warns instead of silent empty chests.
+- **Hunger Games:** combat webs place in the bowl, ground loot and hunger work, Switch Snowballs only swap alive HG fighters. Empty loot region warns instead of silent empty chests.
 - **Relic:** full inventory no longer bounces the star.
 - **Stims:** delayed Strength restore cannot land in a duel, tournament, or minigame. Chugs are blocked there. LMS still allows them.
 - **Bounty:** a bounty star no longer stacks with the 7% grind-star roll.
+
+---
+
+## 2026-09-04 — Outposts + Clash
+
+### Changed
+- **The Drip outpost is gone.** The pad is **Clash** now: 90s consecutive hold, ~9 times a day in KoTH gaps. Copy is `CLASH`. Drip set / blade / axe / tag stay.
+- Taking an outpost locks **you** for **10 minutes** from filling or draining other sites. You can still defend a site your team already owns.
+- Arsenal +5% damage and Shrine DR only apply **on live capture points** (outpost plates, KoTH / Clash / Citadel, Hardpoint, DTC core). Mint / Forge money and Shrine XP stay always-on.
+- Arsenal drops a **mix plate** (P3 or P4) plus one util, not a junk pile.
+- Hill Team Points scale with bodies on the objective for 5s+: 1 teammate 50%, 2 75%, 3+ full. Cash and keys are unchanged.
+- Weekly `$` follows contested score only (hills, Clash, events, bosses). Outpost tickers and votes still add season totals, not the weekly board.
+
+---
+
+## 2026-09-04 — Combo and Repulse retired
+
+### Changed
+- **Combo** and **Repulse** are gone. They no longer apply in combat, and existing lore/NBT is stripped on join, reload, vaults, chests, and pickup. Leftover books become a same-tier mystery book.
+- **Plasma** is **I only**. Existing Plasma II downranks to I.
+
+---
+
+## 2026-09-04 — Weekly kits drip a loadout
+
+### Changed
+- **Daily kits** are fight-back only (pearls, heals, XP, gapples). Rank dailies no longer dump a second full diamond set.
+- **Weekly kits** hand mergeable pieces, not a finished 4/4. Default is chest + legs P3 and Sharp III. Ranks scale up to 3/4 P4. Helm/boots still come from `/shop`, loot, or later weeks. `kits.yml` seed-version **15**.
+
+---
+
+## 2026-09-04 — Relic: grab it, hold it
+
+### Changed
+- **Relic** now teaches the mode: join line, 5s countdown titles, GO chat, and scoreboard `Hold to: 45s`.
+- The star sits half a block up with a **Relic / Hold this item** hologram and a spark column so it is not lost in woods. Compass points at it (or the holder).
+- Holder is obvious: slowness swirl, spark trail, gold `[RELIC]` nametag. Kill them to steal it.
+
+---
+
+## 2026-09-04 — Vault / ender chest dupe patch
+
+### Fixed
+- Personal vaults and `/ec` now save on quit, autosave, and plugin disable — not only when the GUI closes. Taking items out then crashing or restarting the server no longer cloned them.
+- Staff offline ender-chest edit is locked while the owner (or another staff) has that chest open. Online players cannot be edited through the offline copy.
+- Set / sword upgrade menus block number-key, double-click collect, and hotbar swap — 1.8 click styles that pull display clones out of those GUIs.
+
+---
+
+## 2026-09-04 — Stars replace heads and emeralds
+
+### Changed
+- **Kills** (7%) and **bounty claims** drop a grind Nether Star instead of a player head.
+- **Supply caches** drop grind stars instead of emeralds. Sell at the **Star Merchant** for **$50** each (was $12).
+- Leftover heads and emeralds still sell — Star Merchant takes those too. Right-click heads and Emerald Merchant still work.
 
 ---
 
@@ -34,6 +110,20 @@ Player- and staff-facing notes for shipped changes. Newest first.
 
 ---
 
+## 2026-09-04 — Stims are chugs
+
+### Changed
+- **Titan Stimulant** is a Strength I chug for **5:00**. **Rage Serum** is **7:00**. **Apex Stim** is **10:00**. No more 3–5s bursts. Apex dropped Regen / Resist / Slow.
+
+---
+
+## 2026-09-04 — Strength I only
+
+### Changed
+- **Strength I is the cap.** Strength II and III no longer apply. Leftover II/III bottles convert to Strength I, including splash. Stimulants, shop, crates, and fishing already mint I.
+
+---
+
 ## 2026-09-04 — LMS keeps pots
 
 ### Fixed
@@ -41,6 +131,18 @@ Player- and staff-facing notes for shipped changes. Newest first.
 
 ---
 
+## 2026-09-03 — First-join ping is staff-only
+
+### Changed
+- **First join:** `#N joined APEX` no longer hits the whole server. Staff still see it.
+
+---
+## 2026-09-03 — Relic picks up again
+
+### Fixed
+- **Relic:** walking over the star now gives it. Event pickup-block was eating the Relic.
+
+---
 ## 2026-09-03 — Prestige is +0.5 / +0.5% per 100
 
 ### Changed
@@ -55,7 +157,6 @@ Player- and staff-facing notes for shipped changes. Newest first.
 - Team Wager stays: own kit, last standing, keep items, optional stake. Hidden Elo is matchmaking only.
 
 ---
-
 ## 2026-09-02 — Ranked anti-abuse
 
 ### Added
@@ -68,6 +169,14 @@ Player- and staff-facing notes for shipped changes. Newest first.
 - Pair / clan Ranked cooldowns **persist** across restarts.
 - `/team wager reverse` now refunds the chip (`±stake`), not the pot. Team Point boosters no longer multiply Ranked pots.
 - Instant Ranked wipes ping staff.
+- Ranked deaths **keep your kit**. Last-man wipe and spawn auto-kit no longer eat it. Pearls work. Disconnect has the 30s reconnect window.
+
+---
+
+## 2026-09-02 — Tab list is Name [TAG]
+
+### Changed
+- **Tab list:** `Mixtray [APEX]`. Same as the nametag. Team nametag colour on both.
 
 ---
 
@@ -79,7 +188,19 @@ Player- and staff-facing notes for shipped changes. Newest first.
 
 ---
 
-## 2026-09-02 — Ranked Team Wager
+## 2026-09-02 — Tab list uses team nametag colour
+
+### Changed
+- After `[TAG]` the IGN is **team nametag colour** (the `/team` upgrade), not rank. Same colour on the above-head name. No colour unlocked yet is `&7`. Solo players stay rank / `/rankcolor`.
+
+---
+
+## 2026-09-02 — Ops dashboard (v2)
+
+### Added
+- Staff **Ops** is a real board now: today-by-hour, occupancy heatmap, unique-join trend, this-period vs last-period, and a day table. Also crates, kits, minigames, KoTH, KDR, unique killers. Days before rollups shipped stay marked as backfill.
+
+---
 
 ### Added
 - **Ranked** — captains pick 3, 4, or 5, then queue or challenge a tag. Same size only. Own kit, last team standing, keep items. One Elo board. **500 Team Points** to play. Stake 250 / 500 / 1000 Pts. NPC or `/team wager`.
@@ -94,10 +215,10 @@ Player- and staff-facing notes for shipped changes. Newest first.
 
 ---
 
-## 2026-09-02 — Famous is yellow, not APEX gold
+## 2026-09-02 — Famous is white, not APEX gold
 
 ### Changed
-- **Famous** name colour is yellow (`&e`), not gold. APEX stays `&6`. LuckPerms prefix if you still use one: `&8[&eFamous&8] &e`.
+- **Famous** name colour is white (`&f`). APEX stays gold (`&6`). LuckPerms prefix if you still use one: `&8[&fFamous&8] &f`.
 - Famous / Media win over inherited APEX for chat colour and hover rank, so a creator with APEX perks does not show as APEX.
 
 ---

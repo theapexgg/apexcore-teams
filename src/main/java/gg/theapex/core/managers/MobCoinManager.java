@@ -729,9 +729,9 @@ public class MobCoinManager implements Listener {
         rotatingPool.add(new ShopEntry("Web Field x3",
                 35, "Places a 3x3", items.getRareCombatWeb(3)));
         rotatingPool.add(new ShopEntry("Apex Stim",
-                60, "Regen IV + Str II + Resist III", items.createApexStim()));
+                60, "Strength I chug (10:00)", items.createApexStim()));
         rotatingPool.add(new ShopEntry("Titan Stimulant x2",
-                40, "Strength I burst (3-5s)", stack(items.createTitanStimulant(), 2)));
+                40, "Strength I chug (5:00)", stack(items.createTitanStimulant(), 2)));
         rotatingPool.add(new ShopEntry("Nether Star x5",
                 100, "Bulk trade currency", new ItemStack(Material.NETHER_STAR, 5)));
         rotatingPool.add(new ShopEntry("XP Bottle x48",

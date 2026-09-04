@@ -13,6 +13,7 @@ import gg.theapex.core.util.WeekendRewardBoost;
 import gg.theapex.core.utils.ApexTheme;
 import gg.theapex.core.utils.ApexTypography;
 import gg.theapex.core.utils.ChatUtil;
+import gg.theapex.core.utils.ContestPresence;
 import gg.theapex.core.utils.TitleUtils;
 import gg.theapex.core.utils.VanillaXpUtil;
 import org.bukkit.*;
@@ -56,6 +57,8 @@ public class HardpointEvent implements Listener {
     private final Map<String, Integer> clanScores = new ConcurrentHashMap<String, Integer>();
     // Solo scoring — UUID → totalPoints
     private final Map<UUID, Integer> soloScores = new ConcurrentHashMap<UUID, Integer>();
+    // Seconds each player stood in any live Hardpoint zone this event
+    private final Map<UUID, Integer> zonePresenceSeconds = new ConcurrentHashMap<UUID, Integer>();
     // Current zone's points earned (resets per zone rotation)
     private int currentZonePointsAwarded = 0;
 
@@ -81,6 +84,7 @@ public class HardpointEvent implements Listener {
 
         eventTimeRemaining = manager.getEventDuration();
         zoneTimeRemaining  = manager.getZoneDuration();
+        zonePresenceSeconds.clear();
 
         // Build zone rotation (shuffle to avoid predictability)
         zoneRotation = new ArrayList<String>(manager.getZonePool());
@@ -139,6 +143,7 @@ public class HardpointEvent implements Listener {
 
         for (Player p : Bukkit.getOnlinePlayers()) {
             if (isPlayerInActiveZone(p)) {
+                ContestPresence.tick(zonePresenceSeconds, p.getUniqueId());
                 Clan clan = plugin.getClanManager().getClanByPlayer(p);
                 if (clan != null) {
                     clansInZone.computeIfAbsent(clan.getId(), k -> new ArrayList<Player>()).add(p);
@@ -392,8 +397,13 @@ public class HardpointEvent implements Listener {
         int clanPointsCfg = manager.getRewardClanPoints(tier);
         double clanPointsAwarded = 0;
         if (clanPointsCfg > 0 && plugin.getClanManager() != null) {
-            clanPointsAwarded = plugin.getClanManager().modifyCompetitivePoints(clan, clanPointsCfg, true,
-                    "hardpoint-" + tier.toLowerCase(), "system", "Hardpoint " + tier);
+            int present = ContestPresence.countClanMembers(
+                    zonePresenceSeconds, clan, ContestPresence.minSeconds(plugin));
+            clanPointsAwarded = ContestPresence.scaleTeamPoints(plugin, clanPointsCfg, present);
+            if (clanPointsAwarded != 0) {
+                clanPointsAwarded = plugin.getClanManager().modifyCompetitivePoints(clan, clanPointsAwarded, true,
+                        "hardpoint-" + tier.toLowerCase(), "system", "Hardpoint " + tier);
+            }
         }
 
         awardHardpointTeamTokens(clan, tier);

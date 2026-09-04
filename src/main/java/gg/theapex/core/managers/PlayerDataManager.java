@@ -639,12 +639,13 @@ public class PlayerDataManager {
 
         // Tags
         final List<String> ownedTagsSnap = new ArrayList<>(data.getOwnedTags());
-        String activeTagSnap             = data.getActiveTag();
-        if (activeTagSnap != null && (activeTagSnap.isEmpty()
-                || activeTagSnap.equalsIgnoreCase("default")
-                || activeTagSnap.equalsIgnoreCase("player"))) {
-            activeTagSnap = null;
+        String rawActiveTag = data.getActiveTag();
+        if (rawActiveTag != null && (rawActiveTag.isEmpty()
+                || rawActiveTag.equalsIgnoreCase("default")
+                || rawActiveTag.equalsIgnoreCase("player"))) {
+            rawActiveTag = null;
         }
+        final String activeTagSnap = rawActiveTag;
 
         // Bounty / duels / cf
         final int duelWinsSnap   = data.getDuelWins();

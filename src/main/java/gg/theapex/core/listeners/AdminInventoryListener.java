@@ -15,6 +15,7 @@ import org.bukkit.event.Listener;
 import org.bukkit.event.inventory.InventoryClickEvent;
 import org.bukkit.event.inventory.InventoryCloseEvent;
 import org.bukkit.event.inventory.InventoryDragEvent;
+import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.PlayerInventory;
@@ -110,8 +111,22 @@ public class AdminInventoryListener implements Listener {
     }
 
     public void openOfflineEnderChest(Player admin, UUID targetId, String targetName, int size) {
+        Player online = Bukkit.getPlayer(targetId);
+        if (online != null && online.isOnline()) {
+            admin.sendMessage(ChatColor.RED + "That player is online. Wait until they close their ender chest.");
+            return;
+        }
+        if (plugin.getEnderChestCommand() != null
+                && !plugin.getEnderChestCommand().tryLockChest(targetId, admin.getUniqueId())) {
+            admin.sendMessage(ChatColor.RED + "That ender chest is already open.");
+            return;
+        }
+
         PlayerData data = plugin.getPlayerDataManager().getOrLoadData(targetId, targetName);
         if (data == null) {
+            if (plugin.getEnderChestCommand() != null) {
+                plugin.getEnderChestCommand().unlockChest(targetId, admin.getUniqueId());
+            }
             admin.sendMessage(ChatColor.RED + "Could not load data.");
             return;
         }
@@ -385,33 +400,73 @@ public class AdminInventoryListener implements Listener {
     public void onClose(InventoryCloseEvent e) {
         if (!(e.getPlayer() instanceof Player)) return;
         Player admin = (Player) e.getPlayer();
-        UUID adminId = admin.getUniqueId();
         Inventory top = e.getInventory();
+        if (top != null && top.getHolder() instanceof InvSeeHolder) {
+            persistInvSeeOnClose(admin, top, true);
+        } else {
+            clearOnlineInvSeeState(admin.getUniqueId());
+        }
+        persistOfflineEnderChest(admin, top, true);
+    }
 
-        if (top.getHolder() instanceof InvSeeHolder && canEditInvSee(admin)) {
-            InvSeeHolder holder = (InvSeeHolder) top.getHolder();
-            if (holder.isOnline()) {
-                Player target = Bukkit.getPlayer(holder.getTargetId());
-                if (target != null && target.isOnline()) {
-                    Set<Integer> touched = onlineInvSeeTouchedSlots.get(adminId);
-                    if (touched != null && !touched.isEmpty()) {
-                        if (hasUntouchedDivergence(adminId, target)) {
-                            admin.sendMessage(ChatColor.YELLOW + "Target inventory changed while viewing; preserving untouched slots.");
-                        }
-                        applyTouchedGuiToPlayer(top, target, touched);
+    @EventHandler
+    public void onQuit(PlayerQuitEvent event) {
+        Player admin = event.getPlayer();
+        persistOpenOfflineInventories(admin, true);
+    }
+
+    /** Autosave/disable: write staff offline invsee/EC into PlayerData without dropping the lock. */
+    public void flushOpenEditors(boolean closeSessions) {
+        for (Player admin : Bukkit.getOnlinePlayers()) {
+            persistOpenOfflineInventories(admin, closeSessions);
+        }
+    }
+
+    public void persistOpenOfflineInventories(Player admin, boolean closeSession) {
+        if (admin == null) return;
+        Inventory top = null;
+        try {
+            top = admin.getOpenInventory().getTopInventory();
+        } catch (Exception ignored) {
+        }
+        if (top != null && top.getHolder() instanceof InvSeeHolder) {
+            persistInvSeeOnClose(admin, top, closeSession);
+        }
+        persistOfflineEnderChest(admin, top, closeSession);
+    }
+
+    private void persistInvSeeOnClose(Player admin, Inventory top, boolean closeSession) {
+        if (!canEditInvSee(admin)) {
+            if (closeSession) clearOnlineInvSeeState(admin.getUniqueId());
+            return;
+        }
+        InvSeeHolder holder = (InvSeeHolder) top.getHolder();
+        UUID adminId = admin.getUniqueId();
+        if (holder.isOnline()) {
+            Player target = Bukkit.getPlayer(holder.getTargetId());
+            if (target != null && target.isOnline()) {
+                Set<Integer> touched = onlineInvSeeTouchedSlots.get(adminId);
+                if (touched != null && !touched.isEmpty()) {
+                    if (closeSession && hasUntouchedDivergence(adminId, target)) {
+                        admin.sendMessage(ChatColor.YELLOW + "Target inventory changed while viewing; preserving untouched slots.");
+                    }
+                    applyTouchedGuiToPlayer(top, target, touched);
+                    if (closeSession) {
                         logInvSeeChanges(admin, holder.getTargetId(), invSeeTargetNames.getOrDefault(adminId, target.getName()),
                                 onlineInvSeeBaselines.get(adminId), snapshotTarget(target));
                     }
                 }
-            } else {
-                PlayerData data = plugin.getPlayerDataManager().getOrLoadData(holder.getTargetId(), null);
-                if (data != null) {
-                    ItemStack[] mainContents = new ItemStack[36];
-                    for (int i = 0; i < 36; i++) mainContents[i] = top.getItem(i);
-                    ItemStack[] armorContents = new ItemStack[4];
-                    for (int i = 0; i < 4; i++) armorContents[i] = top.getItem(InvSeeHolder.ARMOR_START + i);
-                    data.setInventoryData(BukkitSerialization.toBase64(mainContents));
-                    data.setArmorData(BukkitSerialization.toBase64(armorContents));
+            }
+        } else {
+            PlayerData data = plugin.getPlayerDataManager().getOrLoadData(holder.getTargetId(), null);
+            if (data != null) {
+                ItemStack[] mainContents = new ItemStack[36];
+                for (int i = 0; i < 36; i++) mainContents[i] = top.getItem(i);
+                ItemStack[] armorContents = new ItemStack[4];
+                for (int i = 0; i < 4; i++) armorContents[i] = top.getItem(InvSeeHolder.ARMOR_START + i);
+                data.setInventoryData(BukkitSerialization.toBase64(mainContents));
+                data.setArmorData(BukkitSerialization.toBase64(armorContents));
+                if (closeSession) {
                     plugin.getPlayerDataManager().saveDataDirectly(data);
                     logInvSeeChanges(admin, holder.getTargetId(), invSeeTargetNames.getOrDefault(adminId, data.getName()),
                             offlineInvSeeBaselines.get(adminId), snapshotInventoryGui(top));
@@ -419,16 +474,30 @@ public class AdminInventoryListener implements Listener {
                 }
             }
         }
-        clearOnlineInvSeeState(adminId);
+        if (closeSession) clearOnlineInvSeeState(adminId);
+    }
 
-        if (offlineEnderEditors.containsKey(adminId)) {
-            UUID targetId = offlineEnderEditors.remove(adminId);
+    private void persistOfflineEnderChest(Player admin, Inventory inventory, boolean closeSession) {
+        UUID adminId = admin.getUniqueId();
+        UUID targetId = offlineEnderEditors.get(adminId);
+        if (targetId == null) return;
+
+        boolean looksLikeEc = inventory != null && inventory.getTitle() != null
+                && inventory.getTitle().startsWith(ChatColor.LIGHT_PURPLE + "Offline EC:");
+        if (looksLikeEc) {
             PlayerData data = plugin.getPlayerDataManager().getOrLoadData(targetId, null);
-
             if (data != null) {
-                data.setEnderChestData(BukkitSerialization.toBase64(e.getInventory().getContents()));
-                plugin.getPlayerDataManager().saveDataDirectly(data);
-                admin.sendMessage(ChatColor.GREEN + "Offline Ender Chest saved.");
+                data.setEnderChestData(BukkitSerialization.toBase64(inventory.getContents()));
+                if (closeSession) {
+                    plugin.getPlayerDataManager().saveDataDirectly(data);
+                    admin.sendMessage(ChatColor.GREEN + "Offline Ender Chest saved.");
+                }
+            }
+        }
+        if (closeSession) {
+            offlineEnderEditors.remove(adminId);
+            if (plugin.getEnderChestCommand() != null) {
+                plugin.getEnderChestCommand().unlockChest(targetId, adminId);
             }
         }
     }

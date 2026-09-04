@@ -902,11 +902,11 @@ public class ClanManager {
         }
         clan.setPoints(after);
 
-        // Mirror the applied delta onto the current weekly sprint score.
+        // Mirror contested sources onto this week's board. Season totals still get everything.
         TeamSprintManager sprint = plugin.getTeamSprintManager();
         if (sprint != null) {
             sprint.ensureClanWeekCurrent(clan);
-            if (sprint.isSprintActive() && finalPoints != 0) {
+            if (sprint.isSprintActive() && finalPoints != 0 && countsTowardWeekly(source)) {
                 double weeklyAfter = clan.getWeeklyPoints() + finalPoints;
                 if (weeklyAfter < 0) weeklyAfter = 0;
                 clan.setWeeklyPoints(weeklyAfter);
@@ -918,6 +918,26 @@ public class ClanManager {
         saveClan(clan);
         updateLeaderboard();
         return finalPoints;
+    }
+
+    /**
+     * Weekly $ follows contested map score. Season totals still count every source.
+     */
+    boolean countsTowardWeekly(String source) {
+        if (source == null || source.isEmpty()) return false;
+        List<String> prefixes = plugin.getConfig().getStringList("team-sprints.weekly-sources");
+        if (prefixes == null || prefixes.isEmpty()) {
+            prefixes = Arrays.asList(
+                    "koth-", "citadel-", "clash-", "hardpoint-", "dtc-",
+                    "boss-", "bloodbath", "target-event", "locked-airdrop", "clanwar-");
+        }
+        String lower = source.toLowerCase(Locale.ROOT);
+        for (String raw : prefixes) {
+            if (raw == null || raw.trim().isEmpty()) continue;
+            String prefix = raw.trim().toLowerCase(Locale.ROOT);
+            if (lower.equals(prefix) || lower.startsWith(prefix)) return true;
+        }
+        return false;
     }
 
     /** @deprecated Use {@link #modifyCompetitivePoints} with source metadata. */

@@ -76,6 +76,12 @@ public final class ApexTheme {
         return ChatUtil.channel("OUTPOST") + ChatUtil.color("&f" + outpostName + " &8· &c&lLocked &7" + timeLeft);
     }
 
+    /** Personal cap lock after finishing a take. */
+    public static String barPlayerCapLock(String outpostName, String timeLeft) {
+        return ChatUtil.channel("OUTPOST") + ChatUtil.color("&cCap lock &f" + timeLeft
+                + " &8· &7cannot start &f" + outpostName);
+    }
+
     /** Solo player in a capture zone without a team. */
     public static String barOutpostSolo(String outpostName) {
         return ChatUtil.channel("OUTPOST") + ChatUtil.color("&7Need a team to cap &e" + outpostName);
@@ -588,6 +594,23 @@ public final class ApexTheme {
         );
     }
 
+    public static void announceClashStart(String displayName, int captureSeconds, String coordsLine,
+                                          String rewardsLine) {
+        StringBuilder hover = new StringBuilder();
+        hover.append("&7Hold the plate uninterrupted to capture it");
+        hover.append("\n").append(metaLine("Capture time", formatOgClock(captureSeconds)));
+        hover.append("\n").append(metaLine("Location", "&cWarzone"));
+        if (rewardsLine != null && !rewardsLine.isEmpty()) {
+            hover.append("\n\n").append(metaLine("Rewards", rewardsLine));
+        }
+        BroadcastUtil.centeredStackHover(
+                "&6&lCLASH",
+                hover.toString(),
+                "&f" + displayName + " &7is live.",
+                coordsLine
+        );
+    }
+
     /** Back-compat when rewards are omitted. */
     public static void announceKothStart(String displayName, int captureSeconds, String coordsLine) {
         announceKothStart(displayName, captureSeconds, coordsLine, null);
@@ -620,6 +643,14 @@ public final class ApexTheme {
         );
     }
 
+    public static void announceClashCapActive(String capperName, String displayName) {
+        BroadcastUtil.centeredStackHover(
+                "&6&lCLASH",
+                "&7Contest the plate to stop them",
+                "&f" + capperName + " &7is capturing &f" + displayName + "&7."
+        );
+    }
+
     public static void announceKothNoWinner(String displayName) {
         BroadcastUtil.centeredStack(
                 "&c&lKOTH ENDED",
@@ -630,6 +661,14 @@ public final class ApexTheme {
     public static void announceKothCancelled(String displayName, int minutes) {
         BroadcastUtil.centeredStack(
                 "&c&lKOTH ENDED",
+                "&f" + displayName + " &7was cancelled - not captured in &e"
+                        + minutes + " minutes&7."
+        );
+    }
+
+    public static void announceClashCancelled(String displayName, int minutes) {
+        BroadcastUtil.centeredStack(
+                "&c&lCLASH ENDED",
                 "&f" + displayName + " &7was cancelled - not captured in &e"
                         + minutes + " minutes&7."
         );

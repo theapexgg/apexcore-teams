@@ -25,7 +25,7 @@ public class VaultListener implements Listener {
         Player player = (Player) event.getPlayer();
 
         String title = event.getView().getTitle();
-        if (title == null || !title.startsWith(ChatColor.GOLD + "Vault #")) return;
+        if (!VaultManager.isVaultTitle(title)) return;
 
         try {
             String[] parts = title.split("#");
@@ -44,6 +44,9 @@ public class VaultListener implements Listener {
 
     @EventHandler
     public void onPlayerQuit(PlayerQuitEvent event) {
+        // Persist before releasing the session — a quit that skips InventoryClose
+        // used to keep the old vault in Mongo while items were already in inventory.
+        vaultManager.persistOpenIfAny(event.getPlayer(), true);
         vaultManager.forceCloseVault(event.getPlayer());
     }
 }

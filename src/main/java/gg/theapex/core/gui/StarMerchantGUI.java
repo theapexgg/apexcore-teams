@@ -38,11 +38,12 @@ public class StarMerchantGUI implements Listener {
         // Sell All button — slot 13 (centre of 3-row GUI)
         ItemStack sellBtn = new ItemStack(Material.NETHER_STAR);
         ItemMeta meta = sellBtn.getItemMeta();
-        meta.setDisplayName(ChatUtil.color("&6&lSell All Grind Stars"));
+        meta.setDisplayName(ChatUtil.color("&6&lSell All"));
         meta.setLore(Arrays.asList(
                 ChatUtil.color(""),
                 ChatUtil.color("&7Click to trade all &6Grind Stars&7"),
                 ChatUtil.color("&7in your inventory for &acash&7."),
+                ChatUtil.color("&8Leftover heads and emeralds too."),
                 ChatUtil.color(""),
                 ChatUtil.color("&e▶ Click to confirm")
         ));

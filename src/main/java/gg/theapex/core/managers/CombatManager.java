@@ -96,6 +96,11 @@ public class CombatManager implements Listener {
                 && (plugin.getWagerManager().isInWager(victim) || plugin.getWagerManager().isInWager(attacker))) {
             return;
         }
+        if (plugin.getClanWarManager() != null && plugin.getClanWarManager().getFights() != null
+                && (plugin.getClanWarManager().getFights().isInFight(victim)
+                || plugin.getClanWarManager().getFights().isInFight(attacker))) {
+            return;
+        }
 
         long now = System.currentTimeMillis();
         boolean isSelf = victim.equals(attacker);

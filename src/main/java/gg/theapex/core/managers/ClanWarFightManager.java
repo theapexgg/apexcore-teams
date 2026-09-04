@@ -736,15 +736,27 @@ public class ClanWarFightManager implements Listener {
             if (pending.stashArmor != null) p.getInventory().setArmorContents(cloneItems(pending.stashArmor));
             p.updateInventory();
         }
+        UUID id = p.getUniqueId();
+        stashContents.remove(id);
+        stashArmor.remove(id);
+        deathContents.remove(id);
+        deathArmor.remove(id);
+        keepKitUntilRespawn.add(id);
         p.setGameMode(GameMode.SURVIVAL);
         p.setAllowFlight(false);
         p.setFlying(false);
         if (plugin.getEventManager() != null) {
-            plugin.getEventManager().suppressRespawnKit(p.getUniqueId(), 40);
+            plugin.getEventManager().suppressRespawnKit(id, 40);
         }
         if (plugin.getSpawnManager() != null) {
             plugin.getSpawnManager().teleportToSpawn(p);
         }
+        Bukkit.getScheduler().runTaskLater(plugin, new Runnable() {
+            @Override
+            public void run() {
+                keepKitUntilRespawn.remove(id);
+            }
+        }, 60L);
         return true;
     }
 

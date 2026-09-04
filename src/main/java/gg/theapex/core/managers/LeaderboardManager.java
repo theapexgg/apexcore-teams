@@ -24,7 +24,9 @@ public class LeaderboardManager {
     private volatile List<PlayerData> topKDR = new ArrayList<>();
     private volatile List<PlayerData> topStreak = new ArrayList<>();
     private volatile List<PlayerData> topTargetKills = new ArrayList<>();
+    private volatile List<PlayerData> topPlaytime = new ArrayList<>();
     private static final int MAX_SANE_LEADERBOARD_KILLS = 10_000;
+    private static final int MAX_SANE_PLAYTIME_SECONDS = 10 * 365 * 86400;
     private BukkitTask refreshTask;
 
     public LeaderboardManager(ApexCore plugin) {
@@ -60,6 +62,7 @@ public class LeaderboardManager {
         final List<PlayerData> newStreak;
         final List<PlayerData> newTarget;
         final List<PlayerData> newKdr;
+        final List<PlayerData> newPlaytime;
 
         try {
             MongoCollection<Document> collection = plugin.getMongoManager().getPlayerCollection();
@@ -73,6 +76,10 @@ public class LeaderboardManager {
                     new Document("$nor", Arrays.asList(new Document("bestStreak", new Document("$gt", 10_000)))),
                     "bestStreak");
             newTarget = fetchTop(collection, "targetKills");
+            newPlaytime = fetchTop(
+                    collection,
+                    new Document("playtimeSeconds", new Document("$gt", 0)),
+                    "playtimeSeconds");
 
             List<PlayerData> kdrTemp = new ArrayList<>();
             try (MongoCursor<Document> cursor = collection.find(new Document("kills", new Document("$gte", 10))).iterator()) {
@@ -101,6 +108,7 @@ public class LeaderboardManager {
             this.topStreak = newStreak;
             this.topTargetKills = newTarget;
             this.topKDR = newKdr;
+            this.topPlaytime = newPlaytime;
             plugin.getLogger().info("Leaderboards successfully synced with MongoDB.");
             plugin.invalidateApexLeaderboardPlaceholders();
             if (plugin.getStatsTopNPCManager() != null) {
@@ -114,6 +122,7 @@ public class LeaderboardManager {
         topKDR = new ArrayList<>();
         topStreak = new ArrayList<>();
         topTargetKills = new ArrayList<>();
+        topPlaytime = new ArrayList<>();
         plugin.invalidateApexLeaderboardPlaceholders();
     }
 
@@ -160,6 +169,9 @@ public class LeaderboardManager {
             if (rawBest > 10_000) rawBest = 0;
             pd.setBestStreak(rawBest);
             pd.setTargetKills(getDocInt(doc, "targetKills", 0));
+            int rawPlay = getDocInt(doc, "playtimeSeconds", 0);
+            if (rawPlay < 0 || rawPlay > MAX_SANE_PLAYTIME_SECONDS) rawPlay = 0;
+            pd.addPlaytime(rawPlay);
 
             return pd;
         } catch (Exception e) {
@@ -171,4 +183,5 @@ public class LeaderboardManager {
     public List<PlayerData> getTopKDR() { return new ArrayList<>(topKDR); }
     public List<PlayerData> getTopStreak() { return new ArrayList<>(topStreak); }
     public List<PlayerData> getTopTargetKills() { return new ArrayList<>(topTargetKills); }
+    public List<PlayerData> getTopPlaytime() { return new ArrayList<>(topPlaytime); }
 }

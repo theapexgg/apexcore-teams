@@ -80,13 +80,13 @@ public enum SetBonus {
         int pct = getBasePercentPoints();
         switch (type) {
             case PVP_DAMAGE:
-                return "&7Full set: " + primaryColor + "+" + pct + "% &7PvP damage dealt.";
+                return "&7Full set: " + primaryColor + "+" + pct + "% &7PvP damage &8· &7surges in fights.";
             case PVP_DAMAGE_COINS:
-                return "&7Full set: " + primaryColor + "+" + pct + "% &7PvP damage &8+ " + primaryColor + "2x &7kill coins.";
+                return "&7Full set: " + primaryColor + "+" + pct + "% &7PvP damage &8· &7surges &8+ " + primaryColor + "2x &7kill coins.";
             case PVP_TUNING_MIRROR:
-                return "&7Full set: " + primaryColor + "+" + pct + "% &7dealt &8| " + accentColor + "-" + pct + "% &7taken.";
+                return "&7Full set: " + primaryColor + "+" + pct + "% &7dealt &8| " + accentColor + "-" + pct + "% &7taken &8· &7surges in fights.";
             case PVP_TAKEN_REDUCTION:
-                return "&7Full set: " + primaryColor + "-" + pct + "% &7incoming PvP damage.";
+                return "&7Full set: " + primaryColor + "-" + pct + "% &7incoming PvP damage &8· &7surges in fights.";
             case FISH_ECONOMY:
                 return "&7Full set: " + primaryColor + "+" + pct + "% &7fishing sell price.";
             case NETHERSTAR_ECONOMY:

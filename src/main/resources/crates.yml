@@ -138,6 +138,15 @@ crates:
       broadcast: true
       commands:
       - giveitem rarecombatweb %player%
+    - name: '&b&lSwitch Snowballs'
+      chance: 1.5
+      broadcast: true
+      commands:
+      - giveitem switch_snowball %player%
+    - name: '&e&lWeb Breaker'
+      chance: 1.2
+      commands:
+      - giveitem web_breaker %player%
     - name: '&4&lKoTH Flare'
       chance: 0.1
       broadcast: true
@@ -369,6 +378,11 @@ crates:
       broadcast: true
       commands:
       - giveitem book_legendary %player%
+    - name: '&c&lEnchant Removal Token'
+      chance: 2.0
+      broadcast: true
+      commands:
+      - giveitem enchant_removal %player%
     - name: '&c&lSupply Signal'
       chance: 3.5
       broadcast: true
@@ -383,6 +397,16 @@ crates:
       broadcast: true
       commands:
       - giveitem rarecombatweb %player%
+    - name: '&b&lSwitch Snowballs'
+      chance: 2.5
+      broadcast: true
+      commands:
+      - giveitem switch_snowball %player%
+    - name: '&e&lWeb Breaker'
+      chance: 2.0
+      broadcast: true
+      commands:
+      - giveitem web_breaker %player%
     - name: '&f&lRename Token'
       chance: 6.0
       commands:
@@ -523,6 +547,16 @@ crates:
       chance: 4.5
       commands:
       - giveitem rename %player%
+    - name: '&b&lSwitch Snowballs'
+      chance: 2.0
+      broadcast: true
+      commands:
+      - giveitem switch_snowball %player%
+    - name: '&e&lWeb Breaker'
+      chance: 1.8
+      broadcast: true
+      commands:
+      - giveitem web_breaker %player%
     - name: '&b&l3x KoTH Keys'
       chance: 1.5
       broadcast: true
@@ -845,6 +879,11 @@ crates:
       broadcast: true
       commands:
       - giveitem book_legendary %player%
+    - name: '&c&lEnchant Removal Token'
+      chance: 2.5
+      broadcast: true
+      commands:
+      - giveitem enchant_removal %player%
     - name: '&6&lMobcoin Booster'
       chance: 2.21
       broadcast: true
@@ -867,6 +906,16 @@ crates:
       chance: 4.44
       commands:
       - giveitem rarecombatweb %player%
+    - name: '&b&lSwitch Snowballs'
+      chance: 3.0
+      broadcast: true
+      commands:
+      - giveitem switch_snowball %player%
+    - name: '&e&lWeb Breaker'
+      chance: 2.5
+      broadcast: true
+      commands:
+      - giveitem web_breaker %player%
     - name: '&b&lTeam Point Booster'
       chance: 0.67
       broadcast: true
@@ -921,49 +970,49 @@ crates:
     name: '&5&lAPEX'
     cosmetic: 3d-view
     preview-glass: 10
-    rewards-min: 3
+    rewards-min: 4
     rewards-max: 6
     key-name: '&5&lAPEX Key'
     key-lore:
     - '&8'
-    - '&5&lÔ£ª &fTop Tier Rewards!'
-    - '&5&lÔ£ª &fPrestige Loot!'
+    - '&5APEX &8» &fTop tier rewards'
+    - '&5APEX &8» &fPrestige loot'
     - '&7&oRight-click a crate to open.'
     - ''
-    - '&5APEX &8┬╗ &7APEX Crate Key'
+    - '&5APEX &8» &7APEX Crate Key'
     rewards:
     - name: '&c&lArsenal Piece'
-      chance: 8.65
+      chance: 6.0
       broadcast: true
       commands:
       - giveitem setp4u3_blackbeard_random %player%
     - name: '&6&lMint Piece'
-      chance: 3.5
+      chance: 2.5
       broadcast: true
       commands:
       - giveitem setp4u3_barbossa_random %player%
     - name: '&5&lTitan Piece'
-      chance: 3.5
+      chance: 2.5
       broadcast: true
       commands:
       - giveitem setp4u3_armando_random %player%
     - name: '&9&lShrine Piece'
-      chance: 8.0
+      chance: 5.5
       broadcast: true
       commands:
       - giveitem setp4u3_aether_random %player%
     - name: '&d&lDrip Piece'
-      chance: 6.0
+      chance: 4.0
       broadcast: true
       commands:
       - giveitem setp4u3_immortal_random %player%
     - name: '&b&lLeviathan Piece'
-      chance: 7.0
+      chance: 5.0
       broadcast: true
       commands:
       - giveitem setp4u3_davy_jones_random %player%
     - name: '&4&lCitadel Piece'
-      chance: 7.0
+      chance: 5.0
       broadcast: true
       commands:
       - giveitem setp4u3_oblivion_random %player%
@@ -1002,8 +1051,42 @@ crates:
       broadcast: true
       commands:
       - giveitem apex_warlordsfury %player%
-    - name: '&b&l+1 Private Vault Unlocker'
+    - name: '&c&lEnchant Removal Token'
+      chance: 4.5
+      broadcast: true
+      commands:
+      - giveitem enchant_removal %player%
+    - name: '&6&lLegendary Custom Enchant Book'
+      chance: 4.0
+      broadcast: true
+      commands:
+      - giveitem book_legendary %player%
+    - name: '&e&lRare Custom Enchant Book'
       chance: 5.0
+      broadcast: true
+      commands:
+      - giveitem book_rare %player%
+    - name: '&c&lCombat Web'
+      chance: 3.5
+      commands:
+      - giveitem combatweb %player%
+    - name: '&c&lWeb Field'
+      chance: 2.5
+      broadcast: true
+      commands:
+      - giveitem rarecombatweb %player%
+    - name: '&b&lSwitch Snowballs'
+      chance: 4.0
+      broadcast: true
+      commands:
+      - giveitem switch_snowball %player%
+    - name: '&e&lWeb Breaker'
+      chance: 3.5
+      broadcast: true
+      commands:
+      - giveitem web_breaker %player%
+    - name: '&b&l+1 Private Vault Unlocker'
+      chance: 2.0
       broadcast: true
       commands:
       - giveitem vault_unlocker %player%

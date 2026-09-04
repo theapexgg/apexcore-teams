@@ -126,6 +126,7 @@ public class EnchantAdminCommand implements CommandExecutor, Listener {
         int slot = 0;
         for (ApexEnchant ae : ApexEnchant.values()) {
             if (ae.getRarityTier() != tier) continue;
+            if (ae.getWeight() <= 0) continue;
             if (slot >= 45) break;
             inv.setItem(slot++, buildAdminBook(ae));
         }

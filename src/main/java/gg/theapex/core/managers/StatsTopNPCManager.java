@@ -20,31 +20,40 @@ import java.util.Map;
 import java.util.UUID;
 
 /**
- * One packet NPC per personal board: #1 kills, #1 killstreak, #1 fishing.
+ * One packet NPC per personal board: #1 kills, KS, fishing, playtime, K/D, target, silvermite.
  * Same spawn/move/remove flow as {@link ClanTopNPCManager}.
  */
 public class StatsTopNPCManager {
 
     private static final DecimalFormat INT = new DecimalFormat("#,##0", DecimalFormatSymbols.getInstance(Locale.US));
+    private static final DecimalFormat KDR = new DecimalFormat("0.00", DecimalFormatSymbols.getInstance(Locale.US));
     private static final int MAX_SANE_KILLS = 10_000;
     private static final int MAX_SANE_STREAK = 10_000;
-    private static final String CLICK_COMMAND = "stats top";
+    private static final int MAX_SANE_TARGET = 10_000;
+    private static final int MAX_SANE_PLAYTIME = 10 * 365 * 86400;
+    private static final String DEFAULT_CLICK = "stats top";
 
     public enum Board {
-        KILLS("StatTop_Kills", "Kills", "&e", "kills"),
-        STREAK("StatTop_Streak", "Killstreak", "&6", "KS"),
-        FISHING("StatTop_Fishing", "Fishing", "&b", "fish");
+        KILLS("StatTop_Kills", "Kills", "&e", "kills", DEFAULT_CLICK),
+        STREAK("StatTop_Streak", "Killstreak", "&6", "KS", DEFAULT_CLICK),
+        FISHING("StatTop_Fishing", "Fishing", "&b", "fish", DEFAULT_CLICK),
+        PLAYTIME("StatTop_Playtime", "Playtime", "&d", "played", "playtime"),
+        KDR("StatTop_KDR", "K/D", "&e", "K/D", DEFAULT_CLICK),
+        TARGET("StatTop_Target", "Target", "&a", "targets", DEFAULT_CLICK),
+        SILVERMITE("StatTop_Silvermite", "Silvermite", "&f", "kills", DEFAULT_CLICK);
 
         final String id;
         final String label;
         final String valueColor;
         final String valueSuffix;
+        final String clickCommand;
 
-        Board(String id, String label, String valueColor, String valueSuffix) {
+        Board(String id, String label, String valueColor, String valueSuffix, String clickCommand) {
             this.id = id;
             this.label = label;
             this.valueColor = valueColor;
             this.valueSuffix = valueSuffix;
+            this.clickCommand = clickCommand;
         }
     }
 
@@ -80,6 +89,14 @@ public class StatsTopNPCManager {
         if (key.equals("fishing") || key.equals("fish") || key.equals("catches") || key.equals("fish_caught")) {
             return Board.FISHING;
         }
+        if (key.equals("playtime") || key.equals("play") || key.equals("played") || key.equals("time")) {
+            return Board.PLAYTIME;
+        }
+        if (key.equals("kdr") || key.equals("kd") || key.equals("k/d")) return Board.KDR;
+        if (key.equals("target") || key.equals("targets") || key.equals("bounty")) return Board.TARGET;
+        if (key.equals("silvermite") || key.equals("silverfish") || key.equals("mites") || key.equals("mite")) {
+            return Board.SILVERMITE;
+        }
         return null;
     }
 
@@ -96,7 +113,7 @@ public class StatsTopNPCManager {
         }
         if (existing != null) {
             existing.setCooldown(1);
-            ensureClickCommand(existing);
+            ensureClickCommand(existing, board.clickCommand);
         }
 
         npcManager.saveData();
@@ -173,7 +190,7 @@ public class StatsTopNPCManager {
         }
 
         npc.setDisplayName("&6&l#1 " + board.label + " &8- &f" + holder.name);
-        npc.setSubtitle(board.valueColor + INT.format(holder.value) + " &7" + board.valueSuffix);
+        npc.setSubtitle(holder.subtitle);
         npcManager.refreshNameTag(npc);
         npcManager.refreshSubtitle(npc);
         applyPlayerSkin(npcManager, npc, holder.uuid, holder.name);
@@ -181,23 +198,34 @@ public class StatsTopNPCManager {
 
     private Holder resolveHolder(Board board) {
         if (board == Board.FISHING) {
-            if (plugin.getStatsManager() == null) return null;
-            List<StatsManager.TopStatEntry> top = plugin.getStatsManager().getTopStats("fish_caught", 1);
-            if (top == null || top.isEmpty()) return null;
-            StatsManager.TopStatEntry row = top.get(0);
-            if (row == null || row.getUuid() == null || row.getValue() <= 0) return null;
-            String name = row.getName();
-            if (name == null || name.isEmpty()) name = "Unknown";
-            return new Holder(row.getUuid(), name, row.getValue());
+            return fromStat("fish_caught", board);
+        }
+        if (board == Board.SILVERMITE) {
+            return fromStat("silverfish_kills", board);
+        }
+        if (plugin.getLeaderboardManager() == null) return null;
+
+        if (board == Board.PLAYTIME) {
+            return fromPlaytime();
+        }
+        if (board == Board.KDR) {
+            return fromKdr();
         }
 
-        if (plugin.getLeaderboardManager() == null) return null;
-        List<PlayerData> list = board == Board.KILLS
-                ? plugin.getLeaderboardManager().getTopKills()
-                : plugin.getLeaderboardManager().getTopStreak();
+        List<PlayerData> list;
+        int max;
+        if (board == Board.KILLS) {
+            list = plugin.getLeaderboardManager().getTopKills();
+            max = MAX_SANE_KILLS;
+        } else if (board == Board.TARGET) {
+            list = plugin.getLeaderboardManager().getTopTargetKills();
+            max = MAX_SANE_TARGET;
+        } else {
+            list = plugin.getLeaderboardManager().getTopStreak();
+            max = MAX_SANE_STREAK;
+        }
         if (list == null) return null;
 
-        int max = board == Board.KILLS ? MAX_SANE_KILLS : MAX_SANE_STREAK;
         for (int i = 0; i < list.size(); i++) {
             PlayerData row = list.get(i);
             if (row == null || row.getUuid() == null) continue;
@@ -205,16 +233,88 @@ public class StatsTopNPCManager {
                     ? plugin.getPlayerDataManager().getData(row.getUuid())
                     : null;
             PlayerData ref = live != null ? live : row;
-            int value = board == Board.KILLS ? ref.getKills() : ref.getBestStreak();
-            if (value < 0 || value > max) continue;
-            String name = ref.getName();
-            if (name == null || name.isEmpty() || "Unknown".equalsIgnoreCase(name)) {
-                name = row.getName();
-            }
-            if (name == null || name.isEmpty()) name = "Unknown";
-            return new Holder(row.getUuid(), name, value);
+            int value;
+            if (board == Board.KILLS) value = ref.getKills();
+            else if (board == Board.TARGET) value = ref.getTargetKills();
+            else value = ref.getBestStreak();
+            if (value <= 0 || value > max) continue;
+            String name = resolveName(ref, row);
+            return new Holder(row.getUuid(), name, formatInt(board, value));
         }
         return null;
+    }
+
+    private Holder fromStat(String path, Board board) {
+        if (plugin.getStatsManager() == null) return null;
+        List<StatsManager.TopStatEntry> top = plugin.getStatsManager().getTopStats(path, 1);
+        if (top == null || top.isEmpty()) return null;
+        StatsManager.TopStatEntry row = top.get(0);
+        if (row == null || row.getUuid() == null || row.getValue() <= 0) return null;
+        String name = row.getName();
+        if (name == null || name.isEmpty()) name = "Unknown";
+        return new Holder(row.getUuid(), name, formatInt(board, row.getValue()));
+    }
+
+    private Holder fromPlaytime() {
+        List<PlayerData> list = plugin.getLeaderboardManager().getTopPlaytime();
+        if (list == null) return null;
+        for (int i = 0; i < list.size(); i++) {
+            PlayerData row = list.get(i);
+            if (row == null || row.getUuid() == null) continue;
+            PlayerData live = plugin.getPlayerDataManager() != null
+                    ? plugin.getPlayerDataManager().getData(row.getUuid())
+                    : null;
+            PlayerData ref = live != null ? live : row;
+            int seconds = ref.getPlaytimeSeconds();
+            if (seconds <= 0 || seconds > MAX_SANE_PLAYTIME) continue;
+            String name = resolveName(ref, row);
+            return new Holder(row.getUuid(), name, formatPlaytime(seconds));
+        }
+        return null;
+    }
+
+    private Holder fromKdr() {
+        List<PlayerData> list = plugin.getLeaderboardManager().getTopKDR();
+        if (list == null) return null;
+        for (int i = 0; i < list.size(); i++) {
+            PlayerData row = list.get(i);
+            if (row == null || row.getUuid() == null) continue;
+            PlayerData live = plugin.getPlayerDataManager() != null
+                    ? plugin.getPlayerDataManager().getData(row.getUuid())
+                    : null;
+            PlayerData ref = live != null ? live : row;
+            double kdr = ref.getKDR();
+            if (Double.isNaN(kdr) || Double.isInfinite(kdr) || kdr <= 0) continue;
+            String name = resolveName(ref, row);
+            return new Holder(row.getUuid(), name,
+                    Board.KDR.valueColor + KDR.format(kdr) + " &7" + Board.KDR.valueSuffix);
+        }
+        return null;
+    }
+
+    private String formatInt(Board board, int value) {
+        return board.valueColor + INT.format(value) + " &7" + board.valueSuffix;
+    }
+
+    private String formatPlaytime(int seconds) {
+        String time;
+        if (plugin.getRetentionManager() != null) {
+            time = plugin.getRetentionManager().formatTime(seconds);
+        } else {
+            int d = seconds / 86400;
+            int h = (seconds % 86400) / 3600;
+            time = d > 0 ? d + "d " + h + "h" : h + "h";
+        }
+        return Board.PLAYTIME.valueColor + time + " &7" + Board.PLAYTIME.valueSuffix;
+    }
+
+    private static String resolveName(PlayerData ref, PlayerData row) {
+        String name = ref.getName();
+        if (name == null || name.isEmpty() || "Unknown".equalsIgnoreCase(name)) {
+            name = row.getName();
+        }
+        if (name == null || name.isEmpty()) name = "Unknown";
+        return name;
     }
 
     private void applyPlayerSkin(final NPCManager npcManager, CustomNPC npc, UUID uuid, String name) {
@@ -261,31 +361,39 @@ public class StatsTopNPCManager {
         });
     }
 
-    private static void ensureClickCommand(CustomNPC npc) {
+    private static void ensureClickCommand(CustomNPC npc, String command) {
         List<String> commands = npc.getCommands();
-        if (commands == null) return;
+        if (commands == null || command == null || command.isEmpty()) return;
         for (int i = 0; i < commands.size(); i++) {
             String cmd = commands.get(i);
-            if (cmd != null && cmd.equalsIgnoreCase(CLICK_COMMAND)) return;
+            if (cmd != null && cmd.equalsIgnoreCase(command)) return;
         }
-        npc.addCommand(CLICK_COMMAND);
+        npc.addCommand(command);
     }
 
     private static String boardAlias(Board board) {
         if (board == Board.STREAK) return "ks";
         if (board == Board.FISHING) return "fishing";
+        if (board == Board.PLAYTIME) return "playtime";
+        if (board == Board.KDR) return "kdr";
+        if (board == Board.TARGET) return "target";
+        if (board == Board.SILVERMITE) return "silvermite";
         return "kills";
+    }
+
+    public static String boardList() {
+        return "kills|ks|fishing|playtime|kdr|target|silvermite";
     }
 
     private static final class Holder {
         final UUID uuid;
         final String name;
-        final int value;
+        final String subtitle;
 
-        Holder(UUID uuid, String name, int value) {
+        Holder(UUID uuid, String name, String subtitle) {
             this.uuid = uuid;
             this.name = name;
-            this.value = value;
+            this.subtitle = subtitle;
         }
     }
 }

@@ -5,7 +5,9 @@ import gg.theapex.core.crates.Crate;
 import gg.theapex.core.crates.CrateReward;
 import gg.theapex.core.gui.CrateOpenGUI;
 import gg.theapex.core.gui.CratePreviewGUI;
+import gg.theapex.core.utils.ApexTypography;
 import gg.theapex.core.utils.BroadcastUtil;
+import gg.theapex.core.utils.ChatUtil;
 
 import org.bukkit.*;
 import org.bukkit.block.Block;
@@ -397,8 +399,8 @@ public class Crate3DViewCosmetic {
                             player.getWorld().playSound(player.getLocation(), Sound.NOTE_PLING,  1f, 1.8f);
 
                             CrateOpenGUI.giveRewardSilent(player, activeReward, crate);
-                            player.sendMessage(ChatColor.translateAlternateColorCodes('&',
-                                    "&5[✦] &fYou received: " + activeReward.getName()));
+                            player.sendMessage(ChatUtil.color(
+                                    ApexTypography.SEP_META.trim() + " &7You received " + activeReward.getName()));
                         }
                     }
                 }
@@ -437,8 +439,8 @@ public class Crate3DViewCosmetic {
                 boolean doBroadcast = winningRewards.stream().anyMatch(CrateReward::isBroadcast);
                 if (doBroadcast) {
                     BroadcastUtil.inlineChannel("CRATES",
-                            "&f" + player.getName() + " &7opened an &d&lApex Crate &7and won &d"
-                                    + winningRewards.size() + " &7rewards");
+                            "&f" + player.getName() + " &7opened an &5&lAPEX &7crate"
+                                    + ApexTypography.SEP_META + "&f" + winningRewards.size() + " &7rewards");
                 }
 
                 CrateOpenGUI.recordOpen(player, crate, winningRewards);
@@ -495,11 +497,9 @@ public class Crate3DViewCosmetic {
 
     private static void sendChatTitle(Player player, int rewardCount) {
         player.sendMessage("");
-        player.sendMessage(ChatColor.translateAlternateColorCodes('&',
-                "&5&l✦ ─────────── APEX CRATE ─────────── ✦"));
-        player.sendMessage(ChatColor.translateAlternateColorCodes('&',
-                "   &7You are receiving &d&l" + rewardCount
-                        + " reward" + (rewardCount > 1 ? "s" : "") + "&7!"));
+        player.sendMessage(ChatUtil.color("&5&lAPEX CRATE"));
+        player.sendMessage(ChatUtil.color("&7You are receiving &f" + rewardCount
+                + " reward" + (rewardCount > 1 ? "s" : "") + "&7."));
         player.sendMessage("");
     }
 

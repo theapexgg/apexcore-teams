@@ -70,6 +70,7 @@ public class SetsCommand implements CommandExecutor, Listener {
                 "&7standalone synergy weapons.",
                 "&8",
                 "&8┃ &7Wear &f4 matching &7pieces to activate.",
+                "&8┃ &7PvP set % surges in fights.",
                 "&8┃ &7Axes chip extra armor dura.",
                 "&8"));
 
@@ -114,8 +115,9 @@ public class SetsCommand implements CommandExecutor, Listener {
         }
 
         inv.setItem(49, icon(Material.BOOK, "&e&lHow bonuses stack",
-                "&7Full set bonus applies while you wear",
-                "&f4 pieces &7of the same series.",
+                "&7Full set bonus &fsurges &7in fights",
+                "&7while you wear &f4 pieces &7of the",
+                "&7same series — not every hit.",
                 "",
                 "&7Synergy swords/axes add their &f+%",
                 "&7on top when you also wear the",

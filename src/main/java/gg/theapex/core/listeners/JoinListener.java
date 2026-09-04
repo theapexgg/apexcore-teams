@@ -166,7 +166,7 @@ public class JoinListener implements Listener {
         // Inject NPC visibility packets for this player
         plugin.getNPCManager().inject(p);
 
-        // Refresh team nametag suffix — deferred so TAB has registered the TabPlayer
+        // Refresh tab-list team prefix + nametag colour — deferred so TAB has the TabPlayer
         org.bukkit.scheduler.BukkitRunnable nametagTask = new org.bukkit.scheduler.BukkitRunnable() {
             @Override public void run() {
                 if (!p.isOnline()) return;
@@ -249,7 +249,13 @@ public class JoinListener implements Listener {
         } else {
             msg = msg.replace(" (#%number%)", "").replace(" (#number)", "");
         }
-        Bukkit.broadcastMessage(ChatUtil.color(msg));
+        String colored = ChatUtil.color(msg);
+        for (Player online : Bukkit.getOnlinePlayers()) {
+            if (online.hasPermission("apex.staff")) {
+                online.sendMessage(colored);
+            }
+        }
+        Bukkit.getConsoleSender().sendMessage(colored);
         plugin.getPlayerDataManager().clearPendingFirstJoinNumber(uuid);
     }
 
@@ -264,6 +270,8 @@ public class JoinListener implements Listener {
     public void onQuit(PlayerQuitEvent e) {
         Player player = e.getPlayer();
         UUID uuid = player.getUniqueId();
+        // Vault / /ec / staff EC must land in PlayerData before unloadData.
+        plugin.persistOpenItemStores(player, true);
         PlayerData data = plugin.getPlayerDataManager().getData(uuid);
         if (data != null) data.setLastSeenAt(System.currentTimeMillis());
         plugin.getPlayerDataManager().saveInventoryToData(player);

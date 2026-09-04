@@ -33,8 +33,10 @@ import java.util.Map;
  * Layout (54 slot):
  *   slot 4  — slim header (now live / next)
  *   slot 19 — Colosseum KoTH
- *   slot 21 — End KoTH
- *   slot 23 — Dinosaur KoTH (teleport when live)
+ *   slot 20 — End KoTH
+ *   slot 21 — Dinosaur KoTH (teleport when live)
+ *   slot 22 — Clash
+ *   slot 23 — Mesa KoTH (teleport when live)
  *   slot 25 — Citadel (teleport when live)
  *   slot 31 — Schedule
  *   slot 40 — Live standings (only while running)
@@ -46,8 +48,10 @@ public class KothGUI implements Listener {
 
     private static final int SLOT_HEADER     = 4;
     private static final int SLOT_COLOSSEUM  = 19;
-    private static final int SLOT_END        = 21;
-    private static final int SLOT_DINOSAUR   = 23;
+    private static final int SLOT_END        = 20;
+    private static final int SLOT_DINOSAUR   = 21;
+    private static final int SLOT_CLASH      = 22;
+    private static final int SLOT_MESA       = 23;
     private static final int SLOT_CITADEL    = 25;
     private static final int SLOT_SCHEDULE   = 31;
     private static final int SLOT_LIVE_BOARD = 40;
@@ -103,6 +107,8 @@ public class KothGUI implements Listener {
         inv.setItem(SLOT_COLOSSEUM, buildHillTile(KothHill.SNOW));
         inv.setItem(SLOT_END, buildHillTile(KothHill.END));
         inv.setItem(SLOT_DINOSAUR, buildHillTile(KothHill.DINOSAUR));
+        inv.setItem(SLOT_CLASH, buildClashTile());
+        inv.setItem(SLOT_MESA, buildHillTile(KothHill.MESA));
         inv.setItem(SLOT_CITADEL, buildCitadelTile());
         inv.setItem(SLOT_SCHEDULE, buildScheduleTile());
 
@@ -146,7 +152,7 @@ public class KothGUI implements Listener {
         KothManager km = plugin.getKothManager();
         boolean live = isHillLive(hill);
         KothEvent ev = live ? km.getActiveKoth() : null;
-        boolean canTeleport = hill == KothHill.DINOSAUR;
+        boolean canTeleport = hill == KothHill.DINOSAUR || hill == KothHill.MESA;
 
         List<String> lore = new ArrayList<String>();
         lore.add(hillTagline(hill));
@@ -178,6 +184,43 @@ public class KothGUI implements Listener {
 
         ItemBuilder builder = new ItemBuilder(hillIcon(hill))
                 .setName(hillDisplayColor(hill) + "&l" + stripColor(km.getDisplayNameForHill(hill)))
+                .setLore(loreLines(lore));
+        if (live) builder.addGlow();
+        return builder.build();
+    }
+
+    private ItemStack buildClashTile() {
+        KothManager km = plugin.getKothManager();
+        boolean live = km.isRunning()
+                && km.getActiveKoth() != null
+                && km.getActiveKoth().getType() == KothEvent.KothType.CLASH;
+
+        List<String> lore = new ArrayList<String>();
+        lore.add("&8Short warzone hill");
+        lore.add(DIVIDER);
+
+        if (live) {
+            KothEvent ev = km.getActiveKoth();
+            lore.add("&7Status &8» " + statusLabel(ev.getKothStatus()));
+            lore.add("&7Capping &8» &6" + safe(ev.getCapperName(), "None"));
+            lore.add("&7To capture &8» &e" + formatTime(ev.getTimer()));
+            appendCoordinates(lore, km.getClashRegion());
+        } else {
+            lore.add("&7Status &8» &cInactive");
+            lore.add("&7Next &8» &f" + nextLabel(KothEvent.KothType.CLASH, null));
+            lore.add("&7Capture &8» &e" + formatMmSs(km.getClashCaptureTime()));
+        }
+
+        lore.add("");
+        lore.add("&7Reward &8» &f#1 " + km.getClashRewards().getFirst().formatShort());
+        lore.add("");
+        lore.add(live
+                ? "&7In the &cWarzone &7— no teleport."
+                : "&8Walk there when live.");
+        lore.add(DIVIDER);
+
+        ItemBuilder builder = new ItemBuilder(live ? Material.DIAMOND_SWORD : Material.STONE_SWORD)
+                .setName("&d&l" + stripColor(km.getClashDisplayName()))
                 .setLore(loreLines(lore));
         if (live) builder.addGlow();
         return builder.build();
@@ -243,6 +286,8 @@ public class KothGUI implements Listener {
                 String tag;
                 if (s.getType() == KothEvent.KothType.CITADEL) {
                     tag = "&6[Citadel]";
+                } else if (s.getType() == KothEvent.KothType.CLASH) {
+                    tag = "&d[Clash]";
                 } else {
                     tag = s.getHill().scheduleTag();
                 }
@@ -317,8 +362,8 @@ public class KothGUI implements Listener {
                 .setName("&6&lHow it works")
                 .setLore(
                         DIVIDER,
-                        "&e1. &7Colosseum / End: walk the &cWarzone&7.",
-                        "&e2. &7Dinosaur / Citadel: click to teleport when live.",
+                        "&e1. &7Colosseum / End / Clash: walk the &cWarzone&7.",
+                        "&e2. &7Dino / Mesa / Citadel: click to teleport when live.",
                         "&e3. &7Hold the cap. Top &63 &7split the rewards.",
                         DIVIDER
                 ).build();
@@ -345,7 +390,15 @@ public class KothGUI implements Listener {
             return;
         }
         if (slot == SLOT_DINOSAUR) {
-            handleDinosaurClick(p);
+            handleTeleportHillClick(p, KothHill.DINOSAUR);
+            return;
+        }
+        if (slot == SLOT_CLASH) {
+            handleClashClick(p);
+            return;
+        }
+        if (slot == SLOT_MESA) {
+            handleTeleportHillClick(p, KothHill.MESA);
             return;
         }
         if (slot == SLOT_CITADEL) {
@@ -375,15 +428,40 @@ public class KothGUI implements Listener {
         p.playSound(p.getLocation(), Sound.NOTE_PLING, 1f, 1.2f);
     }
 
-    private void handleDinosaurClick(Player p) {
-        if (!isHillLive(KothHill.DINOSAUR)) {
+    private void handleTeleportHillClick(Player p, KothHill hill) {
+        if (!isHillLive(hill)) {
             p.sendMessage(ChatUtil.color("&6&lKOTH &8» &7Not live. Next: &f"
-                    + ChatColor.stripColor(ChatUtil.color(nextLabel(KothEvent.KothType.STANDARD, KothHill.DINOSAUR)))));
+                    + ChatColor.stripColor(ChatUtil.color(nextLabel(KothEvent.KothType.STANDARD, hill)))));
             p.playSound(p.getLocation(), Sound.NOTE_BASS, 1f, 0.5f);
             return;
         }
         p.closeInventory();
-        plugin.getKothManager().teleportToDinosaur(p);
+        if (hill == KothHill.MESA) {
+            plugin.getKothManager().teleportToMesa(p);
+        } else {
+            plugin.getKothManager().teleportToDinosaur(p);
+        }
+        p.playSound(p.getLocation(), Sound.NOTE_PLING, 1f, 1.2f);
+    }
+
+    private void handleClashClick(Player p) {
+        KothManager km = plugin.getKothManager();
+        boolean live = km.isRunning()
+                && km.getActiveKoth() != null
+                && km.getActiveKoth().getType() == KothEvent.KothType.CLASH;
+        if (!live) {
+            p.sendMessage(ChatUtil.color("&6&lCLASH &8» &7Not live. Next: &f"
+                    + ChatColor.stripColor(ChatUtil.color(nextLabel(KothEvent.KothType.CLASH, null)))));
+            p.playSound(p.getLocation(), Sound.NOTE_BASS, 1f, 0.5f);
+            return;
+        }
+        p.closeInventory();
+        Location center = KothRegionUtil.centerOf(km.getClashRegion());
+        if (center != null) {
+            p.sendMessage(ChatUtil.color("&6&lCLASH &8» "
+                    + ApexTheme.coordinatesLine(center.getBlockX(), center.getBlockY(), center.getBlockZ())));
+        }
+        p.sendMessage(ChatUtil.color("&6&lCLASH &8» &7Plate is live in the &cWarzone&7. Fight your way there!"));
         p.playSound(p.getLocation(), Sound.NOTE_PLING, 1f, 1.2f);
     }
 
@@ -421,6 +499,7 @@ public class KothGUI implements Listener {
             for (KothManager.KothSchedule s : sorted) {
                 String tag;
                 if (s.getType() == KothEvent.KothType.CITADEL) tag = "&6[Citadel]";
+                else if (s.getType() == KothEvent.KothType.CLASH) tag = "&d[Clash]";
                 else tag = s.getHill().scheduleTag();
                 p.sendMessage(ChatUtil.color(" &f" + s.getTime().format(fmt) + " &8» " + tag + " &7" + dayLabel(s)));
             }
@@ -453,18 +532,21 @@ public class KothGUI implements Listener {
     private Material hillIcon(KothHill hill) {
         if (hill == KothHill.END) return Material.ENDER_STONE;
         if (hill == KothHill.DINOSAUR) return Material.BONE;
+        if (hill == KothHill.MESA) return Material.RED_SANDSTONE;
         return Material.SNOW_BLOCK;
     }
 
     private String hillDisplayColor(KothHill hill) {
         if (hill == KothHill.END) return "&b";
         if (hill == KothHill.DINOSAUR) return "&2";
+        if (hill == KothHill.MESA) return "&c";
         return "&e";
     }
 
     private String hillTagline(KothHill hill) {
         if (hill == KothHill.END) return "&8End hill";
         if (hill == KothHill.DINOSAUR) return "&8Special island — teleport when live";
+        if (hill == KothHill.MESA) return "&8Mesa hill — teleport when live";
         return "&8Warzone hill";
     }
 
@@ -502,10 +584,20 @@ public class KothGUI implements Listener {
             best = dino;
             label = stripColor(km.getDisplayNameForHill(KothHill.DINOSAUR)) + " &8· &f" + formatCountdown(dino);
         }
+        long mesa = km.getSecondsUntilNext(KothEvent.KothType.STANDARD, KothHill.MESA);
+        if (mesa < best) {
+            best = mesa;
+            label = stripColor(km.getDisplayNameForHill(KothHill.MESA)) + " &8· &f" + formatCountdown(mesa);
+        }
         long citadel = km.getSecondsUntilNext(KothEvent.KothType.CITADEL, null);
         if (citadel < best) {
             best = citadel;
             label = stripColor(km.getCitadelDisplayName()) + " &8· &f" + formatCountdown(citadel);
+        }
+        long clash = km.getSecondsUntilNext(KothEvent.KothType.CLASH, null);
+        if (clash < best) {
+            best = clash;
+            label = stripColor(km.getClashDisplayName()) + " &8· &f" + formatCountdown(clash);
         }
         if (best == Long.MAX_VALUE) return "&cNone scheduled";
         return label;

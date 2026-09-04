@@ -4,6 +4,7 @@ import de.tr7zw.changeme.nbtapi.NBTItem;
 import gg.theapex.core.ApexCore;
 import gg.theapex.core.utils.ChatUtil;
 import gg.theapex.core.utils.ItemBuilder;
+import gg.theapex.core.utils.SkullTextureUtil;
 
 import org.bukkit.Bukkit;
 import org.bukkit.Material;
@@ -48,6 +49,7 @@ public class PetRepairGUI implements Listener {
     // ── Open ─────────────────────────────────────────────────────────────────
 
     public void open(Player player) {
+        plugin.getPetManager().ensureRepairedPetInHand(player);
         ItemStack hand = player.getItemInHand();
 
         if (hand == null || hand.getType() == Material.AIR) {
@@ -207,6 +209,7 @@ public class PetRepairGUI implements Listener {
 
     private ItemStack buildPreviewItem(ItemStack base, PetType type, int level,
                                        int curUses, int maxUses, int cost) {
+        ItemStack profileSource = base.clone();
         ItemStack item = base.clone();
         ItemMeta meta  = item.getItemMeta();
         List<String> lore = meta.getLore() == null ? new ArrayList<>() : meta.getLore();
@@ -216,6 +219,7 @@ public class PetRepairGUI implements Listener {
         lore.add(ChatUtil.color("&7Repair cost: &6$" + String.format("%,d", cost)));
         meta.setLore(lore);
         item.setItemMeta(meta);
+        SkullTextureUtil.reapplyAfterMetaWrite(item, profileSource);
         return item;
     }
 

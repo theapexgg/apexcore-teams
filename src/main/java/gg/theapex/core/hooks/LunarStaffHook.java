@@ -522,7 +522,7 @@ public final class LunarStaffHook {
             if ("serpent".equals(lower)) return "\u00A7a";
             if ("vanguard".equals(lower)) return "\u00A7d";
             if ("warrior".equals(lower)) return "\u00A7b";
-            if ("famous".equals(lower)) return "\u00A7e";
+            if ("famous".equals(lower)) return "\u00A7f";
             if ("partner".equals(lower)) return "\u00A75";
             if ("admmin".equals(lower) || "operator".equals(lower)) return "\u00A76";
             if ("toxicrank".equals(lower)) return "\u00A72";

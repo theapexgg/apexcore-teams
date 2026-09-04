@@ -75,6 +75,12 @@ public class SpawnCommand implements CommandExecutor {
         Player player = (Player) sender;
         UUID uuid = player.getUniqueId();
 
+        if (plugin.getClanWarManager() != null && plugin.getClanWarManager().getFights() != null
+                && plugin.getClanWarManager().getFights().isInFight(player)) {
+            player.sendMessage(ChatUtil.color("&6&l⚔ TEAM WAR &8» &cFinish the fight."));
+            return true;
+        }
+
         // Cancel pending warmup
         if (pendingTasks.containsKey(uuid)) {
             cancelWarmup(uuid);

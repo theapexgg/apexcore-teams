@@ -2,8 +2,8 @@
 # Copy to: plugins/DecentHolograms/holograms/teams-sprint.yml
 # Requires PlaceholderAPI + ApexCore (%apex_*%)
 #
-# Live weekly Team Points (KoTH / Hardpoint / DTC / bosses / events).
-# Weekly $ follows this board. Pay dates: docs/holograms/teams-sprint-dates.yml
+# Live weekly Team Points (KoTH / Clash / Hardpoint / DTC / bosses / events).
+# Weekly $ follows contested hill score only. Pay dates: docs/holograms/teams-sprint-dates.yml
 #
 # Season totals: %apex_top_season_clan_*% (docs/holograms/teams-top.yml).
 #   %apex_top_weekly_clan_name_N% / %apex_top_weekly_clan_value_N%
@@ -31,6 +31,6 @@ pages:
     height: 0.36
   - content: '&7Weekly $ &8» &a#1 $150 &8· &a#2 $100 &8· &a#3 $50'
     height: 0.28
-  - content: '&7Hills, events, bosses &8· &7resets &f%apex_sprint_reset%'
+  - content: '&7Hills + Clash &8· &7contested only &8· &f%apex_sprint_reset%'
     height: 0.28
   actions: {}

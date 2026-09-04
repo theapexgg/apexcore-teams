@@ -379,7 +379,14 @@ public class EventCommand implements CommandExecutor, TabCompleter {
             } else if (mode.equals("BLOCKPARTY")) {
                 return StringUtil.copyPartialMatches(args[4], Arrays.asList("L1", "L2", "L3", "L4", "lobby", "spectator"), new ArrayList<>());
             } else if (mode.equals("HUNGERGAMES")) {
-                return StringUtil.copyPartialMatches(args[4], Arrays.asList("L1", "L2", "L3", "L4", "L5", "L6", "L7", "L8", "center", "lobby", "spectator"), new ArrayList<>());
+                List<String> pads = new ArrayList<String>();
+                for (int i = 1; i <= 24; i++) {
+                    pads.add("L" + i);
+                }
+                pads.add("center");
+                pads.add("lobby");
+                pads.add("spectator");
+                return StringUtil.copyPartialMatches(args[4], pads, new ArrayList<String>());
             }
         }
 

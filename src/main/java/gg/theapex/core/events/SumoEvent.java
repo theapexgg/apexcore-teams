@@ -375,6 +375,15 @@ public class SumoEvent extends GameEvent implements Listener {
         return queue.size();
     }
 
+    public List<String> getQueueNames() {
+        List<String> names = new ArrayList<String>();
+        for (UUID id : queue) {
+            Player p = Bukkit.getPlayer(id);
+            names.add(p != null ? p.getName() : "?");
+        }
+        return names;
+    }
+
     public boolean isFightActive() {
         return fightActive;
     }

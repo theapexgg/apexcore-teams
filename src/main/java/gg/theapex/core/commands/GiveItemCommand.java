@@ -357,6 +357,14 @@ public class GiveItemCommand implements CommandExecutor, TabCompleter {
                 return plugin.getItemManager().getCombatWeb(4);
             case "rarecombatweb":
                 return plugin.getItemManager().getRareCombatWeb(2);
+            case "switch":
+            case "switcher":
+            case "switch_snowball":
+            case "switchsnowball":
+                return plugin.getItemManager().createSwitchSnowballs(8);
+            case "web_breaker":
+            case "webbreaker":
+                return plugin.getItemManager().createWebBreaker();
             case "damagesword":
                 return plugin.getItemManager().createDamageSword(3);
             case "damagesword_5":
@@ -385,10 +393,14 @@ public class GiveItemCommand implements CommandExecutor, TabCompleter {
 
             // ── Combat Potions ────────────────────────────────────────────
             case "pot_strength3":
-                return plugin.getItemManager().createStrengthIIICombatPotion();
+            case "rage_serum":
+                return plugin.getItemManager().createRageSerum();
             case "pot_strength2_burst":
-                return plugin.getItemManager().createStrengthIIBurstPotion();
+            case "titan":
+            case "titan_stimulant":
+                return plugin.getItemManager().createTitanStimulant();
             case "pot_hyper":
+            case "apex_stim":
                 return plugin.getItemManager().createHyperPotion();
             case "poison_splash_0_33":
                 return createSplashPotion(PotionType.POISON, false);

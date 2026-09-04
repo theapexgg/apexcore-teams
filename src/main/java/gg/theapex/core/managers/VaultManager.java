@@ -2,6 +2,7 @@ package gg.theapex.core.managers;
 
 import gg.theapex.core.ApexCore;
 import gg.theapex.core.data.PlayerData;
+import gg.theapex.core.utils.HiddenItemLore;
 import gg.theapex.core.utils.LogUtil;
 import org.bukkit.Bukkit;
 import org.bukkit.ChatColor;
@@ -126,6 +127,10 @@ public class VaultManager {
                     releaseVaultSession(targetId, vaultId, viewer.getUniqueId());
                     return;
                 }
+                if (plugin.getPetManager() != null) {
+                    plugin.getPetManager().repairInventory(vaultInv);
+                }
+                HiddenItemLore.sanitizeInventory(vaultInv);
                 viewer.openInventory(vaultInv);
                 openVaults.put(viewer.getUniqueId(), vaultId);
                 if (isAdminView) {
@@ -161,45 +166,101 @@ public class VaultManager {
         return inv;
     }
 
+    public static boolean isVaultTitle(String title) {
+        return title != null && title.startsWith(ChatColor.GOLD + "Vault #");
+    }
+
     public void saveVault(Player viewer, int vaultId, Inventory inv) {
+        persistVault(viewer, vaultId, inv, true);
+    }
+
+    /**
+     * Writes open vault GUIs into PlayerData. Pass {@code closeSessions=true} on quit /
+     * plugin disable. Autosave must pass false so another player cannot open the same
+     * vault while this GUI is still on screen.
+     */
+    public void flushOpenVaults(boolean closeSessions) {
+        java.util.List<UUID> viewers = new java.util.ArrayList<UUID>(openVaults.keySet());
+        for (UUID viewerId : viewers) {
+            Player viewer = Bukkit.getPlayer(viewerId);
+            if (viewer != null) {
+                persistOpenIfAny(viewer, closeSessions);
+            } else if (closeSessions) {
+                forceCloseVault(viewerId);
+            }
+        }
+    }
+
+    public void persistOpenIfAny(Player viewer, boolean closeSession) {
+        if (viewer == null) return;
+        Integer vaultId = openVaults.get(viewer.getUniqueId());
+        if (vaultId == null) return;
+        Inventory top = null;
+        try {
+            if (isVaultTitle(viewer.getOpenInventory().getTitle())) {
+                top = viewer.getOpenInventory().getTopInventory();
+            }
+        } catch (Exception ignored) {
+        }
+        if (top == null) {
+            if (closeSession) forceCloseVault(viewer);
+            return;
+        }
+        persistVault(viewer, vaultId, top, closeSession);
+    }
+
+    private void persistVault(Player viewer, int vaultId, Inventory inv, boolean closeSession) {
         UUID viewerId = viewer.getUniqueId();
         UUID targetId = viewerId;
         boolean isAdmin = false;
 
-        if (adminViewers.containsKey(viewerId)) {
-            targetId = adminViewers.remove(viewerId);
-            isAdmin = true;
+        if (closeSession) {
+            if (adminViewers.containsKey(viewerId)) {
+                targetId = adminViewers.remove(viewerId);
+                isAdmin = true;
+            }
+        } else {
+            UUID adminTarget = adminViewers.get(viewerId);
+            if (adminTarget != null) {
+                targetId = adminTarget;
+                isAdmin = true;
+            }
         }
 
         PlayerData data = plugin.getPlayerDataManager().getData(targetId);
         if (data == null) {
-            openVaults.remove(viewerId);
-            releaseVaultSession(targetId, vaultId, viewerId);
+            if (closeSession) {
+                openVaults.remove(viewerId);
+                releaseVaultSession(targetId, vaultId, viewerId);
+            }
             return;
         }
 
         ItemStack[] contents = inv.getContents();
         if (countItems(contents) > VAULT_SIZE * 64) {
             plugin.getLogger().warning("§cVault item count exploit detected: " + viewer.getName());
-            openVaults.remove(viewerId);
-            releaseVaultSession(targetId, vaultId, viewerId);
+            if (closeSession) {
+                openVaults.remove(viewerId);
+                releaseVaultSession(targetId, vaultId, viewerId);
+            }
             return; // Drop the save, prevent dupe/stacking exploits
         }
 
         data.setVaultContents(vaultId, serializeInventory(contents));
         data.setVaultHash(vaultId, hashInventory(contents));
 
-        if (!isAdmin) {
+        if (closeSession && !isAdmin) {
             data.setVaultLastAccess(vaultId, System.currentTimeMillis());
             plugin.getCooldownManager().applyCooldown(viewer, "vault_" + vaultId, getCooldownSeconds(viewer));
         }
 
-        plugin.getPlayerDataManager().saveDataDirectly(data);
-        openVaults.remove(viewerId);
-        releaseVaultSession(targetId, vaultId, viewerId);
-
-        String targetName = Bukkit.getOfflinePlayer(targetId).getName();
-        LogUtil.logVault(targetName, vaultId, "Saved (Modified by " + viewer.getName() + ")");
+        if (closeSession) {
+            plugin.getPlayerDataManager().saveDataDirectly(data);
+            openVaults.remove(viewerId);
+            releaseVaultSession(targetId, vaultId, viewerId);
+            String targetName = Bukkit.getOfflinePlayer(targetId).getName();
+            LogUtil.logVault(targetName, vaultId, "Saved (Modified by " + viewer.getName() + ")");
+        }
     }
 
     private int getCooldownSeconds(Player p) {
@@ -212,7 +273,11 @@ public class VaultManager {
     }
 
     public void forceCloseVault(Player player) {
-        UUID viewerId = player.getUniqueId();
+        if (player == null) return;
+        forceCloseVault(player.getUniqueId());
+    }
+
+    private void forceCloseVault(UUID viewerId) {
         Integer vaultId = openVaults.remove(viewerId);
         UUID ownerId = adminViewers.remove(viewerId);
         if (ownerId == null) ownerId = viewerId;

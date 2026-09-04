@@ -136,11 +136,12 @@ public class KillListener implements Listener {
         // ── EVENT GUARD ──────────────────────────────────────
         // Mini-game deaths are fully sandboxed: no stats, no killstreak,
         // no lightning, no drops. Each event class handles its own logic.
-        // LMS is the exception — real inventory drops are the point of the finale.
+        // LMS and live Hunger Games keep ground bags.
         EventManager em = plugin.getEventManager();
         boolean lmsDeath = em != null && em.isEventRunning() && em.isServerLmsEvent() && em.isPlayerInEvent(victim);
+        boolean hgDeath = em != null && em.isLiveHungerGames() && em.isPlayerInEvent(victim);
         if (em != null && em.isPlayerInEvent(victim)) {
-            if (!lmsDeath) {
+            if (!lmsDeath && !hgDeath) {
                 event.getDrops().clear();
             }
             event.setKeepLevel(true);

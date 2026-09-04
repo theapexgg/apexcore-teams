@@ -10,13 +10,15 @@ import java.util.Locale;
  *   <li>{@link #SNOW} — standard KoTH hill ({@code koth.region}); config alias {@code colosseum}</li>
  *   <li>{@link #END} — second standard hill ({@code koth.end-region})</li>
  *   <li>{@link #DINOSAUR} — third standard hill ({@code koth.dinosaur-region}) with GUI teleport</li>
+ *   <li>{@link #MESA} — fourth standard hill ({@code koth.mesa-region}) with GUI teleport</li>
  *   <li>Citadel uses {@link KothEvent.KothType#CITADEL} only (single-zone hold, no hill)</li>
  * </ul>
  */
 public enum KothHill {
     SNOW,
     END,
-    DINOSAUR;
+    DINOSAUR,
+    MESA;
 
     public static KothHill fromConfig(String raw) {
         if (raw == null) return SNOW;
@@ -32,6 +34,10 @@ public enum KothHill {
             case "dinosaurkoth":
             case "dinokoth":
                 return DINOSAUR;
+            case "mesa":
+            case "mesakoth":
+            case "mesahill":
+                return MESA;
             case "snow":
             case "snowkoth":
             case "colosseum":
@@ -46,6 +52,7 @@ public enum KothHill {
     public String scheduleTag() {
         if (this == END) return "&b[End KoTH]";
         if (this == DINOSAUR) return "&2[Dinosaur KoTH]";
+        if (this == MESA) return "&c[Mesa KoTH]";
         return "&e[Colosseum KoTH]";
     }
 }

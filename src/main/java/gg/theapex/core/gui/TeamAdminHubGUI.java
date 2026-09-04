@@ -507,7 +507,9 @@ public final class TeamAdminHubGUI implements Listener {
         // INSPECT mode
         if (event.isShiftClick()) {
             staff.closeInventory();
-            staff.openInventory(clan.getVault());
+            Inventory vault = clan.getVault();
+            if (plugin.getPetManager() != null) plugin.getPetManager().repairInventory(vault);
+            staff.openInventory(vault);
             LogUtil.logAdminAction(staff.getName(), "team vault open (gui)", clan.getName());
             staff.sendMessage(ChatColor.GREEN + "✔ " + ChatColor.GRAY
                     + "Opened " + clan.getName() + "'s vault.");

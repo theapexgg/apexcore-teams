@@ -1,6 +1,5 @@
-# DecentHolograms — In-world Drip Outpost control point
-# Same layout as Arsenal. Drip has no post-capture lock, so the lock line stays blank
-# unless the site is closed for low population (need 5 online).
+# DecentHolograms — Clash capture board (same pad as the old Drip plate)
+# Paste over the live hologram at this location. Copy is Clash, never The Drip.
 # Requires PlaceholderAPI + ApexCore (%apex_*%)
 location: world:3994.500:65.500:4653.500
 enabled: true
@@ -11,14 +10,12 @@ facing: 0.0
 down-origin: false
 pages:
 - lines:
-  - content: '<#ANIM:wave:&d&l,&5&l>THE DRIP</#ANIM>'
+  - content: '<#ANIM:wave:&d&l,&5&l>CLASH</#ANIM>'
     height: 0.3
-  - content: '&7Control Point'
+  - content: '&7Short warzone hill'
     height: 0.45
-  - content: '&7Status &8» &f%apex_outpost_owner_drip%'
+  - content: '%apex_clash_progress_bar%'
     height: 0.25
-  - content: '%apex_outpost_lock_line_drip%'
-    height: 0.18
-  - content: '&7Capture &8» &c%apex_outpost_progress_drip%'
+  - content: '&7Next &8» &f%apex_clash_next%'
     height: 0.35
   actions: {}

@@ -618,6 +618,26 @@ public class RedRoverEvent extends GameEvent implements Listener {
         return getAliveCount("red".equals(team) ? teamRed : teamBlue);
     }
 
+    public List<String> getAliveNames(String team) {
+        Set<UUID> roster = "red".equals(team) ? teamRed : teamBlue;
+        List<String> names = new ArrayList<String>();
+        for (UUID uid : roster) {
+            if (deadPlayers.contains(uid)) continue;
+            Player p = Bukkit.getPlayer(uid);
+            names.add(p != null ? p.getName() : "?");
+        }
+        return names;
+    }
+
+    public List<String> getDraftNames() {
+        List<String> names = new ArrayList<String>();
+        for (UUID uid : draftPool) {
+            Player p = Bukkit.getPlayer(uid);
+            names.add(p != null ? p.getName() : "?");
+        }
+        return names;
+    }
+
     public int getTeamKills(String team) {
         Set<UUID> roster = "red".equals(team) ? teamRed : teamBlue;
         int n = 0;

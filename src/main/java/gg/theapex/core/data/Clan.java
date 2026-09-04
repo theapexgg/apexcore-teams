@@ -68,7 +68,6 @@ public class Clan {
 
     /** Silent matchmaking rating for team wagers. Not a weekly prize board. */
     private int wagerElo = 1000;
-    private int wagerElo = 1000;
     private int wagerWins;
     private int wagerLosses;
 

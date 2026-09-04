@@ -35,6 +35,7 @@ public class CombatMechanicsListener implements Listener {
      *            chance 1/(U+1). U2 ~3x, U3 ~4x, U5 ~6x. Vanilla armor Unbreaking is
      *            too weak to feel on P3U3 kits.
      *   Armor (PvP projectile): 1 per hit, then the same Unbreaking roll.
+     *            Self-arrow (bow-boost) is 0 — boosting must not pop your own gear.
      *   Armor (Silvermites): 1 per piece, 50% chance per bite (light grind tax).
      *            Unbreaking does not apply — keep the tax.
      *   Weapons: 1 per connecting swing vs a player (Unbreaking ignored).
@@ -78,6 +79,13 @@ public class CombatMechanicsListener implements Listener {
         Entity damager = ((EntityDamageByEntityEvent) lastDamage).getDamager();
         Player attacker = resolvePlayer(damager);
 
+        // Bow-boost / other self-hits: do not tax or delete own armor.
+        if (attacker != null && attacker.equals(victim)) {
+            e.setDamage(0);
+            e.setCancelled(true);
+            return;
+        }
+
         int loss;
         boolean honorUnbreaking;
         if (attacker != null) {
@@ -114,6 +122,29 @@ public class CombatMechanicsListener implements Listener {
         // crashes PlayerInventory.a with NPE on the same packet.
         Bukkit.getScheduler().runTask(plugin, () ->
                 applyArmorDurabilityNextTick(victim, armorType, lossFinal, honorUnbreakingFinal));
+    }
+
+    /**
+     * 1.8 NMS can chip (or delete) the helmet on a self-arrow outside
+     * {@link PlayerItemDamageEvent}. Snapshot before the hit applies, put it back
+     * next tick if the boost ate the piece.
+     */
+    @EventHandler(priority = EventPriority.LOWEST, ignoreCancelled = true)
+    public void onSelfBowBoostArmor(EntityDamageByEntityEvent e) {
+        if (!(e.getEntity() instanceof Player) || !(e.getDamager() instanceof Arrow)) return;
+        Player victim = (Player) e.getEntity();
+        Arrow arrow = (Arrow) e.getDamager();
+        if (!(arrow.getShooter() instanceof Player)) return;
+        if (!victim.equals(arrow.getShooter())) return;
+
+        ItemStack[] worn = victim.getInventory().getArmorContents();
+        final ItemStack[] snapshot = new ItemStack[worn.length];
+        for (int i = 0; i < worn.length; i++) {
+            if (worn[i] != null && worn[i].getType() != Material.AIR) {
+                snapshot[i] = worn[i].clone();
+            }
+        }
+        Bukkit.getScheduler().runTask(plugin, () -> restoreArmorAfterSelfBoost(victim, snapshot));
     }
 
     // ─────────────────────────────────────────────────────────────────────────
@@ -261,6 +292,29 @@ public class CombatMechanicsListener implements Listener {
             }
         }
         return ARMOR_LOSS_SWORD_PER_HIT;
+    }
+
+    private void restoreArmorAfterSelfBoost(Player victim, ItemStack[] snapshot) {
+        if (!victim.isOnline()) return;
+
+        ItemStack[] current = victim.getInventory().getArmorContents();
+        boolean changed = false;
+        for (int i = 0; i < snapshot.length && i < current.length; i++) {
+            if (snapshot[i] == null) continue;
+            ItemStack now = current[i];
+            boolean missing = now == null || now.getType() == Material.AIR;
+            boolean extraWear = !missing
+                    && now.getType() == snapshot[i].getType()
+                    && now.getDurability() > snapshot[i].getDurability();
+            if (missing || extraWear) {
+                current[i] = snapshot[i].clone();
+                changed = true;
+            }
+        }
+        if (!changed) return;
+        victim.getInventory().setArmorContents(current);
+        // Piece was deleted or heavily chipped — client is already showing a break.
+        victim.updateInventory();
     }
 
     private void applyArmorDurabilityNextTick(Player victim, Material type, int loss, boolean honorUnbreaking) {

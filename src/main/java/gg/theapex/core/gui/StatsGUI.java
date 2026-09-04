@@ -304,7 +304,7 @@ public class StatsGUI implements Listener {
     private String getTempRankExpiry(UUID targetId) {
         Player online = Bukkit.getPlayer(targetId);
         if (online == null || !HAS_PAPI) return null;
-        String group = PlaceholderAPI.setPlaceholders(online, "%luckperms_highest_group_by_weight%");
+        String group = RankDisplay.resolveGroup(online);
         if (group == null || group.isEmpty()) return null;
         String expiry = PlaceholderAPI.setPlaceholders(online, "%luckperms_inherited_group_expiry_time_" + group + "%");
         return expiry != null && !expiry.isEmpty() && !expiry.equals(group) ? expiry : null;

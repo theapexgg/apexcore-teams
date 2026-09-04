@@ -339,6 +339,7 @@ public class EnchantListCommand implements CommandExecutor, Listener, TabComplet
             int slotIndex = 0;
 
             for (ApexEnchant e : ApexEnchant.values()) {
+                if (e.getWeight() <= 0) continue;
                 if (e.getRarityTier() == tier && slotIndex < slots.length) {
                     inv.setItem(slots[slotIndex++], createEnchantIcon(e));
                 }
@@ -518,15 +519,15 @@ public class EnchantListCommand implements CommandExecutor, Listener, TabComplet
             case CRIPPLE:
             case THUNDERSTRIKE:
                 return "Duration";
-            case COMBO:
             case LIFE_LEECH:
             case PLASMA:
             case WEB:
-            case REPULSE:
             case INSULATION:
                 return "Scaling";
             case EXECUTE:
             case BERSERKER:
+            case COMBO:
+            case REPULSE:
                 return "Retired";
             case AUTOSPEED:
             case JUMPBOOST:
@@ -547,9 +548,9 @@ public class EnchantListCommand implements CommandExecutor, Listener, TabComplet
                 return valueByLevel(e, lvl -> hearts(e.getValue(lvl))) + " bonus hearts (armor applies)";
             case EXECUTE:
             case BERSERKER:
-                return "Retired — no combat effect";
             case COMBO:
-                return valueByLevel(e, lvl -> "+" + hearts(e.getValue(lvl))) + " hearts max bonus";
+            case REPULSE:
+                return "Retired — no combat effect";
             case POISON:
             case WITHER:
             case CRIPPLE:
@@ -562,8 +563,6 @@ public class EnchantListCommand implements CommandExecutor, Listener, TabComplet
             case WEB:
                 return "3x3 / 4x4 / 5x5 floor ("
                         + valueByLevel(e, lvl -> String.format("%.0fs", e.getValue(lvl))) + ")";
-            case REPULSE:
-                return valueByLevel(e, lvl -> String.format("%.1fx", e.getValue(lvl))) + " knockback";
             case INSULATION:
                 return valueByLevel(e, lvl -> String.format("%.2f%%", e.getValue(lvl)))
                         + " per piece (custom DR capped in combat-balance)";

@@ -78,7 +78,7 @@ public class EventManageGUI implements Listener {
         } else if (mode.equalsIgnoreCase("RELIC")) {
             required = new String[]{"L1", "L2", "L3", "L4", "relic", "lobby", "spectator"};
         } else if (mode.equalsIgnoreCase("HUNGERGAMES")) {
-            required = new String[]{"L1", "L2", "L3", "L4", "center", "lobby", "spectator"};
+            required = new String[]{"L1", "L2", "L3", "L4", "L5", "L6", "L7", "L8", "center", "lobby", "spectator"};
         } else if (mode.equalsIgnoreCase("FFA") || mode.equalsIgnoreCase("SPLEEF") || mode.equalsIgnoreCase("OITC") || mode.equalsIgnoreCase("BLOCKPARTY")) {
             required = new String[]{"L1", "L2", "L3", "L4", "lobby", "spectator"};
         } else {
@@ -104,7 +104,8 @@ public class EventManageGUI implements Listener {
         else if (size == 5) dynamicSlots = new int[]{20, 21, 22, 23, 24};
         else if (size == 6) dynamicSlots = new int[]{19, 20, 21, 23, 24, 25};
         else if (size == 7) dynamicSlots = new int[]{19, 20, 21, 22, 23, 24, 25};
-        else dynamicSlots = new int[]{19, 20, 21, 22, 23, 24, 25, 28};
+        else if (size == 8) dynamicSlots = new int[]{19, 20, 21, 22, 23, 24, 25, 28};
+        else dynamicSlots = new int[]{10, 11, 12, 13, 14, 15, 16, 19, 20, 21, 22, 23, 24, 25};
 
         for (int i = 0; i < size; i++) {
             inv.setItem(dynamicSlots[i], pointItems.get(i));

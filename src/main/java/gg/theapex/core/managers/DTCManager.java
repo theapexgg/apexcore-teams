@@ -7,6 +7,7 @@ import gg.theapex.core.util.OnlinePopulation;
 import gg.theapex.core.utils.ApexTheme;
 import gg.theapex.core.utils.ApexTypography;
 import gg.theapex.core.utils.ChatUtil;
+import gg.theapex.core.utils.ContestPresence;
 import gg.theapex.core.utils.TitleUtils;
 import org.bukkit.Bukkit;
 import org.bukkit.Effect;
@@ -54,6 +55,7 @@ public class DTCManager implements Listener {
 
     private final ApexCore plugin;
     private final Map<UUID, Integer> damageByPlayer = new HashMap<>();
+    private final Map<UUID, Integer> corePresenceSeconds = new HashMap<>();
 
     private Location coreLocation;
     private Location eventSpawn;
@@ -108,6 +110,24 @@ public class DTCManager implements Listener {
 
     public boolean isActive() {
         return active;
+    }
+
+    /** DTC is a single core; site holos treat the live core as site 1. */
+    public int getActiveSiteId() {
+        if (active || isPendingStart()) return 1;
+        return 0;
+    }
+
+    /** True while DTC is live and the player is standing at the core (not the 80-block action-bar bubble). */
+    public boolean isOnLiveCap(Player player) {
+        if (!active || player == null || !hasCore()) return false;
+        Location location = player.getLocation();
+        if (location.getWorld() == null
+                || coreLocation.getWorld() == null
+                || !location.getWorld().equals(coreLocation.getWorld())) {
+            return false;
+        }
+        return location.distanceSquared(coreLocation) <= 16.0D;
     }
 
     public boolean hasCore() {
@@ -234,6 +254,7 @@ public class DTCManager implements Listener {
         this.health = maxHealth;
         this.active = true;
         this.damageByPlayer.clear();
+        this.corePresenceSeconds.clear();
         startStatusTask();
 
         ApexTheme.announceDtcStart(maxHealth, coordinatesLine(), rewardsLine());
@@ -413,6 +434,9 @@ public class DTCManager implements Listener {
                 ? null : plugin.getClanManager().getClanByPlayer(winner);
         double appliedClanPoints = 0D;
         if (clan != null && clanPoints > 0D) {
+            int present = ContestPresence.countClanMembers(
+                    corePresenceSeconds, clan, ContestPresence.minSeconds(plugin));
+            clanPoints = ContestPresence.scaleTeamPoints(plugin, clanPoints, present);
             appliedClanPoints = plugin.getClanManager()
                     .modifyCompetitivePoints(clan, clanPoints, true,
                             "dtc-win", winner.getName(),
@@ -508,6 +532,9 @@ public class DTCManager implements Listener {
             if (!active || !hasCore()) return;
             String bar = actionBarText();
             for (Player player : Bukkit.getOnlinePlayers()) {
+                if (isOnLiveCap(player)) {
+                    ContestPresence.tick(corePresenceSeconds, player.getUniqueId());
+                }
                 if (isNearCore(player)) {
                     TitleUtils.sendActionBar(player, bar);
                 }

@@ -201,6 +201,15 @@ public class BoardTask extends BukkitRunnable {
         lines.add(center(layout.seasonLine(dateStr)));
         lines.add("&1 ");
 
+        if (isInMinigameBoard(player)) {
+            addMinigameSidebar(lines, player);
+            lines.add("&3 ");
+            lines.add("&r" + votePartyFooter());
+            lines.add("&4 ");
+            applyFlickerFree(board, obj, lines);
+            return;
+        }
+
         lines.add(layout.format("player.name", "player", player.getName()));
         // Combat HUD replaces the team block. Keep Destroy The Core visible while tagged.
         if (combatSidebar && !dtcLive) {
@@ -240,10 +249,12 @@ public class BoardTask extends BukkitRunnable {
                         "value", formatActionbarStyleSeconds(
                                 plugin.getCombatManager().getTagRemainingMillis(player) / 1000.0D)));
             } else {
-                lines.add(layout.format("player.killstreak", "streak", streakS));
                 if (godAppleIdleSeconds > 0.0D) {
+                    // Stay inside the 15-line cap: god apple instead of streak when X/Z coords need a second row.
                     lines.add(layout.format("player.god-apple",
                             "value", formatActionbarStyleSeconds(godAppleIdleSeconds)));
+                } else {
+                    lines.add(layout.format("player.killstreak", "streak", streakS));
                 }
             }
         } else {
@@ -286,10 +297,7 @@ public class BoardTask extends BukkitRunnable {
             }
         }
 
-        // ── Mini-game sidebar (lobby + in-match, only for that event's players) ─
-        if (!specialEventShown && addMinigameSidebar(lines, player)) {
-            specialEventShown = true;
-        }
+        // ── Mini-game sidebar is handled above (early-out). ─
 
         // Destroy The Core (walk-in; takes the KoTH slot if both are live)
         boolean dtcSidebar = false;
@@ -628,11 +636,12 @@ public class BoardTask extends BukkitRunnable {
         String titleColor = "&6&l";
         String title = ChatColor.stripColor(koth.getDisplayName());
         if (title == null || title.isEmpty()) {
-            title = koth.getType() == KothEvent.KothType.CITADEL ? "Citadel" : "KoTH";
+            title = koth.getType() == KothEvent.KothType.CITADEL ? "Citadel"
+                    : (koth.getType() == KothEvent.KothType.CLASH ? "Clash" : "KoTH");
         }
         lines.add(titleColor + title);
 
-        if (koth.getType() == KothEvent.KothType.STANDARD) {
+        if (koth.getType() == KothEvent.KothType.STANDARD || koth.getType() == KothEvent.KothType.CLASH) {
             addStandardKothCaptureHud(lines, koth);
             return;
         }
@@ -669,7 +678,7 @@ public class BoardTask extends BukkitRunnable {
         }
     }
 
-    /** Standard hill: Status / Capper / Capture / At — no hold leaderboard. */
+    /** Standard hill: Status / Capper / Capture / X / Z — no hold leaderboard. */
     private void addStandardKothCaptureHud(List<String> lines, KothEvent koth) {
         KothEvent.KothStatus status = koth.getKothStatus();
         lines.add(layout.format("koth.status", "status", standardKothStatusLabel(status)));
@@ -686,7 +695,7 @@ public class BoardTask extends BukkitRunnable {
             lines.add(layout.format("koth.capture", "time", kothMmSs(koth.getTimer())));
         }
 
-        addScoreboardCoords(lines, "koth.at", KothRegionUtil.centerOf(koth.getRegionName()));
+        addScoreboardCoords(lines, "koth", KothRegionUtil.centerOf(koth.getRegionName()));
     }
 
     private static String standardKothStatusLabel(KothEvent.KothStatus status) {
@@ -764,7 +773,7 @@ public class BoardTask extends BukkitRunnable {
     private void addHardpointScoreboardLeaderboard(List<String> lines, gg.theapex.core.hardpoint.HardpointEvent hp) {
         lines.add(layout.format("hardpoint.header"));
         lines.add(layout.format("hardpoint.zone", "zone", hp.getActiveZoneDisplayName()));
-        addScoreboardCoords(lines, "hardpoint.at", KothRegionUtil.centerOf(hp.getActiveZoneId()));
+        addScoreboardCoords(lines, "hardpoint", KothRegionUtil.centerOf(hp.getActiveZoneId()));
         lines.add(layout.format("hardpoint.rotate", "time", kothMmSs(hp.getZoneTimeRemainingSeconds())));
         lines.add(layout.format("hardpoint.ends", "time", kothMmSs(hp.getEventTimeRemainingSeconds())));
     }
@@ -786,7 +795,7 @@ public class BoardTask extends BukkitRunnable {
                 "color", color,
                 "health", String.valueOf(health),
                 "max", String.valueOf(max)));
-        addScoreboardCoords(lines, "dtc.at", dtc.getCoreLocation());
+        addScoreboardCoords(lines, "dtc", dtc.getCoreLocation());
 
         List<Map.Entry<UUID, Integer>> top = dtc.getTopDamage(1);
         if (top.isEmpty()) {
@@ -814,26 +823,20 @@ public class BoardTask extends BukkitRunnable {
         return layout.format("dtc.top-empty");
     }
 
-    /** Append At: x, y, z when the region center resolves. */
-    private void addScoreboardCoords(List<String> lines, String layoutKey, Location center) {
+    /** Append X: / Z: when the region center resolves. */
+    private void addScoreboardCoords(List<String> lines, String section, Location center) {
         if (center == null) return;
-        lines.add(layout.format(layoutKey,
-                "x", String.valueOf(center.getBlockX()),
-                "y", String.valueOf(center.getBlockY()),
-                "z", String.valueOf(center.getBlockZ())));
+        String x = String.valueOf(center.getBlockX());
+        String z = String.valueOf(center.getBlockZ());
+        lines.add(layout.format(section + ".x", "x", x));
+        lines.add(layout.format(section + ".z", "z", z));
     }
 
     private void addKotlSidebar(List<String> lines, Player player) {
         gg.theapex.core.managers.KingOfTheLadderManager mgr = plugin.getKingOfTheLadderManager();
         lines.add(layout.format("kotl.header"));
         lines.add(layout.format("kotl.time", "time", formatKotlTime(mgr.getSecondsLeft())));
-        org.bukkit.Location peak = mgr.getActivePeakLocation();
-        if (peak != null) {
-            lines.add(layout.format("kotl.at",
-                    "x", String.valueOf(peak.getBlockX()),
-                    "y", String.valueOf(peak.getBlockY() + 1),
-                    "z", String.valueOf(peak.getBlockZ())));
-        }
+        addScoreboardCoords(lines, "kotl", mgr.getActivePeakLocation());
         if (mgr.isStandingOnPeak(player)) {
             lines.add(layout.format("kotl.on-peak",
                     "seconds", String.valueOf(mgr.getPeakSeconds(player.getUniqueId()))));
@@ -866,24 +869,25 @@ public class BoardTask extends BukkitRunnable {
     private void addOitcScoreboardLeaderboard(List<String> lines, Player viewer, OITCEvent oitc) {
         lines.add(layout.format("oitc.header"));
         lines.add(layout.format("oitc.target", "target", String.valueOf(oitc.getTargetKills())));
-
-        java.util.Map<java.util.UUID, Integer> snapshot = oitc.getKillSnapshot();
-        java.util.List<java.util.Map.Entry<java.util.UUID, Integer>> sorted = new java.util.ArrayList<>(snapshot.entrySet());
-        sorted.sort((a, b) -> Integer.compare(b.getValue(), a.getValue()));
-
-        if (!sorted.isEmpty()) {
-            java.util.Map.Entry<java.util.UUID, Integer> top = sorted.get(0);
-            Player p = Bukkit.getPlayer(top.getKey());
+        Map<UUID, Integer> snapshot = oitc.getKillSnapshot();
+        List<Map.Entry<UUID, Integer>> sorted = sortDesc(snapshot);
+        Set<UUID> listed = new HashSet<UUID>();
+        for (Map.Entry<UUID, Integer> entry : sorted) {
+            if (lines.size() >= MINIGAME_CONTENT_LINES) return;
+            Player p = Bukkit.getPlayer(entry.getKey());
             String name = p != null ? p.getName() : "?";
-            lines.add(layout.format("oitc.top", "name", name, "kills", String.valueOf(top.getValue())));
-        } else {
-            lines.add(layout.format("oitc.top-empty"));
+            lines.add(layout.format("oitc.entry", "name", name, "kills", String.valueOf(entry.getValue())));
+            listed.add(entry.getKey());
         }
-
-        int myKills = snapshot.getOrDefault(viewer.getUniqueId(), 0);
-        lines.add(layout.format("oitc.you",
-                "kills", String.valueOf(myKills),
-                "target", String.valueOf(oitc.getTargetKills())));
+        EventManager em = plugin.getEventManager();
+        if (em == null) return;
+        for (UUID id : em.getPlayers()) {
+            if (listed.contains(id)) continue;
+            if (lines.size() >= MINIGAME_CONTENT_LINES) return;
+            Player p = Bukkit.getPlayer(id);
+            String name = p != null ? p.getName() : "?";
+            lines.add(layout.format("oitc.entry", "name", name, "kills", "0"));
+        }
     }
 
     private void addRelicScoreboardLeaderboard(List<String> lines, Player viewer, RelicEvent relic) {
@@ -891,60 +895,56 @@ public class BoardTask extends BukkitRunnable {
         lines.add(layout.format("relic.target", "target", String.valueOf(relic.getTargetSeconds())));
         lines.add(layout.format("relic.time", "time", RelicEvent.formatTimeDisplay(relic.getTimeRemaining())));
 
-        java.util.Map<java.util.UUID, Integer> snapshot = relic.getHoldSnapshot();
-        java.util.UUID holderId = relic.getHolderId();
+        Map<UUID, Integer> snapshot = relic.getHoldSnapshot();
+        UUID holderId = relic.getHolderId();
         if (holderId != null) {
             Player holder = Bukkit.getPlayer(holderId);
             String name = holder != null ? holder.getName() : "?";
-            int held = snapshot.getOrDefault(holderId, 0);
+            int held = snapshot.containsKey(holderId) ? snapshot.get(holderId).intValue() : 0;
             lines.add(layout.format("relic.holder", "name", name, "seconds", String.valueOf(held)));
         } else {
             lines.add(layout.format("relic.holder-empty"));
         }
 
-        java.util.List<java.util.Map.Entry<java.util.UUID, Integer>> sorted = new java.util.ArrayList<>(snapshot.entrySet());
-        sorted.sort((a, b) -> Integer.compare(b.getValue(), a.getValue()));
-        if (!sorted.isEmpty()) {
-            java.util.Map.Entry<java.util.UUID, Integer> top = sorted.get(0);
-            Player topPlayer = Bukkit.getPlayer(top.getKey());
-            String name = topPlayer != null ? topPlayer.getName() : "?";
-            lines.add(layout.format("relic.top", "name", name, "seconds", String.valueOf(top.getValue())));
-        } else {
-            lines.add(layout.format("relic.top-empty"));
+        List<Map.Entry<UUID, Integer>> sorted = sortDesc(snapshot);
+        Set<UUID> listed = new HashSet<UUID>();
+        for (Map.Entry<UUID, Integer> entry : sorted) {
+            if (lines.size() >= MINIGAME_CONTENT_LINES) return;
+            Player p = Bukkit.getPlayer(entry.getKey());
+            String name = p != null ? p.getName() : "?";
+            lines.add(layout.format("relic.entry", "name", name, "seconds", String.valueOf(entry.getValue())));
+            listed.add(entry.getKey());
         }
-
-        int mine = snapshot.getOrDefault(viewer.getUniqueId(), 0);
-        lines.add(layout.format("relic.you", "seconds", String.valueOf(mine)));
+        EventManager em = plugin.getEventManager();
+        if (em == null) return;
+        for (UUID id : em.getPlayers()) {
+            if (listed.contains(id)) continue;
+            if (lines.size() >= MINIGAME_CONTENT_LINES) return;
+            Player p = Bukkit.getPlayer(id);
+            String name = p != null ? p.getName() : "?";
+            lines.add(layout.format("relic.entry", "name", name, "seconds", "0"));
+        }
     }
 
     private void addHungerGamesScoreboardLeaderboard(List<String> lines, Player viewer, HungerGamesEvent hg) {
         lines.add(layout.format("hungergames.header"));
         lines.add(layout.format("hungergames.alive", "alive", String.valueOf(hg.getAliveCount())));
         lines.add(layout.format("hungergames.border", "border", String.valueOf(hg.getBorderRadius())));
-        if (hg.isGrace()) {
+        if (hg.isGrace() && !hg.isPadLocked()) {
             lines.add(layout.format("hungergames.grace"));
-        } else {
+        } else if (!hg.isPadLocked()) {
             lines.add(layout.format("hungergames.time", "time", HungerGamesEvent.formatTimeDisplay(hg.getTimeRemaining())));
         }
-
-        java.util.Map<java.util.UUID, Integer> snapshot = hg.getKillSnapshot();
-        java.util.List<java.util.Map.Entry<java.util.UUID, Integer>> sorted = new java.util.ArrayList<>(snapshot.entrySet());
-        sorted.sort((a, b) -> Integer.compare(b.getValue(), a.getValue()));
-        if (!sorted.isEmpty()) {
-            java.util.Map.Entry<java.util.UUID, Integer> top = sorted.get(0);
-            Player topPlayer = Bukkit.getPlayer(top.getKey());
-            String name = topPlayer != null ? topPlayer.getName() : "?";
-            lines.add(layout.format("hungergames.top", "name", name, "kills", String.valueOf(top.getValue())));
-        } else {
-            lines.add(layout.format("hungergames.top-empty"));
+        if (hg.isDeathmatch()) {
+            lines.add(layout.format("hungergames.deathmatch"));
+        } else if (hg.isFeastLive()) {
+            lines.add(layout.format("hungergames.feast"));
         }
-
-        if (hg.isAlive(viewer.getUniqueId())) {
-            int myKills = snapshot.getOrDefault(viewer.getUniqueId(), 0);
-            lines.add(layout.format("hungergames.you-alive", "kills", String.valueOf(myKills)));
-        } else {
-            lines.add(layout.format("hungergames.you-spectating"));
+        int refill = hg.getRefillSeconds();
+        if (refill > 0 && !hg.isDeathmatch()) {
+            lines.add(layout.format("hungergames.refill", "time", HungerGamesEvent.formatTimeDisplay(refill)));
         }
+        addNameLines(lines, hg.getAliveNameSnapshot());
     }
 
     private void addLmsScoreboardLeaderboard(List<String> lines, Player viewer, LMSEvent lms) {
@@ -952,26 +952,7 @@ public class BoardTask extends BukkitRunnable {
         lines.add(layout.format("lms.alive", "alive", String.valueOf(lms.getAliveCount())));
         lines.add(layout.format("lms.border", "border", String.valueOf(lms.getBorderRadius())));
         lines.add(layout.format("lms.time", "time", LMSEvent.formatTimeDisplay(lms.getTimeLeftSeconds())));
-
-        java.util.Map<java.util.UUID, Integer> snapshot = lms.getKillSnapshot();
-        java.util.List<java.util.Map.Entry<java.util.UUID, Integer>> sorted = new java.util.ArrayList<>(snapshot.entrySet());
-        sorted.sort((a, b) -> Integer.compare(b.getValue(), a.getValue()));
-
-        if (!sorted.isEmpty()) {
-            java.util.Map.Entry<java.util.UUID, Integer> top = sorted.get(0);
-            Player topPlayer = Bukkit.getPlayer(top.getKey());
-            String name = topPlayer != null ? topPlayer.getName() : "?";
-            lines.add(layout.format("lms.top", "name", name, "kills", String.valueOf(top.getValue())));
-        } else {
-            lines.add(layout.format("lms.top-empty"));
-        }
-
-        if (lms.isAlive(viewer.getUniqueId())) {
-            int myKills = snapshot.getOrDefault(viewer.getUniqueId(), 0);
-            lines.add(layout.format("lms.you-alive", "kills", String.valueOf(myKills)));
-        } else {
-            lines.add(layout.format("lms.you-spectating"));
-        }
+        addNameLines(lines, lms.getAliveNames());
     }
 
     private void addTdmScoreboardLeaderboard(List<String> lines, Player viewer, TDMEvent tdm) {
@@ -993,8 +974,8 @@ public class BoardTask extends BukkitRunnable {
         lines.add(layout.format("tdm.alive",
                 "red", String.valueOf(tdm.getAliveCount("red")),
                 "blue", String.valueOf(tdm.getAliveCount("blue"))));
-        lines.add(layout.format("tdm.you",
-                "kills", String.valueOf(tdm.getPlayerKills(viewer.getUniqueId()))));
+        addColoredNameLines(lines, tdm.getAliveNames("red"), "&c");
+        addColoredNameLines(lines, tdm.getAliveNames("blue"), "&9");
     }
 
     private boolean isInMinigameBoard(Player player) {
@@ -1003,60 +984,43 @@ public class BoardTask extends BukkitRunnable {
         return em.isPlayerInEvent(player) || em.isSpectating(player);
     }
 
+    private static final int MINIGAME_CONTENT_LINES = 12;
+
     /** True when a minigame lobby or match board was appended. */
-    private boolean addMinigameSidebar(List<String> lines, Player player) {
-        if (!isInMinigameBoard(player)) return false;
+    private void addMinigameSidebar(List<String> lines, Player player) {
         EventManager em = plugin.getEventManager();
+        if (em == null) return;
         GameEvent event = em.getCurrentEvent();
-        if (event == null) return false;
+        if (event == null) return;
 
         if (!em.isEventRunning()) {
             addMinigameLobbySidebar(lines, player, event);
-            return true;
+            return;
         }
 
         if (event instanceof FFAEvent) {
             addFfaScoreboardLeaderboard(lines, player, (FFAEvent) event);
-            return true;
-        }
-        if (event instanceof TDMEvent) {
+        } else if (event instanceof TDMEvent) {
             addTdmScoreboardLeaderboard(lines, player, (TDMEvent) event);
-            return true;
-        }
-        if (event instanceof OITCEvent) {
+        } else if (event instanceof OITCEvent) {
             addOitcScoreboardLeaderboard(lines, player, (OITCEvent) event);
-            return true;
-        }
-        if (event instanceof RelicEvent) {
+        } else if (event instanceof RelicEvent) {
             addRelicScoreboardLeaderboard(lines, player, (RelicEvent) event);
-            return true;
-        }
-        if (event instanceof HungerGamesEvent) {
+        } else if (event instanceof HungerGamesEvent) {
             addHungerGamesScoreboardLeaderboard(lines, player, (HungerGamesEvent) event);
-            return true;
-        }
-        if (event instanceof LMSEvent) {
+        } else if (event instanceof LMSEvent) {
             addLmsScoreboardLeaderboard(lines, player, (LMSEvent) event);
-            return true;
-        }
-        if (event instanceof SumoEvent) {
+        } else if (event instanceof SumoEvent) {
             addSumoScoreboardLeaderboard(lines, player, (SumoEvent) event);
-            return true;
-        }
-        if (event instanceof SpleefEvent) {
+        } else if (event instanceof SpleefEvent) {
             addSpleefScoreboardLeaderboard(lines, player, (SpleefEvent) event);
-            return true;
-        }
-        if (event instanceof BlockPartyEvent) {
+        } else if (event instanceof BlockPartyEvent) {
             addBlockPartyScoreboardLeaderboard(lines, player, (BlockPartyEvent) event);
-            return true;
-        }
-        if (event instanceof RedRoverEvent) {
+        } else if (event instanceof RedRoverEvent) {
             addRedRoverScoreboardLeaderboard(lines, player, (RedRoverEvent) event);
-            return true;
+        } else {
+            addMinigameLobbySidebar(lines, player, event);
         }
-        addMinigameLobbySidebar(lines, player, event);
-        return true;
     }
 
     private void addMinigameLobbySidebar(List<String> lines, Player viewer, GameEvent event) {
@@ -1077,6 +1041,7 @@ public class BoardTask extends BukkitRunnable {
         if (map != null && !map.isEmpty()) {
             lines.add(layout.format("minigame.map", "map", map));
         }
+        addNameLines(lines, namesFromUuids(em.getPlayers()));
     }
 
     private String minigameHeader(GameEvent event) {
@@ -1098,14 +1063,7 @@ public class BoardTask extends BukkitRunnable {
         lines.add(layout.format("ffa.header"));
         lines.add(layout.format("ffa.alive", "alive", String.valueOf(ffa.getAliveCount())));
         lines.add(layout.format("ffa.time", "time", TDMEvent.formatTimeDisplay(ffa.getTimeRemaining())));
-        Map<UUID, Integer> snapshot = ffa.getKillSnapshot();
-        addKillLeaderLine(lines, snapshot, "ffa.top", "ffa.top-empty");
-        if (ffa.isAlive(viewer.getUniqueId())) {
-            lines.add(layout.format("ffa.you",
-                    "kills", String.valueOf(snapshot.getOrDefault(viewer.getUniqueId(), 0))));
-        } else {
-            lines.add(layout.format("ffa.you-spectating"));
-        }
+        addNameLines(lines, ffa.getAliveNames());
     }
 
     private void addSumoScoreboardLeaderboard(List<String> lines, Player viewer, SumoEvent sumo) {
@@ -1125,11 +1083,7 @@ public class BoardTask extends BukkitRunnable {
             lines.add(layout.format("sumo.next"));
         }
         lines.add(layout.format("sumo.queue", "queue", String.valueOf(sumo.getQueueSize())));
-        if (sumo.isCurrentFighter(viewer.getUniqueId())) {
-            lines.add(layout.format("sumo.you-fight"));
-        } else {
-            lines.add(layout.format("sumo.you-wait"));
-        }
+        addNameLines(lines, sumo.getQueueNames());
     }
 
     private void addSpleefScoreboardLeaderboard(List<String> lines, Player viewer, SpleefEvent spleef) {
@@ -1140,11 +1094,7 @@ public class BoardTask extends BukkitRunnable {
         } else {
             lines.add(layout.format("spleef.go"));
         }
-        if (spleef.isAlive(viewer.getUniqueId())) {
-            lines.add(layout.format("spleef.you-alive"));
-        } else {
-            lines.add(layout.format("spleef.you-spectating"));
-        }
+        addNameLines(lines, spleef.getAliveNames());
     }
 
     private void addBlockPartyScoreboardLeaderboard(List<String> lines, Player viewer, BlockPartyEvent bp) {
@@ -1161,9 +1111,7 @@ public class BoardTask extends BukkitRunnable {
                     "time", String.valueOf(bp.getRoundSecondsLeft())));
         }
         lines.add(layout.format("blockparty.alive", "alive", String.valueOf(bp.getAliveCount())));
-        if (!bp.isAlive(viewer.getUniqueId())) {
-            lines.add(layout.format("blockparty.you-spectating"));
-        }
+        addNameLines(lines, bp.getAliveNames());
     }
 
     private void addRedRoverScoreboardLeaderboard(List<String> lines, Player viewer, RedRoverEvent rr) {
@@ -1176,6 +1124,7 @@ public class BoardTask extends BukkitRunnable {
                     "left", String.valueOf(rr.getDraftPool().size())));
             lines.add(layout.format("redrover.pick-time",
                     "time", String.valueOf(rr.getDraftSecondsLeft())));
+            addNameLines(lines, rr.getDraftNames());
             return;
         }
         lines.add(layout.format("redrover.score",
@@ -1194,10 +1143,41 @@ public class BoardTask extends BukkitRunnable {
         } else {
             lines.add(layout.format("redrover.team-spec"));
         }
+        addColoredNameLines(lines, rr.getAliveNames("red"), "&c");
+        addColoredNameLines(lines, rr.getAliveNames("blue"), "&9");
     }
 
-    private void addKillLeaderLine(List<String> lines, Map<UUID, Integer> snapshot,
-            String topKey, String emptyKey) {
+    private void addNameLines(List<String> lines, List<String> names) {
+        if (names == null) return;
+        for (int i = 0; i < names.size(); i++) {
+            if (lines.size() >= MINIGAME_CONTENT_LINES) return;
+            String name = names.get(i);
+            if (name == null) name = "?";
+            lines.add(layout.format("minigame.entry", "name", name));
+        }
+    }
+
+    private void addColoredNameLines(List<String> lines, List<String> names, String color) {
+        if (names == null) return;
+        for (int i = 0; i < names.size(); i++) {
+            if (lines.size() >= MINIGAME_CONTENT_LINES) return;
+            String name = names.get(i);
+            if (name == null) name = "?";
+            lines.add(layout.format("minigame.entry", "name", color + name));
+        }
+    }
+
+    private List<String> namesFromUuids(Collection<UUID> ids) {
+        List<String> names = new ArrayList<String>();
+        if (ids == null) return names;
+        for (UUID id : ids) {
+            Player p = Bukkit.getPlayer(id);
+            names.add(p != null ? p.getName() : "?");
+        }
+        return names;
+    }
+
+    private List<Map.Entry<UUID, Integer>> sortDesc(Map<UUID, Integer> snapshot) {
         List<Map.Entry<UUID, Integer>> sorted = new ArrayList<Map.Entry<UUID, Integer>>(snapshot.entrySet());
         sorted.sort(new Comparator<Map.Entry<UUID, Integer>>() {
             @Override
@@ -1205,13 +1185,6 @@ public class BoardTask extends BukkitRunnable {
                 return Integer.compare(b.getValue(), a.getValue());
             }
         });
-        if (!sorted.isEmpty()) {
-            Map.Entry<UUID, Integer> top = sorted.get(0);
-            Player p = Bukkit.getPlayer(top.getKey());
-            String name = p != null ? p.getName() : "?";
-            lines.add(layout.format(topKey, "name", name, "kills", String.valueOf(top.getValue())));
-        } else {
-            lines.add(layout.format(emptyKey));
-        }
+        return sorted;
     }
 }

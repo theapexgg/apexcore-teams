@@ -237,4 +237,13 @@ public class FFAEvent extends GameEvent implements Listener {
     public boolean isAlive(UUID uuid) {
         return uuid != null && alivePlayers.contains(uuid);
     }
+
+    public List<String> getAliveNames() {
+        List<String> names = new ArrayList<String>();
+        for (UUID id : alivePlayers) {
+            Player p = Bukkit.getPlayer(id);
+            names.add(p != null ? p.getName() : "?");
+        }
+        return names;
+    }
 }

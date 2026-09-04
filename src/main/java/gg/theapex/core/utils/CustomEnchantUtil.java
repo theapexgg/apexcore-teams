@@ -1,6 +1,7 @@
 package gg.theapex.core.utils;
 
 import de.tr7zw.changeme.nbtapi.NBTItem;
+import gg.theapex.core.ApexCore;
 import gg.theapex.core.enums.ApexEnchant;
 import org.bukkit.ChatColor;
 import org.bukkit.Material;
@@ -119,6 +120,7 @@ public final class CustomEnchantUtil {
 
         List<ApexEnchant> ordered = new ArrayList<>();
         for (ApexEnchant ae : ApexEnchant.values()) {
+            if (ae.getWeight() <= 0) continue;
             if (skip != null && ae == skip) continue;
             int lvl = resolvedLevel(item, ae, ensure, ensureLevel);
             if (lvl <= 0) continue;
@@ -239,6 +241,103 @@ public final class CustomEnchantUtil {
         return looksLikeEnchantDescription(clean);
     }
 
+    /**
+     * Drops retired CEs (weight 0) from gear NBT/lore, caps over-max levels (Plasma II → I),
+     * converts retired named books to same-tier mystery books, and rewrites over-max books.
+     */
+    public static ItemStack stripRetired(ItemStack item) {
+        if (item == null || item.getType() == Material.AIR) return item;
+        if (item.getType() == Material.ENCHANTED_BOOK) {
+            return stripRetiredBook(item);
+        }
+        ItemStack result = item;
+        for (ApexEnchant ae : ApexEnchant.values()) {
+            int stored = getStoredLevel(result, ae);
+            if (stored <= 0) continue;
+            if (ae.getWeight() <= 0) {
+                result = clearLevel(result, ae);
+            } else if (stored > ae.getMaxLevel()) {
+                result = setLevel(result, ae, ae.getMaxLevel());
+            }
+        }
+        return result;
+    }
+
+    /** Uncapped level from NBT or lore — used to downrank leftover II after a max-level drop. */
+    public static int getStoredLevel(ItemStack item, ApexEnchant enchant) {
+        if (item == null || enchant == null) return 0;
+        try {
+            NBTItem nbt = new NBTItem(item);
+            String key = nbtKey(enchant);
+            if (nbt.hasKey(key)) {
+                int level = nbt.getInteger(key);
+                if (level > 0) return level;
+            }
+        } catch (Throwable ignored) { }
+
+        if (!item.hasItemMeta() || !item.getItemMeta().hasLore()) return 0;
+        for (String line : item.getItemMeta().getLore()) {
+            if (parseNameLine(line) != enchant) continue;
+            String clean = ChatColor.stripColor(line).trim();
+            String suffix = clean.substring(enchant.getDisplayName().length()).trim().toUpperCase();
+            if (suffix.endsWith(" BOOK")) {
+                suffix = suffix.substring(0, suffix.length() - 5).trim();
+            }
+            int parsed = parseRoman(suffix);
+            if (parsed > 0) return parsed;
+        }
+        return 0;
+    }
+
+    private static ItemStack stripRetiredBook(ItemStack book) {
+        ApexEnchant ae = null;
+        int stored = 0;
+        for (ApexEnchant candidate : ApexEnchant.values()) {
+            int lvl = getStoredLevel(book, candidate);
+            if (lvl <= 0) continue;
+            ae = candidate;
+            stored = lvl;
+            break;
+        }
+        if (ae == null) {
+            ItemMeta meta = book.getItemMeta();
+            if (meta != null && meta.hasDisplayName()) {
+                ae = parseNameLine(meta.getDisplayName());
+                if (ae != null) {
+                    String clean = ChatColor.stripColor(meta.getDisplayName()).trim();
+                    String suffix = clean.substring(ae.getDisplayName().length()).trim().toUpperCase();
+                    if (suffix.endsWith(" BOOK")) {
+                        suffix = suffix.substring(0, suffix.length() - 5).trim();
+                    }
+                    stored = parseRoman(suffix);
+                }
+            }
+        }
+        if (ae == null) return book;
+        if (ae.getWeight() <= 0) return toMysteryBook(book, ae);
+        if (stored > ae.getMaxLevel()) return toCappedBook(book, ae);
+        return book;
+    }
+
+    private static ItemStack toMysteryBook(ItemStack book, ApexEnchant ae) {
+        ApexCore plugin = ApexCore.getInstance();
+        if (plugin == null || plugin.getItemManager() == null) return book;
+        ItemStack mystery = plugin.getItemManager().getMysteryBook(ae.getRarity().getDisplayName());
+        if (mystery == null) return book;
+        mystery.setAmount(book.getAmount());
+        return mystery;
+    }
+
+    private static ItemStack toCappedBook(ItemStack book, ApexEnchant ae) {
+        ApexCore plugin = ApexCore.getInstance();
+        if (plugin != null && plugin.getEnchantManager() != null) {
+            ItemStack next = plugin.getEnchantManager().createSecureBook(ae, ae.getMaxLevel());
+            next.setAmount(book.getAmount());
+            return next;
+        }
+        return setLevel(book, ae, ae.getMaxLevel());
+    }
+
     public static int countCustomEnchants(ItemStack item) {
         if (item == null) return 0;
         int count = 0;
@@ -279,6 +378,12 @@ public final class CustomEnchantUtil {
         if (clean.length() < 6) return false;
         String lower = clean.toLowerCase();
         if (lower.startsWith("* ")) lower = lower.substring(2).trim();
+        if (lower.contains("no longer applies in combat")
+                || lower.contains("3 or more hits")
+                || lower.contains("in a row on the same")
+                || lower.contains("knock back attackers")) {
+            return true;
+        }
         for (ApexEnchant ae : ApexEnchant.values()) {
             String desc = ae.getDescription().toLowerCase();
             if (desc.equals(lower) || desc.contains(lower) || lower.contains(desc)) return true;

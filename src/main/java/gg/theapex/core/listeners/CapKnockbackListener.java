@@ -1,8 +1,6 @@
 package gg.theapex.core.listeners;
 
 import gg.theapex.core.ApexCore;
-import gg.theapex.core.events.KothEvent;
-import gg.theapex.core.hardpoint.HardpointEvent;
 import org.bukkit.Bukkit;
 import org.bukkit.Material;
 import org.bukkit.enchantments.Enchantment;
@@ -20,10 +18,9 @@ import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * Kills the "yeet the defender off the point" meta: while a player stands on a
- * live capture zone (running KoTH / Citadel, any outpost, active
- * Hardpoint), the Knockback enchant and Punch arrow extra knockback are
- * stripped before the server calculates velocity — only vanilla base-hit
- * knockback applies. Normal hits are completely untouched.
+ * live capture zone (running KoTH / Citadel / Clash, any outpost, active
+ * Hardpoint, live DTC core), Punch/KB extra knockback is stripped before
+ * velocity is applied. Normal hits are untouched.
  */
 public class CapKnockbackListener implements Listener {
 
@@ -38,7 +35,7 @@ public class CapKnockbackListener implements Listener {
     public void onDamage(EntityDamageByEntityEvent e) {
         if (!(e.getEntity() instanceof Player)) return;
         Player victim = (Player) e.getEntity();
-        if (!isOnLiveCap(victim)) return;
+        if (!gg.theapex.core.utils.LiveCaptureZones.isOnLiveCap(plugin, victim)) return;
 
         if (e.getDamager() instanceof Arrow) {
             Arrow arrow = (Arrow) e.getDamager();
@@ -70,22 +67,4 @@ public class CapKnockbackListener implements Listener {
         }
     }
 
-    private boolean isOnLiveCap(Player p) {
-        try {
-            if (plugin.getKothManager() != null) {
-                KothEvent koth = plugin.getKothManager().getActiveKoth();
-                if (koth != null && koth.isOnLiveCap(p)) return true;
-            }
-            if (plugin.getOutpostManager() != null
-                    && plugin.getOutpostManager().isInsideOutpostRegion(p)) {
-                return true;
-            }
-            if (plugin.getHardpointManager() != null && plugin.getHardpointManager().isActive()) {
-                HardpointEvent hp = plugin.getHardpointManager().getActiveEvent();
-                if (hp != null && hp.isPlayerInActiveZone(p)) return true;
-            }
-        } catch (Exception ignored) {
-        }
-        return false;
-    }
 }

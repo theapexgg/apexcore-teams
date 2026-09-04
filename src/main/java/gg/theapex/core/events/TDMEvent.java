@@ -404,6 +404,17 @@ public class TDMEvent extends GameEvent implements Listener {
         return n;
     }
 
+    public List<String> getAliveNames(String team) {
+        List<UUID> t = "red".equals(team) ? redTeam : blueTeam;
+        List<String> names = new ArrayList<String>();
+        for (UUID u : t) {
+            if (eliminated.contains(u)) continue;
+            Player p = Bukkit.getPlayer(u);
+            names.add(p != null ? p.getName() : "?");
+        }
+        return names;
+    }
+
     public boolean isEliminated(UUID uuid) {
         return uuid != null && eliminated.contains(uuid);
     }

@@ -37,10 +37,12 @@ public class KothRewardsGUI implements Listener {
     private static final int HUB_SIZE = 45;
     private static final int EDIT_SIZE = 54;
 
-    private static final int HUB_SNOW = 11;
-    private static final int HUB_END = 13;
-    private static final int HUB_DINOSAUR = 15;
+    private static final int HUB_SNOW = 10;
+    private static final int HUB_END = 12;
+    private static final int HUB_DINOSAUR = 14;
+    private static final int HUB_MESA = 16;
     private static final int HUB_CITADEL = 22;
+    private static final int HUB_CLASH = 24;
     private static final int HUB_BACK = 40;
 
     private static final int[] TIER_SLOTS = {10, 13, 16};
@@ -109,6 +111,14 @@ public class KothRewardsGUI implements Listener {
                 "&8#3 &7" + km.getCitadelRewards().getThird().formatShort(),
                 "",
                 "&6Click to edit"));
+        inv.setItem(HUB_CLASH, icon(Material.DIAMOND_SWORD, "&d&lClash Rewards",
+                "&7Short warzone hill payouts",
+                "",
+                "&8#1 &7" + km.getClashRewards().getFirst().formatShort(),
+                "&8#2 &7" + km.getClashRewards().getSecond().formatShort(),
+                "&8#3 &7" + km.getClashRewards().getThird().formatShort(),
+                "",
+                "&dClick to edit"));
         inv.setItem(HUB_DINOSAUR, icon(Material.MONSTER_EGG, "&2&lDinosaur KoTH Rewards",
                 "&7Dinosaur hill payouts",
                 "",
@@ -117,6 +127,14 @@ public class KothRewardsGUI implements Listener {
                 "&8#3 &7" + km.getDinosaurRewards().getThird().formatShort(),
                 "",
                 "&2Click to edit"));
+        inv.setItem(HUB_MESA, icon(Material.RED_SANDSTONE, "&c&lMesa KoTH Rewards",
+                "&7Mesa hill payouts",
+                "",
+                "&8#1 &7" + km.getMesaRewards().getFirst().formatShort(),
+                "&8#2 &7" + km.getMesaRewards().getSecond().formatShort(),
+                "&8#3 &7" + km.getMesaRewards().getThird().formatShort(),
+                "",
+                "&cClick to edit"));
         inv.setItem(HUB_BACK, icon(Material.ARROW, "&7&lBack",
                 returnToSetupOnBack ? "&7Return to &f/koth setup" : "&7Close"));
 
@@ -178,10 +196,14 @@ public class KothRewardsGUI implements Listener {
         String modeLabel;
         if (session.mode == KothRewards.Mode.CITADEL) {
             modeLabel = "Citadel";
+        } else if (session.mode == KothRewards.Mode.CLASH) {
+            modeLabel = "Clash";
         } else if (session.mode == KothRewards.Mode.END) {
             modeLabel = "End KoTH";
         } else if (session.mode == KothRewards.Mode.DINOSAUR) {
             modeLabel = "Dinosaur KoTH";
+        } else if (session.mode == KothRewards.Mode.MESA) {
+            modeLabel = "Mesa KoTH";
         } else {
             modeLabel = "Snow KoTH";
         }
@@ -243,8 +265,16 @@ public class KothRewardsGUI implements Listener {
             openEditor(player, KothRewards.Mode.DINOSAUR);
             return;
         }
+        if (slot == HUB_MESA) {
+            openEditor(player, KothRewards.Mode.MESA);
+            return;
+        }
         if (slot == HUB_CITADEL) {
             openEditor(player, KothRewards.Mode.CITADEL);
+            return;
+        }
+        if (slot == HUB_CLASH) {
+            openEditor(player, KothRewards.Mode.CLASH);
         }
     }
 
@@ -265,10 +295,14 @@ public class KothRewardsGUI implements Listener {
             String savedLabel;
             if (session.mode == KothRewards.Mode.CITADEL) {
                 savedLabel = "Citadel";
+            } else if (session.mode == KothRewards.Mode.CLASH) {
+                savedLabel = "Clash";
             } else if (session.mode == KothRewards.Mode.END) {
                 savedLabel = "End KoTH";
             } else if (session.mode == KothRewards.Mode.DINOSAUR) {
                 savedLabel = "Dinosaur KoTH";
+            } else if (session.mode == KothRewards.Mode.MESA) {
+                savedLabel = "Mesa KoTH";
             } else {
                 savedLabel = "Snow KoTH";
             }
