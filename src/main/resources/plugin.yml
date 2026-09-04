@@ -25,7 +25,7 @@ commands:
 
   mobshop:
     description: Opens the MobCoin shop
-    usage: /<command>
+    usage: /<command> [editor|reload|rotate]
 
   staffmode:
     description: Toggle staff mode
@@ -103,7 +103,7 @@ commands:
     permission-message: "No permission!"
 
   reclaim:
-    description: Claim your one-time ranked Starter Keys Pack for this map
+    description: Claim your ranked key pack for this map (rank-up unlocks the new pack)
     usage: /reclaim
 
   playtime:
@@ -306,7 +306,7 @@ commands:
 
   dtc:
     description: Destroy The Core event status and administration
-    usage: /dtc [status|setblock|setcore|setspawn|sethealth|start|stop|reset|tp|reload]
+    usage: /dtc [status|setblock|setspawn|sethealth|start|stop|reset|tp|reload]
     aliases: [destroythecore]
 
   forceairdrop:

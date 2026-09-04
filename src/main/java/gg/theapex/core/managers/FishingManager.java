@@ -144,8 +144,14 @@ public class FishingManager {
 
         dailyScheduler = new ContestDailyScheduler(plugin, zone,
                 ContestDailyScheduler.parseTimes(times),
-                () -> {
-                    if (OnlinePopulation.allow(plugin, "FISHING")) startContest(duration);
+                new ContestDailyScheduler.SlotAction() {
+                    @Override
+                    public boolean run() {
+                        if (contest != null && contest.isActive()) return true;
+                        if (!OnlinePopulation.allow(plugin, "FISHING")) return false;
+                        startContest(duration);
+                        return true;
+                    }
                 });
         dailyScheduler.start();
     }

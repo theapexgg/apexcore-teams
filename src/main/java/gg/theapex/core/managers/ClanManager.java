@@ -17,6 +17,7 @@ import org.bukkit.Bukkit;
 import org.bukkit.ChatColor;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
+import org.bukkit.scheduler.BukkitTask;
 import java.lang.reflect.Type;
 import java.util.*;
 import java.util.concurrent.CompletableFuture;
@@ -35,6 +36,9 @@ public class ClanManager {
     private final ConcurrentHashMap<String, Object> clanSaveLocks = new ConcurrentHashMap<>();
     private final List<CompletableFuture<Void>> pendingClanSaves =
             Collections.synchronizedList(new ArrayList<CompletableFuture<Void>>());
+    /** Clan ids waiting for a coalesced write (kill/death hot path). */
+    private final Set<String> deferredSaveIds = ConcurrentHashMap.newKeySet();
+    private BukkitTask deferredSaveTask;
     private List<Clan> topClans = new ArrayList<>();
     private List<Clan> topWeeklyClans = new ArrayList<>();
     private long lastLeaderboardUpdate = 0;
@@ -53,6 +57,12 @@ public class ClanManager {
         this.gson = new GsonBuilder().registerTypeHierarchyAdapter(ItemStack.class, new ItemStackAdapter()).create();
         loadStrikeAnnounceConfig();
         loadClans();
+        this.deferredSaveTask = Bukkit.getScheduler().runTaskTimer(plugin, new Runnable() {
+            @Override
+            public void run() {
+                flushDeferredSaves();
+            }
+        }, 20L, 20L);
     }
 
     /** Reload strike announce switch from config.yml (e.g. after /reload). */
@@ -334,6 +344,26 @@ public class ClanManager {
     }
 
     /**
+     * Coalesce kill/death writes to one Mongo snapshot per second so PvP kills
+     * do not Gson-serialize the whole clan (vault + missions) on the tick.
+     */
+    public void saveClanDeferred(Clan clan) {
+        if (plugin.isMongoWritesSuspended()) return;
+        if (clan == null) return;
+        deferredSaveIds.add(clan.getId());
+    }
+
+    private void flushDeferredSaves() {
+        if (deferredSaveIds.isEmpty()) return;
+        List<String> ids = new ArrayList<String>(deferredSaveIds);
+        deferredSaveIds.removeAll(ids);
+        for (int i = 0; i < ids.size(); i++) {
+            Clan clan = clansById.get(ids.get(i));
+            if (clan != null) saveClan(clan, false);
+        }
+    }
+
+    /**
      * Persists a clan document. Async by default; pass {@code sync=true} on shutdown
      * so writes complete before Mongo is closed.
      */
@@ -374,8 +404,18 @@ public class ClanManager {
     }
 
     /** Flush all clans synchronously and await any in-flight async saves (shutdown). */
+    public void shutdown() {
+        if (deferredSaveTask != null) {
+            deferredSaveTask.cancel();
+            deferredSaveTask = null;
+        }
+        saveAll();
+    }
+
+    /** Flush all clans synchronously and await any in-flight async saves. */
     public void saveAll() {
         if (plugin.isMongoWritesSuspended()) return;
+        deferredSaveIds.clear();
         for (Clan clan : clansById.values()) {
             saveClan(clan, true);
         }
@@ -647,6 +687,7 @@ public class ClanManager {
         clan.getMembers().put(newLeaderUUID, ClanRole.LEADER);
         clan.setLeader(newLeaderUUID);
         saveClan(clan);
+        refreshClanTAB(clan);
     }
 
     public void awardKothWin(Clan clan) {

@@ -4,8 +4,10 @@ import com.mongodb.client.MongoCollection;
 import com.mongodb.client.MongoCursor;
 import com.mongodb.client.model.Sorts;
 import gg.theapex.core.ApexCore;
-import gg.theapex.core.sets.SetBonus;
+import gg.theapex.core.crates.Crate;
+import gg.theapex.core.gui.MobShopAdminGUI;
 import gg.theapex.core.utils.ApexTypography;
+import gg.theapex.core.utils.BukkitSerialization;
 import gg.theapex.core.utils.ChatUtil;
 import org.bson.Document;
 import org.bukkit.Bukkit;
@@ -13,6 +15,8 @@ import org.bukkit.ChatColor;
 import org.bukkit.Material;
 import org.bukkit.OfflinePlayer;
 import org.bukkit.Sound;
+import org.bukkit.configuration.ConfigurationSection;
+import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
@@ -26,6 +30,8 @@ import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.scheduler.BukkitRunnable;
 import org.bukkit.scheduler.BukkitTask;
 
+import java.io.File;
+import java.io.IOException;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ThreadLocalRandom;
@@ -34,17 +40,18 @@ public class MobCoinManager implements Listener {
 
     // ─── Constants ────────────────────────────────────────────────────────────
     private static final String TITLE = ApexTypography.channelLine("MOBSHOP", "&eMobShop");
-    private static final String TAB_ARMOR   = "armor";
-    private static final String TAB_WEAPONS = "weapons";
-    private static final String TAB_UTIL    = "util";
-    private static final String TAB_KEYS    = "keys";
+    public static final String TAB_ARMOR   = "armor";
+    public static final String TAB_WEAPONS = "weapons";
+    public static final String TAB_UTIL    = "util";
+    public static final String TAB_KEYS    = "keys";
+    private static final int SHOP_FORMAT = 1;
 
     private static final long ROTATION_MS   = 24L * 60L * 60L * 1000L; // 24 hours
     private static final int  ROTATING_SHOW = 10; // util items shown per rotation
     private static final int  ROTATING_SPECIAL_SHOW = 2; // seasonal set pieces (util tab)
 
     // Slots for items in the 3-row content area (cols 1-7 of rows 2-4)
-    private static final int[] ITEM_SLOTS = {
+    public static final int[] ITEM_SLOTS = {
         19, 20, 21, 22, 23, 24, 25,
         28, 29, 30, 31, 32, 33, 34,
         37, 38, 39, 40, 41, 42, 43
@@ -78,10 +85,11 @@ public class MobCoinManager implements Listener {
     // ─── Constructor ──────────────────────────────────────────────────────────
     public MobCoinManager(ApexCore plugin) {
         this.plugin = plugin;
-        seedShopEntries();
+        loadOrSeedCatalog();
         rotateStock();
         startRotateTask();
         plugin.getServer().getPluginManager().registerEvents(this, plugin);
+        plugin.getServer().getPluginManager().registerEvents(new MobShopAdminGUI(), plugin);
     }
 
     // ─── Economy helpers ──────────────────────────────────────────────────────
@@ -297,8 +305,14 @@ public class MobCoinManager implements Listener {
 
     // ─── Open ─────────────────────────────────────────────────────────────────
     public void openShop(Player player) {
-        openTab.put(player.getUniqueId(), TAB_ARMOR);
-        player.openInventory(buildInventory(player, TAB_ARMOR));
+        openShop(player, TAB_ARMOR);
+    }
+
+    public void openShop(Player player, String tab) {
+        if (player == null) return;
+        String resolved = normalizeTab(tab);
+        openTab.put(player.getUniqueId(), resolved);
+        player.openInventory(buildInventory(player, resolved));
     }
 
     // ─── Events ───────────────────────────────────────────────────────────────
@@ -527,7 +541,7 @@ public class MobCoinManager implements Listener {
     }
 
     // ─── Slot mapping ─────────────────────────────────────────────────────────
-    private int slotToEntry(int slot) {
+    public static int slotToEntry(int slot) {
         for (int i = 0; i < ITEM_SLOTS.length; i++) {
             if (ITEM_SLOTS[i] == slot) return i;
         }
@@ -660,6 +674,259 @@ public class MobCoinManager implements Listener {
         return merged;
     }
 
+    public static String normalizeTab(String tab) {
+        if (tab == null) return TAB_ARMOR;
+        String lower = tab.toLowerCase(Locale.ROOT);
+        if (TAB_WEAPONS.equals(lower) || "enchants".equals(lower)) return TAB_WEAPONS;
+        if (TAB_UTIL.equals(lower) || "rotating".equals(lower)) return TAB_UTIL;
+        if (TAB_KEYS.equals(lower)) return TAB_KEYS;
+        return TAB_ARMOR;
+    }
+
+    public List<ShopEntry> getCatalog(String tab) {
+        return catalogList(normalizeTab(tab));
+    }
+
+    public int catalogSize(String tab) {
+        return catalogList(normalizeTab(tab)).size();
+    }
+
+    public ShopEntry getListing(String tab, int index) {
+        List<ShopEntry> list = catalogList(normalizeTab(tab));
+        if (index < 0 || index >= list.size()) return null;
+        return list.get(index);
+    }
+
+    public boolean addListing(String tab, ItemStack cursor) {
+        ShopEntry entry = listingFromCursor(cursor);
+        if (entry == null) return false;
+        List<ShopEntry> list = catalogList(normalizeTab(tab));
+        if (list.size() >= ITEM_SLOTS.length) return false;
+        list.add(entry);
+        afterCatalogChange(normalizeTab(tab));
+        return true;
+    }
+
+    public boolean replaceListing(String tab, int index, ItemStack cursor) {
+        ShopEntry next = listingFromCursor(cursor);
+        if (next == null) return false;
+        List<ShopEntry> list = catalogList(normalizeTab(tab));
+        if (index < 0 || index >= list.size()) return false;
+        ShopEntry prev = list.get(index);
+        next.cost = prev.cost;
+        list.set(index, next);
+        afterCatalogChange(normalizeTab(tab));
+        return true;
+    }
+
+    public boolean removeListing(String tab, int index) {
+        List<ShopEntry> list = catalogList(normalizeTab(tab));
+        if (index < 0 || index >= list.size()) return false;
+        list.remove(index);
+        afterCatalogChange(normalizeTab(tab));
+        return true;
+    }
+
+    public int adjustCost(String tab, int index, int delta) {
+        List<ShopEntry> list = catalogList(normalizeTab(tab));
+        if (index < 0 || index >= list.size()) return -1;
+        ShopEntry entry = list.get(index);
+        entry.cost = Math.max(1, entry.cost + delta);
+        afterCatalogChange(normalizeTab(tab));
+        return entry.cost;
+    }
+
+    public void forceRotateUtil() {
+        rotateStock();
+    }
+
+    public boolean reloadCatalog() {
+        File file = catalogFile();
+        if (!file.exists()) {
+            seedShopEntries();
+            saveCatalog();
+            rotateStock();
+            return true;
+        }
+        YamlConfiguration yaml = YamlConfiguration.loadConfiguration(file);
+        if (yaml.getInt("shop-version", 0) < SHOP_FORMAT || !loadTabs(yaml)) {
+            return false;
+        }
+        rotateStock();
+        return true;
+    }
+
+    public void saveCatalog() {
+        YamlConfiguration yaml = new YamlConfiguration();
+        yaml.set("shop-version", SHOP_FORMAT);
+        yaml.set("rotation-hours", 24);
+        writeTab(yaml, "armor", essentialEntries);
+        writeTab(yaml, "weapons", enchantEntries);
+        writeTab(yaml, "util", rotatingPool);
+        writeTab(yaml, "keys", keyEntries);
+        try {
+            yaml.save(catalogFile());
+        } catch (IOException e) {
+            plugin.getLogger().warning("[MobShop] Could not save mobshop.yml: " + e.getMessage());
+        }
+    }
+
+    private void afterCatalogChange(String tab) {
+        saveCatalog();
+        if (TAB_UTIL.equals(tab)) {
+            rotateStock();
+        }
+    }
+
+    private List<ShopEntry> catalogList(String tab) {
+        if (TAB_WEAPONS.equals(tab)) return enchantEntries;
+        if (TAB_UTIL.equals(tab)) return rotatingPool;
+        if (TAB_KEYS.equals(tab)) return keyEntries;
+        return essentialEntries;
+    }
+
+    private File catalogFile() {
+        return new File(plugin.getDataFolder(), "mobshop.yml");
+    }
+
+    private void loadOrSeedCatalog() {
+        File file = catalogFile();
+        if (file.exists()) {
+            YamlConfiguration yaml = YamlConfiguration.loadConfiguration(file);
+            if (yaml.getInt("shop-version", 0) >= SHOP_FORMAT && loadTabs(yaml)) {
+                return;
+            }
+        }
+        seedShopEntries();
+        saveCatalog();
+    }
+
+    private boolean loadTabs(YamlConfiguration yaml) {
+        List<ShopEntry> armor = readTab(yaml, "armor");
+        List<ShopEntry> weapons = readTab(yaml, "weapons");
+        List<ShopEntry> util = readTab(yaml, "util");
+        List<ShopEntry> keys = readTab(yaml, "keys");
+        if (armor.isEmpty() && weapons.isEmpty() && util.isEmpty() && keys.isEmpty()) {
+            return false;
+        }
+        essentialEntries.clear();
+        enchantEntries.clear();
+        rotatingPool.clear();
+        keyEntries.clear();
+        essentialEntries.addAll(armor);
+        enchantEntries.addAll(weapons);
+        rotatingPool.addAll(util);
+        keyEntries.addAll(keys);
+        return true;
+    }
+
+    private List<ShopEntry> readTab(YamlConfiguration yaml, String path) {
+        List<ShopEntry> out = new ArrayList<>();
+        ConfigurationSection root = yaml.getConfigurationSection(path);
+        if (root == null) return out;
+        ConfigurationSection items = root.getConfigurationSection("items");
+        if (items == null) return out;
+        List<String> keys = new ArrayList<String>(items.getKeys(false));
+        Collections.sort(keys, new Comparator<String>() {
+            @Override
+            public int compare(String a, String b) {
+                try {
+                    return Integer.compare(Integer.parseInt(a), Integer.parseInt(b));
+                } catch (NumberFormatException e) {
+                    return a.compareTo(b);
+                }
+            }
+        });
+        for (String key : keys) {
+            ShopEntry entry = readEntry(items.getConfigurationSection(key));
+            if (entry != null) out.add(entry);
+        }
+        return out;
+    }
+
+    private ShopEntry readEntry(ConfigurationSection section) {
+        if (section == null) return null;
+        String name = section.getString("name", "Shop Item");
+        int cost = Math.max(1, section.getInt("cost", 1));
+        String description = section.getString("description", "");
+        int giveCount = Math.max(1, section.getInt("give-count", 1));
+        String crateKey = section.getString("crate-key");
+        if (crateKey != null && !crateKey.trim().isEmpty()) {
+            ItemStack display = crateKeyItem(crateKey.trim(), name);
+            return new ShopEntry(name, cost, description, display, giveCount, crateKey.trim());
+        }
+        ItemStack reward = null;
+        String base64 = section.getString("item-base64");
+        if (base64 != null && !base64.trim().isEmpty()) {
+            ItemStack[] items = BukkitSerialization.itemStackArrayFromBase64(base64);
+            if (items.length > 0 && items[0] != null && items[0].getType() != Material.AIR) {
+                reward = items[0];
+            }
+        }
+        if (reward == null) return null;
+        if (plugin.getItemManager() != null) {
+            reward = plugin.getItemManager().restyleLegendaryGear(reward);
+        }
+        return new ShopEntry(name, cost, description, reward, giveCount, null);
+    }
+
+    private void writeTab(YamlConfiguration yaml, String path, List<ShopEntry> list) {
+        ConfigurationSection root = yaml.createSection(path);
+        ConfigurationSection items = root.createSection("items");
+        for (int i = 0; i < list.size(); i++) {
+            ShopEntry entry = list.get(i);
+            ConfigurationSection sec = items.createSection(String.valueOf(i));
+            sec.set("name", entry.name);
+            sec.set("cost", entry.cost);
+            if (entry.description != null && !entry.description.isEmpty()) {
+                sec.set("description", entry.description);
+            }
+            if (entry.giveCount > 1) {
+                sec.set("give-count", entry.giveCount);
+            }
+            if (entry.crateKeyId != null && !entry.crateKeyId.isEmpty()) {
+                sec.set("crate-key", entry.crateKeyId);
+            } else {
+                sec.set("item-base64", BukkitSerialization.toBase64(new ItemStack[]{entry.reward}));
+            }
+        }
+    }
+
+    private ShopEntry listingFromCursor(ItemStack cursor) {
+        if (cursor == null || cursor.getType() == Material.AIR) return null;
+        ItemStack clone = cursor.clone();
+        Crate crate = plugin.getCrateManager() != null ? plugin.getCrateManager().getCrateByKey(clone) : null;
+        if (crate != null) {
+            int amount = Math.max(1, clone.getAmount());
+            String name = crate.getId() + " Key";
+            if (clone.hasItemMeta() && clone.getItemMeta().hasDisplayName()) {
+                name = ChatColor.stripColor(clone.getItemMeta().getDisplayName());
+            }
+            return new ShopEntry(name, 50, "Crate key", crate.getKeyItem().clone(), amount, crate.getId());
+        }
+        String name;
+        if (clone.hasItemMeta() && clone.getItemMeta().hasDisplayName()) {
+            name = ChatColor.stripColor(clone.getItemMeta().getDisplayName());
+        } else {
+            name = prettyMaterial(clone.getType());
+        }
+        if (clone.getAmount() > 1) {
+            name = name + " x" + clone.getAmount();
+        }
+        return new ShopEntry(name, 50, "", clone, 1, null);
+    }
+
+    private static String prettyMaterial(Material material) {
+        String raw = material.name().toLowerCase(Locale.ROOT).replace('_', ' ');
+        StringBuilder out = new StringBuilder();
+        for (String word : raw.split(" ")) {
+            if (word.isEmpty()) continue;
+            if (out.length() > 0) out.append(' ');
+            out.append(Character.toUpperCase(word.charAt(0))).append(word.substring(1));
+        }
+        return out.toString();
+    }
+
     // ─── Stock seeding ────────────────────────────────────────────────────────
     private void seedShopEntries() {
         essentialEntries.clear();
@@ -713,6 +980,8 @@ public class MobCoinManager implements Listener {
                 220, "Random Rare enchantment", plugin.getEnchantManager().getCustomBook(2)));
         enchantEntries.add(new ShopEntry("Legendary Enchant Book",
                 400, "Random Legendary enchantment", plugin.getEnchantManager().getCustomBook(3)));
+        enchantEntries.add(new ShopEntry("Enchant Removal Token",
+                180, "Strip one enchant, get it back as a book", items.createEnchantRemovalToken()));
 
         // ═══════════════════════════════════════════════════════════════════
         //  TAB 3: UTIL — pinned fight restock + 24h chase rotation
@@ -784,7 +1053,7 @@ public class MobCoinManager implements Listener {
 
     private ItemStack crateKeyItem(String crateId, String fallbackName) {
         if (plugin.getCrateManager() != null) {
-            gg.theapex.core.crates.Crate crate = plugin.getCrateManager().getCrate(crateId.toLowerCase(Locale.ROOT));
+            Crate crate = plugin.getCrateManager().getCrate(crateId.toLowerCase(Locale.ROOT));
             if (crate != null && crate.getKeyItem() != null) {
                 return crate.getKeyItem().clone();
             }
@@ -800,7 +1069,10 @@ public class MobCoinManager implements Listener {
     }
 
 
-    private String virtualCrateIdForShopEntry(String name) {
+    private String virtualCrateIdForShopEntry(ShopEntry entry) {
+        if (entry == null) return null;
+        if (entry.crateKeyId != null && !entry.crateKeyId.isEmpty()) return entry.crateKeyId;
+        String name = entry.name;
         if (name == null) return null;
         String lower = name.toLowerCase(Locale.ROOT);
         if (lower.contains("kill") && lower.contains("key")) return "kill";
@@ -833,7 +1105,7 @@ public class MobCoinManager implements Listener {
 
     /** Gives shop loot; multi-count entries use one item per slot (no stacked bundles). */
     private void giveShopReward(Player player, ShopEntry entry) {
-        String virtualCrate = virtualCrateIdForShopEntry(entry.name);
+        String virtualCrate = virtualCrateIdForShopEntry(entry);
         if (virtualCrate != null && plugin.getCrateManager() != null && plugin.getCrateManager().useVirtualKeys()) {
             plugin.getCrateManager().giveKey(player, virtualCrate, entry.giveCount);
             return;
@@ -859,26 +1131,37 @@ public class MobCoinManager implements Listener {
     }
 
     // ─── ShopEntry ────────────────────────────────────────────────────────────
-    private static class ShopEntry {
-        private final String    name;
-        private final int       cost;
-        private final String    description;
-        private final ItemStack reward;
-        private final int       giveCount;
+    public static class ShopEntry {
+        private String    name;
+        private int       cost;
+        private String    description;
+        private ItemStack reward;
+        private int       giveCount;
+        private String    crateKeyId;
 
         private ShopEntry(String name, int cost, String description, ItemStack reward) {
-            this(name, cost, description, reward, 1);
+            this(name, cost, description, reward, 1, null);
         }
 
         private ShopEntry(String name, int cost, String description, ItemStack reward, int giveCount) {
+            this(name, cost, description, reward, giveCount, null);
+        }
+
+        private ShopEntry(String name, int cost, String description, ItemStack reward,
+                          int giveCount, String crateKeyId) {
             this.name        = name;
             this.cost        = cost;
             this.description = description;
             this.reward      = reward;
             this.giveCount   = Math.max(1, giveCount);
+            this.crateKeyId  = crateKeyId;
         }
 
-        private ItemStack asDisplayItem() {
+        public String getName() { return name; }
+        public int getCost() { return cost; }
+        public String getDescription() { return description; }
+
+        public ItemStack asDisplayItem() {
             ItemStack display = reward.clone();
             ItemMeta meta = display.getItemMeta();
             if (meta == null) return display;
@@ -900,6 +1183,40 @@ public class MobCoinManager implements Listener {
             }
             lore.add(ChatUtil.color("&8&m─────────────────"));
             lore.add(ChatUtil.color("  &a&l» &fClick to purchase"));
+
+            meta.setLore(lore);
+            display.setItemMeta(meta);
+            return display;
+        }
+
+        public ItemStack asAdminDisplayItem() {
+            ItemStack display = reward.clone();
+            ItemMeta meta = display.getItemMeta();
+            if (meta == null) return display;
+
+            String baseName = meta.hasDisplayName()
+                    ? meta.getDisplayName()
+                    : ChatColor.GOLD + "" + ChatColor.BOLD + name;
+            meta.setDisplayName(baseName);
+
+            List<String> lore = new ArrayList<>();
+            lore.add(ChatUtil.color("&8&m─────────────────"));
+            lore.add(ChatUtil.color("  &7" + name));
+            if (description != null && !description.isEmpty()) {
+                lore.add(ChatUtil.color("  &8" + description));
+            }
+            lore.add(ChatUtil.color("  &7Price: &6" + cost + " &eMobCoins"));
+            if (crateKeyId != null) {
+                lore.add(ChatUtil.color("  &bKey &8» &f" + crateKeyId + " &7x" + giveCount));
+            } else if (giveCount > 1) {
+                lore.add(ChatUtil.color("  &7Gives: &fx" + giveCount));
+            }
+            lore.add(ChatUtil.color(""));
+            lore.add(ChatUtil.color("  &eLeft/Right &7price ±10"));
+            lore.add(ChatUtil.color("  &eShift ± &7price ±50"));
+            lore.add(ChatUtil.color("  &eCursor item &7replace"));
+            lore.add(ChatUtil.color("  &eDrop (Q) &7remove"));
+            lore.add(ChatUtil.color("&8&m─────────────────"));
 
             meta.setLore(lore);
             display.setItemMeta(meta);

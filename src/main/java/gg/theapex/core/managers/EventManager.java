@@ -591,10 +591,18 @@ public class EventManager {
             return;
         }
         String name = currentEvent.getName();
+        boolean restoreAnonymousIdentity = currentEvent.hideClanIdentity();
 
         try { currentEvent.onStop(); } catch (Exception ignored) {}
         this.currentEvent = null;
         this.isRunning = false;
+
+        // Restore HCF nametags / clan GPS after solo anonymous matches.
+        // Must run after isRunning is cleared so hidesClanIdentity is false.
+        if (restoreAnonymousIdentity) {
+            gg.theapex.core.hooks.LunarNametagHook.refreshAll();
+            gg.theapex.core.hooks.LunarNametagHook.refreshAllClanTeams();
+        }
 
         boolean cancelled = isMinigameCancellationReason(reason);
         if (!cancelled && plugin.getMobCoinManager() != null) {
@@ -849,10 +857,17 @@ public class EventManager {
         if (currentEvent instanceof HungerGamesEvent) {
             ((HungerGamesEvent) currentEvent).vacateJoinPad(p);
         }
+        boolean wasAnonymous = hidesClanIdentity(p);
         if (currentEvent != null && isRunning) currentEvent.onPlayerQuit(p);
 
         players.remove(p.getUniqueId());
         cancelPendingLeaveFinalization(p.getUniqueId());
+
+        // Clan GPS / nametags restore only after the player leaves the roster.
+        if (wasAnonymous) {
+            gg.theapex.core.hooks.LunarNametagHook.refreshAllClanTeams();
+            if (p.isOnline()) refreshIdentity(p);
+        }
 
         // If event ends while the player is on a death screen, restoring right now can be lost
         // on the actual respawn tick. Defer finalization by 1 tick and skip respawn auto-kit once.
@@ -923,6 +938,7 @@ public class EventManager {
 
         givePendingEventKeys(p);
         reassertSurvivalAfterLeave(p);
+        refreshIdentity(p);
     }
 
     private void cancelPendingLeaveFinalization(UUID uuid) {
@@ -1705,6 +1721,39 @@ public class EventManager {
     public Set<UUID> getPlayers() { return players; }
     public boolean isPlayerInEvent(Player p) { return players.contains(p.getUniqueId()); }
     public boolean isSpectating(Player p) { return spectators.contains(p.getUniqueId()); }
+
+    /**
+     * True while a solo anonymous match (FFA / Hunger Games) is running and
+     * {@code p} is still on the roster (alive or eliminated spectator).
+     */
+    public boolean hidesClanIdentity(Player p) {
+        if (p == null || !isRunning || currentEvent == null) return false;
+        if (!currentEvent.hideClanIdentity()) return false;
+        return isPlayerInEvent(p);
+    }
+
+    /**
+     * Pushes TAB + Lunar identity for one player after join/leave/end of an
+     * anonymous match so clan tags restore without waiting for the Apollo timer.
+     */
+    public void refreshIdentity(Player p) {
+        if (p == null || !p.isOnline()) return;
+        Clan clan = plugin.getClanManager() != null
+                ? plugin.getClanManager().getClanByPlayer(p) : null;
+        gg.theapex.core.hooks.NametagHook.update(p, clan);
+        gg.theapex.core.hooks.LunarNametagHook.updateClanTeam(p);
+    }
+
+    /** Full Apollo + TAB refresh for every participant (and clan GPS for all). */
+    public void refreshAnonymousIdentity() {
+        gg.theapex.core.hooks.LunarNametagHook.refreshAll();
+        gg.theapex.core.hooks.LunarNametagHook.refreshAllClanTeams();
+        for (UUID uuid : new HashSet<UUID>(players)) {
+            Player p = Bukkit.getPlayer(uuid);
+            if (p != null) refreshIdentity(p);
+        }
+    }
+
     public boolean consumeSkipNextRespawnKit(UUID uuid) { return skipNextRespawnKit.remove(uuid); }
 
     public void markSkipNextRespawnKit(UUID uuid) { skipNextRespawnKit.add(uuid); }

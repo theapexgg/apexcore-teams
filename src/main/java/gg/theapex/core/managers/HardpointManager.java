@@ -9,12 +9,9 @@ import gg.theapex.core.utils.ApexTheme;
 import gg.theapex.core.utils.ApexTypography;
 import org.bukkit.Bukkit;
 import org.bukkit.command.CommandSender;
-import org.bukkit.scheduler.BukkitRunnable;
 import org.bukkit.scheduler.BukkitTask;
 
-import java.time.LocalTime;
 import java.time.ZoneId;
-import java.time.ZonedDateTime;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -49,7 +46,8 @@ public class HardpointManager {
 
     private final ApexCore plugin;
     private HardpointEvent activeEvent = null;
-    private BukkitTask scheduleTask;
+    private ContestDailyScheduler dailyScheduler;
+    private BukkitTask pendingStartTask;
 
     // Config-driven settings (cached on load)
     private List<String> zonePool = new ArrayList<String>();
@@ -88,30 +86,53 @@ public class HardpointManager {
     // ── Scheduler ─────────────────────────────────────────────────────────────
 
     private void startScheduler() {
-        if (scheduleTask != null) { scheduleTask.cancel(); scheduleTask = null; }
+        if (dailyScheduler != null) {
+            dailyScheduler.stop();
+            dailyScheduler = null;
+        }
+        cancelPendingStart();
         if (scheduledTimes.isEmpty()) return;
 
-        scheduleTask = new BukkitRunnable() {
-            private String lastMinute = "";
-            @Override public void run() {
-                LocalTime now = ZonedDateTime.now(scheduleZone).toLocalTime();
-                String hhmm = String.format("%02d:%02d", now.getHour(), now.getMinute());
-                if (!hhmm.equals(lastMinute) && scheduledTimes.contains(hhmm)) {
-                    lastMinute = hhmm;
-                    if ((activeEvent == null || !activeEvent.isActive())
-                            && OnlinePopulation.allow(plugin, "HARDPOINT")) {
-                        int warnMin = Math.max(1, warningSeconds / 60);
-                        announceUpcoming(warnMin);
-                        Bukkit.getScheduler().runTaskLater(plugin, new Runnable() {
-                            @Override public void run() {
-                                if (!OnlinePopulation.allow(plugin, "HARDPOINT")) return;
-                                startEvent(Bukkit.getConsoleSender());
-                            }
-                        }, 20L * warningSeconds);
+        dailyScheduler = new ContestDailyScheduler(
+                plugin,
+                scheduleZone,
+                ContestDailyScheduler.parseTimes(scheduledTimes),
+                new ContestDailyScheduler.SlotAction() {
+                    @Override
+                    public boolean run() {
+                        return onScheduleSlot();
                     }
-                }
+                });
+        dailyScheduler.start();
+    }
+
+    private boolean onScheduleSlot() {
+        if (activeEvent != null && activeEvent.isActive()) return true;
+        if (pendingStartTask != null) return true;
+        if (!OnlinePopulation.allow(plugin, "HARDPOINT")) return false;
+
+        if (warningSeconds <= 0) {
+            startEvent(Bukkit.getConsoleSender());
+            return true;
+        }
+        int warnMin = Math.max(1, warningSeconds / 60);
+        announceUpcoming(warnMin);
+        pendingStartTask = Bukkit.getScheduler().runTaskLater(plugin, new Runnable() {
+            @Override
+            public void run() {
+                pendingStartTask = null;
+                if (!OnlinePopulation.allow(plugin, "HARDPOINT")) return;
+                startEvent(Bukkit.getConsoleSender());
             }
-        }.runTaskTimer(plugin, 20L, 20L);
+        }, 20L * warningSeconds);
+        return true;
+    }
+
+    private void cancelPendingStart() {
+        if (pendingStartTask != null) {
+            pendingStartTask.cancel();
+            pendingStartTask = null;
+        }
     }
 
     // ── Public API ────────────────────────────────────────────────────────────
@@ -158,10 +179,11 @@ public class HardpointManager {
      * nothing leaks past a server stop/reload. Called from onDisable.
      */
     public void shutdown() {
-        if (scheduleTask != null) {
-            scheduleTask.cancel();
-            scheduleTask = null;
+        if (dailyScheduler != null) {
+            dailyScheduler.stop();
+            dailyScheduler = null;
         }
+        cancelPendingStart();
         if (activeEvent != null && activeEvent.isActive()) {
             try { activeEvent.forceEnd("Server shutdown"); } catch (Exception ignored) {}
         }

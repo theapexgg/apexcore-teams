@@ -55,6 +55,14 @@ public abstract class GameEvent {
         return null;
     }
 
+    /**
+     * When {@code true}, clan tags / teammate colour / Lunar GPS are stripped for
+     * participants while the match is running (solo anti-teaming overlay).
+     */
+    public boolean hideClanIdentity() {
+        return false;
+    }
+
     // --- LEGACY METHODS (Bridging the gap) ---
     public void tick() {
         // Default empty implementation so new events don't crash

@@ -64,14 +64,14 @@ public class DTCCommand implements CommandExecutor, TabCompleter {
                 setCore(sender, args);
                 return true;
             case "setspawn":
-                setSpawn(sender);
+                setSpawn(sender, args);
                 return true;
             case "sethealth":
             case "setlives":
                 setHealth(sender, args);
                 return true;
             case "start":
-                start(sender);
+                start(sender, args);
                 return true;
             case "stop":
                 if (!manager.isActive() && !manager.isPendingStart()) {
@@ -88,13 +88,7 @@ public class DTCCommand implements CommandExecutor, TabCompleter {
                 return true;
             case "tp":
             case "teleport":
-                if (!(sender instanceof Player)) {
-                    message(sender, "&cOnly players can teleport.");
-                } else if (!manager.teleportToEvent((Player) sender)) {
-                    message(sender, "&cNo loaded DTC core/spawn is configured.");
-                } else {
-                    message(sender, "&7Teleported to the DTC lookout.");
-                }
+                teleport(sender, args);
                 return true;
             case "reload":
                 if (manager.isActive()) {
@@ -122,10 +116,20 @@ public class DTCCommand implements CommandExecutor, TabCompleter {
             return;
         }
 
+        int siteId = 1;
         Integer lives = null;
         if (args.length >= 2) {
-            lives = parseLives(sender, args[1]);
-            if (lives == null) return;
+            Integer parsedSite = tryParseSite(args[1]);
+            if (parsedSite != null) {
+                siteId = parsedSite;
+                if (args.length >= 3) {
+                    lives = parseLives(sender, args[2]);
+                    if (lives == null) return;
+                }
+            } else {
+                lives = parseLives(sender, args[1]);
+                if (lives == null) return;
+            }
         }
 
         Player player = (Player) sender;
@@ -137,24 +141,31 @@ public class DTCCommand implements CommandExecutor, TabCompleter {
             return;
         }
 
-        manager.setCore(block, lives);
+        manager.setCore(siteId, block, lives);
         Location location = block.getLocation();
-        message(sender, "&aClaimed the &f" + block.getType().name()
-                + " &acore at &f" + location.getWorld().getName()
+        message(sender, "&aClaimed &fsite " + siteId + " &acore at &f"
+                + location.getWorld().getName()
                 + " " + location.getBlockX() + ", "
                 + location.getBlockY() + ", "
                 + location.getBlockZ() + "&a.");
-        message(sender, "&7Core lives: &f" + manager.getMaxHealth());
+        message(sender, "&7Core lives: &f" + manager.getMaxHealth()
+                + " &8· &7Sites ready: &f" + manager.readySiteCount()
+                + "&7/&f" + DTCManager.SITE_COUNT);
     }
 
-    private void setSpawn(CommandSender sender) {
+    private void setSpawn(CommandSender sender, String[] args) {
         if (!(sender instanceof Player)) {
             message(sender, "&cOnly players can set the staff teleport.");
             return;
         }
+        Integer siteId = 1;
+        if (args.length >= 2) {
+            siteId = parseSite(sender, args[1]);
+            if (siteId == null) return;
+        }
         Player player = (Player) sender;
-        manager.setEventSpawn(player.getLocation());
-        message(sender, "&aDTC staff teleport set to your current location.");
+        manager.setEventSpawn(siteId.intValue(), player.getLocation());
+        message(sender, "&aSite " + siteId + " staff teleport set to your location.");
     }
 
     private void setHealth(CommandSender sender, String[] args) {
@@ -172,14 +183,42 @@ public class DTCCommand implements CommandExecutor, TabCompleter {
         message(sender, "&aCore lives set to &f" + lives + "&a.");
     }
 
-    private void start(CommandSender sender) {
-        String error = manager.start();
+    private void start(CommandSender sender, String[] args) {
+        int siteId = 0;
+        if (args.length >= 2) {
+            Integer parsed = parseSite(sender, args[1]);
+            if (parsed == null) return;
+            siteId = parsed.intValue();
+        }
+        String error = manager.start(siteId);
         if (error != null) {
             message(sender, "&c" + error);
         } else {
-            message(sender, "&aDestroy The Core started with &f"
-                    + manager.getMaxHealth() + " lives&a.");
+            int live = manager.getActiveSiteId();
+            message(sender, "&aDestroy The Core started at &fsite " + live
+                    + " &awith &f" + manager.getMaxHealth() + " lives&a.");
         }
+    }
+
+    private void teleport(CommandSender sender, String[] args) {
+        if (!(sender instanceof Player)) {
+            message(sender, "&cOnly players can teleport.");
+            return;
+        }
+        int siteId = 0;
+        if (args.length >= 2) {
+            Integer parsed = parseSite(sender, args[1]);
+            if (parsed == null) return;
+            siteId = parsed.intValue();
+        }
+        if (!manager.teleportToEvent((Player) sender, siteId)) {
+            message(sender, "&cNo loaded DTC core/spawn is configured.");
+            return;
+        }
+        int dest = siteId > 0 ? siteId : manager.getActiveSiteId();
+        message(sender, dest > 0
+                ? "&7Teleported to DTC site " + dest + "."
+                : "&7Teleported to the DTC lookout.");
     }
 
     private Integer parseLives(CommandSender sender, String raw) {
@@ -200,8 +239,17 @@ public class DTCCommand implements CommandExecutor, TabCompleter {
         sender.sendMessage(ChatUtil.color("&8&m----------------------------------------"));
         sender.sendMessage(ChatUtil.color("&5&lDESTROY THE CORE"));
         sender.sendMessage(ChatUtil.color("&7Status: " + statusLabel()));
-        sender.sendMessage(ChatUtil.color("&7Core: "
-                + formatCore()));
+        for (int i = 1; i <= DTCManager.SITE_COUNT; i++) {
+            sender.sendMessage(ChatUtil.color("&7Site " + i + ": "
+                    + formatSite(i)));
+        }
+        if (manager.isActive() && manager.getActiveSiteId() > 0) {
+            sender.sendMessage(ChatUtil.color("&7Live site: &f"
+                    + manager.getActiveSiteId()));
+        } else if (manager.getLastSiteId() > 0) {
+            sender.sendMessage(ChatUtil.color("&7Last site: &f"
+                    + manager.getLastSiteId()));
+        }
         sender.sendMessage(ChatUtil.color("&7Lives: &f"
                 + manager.getHealth() + "&7/&f" + manager.getMaxHealth()));
         sender.sendMessage(ChatUtil.color("&7Reward: &a$"
@@ -213,6 +261,12 @@ public class DTCCommand implements CommandExecutor, TabCompleter {
             long next = manager.getSecondsUntilNext();
             if (next != Long.MAX_VALUE) {
                 sender.sendMessage(ChatUtil.color("&7Next: &e" + formatEta(next)));
+            }
+            List<String> today = manager.getScheduledTimes();
+            if (!today.isEmpty()) {
+                String when = manager.isWeekendScheduleToday() ? "weekend" : "weekday";
+                sender.sendMessage(ChatUtil.color("&7Today &8(&7" + when + "&8): &f"
+                        + String.join("&7, &f", today)));
             }
         }
 
@@ -265,35 +319,52 @@ public class DTCCommand implements CommandExecutor, TabCompleter {
         return " &7+ &b" + tokens + " Tokens";
     }
 
-    private String formatCore() {
-        Location location = manager.getCoreLocation();
-        if (location == null || location.getWorld() == null) {
+    private String formatSite(int siteId) {
+        DTCManager.DtcSite site = manager.getSite(siteId);
+        if (site == null || !site.hasCore()) {
             return ChatUtil.color("&cNot set");
         }
-        return ChatUtil.color("&f" + manager.getCoreMaterial().name()
+        Location location = site.getCoreLocation();
+        String live = manager.isActive() && manager.getActiveSiteId() == siteId
+                ? " &aLIVE" : "";
+        return ChatUtil.color("&f" + site.getMaterial().name()
                 + " &8- &f" + location.getWorld().getName() + " "
                 + location.getBlockX() + ", "
                 + location.getBlockY() + ", "
-                + location.getBlockZ());
+                + location.getBlockZ() + live);
+    }
+
+    private Integer parseSite(CommandSender sender, String raw) {
+        Integer site = tryParseSite(raw);
+        if (site != null) return site;
+        message(sender, "&cSite must be &f1 &cor &f2&c.");
+        return null;
+    }
+
+    private static Integer tryParseSite(String raw) {
+        if (raw == null) return null;
+        if (raw.equals("1") || raw.equalsIgnoreCase("a")) return 1;
+        if (raw.equals("2") || raw.equalsIgnoreCase("b")) return 2;
+        return null;
     }
 
     private void sendAdminHelp(CommandSender sender) {
         sender.sendMessage(ChatUtil.color("&8&m----------------------------------------"));
         sender.sendMessage(ChatUtil.color("&5&lDTC ADMIN SETUP"));
         sender.sendMessage(ChatUtil.color(
-                "&d/dtc setblock [lives] &8- &7Claim the block you look at"));
+                "&d/dtc setblock <1|2> [lives] &8- &7Claim the block you look at"));
         sender.sendMessage(ChatUtil.color(
-                "&d/dtc setspawn &8- &7Staff teleport lookout"));
+                "&d/dtc setspawn <1|2> &8- &7Staff teleport lookout"));
         sender.sendMessage(ChatUtil.color(
                 "&d/dtc sethealth <lives> &8- &7Change core durability"));
         sender.sendMessage(ChatUtil.color(
-                "&d/dtc start &8- &7Start a fresh event"));
+                "&d/dtc start [1|2] &8- &7Start (random site if omitted)"));
         sender.sendMessage(ChatUtil.color(
                 "&d/dtc stop &8- &7Stop without rewards"));
         sender.sendMessage(ChatUtil.color(
-                "&d/dtc reset &8- &7Restore the block and all lives"));
+                "&d/dtc reset &8- &7Restore both cores and all lives"));
         sender.sendMessage(ChatUtil.color(
-                "&d/dtc tp &8- &7Teleport to the lookout or core"));
+                "&d/dtc tp [1|2] &8- &7Teleport to a lookout or core"));
         sender.sendMessage(ChatUtil.color(
                 "&d/dtc reload &8- &7Reload DTC settings"));
         sender.sendMessage(ChatUtil.color("&8&m----------------------------------------"));
@@ -323,13 +394,24 @@ public class DTCCommand implements CommandExecutor, TabCompleter {
             }
             return startsWith(options, args[0]);
         }
-        if (args.length == 2 && sender.hasPermission(ADMIN_PERMISSION)
-                && (args[0].equalsIgnoreCase("sethealth")
-                || args[0].equalsIgnoreCase("setlives")
-                || args[0].equalsIgnoreCase("setblock")
+        if (args.length == 2 && sender.hasPermission(ADMIN_PERMISSION)) {
+            String sub = args[0].toLowerCase(Locale.ROOT);
+            if (sub.equals("sethealth") || sub.equals("setlives")
+                    || sub.equals("setblock") || sub.equals("setcore")) {
+                List<String> options = new ArrayList<String>(
+                        Arrays.asList("1", "2", "100", "250", "500", "1000"));
+                return startsWith(options, args[1]);
+            }
+            if (sub.equals("setspawn") || sub.equals("start")
+                    || sub.equals("tp") || sub.equals("teleport")) {
+                return startsWith(Arrays.asList("1", "2"), args[1]);
+            }
+        }
+        if (args.length == 3 && sender.hasPermission(ADMIN_PERMISSION)
+                && (args[0].equalsIgnoreCase("setblock")
                 || args[0].equalsIgnoreCase("setcore"))) {
             return startsWith(Arrays.asList("100", "250", "500", "1000"),
-                    args[1]);
+                    args[2]);
         }
         return Collections.emptyList();
     }

@@ -113,7 +113,8 @@ public final class ReclaimEditorGUI implements Listener {
 
         inv.setItem(4, item(Material.BOOK, "&b&lReclaim Editor",
                 "&7One pack per rank. Highest pack wins.",
-                "&7Players reclaim once per map-id.",
+                "&7Once per rank per map. Rank-up unlocks",
+                "&7the new pack (e.g. Serpent → APEX).",
                 "",
                 "&7Enabled: " + (enabled ? "&aON" : "&cOFF"),
                 "&7Map: &f" + mapId));

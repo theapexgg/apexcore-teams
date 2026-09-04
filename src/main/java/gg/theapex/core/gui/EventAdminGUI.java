@@ -75,6 +75,7 @@ public class EventAdminGUI implements Listener {
             inv.setItem(25, createItem(Material.GOLD_SWORD, "&6&lLMS", true, "&8Last Man Standing", "", "&7Server-wide warzone event.", "&7All online &8| &7own gear &8| &7real drops", "", "&e» Click to start"));
             inv.setItem(28, createItem(Material.NETHER_STAR, "&6&lRELIC", true, "&8Keep-away", "", "&7Hold the Relic to score.", "", "&e» Click to config"));
             inv.setItem(29, createItem(Material.CHEST, "&6&lHUNGER GAMES", true, "&8Loot last standing", "", "&7Chests, shrinking circle.", "", "&e» Click to config"));
+            inv.setItem(30, createItem(Material.BANNER, "&c&lRED ROVER", true, "&8Captain draft", "", "&7Two captains pick teams.", "&7Then RED vs BLUE.", "", "&e» Click to config"));
         }
 
         boolean autoOn = manager.isAutoScheduleEnabled();
@@ -112,6 +113,9 @@ public class EventAdminGUI implements Listener {
         if (type.equalsIgnoreCase("SUMO")) {
             session.min = 2;
             session.max = 2;
+        } else if (type.equalsIgnoreCase("REDROVER") && session.max == -1) {
+            session.min = plugin.getConfig().getInt("events.redrover.min_players", 3);
+            session.max = plugin.getConfig().getInt("events.redrover.max_players", 100);
         } else if (session.max == -1) {
             String key = "events." + type.toLowerCase();
             session.min = plugin.getConfig().getInt(key + ".min_players", 2);
@@ -181,6 +185,7 @@ public class EventAdminGUI implements Listener {
             else if (type == Material.GOLD_SWORD) openConfig(p, "LMS");
             else if (type == Material.NETHER_STAR) openConfig(p, "RELIC");
             else if (type == Material.CHEST) openConfig(p, "HUNGERGAMES");
+            else if (type == Material.BANNER) openConfig(p, "REDROVER");
             else if (type == Material.TNT && e.isShiftClick()) { manager.endEvent("Terminated by Admin"); p.closeInventory(); }
             else if (type == Material.EMERALD && slot == 29) { plugin.getQueueManager().forceStart(); p.closeInventory(); }
             else if (type == Material.BEACON && slot == 31 && !(manager.getCurrentEvent() instanceof LMSEvent)) {
@@ -267,6 +272,9 @@ public class EventAdminGUI implements Listener {
                 } else if (session.type.equalsIgnoreCase("HUNGERGAMES")) {
                     event = new HungerGamesEvent(plugin, manager, session.map);
                     msg = "&6&lAPEX &8» &fHunger Games initialized.";
+                } else if (session.type.equalsIgnoreCase("REDROVER")) {
+                    event = new RedRoverEvent(plugin, manager, session.map);
+                    msg = "&6&lAPEX &8» &fRed Rover initialized.";
                 } else {
                     event = new SumoEvent(plugin, manager, session.map);
                     msg = "&6&lAPEX &8» &fSumo Tournament initialized.";

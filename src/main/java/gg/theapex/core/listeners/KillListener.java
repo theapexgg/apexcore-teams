@@ -185,8 +185,10 @@ public class KillListener implements Listener {
         // ─────────────────────────────────────────────────────
 
         // Lightning effect at death location (visual only — no fire/damage)
-        // Only runs for live KitPvP deaths, not mini-game deaths.
-        if (victim.getWorld() != null) {
+        // Only runs for live KitPvP deaths, not mini-game deaths or combat-log quit.
+        boolean combatLogDeath = plugin.getCombatManager() != null
+                && plugin.getCombatManager().isCombatLogDeath(victim);
+        if (!combatLogDeath && victim.getWorld() != null) {
             victim.getWorld().strikeLightningEffect(victim.getLocation());
         }
         // ─────────────────────────────────────────────────────
@@ -277,7 +279,7 @@ public class KillListener implements Listener {
         Player victim = event.getEntity();
         if (plugin.getCombatManager() != null && plugin.getCombatManager().consumeCombatLogDeath(victim)) {
             // Combat-log quit: skip fall pose and force-remove the model from nearby clients.
-            PlayerVisibilityUtil.forceDestroyEntity(victim, victim.getWorld().getPlayers());
+            PlayerVisibilityUtil.forceRemoveFromClients(victim, Bukkit.getOnlinePlayers());
             return;
         }
         DeathRespawnUtil.playDeathAnimation(plugin, victim);
@@ -506,7 +508,7 @@ public class KillListener implements Listener {
                 Clan vClan = plugin.getClanManager().getClanByPlayer(victim);
                 if (vClan == null || vClan != kClan) {
                     kClan.addKill();
-                    plugin.getClanManager().saveClan(kClan);
+                    plugin.getClanManager().saveClanDeferred(kClan);
                 }
             }
         }

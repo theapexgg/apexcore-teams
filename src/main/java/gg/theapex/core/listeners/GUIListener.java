@@ -628,7 +628,7 @@ public class GUIListener implements Listener {
             return;
         }
 
-        // TEAM CONTRIBUTIONS — leader-only Season / Weekly
+        // TEAM CONTRIBUTIONS — own roster Season / Weekly
         if (title.equals(ClanContributionsGUI.TITLE)
                 || invHolder instanceof ClanContributionsGUI.Holder) {
             if (!(invHolder instanceof ClanContributionsGUI.Holder)) return;
@@ -637,8 +637,8 @@ public class GUIListener implements Listener {
                 Clan clan = plugin.getClanManager() != null
                         ? plugin.getClanManager().getClanById(ch.getClanId())
                         : null;
-                if (clan == null || !clan.isLeader(p.getUniqueId())) {
-                    p.sendMessage(ChatUtil.color("&cX &7Leader only."));
+                if (clan == null || clan.getRole(p.getUniqueId()) == null) {
+                    p.sendMessage(ChatUtil.color("&cX &7Your team only."));
                     p.closeInventory();
                     return;
                 }

@@ -224,6 +224,8 @@ public class PlayerData {
     private Set<Integer> claimedFreeRewards    = new HashSet<>();
     private Set<Integer> claimedPremiumRewards = new HashSet<>();
     private Set<String>  claimedReclaimMaps    = new HashSet<>();
+    /** map-id → pack id last claimed on that map (rank-up can reclaim a higher pack). */
+    private Map<String, String> claimedReclaimPacks = new HashMap<String, String>();
 
     // ── Virtual crate keys (DB-backed anti-dupe balances) ────────────────────
     private Map<String, Integer> virtualCrateKeys = new HashMap<>();
@@ -295,6 +297,7 @@ public class PlayerData {
         if (claimedFreeRewards     == null) claimedFreeRewards     = new HashSet<>();
         if (claimedPremiumRewards  == null) claimedPremiumRewards  = new HashSet<>();
         if (claimedReclaimMaps     == null) claimedReclaimMaps     = new HashSet<>();
+        if (claimedReclaimPacks    == null) claimedReclaimPacks    = new HashMap<String, String>();
         if (virtualCrateKeys      == null) virtualCrateKeys      = new HashMap<>();
         if (kitCooldowns           == null) kitCooldowns           = new HashMap<>();
         if (dailyQuests            == null) dailyQuests            = new ArrayList<>();
@@ -698,8 +701,33 @@ public class PlayerData {
     public Set<Integer> getClaimedFreeRewards()            { return claimedFreeRewards; }
     public Set<Integer> getClaimedPremiumRewards()         { return claimedPremiumRewards; }
     public Set<String>  getClaimedReclaimMaps()            { return claimedReclaimMaps; }
-    public boolean      hasClaimedReclaim(String mapId)    { return claimedReclaimMaps.contains(mapId); }
-    public void         addClaimedReclaim(String mapId)    { if (mapId != null) claimedReclaimMaps.add(mapId); }
+    public Map<String, String> getClaimedReclaimPacks()    { return claimedReclaimPacks; }
+    public boolean      hasClaimedReclaim(String mapId) {
+        if (mapId == null) return false;
+        return claimedReclaimMaps.contains(mapId.trim().toLowerCase(Locale.ROOT));
+    }
+    public void         addClaimedReclaim(String mapId) {
+        if (mapId == null) return;
+        claimedReclaimMaps.add(mapId.trim().toLowerCase(Locale.ROOT));
+    }
+    public String getClaimedReclaimPack(String mapId) {
+        if (mapId == null) return null;
+        return claimedReclaimPacks.get(mapId.trim().toLowerCase(Locale.ROOT));
+    }
+    public void setClaimedReclaimPack(String mapId, String packId) {
+        if (mapId == null || packId == null) return;
+        String map = mapId.trim().toLowerCase(Locale.ROOT);
+        String pack = packId.trim().toLowerCase(Locale.ROOT);
+        if (map.isEmpty() || pack.isEmpty()) return;
+        claimedReclaimMaps.add(map);
+        claimedReclaimPacks.put(map, pack);
+    }
+    public void removeClaimedReclaim(String mapId) {
+        if (mapId == null) return;
+        String map = mapId.trim().toLowerCase(Locale.ROOT);
+        claimedReclaimMaps.remove(map);
+        claimedReclaimPacks.remove(map);
+    }
 
     // ─────────────────────────────────────────────────────────────────────────
     // Virtual crate keys

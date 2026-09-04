@@ -40,6 +40,8 @@ public class NametagHook {
             }
 
             boolean target = isEventTarget(plugin, player);
+            boolean anonymous = plugin.getEventManager() != null
+                    && plugin.getEventManager().hidesClanIdentity(player);
 
             if (!target && TabAPI.getInstance().getNameTagManager() != null) {
                 String nameColor = ChatColor.translateAlternateColorCodes(
@@ -53,6 +55,8 @@ public class NametagHook {
                     finalSuffix = customSuffix;
                 } else if (isRelicHolder(player)) {
                     finalSuffix = ChatColor.translateAlternateColorCodes('&', " &6[RELIC]");
+                } else if (anonymous) {
+                    finalSuffix = "";
                 } else {
                     String tagSuffix = nametagSuffixLegacy(plugin, player, clan);
                     String bounty = getBountySuffix(player);
@@ -72,9 +76,14 @@ public class NametagHook {
             if (!target && TabAPI.getInstance().getTabListFormatManager() != null) {
                 String tabPrefix = ChatColor.translateAlternateColorCodes(
                         '&', tabListPrefixLegacy(plugin, player, clan));
-                String tabSuffix = isRelicHolder(player)
-                        ? ChatColor.translateAlternateColorCodes('&', " &6[RELIC]")
-                        : ChatColor.translateAlternateColorCodes('&', tabListSuffixLegacy(plugin, player, clan));
+                String tabSuffix;
+                if (isRelicHolder(player)) {
+                    tabSuffix = ChatColor.translateAlternateColorCodes('&', " &6[RELIC]");
+                } else if (anonymous) {
+                    tabSuffix = "";
+                } else {
+                    tabSuffix = ChatColor.translateAlternateColorCodes('&', tabListSuffixLegacy(plugin, player, clan));
+                }
                 TabAPI.getInstance().getTabListFormatManager().setPrefix(tabPlayer, tabPrefix);
                 TabAPI.getInstance().getTabListFormatManager().setSuffix(tabPlayer, tabSuffix);
             }

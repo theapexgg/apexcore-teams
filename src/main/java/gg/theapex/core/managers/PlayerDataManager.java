@@ -327,6 +327,20 @@ public class PlayerDataManager {
                     for (String s : (List<String>) doc.get("claimedReclaims"))
                         data.addClaimedReclaim(s);
                 }
+                Object reclaimPacksRaw = doc.get("claimedReclaimPacks");
+                if (reclaimPacksRaw instanceof Document) {
+                    Document packsDoc = (Document) reclaimPacksRaw;
+                    for (String mapKey : packsDoc.keySet()) {
+                        Object v = packsDoc.get(mapKey);
+                        if (v == null) continue;
+                        data.setClaimedReclaimPack(mapKey, String.valueOf(v));
+                    }
+                } else if (reclaimPacksRaw instanceof Map) {
+                    for (Map.Entry<?, ?> entry : ((Map<?, ?>) reclaimPacksRaw).entrySet()) {
+                        if (entry.getKey() == null || entry.getValue() == null) continue;
+                        data.setClaimedReclaimPack(String.valueOf(entry.getKey()), String.valueOf(entry.getValue()));
+                    }
+                }
 
                 // DB-backed virtual crate keys. Stored as {crateId: amount}.
                 Object vkRaw = doc.get("virtualCrateKeys");
@@ -616,6 +630,10 @@ public class PlayerDataManager {
         final long    lastDailyClaim  = data.getLastDailyClaim();
         final List<String>  claimedPt = new ArrayList<>(data.getClaimedPlaytimeRewards());
         final List<String>  claimedReclaimsSnap = new ArrayList<>(data.getClaimedReclaimMaps());
+        Map<String, String> reclaimPacksLive = data.getClaimedReclaimPacks();
+        final Map<String, String> claimedReclaimPacksSnap = reclaimPacksLive == null
+                ? new LinkedHashMap<String, String>()
+                : new LinkedHashMap<String, String>(reclaimPacksLive);
         final int     tokens          = tokensMap.getOrDefault(uuid, 0);
         final int     mobCoins        = mobCoinsMap.getOrDefault(uuid, 0);
         final String  chatColor       = chatColorMap.getOrDefault(uuid, "&f");
@@ -712,6 +730,16 @@ public class PlayerDataManager {
                     }
                 }
 
+                Document reclaimPacksDoc = new Document();
+                for (Map.Entry<String, String> entry : claimedReclaimPacksSnap.entrySet()) {
+                    if (entry.getKey() == null || entry.getValue() == null) continue;
+                    String mapKey = entry.getKey().trim().toLowerCase(Locale.ROOT);
+                    String packId = entry.getValue().trim().toLowerCase(Locale.ROOT);
+                    if (!mapKey.isEmpty() && !packId.isEmpty()) {
+                        reclaimPacksDoc.append(mapKey, packId);
+                    }
+                }
+
                 Document setFields = new Document()
                         .append("name",            name)
                         .append("nameLower",       name != null ? name.toLowerCase(Locale.ROOT) : "")
@@ -760,6 +788,7 @@ public class PlayerDataManager {
                         .append("lastDailyClaim",  lastDailyClaim)
                         .append("claimedPlaytime", claimedPt)
                         .append("claimedReclaims", claimedReclaimsSnap)
+                        .append("claimedReclaimPacks", reclaimPacksDoc)
                         .append("virtualCrateKeys", virtualKeysDoc)
                         .append("passRewards",     passSnap)
                         .append("premiumRewards",  premSnap)
@@ -1163,13 +1192,34 @@ public class PlayerDataManager {
         return d != null && d.hasClaimedReclaim(mapId);
     }
 
+    public String getClaimedReclaimPack(UUID uuid, String mapId) {
+        PlayerData d = getData(uuid);
+        return d != null ? d.getClaimedReclaimPack(mapId) : null;
+    }
+
     public boolean markReclaimClaimed(UUID uuid, String mapId) {
+        return markReclaimClaimed(uuid, mapId, null);
+    }
+
+    public boolean markReclaimClaimed(UUID uuid, String mapId, String packId) {
         PlayerData d = getData(uuid);
         if (d == null || mapId == null || mapId.trim().isEmpty()) return false;
-        if (d.hasClaimedReclaim(mapId)) return false;
-        d.addClaimedReclaim(mapId);
+        if (packId != null && !packId.trim().isEmpty()) {
+            d.setClaimedReclaimPack(mapId, packId);
+        } else {
+            d.addClaimedReclaim(mapId);
+        }
         saveData(uuid);
         return true;
+    }
+
+    public boolean clearReclaimClaim(UUID uuid, String mapId) {
+        PlayerData d = getData(uuid);
+        if (d == null || mapId == null || mapId.trim().isEmpty()) return false;
+        boolean had = d.hasClaimedReclaim(mapId) || d.getClaimedReclaimPack(mapId) != null;
+        d.removeClaimedReclaim(mapId);
+        saveData(uuid);
+        return had;
     }
 
     public int getVirtualCrateKeys(UUID uuid, String crateId) {

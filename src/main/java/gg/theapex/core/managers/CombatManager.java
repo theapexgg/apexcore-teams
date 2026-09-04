@@ -1,6 +1,7 @@
 package gg.theapex.core.managers;
 
 import gg.theapex.core.ApexCore;
+import gg.theapex.core.utils.PlayerVisibilityUtil;
 import gg.theapex.core.utils.TitleUtils;
 import org.bukkit.Bukkit;
 import org.bukkit.ChatColor;
@@ -301,7 +302,12 @@ public class CombatManager implements Listener {
         kickedPlayers.add(e.getPlayer().getUniqueId());
     }
 
-    @EventHandler
+    /**
+     * LOWEST so combat-log death (and empty inventory) happen before JoinListener
+     * snapshots the profile. Running after that save was a hitch + ghost + dupe:
+     * full inv written, then setHealth(0) nested a whole PlayerDeathEvent into quit.
+     */
+    @EventHandler(priority = EventPriority.LOWEST)
     public void onQuit(PlayerQuitEvent e) {
         Player p = e.getPlayer();
         UUID uuid = p.getUniqueId();
@@ -318,7 +324,10 @@ public class CombatManager implements Listener {
         if (isTagged(p) && !inProtectedMatch) {
             Bukkit.broadcastMessage(ChatColor.RED + p.getName() + " logged out in combat");
             combatLogDeaths.add(uuid);
-            p.setHealth(0.0);
+            if (!p.isDead()) {
+                p.setHealth(0.0);
+            }
+            PlayerVisibilityUtil.forceRemoveFromClients(p, Bukkit.getOnlinePlayers());
         }
 
         clearTag(p);
@@ -423,6 +432,11 @@ public class CombatManager implements Listener {
         lastAttackerMap.remove(p.getUniqueId());
         actionBarPauseUntil.remove(p.getUniqueId());
         actionBarOverrideMsg.remove(p.getUniqueId());
+    }
+
+    /** @return true if this death was caused by combat-logging on disconnect. */
+    public boolean isCombatLogDeath(Player p) {
+        return p != null && combatLogDeaths.contains(p.getUniqueId());
     }
 
     /**

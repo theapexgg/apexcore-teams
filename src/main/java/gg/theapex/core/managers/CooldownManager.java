@@ -12,8 +12,11 @@ import java.util.UUID;
 
 public class CooldownManager {
 
+    private static final int PEARL_COOLDOWN_SECONDS = 15;
+
     private final ApexCore plugin;
 
+    private final Map<UUID, Long> pearlCooldowns = new HashMap<>();
     private final Map<UUID, Long> godAppleCooldowns = new HashMap<>();
 
     private final Set<UUID> godAppleCooldownBypass = new HashSet<>();
@@ -23,6 +26,20 @@ public class CooldownManager {
 
     public CooldownManager(ApexCore plugin) {
         this.plugin = plugin;
+    }
+
+    public boolean isPearlOnCooldown(Player p) {
+        if (!pearlCooldowns.containsKey(p.getUniqueId())) return false;
+        return pearlCooldowns.get(p.getUniqueId()) > System.currentTimeMillis();
+    }
+
+    public double getPearlCooldown(Player p) {
+        if (!isPearlOnCooldown(p)) return 0;
+        return (pearlCooldowns.get(p.getUniqueId()) - System.currentTimeMillis()) / 1000.0;
+    }
+
+    public void applyPearlCooldown(Player p) {
+        schedulePearlCooldown(p, PEARL_COOLDOWN_SECONDS);
     }
 
     public boolean isGodAppleOnCooldown(Player p) {
@@ -60,6 +77,33 @@ public class CooldownManager {
 
     public void clearGodAppleCooldown(Player p) {
         if (p != null) godAppleCooldowns.remove(p.getUniqueId());
+    }
+
+    public void clearPearlCooldown(Player p) {
+        if (p != null) pearlCooldowns.remove(p.getUniqueId());
+    }
+
+    public void setPearlCooldown(Player p, int seconds) {
+        schedulePearlCooldown(p, seconds);
+    }
+
+    private void schedulePearlCooldown(Player p, int seconds) {
+        if (p == null || seconds <= 0) return;
+        final UUID uuid = p.getUniqueId();
+        final long expiry = System.currentTimeMillis() + (seconds * 1000L);
+        pearlCooldowns.put(uuid, expiry);
+
+        new BukkitRunnable() {
+            @Override
+            public void run() {
+                Long current = pearlCooldowns.get(uuid);
+                if (current == null || current.longValue() != expiry) return;
+                if (p.isOnline()) {
+                    p.sendMessage("§e§lCOOLDOWN §8» §eYou can pearl again");
+                }
+                pearlCooldowns.remove(uuid);
+            }
+        }.runTaskLater(plugin, seconds * 20L);
     }
 
     public void setGodAppleCooldown(Player p, int seconds) {
@@ -178,6 +222,7 @@ public class CooldownManager {
     }
 
     public void cleanupPlayer(UUID uuid) {
+        pearlCooldowns.remove(uuid);
         godAppleCooldowns.remove(uuid);
         genericCooldowns.remove(uuid);
     }

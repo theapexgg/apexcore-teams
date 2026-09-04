@@ -25,6 +25,7 @@ import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.entity.EntityDamageByEntityEvent;
 import org.bukkit.event.entity.EntityDeathEvent;
+import org.bukkit.event.entity.EntityTargetEvent;
 import org.bukkit.event.world.ChunkUnloadEvent;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
@@ -50,6 +51,8 @@ public class GrindingMobManager implements Listener {
     // --- CONFIGURATION ---
     private static final String METAKEY      = "ApexSilvermite";
     private static final String STACK_META   = "ApexSilvermiteStack";
+    /** Player UUIDs (comma-separated) who hit this mite — it only fights them. */
+    private static final String PROVOKED_META = "ApexSilvermiteProvoked";
     /** Fallback entity caps when config is missing (stacked mites — not 1:1 kill entities). */
     private static final int    DEFAULT_MIN_ENTITIES = 4;
     private static final int    DEFAULT_MAX_ENTITIES = 8;
@@ -102,8 +105,14 @@ public class GrindingMobManager implements Listener {
 
         silverfishScheduler = new ContestDailyScheduler(plugin, zone,
                 ContestDailyScheduler.parseTimes(times),
-                () -> {
-                    if (OnlinePopulation.allow(plugin, "SILVERFISH")) startSilverfishContest(duration);
+                new ContestDailyScheduler.SlotAction() {
+                    @Override
+                    public boolean run() {
+                        if (silverfishContest != null && silverfishContest.isActive()) return true;
+                        if (!OnlinePopulation.allow(plugin, "SILVERFISH")) return false;
+                        startSilverfishContest(duration);
+                        return true;
+                    }
                 });
         silverfishScheduler.start();
     }
@@ -334,12 +343,7 @@ public class GrindingMobManager implements Listener {
         }
 
         mite.addPotionEffect(new PotionEffect(PotionEffectType.SPEED, Integer.MAX_VALUE, 0, false, false));
-
-        // 1.8.9 safe target setting — cast to Creature
-        Player nearest = findNearestPlayer(loc);
-        if (nearest != null) {
-            ((Creature) mite).setTarget(nearest);
-        }
+        ((Creature) mite).setTarget(null);
 
         activeMobs.add(mite.getUniqueId());
         spawnedAtMs.put(mite.getUniqueId(), System.currentTimeMillis());
@@ -401,17 +405,50 @@ public class GrindingMobManager implements Listener {
         }
     }
 
-    private Player findNearestPlayer(Location loc) {
-        double closestDist = Double.MAX_VALUE;
-        Player closest = null;
-        for (Player p : loc.getWorld().getPlayers()) {
-            double dist = p.getLocation().distanceSquared(loc);
-            if (dist < 400 && dist < closestDist) {
-                closestDist = dist;
-                closest = p;
+    private void provokeFrom(Entity mite, Player attacker) {
+        if (mite == null || attacker == null) return;
+        String id = attacker.getUniqueId().toString();
+        String raw = "";
+        if (mite.hasMetadata(PROVOKED_META)) {
+            try {
+                raw = mite.getMetadata(PROVOKED_META).get(0).asString();
+            } catch (Exception ignored) {
+                raw = "";
             }
         }
-        return closest;
+        if (raw == null) raw = "";
+        boolean already = false;
+        if (!raw.isEmpty()) {
+            String[] parts = raw.split(",");
+            for (int i = 0; i < parts.length; i++) {
+                if (id.equals(parts[i])) {
+                    already = true;
+                    break;
+                }
+            }
+        }
+        if (!already) {
+            String next = raw.isEmpty() ? id : raw + "," + id;
+            mite.setMetadata(PROVOKED_META, new FixedMetadataValue(plugin, next));
+        }
+        if (mite instanceof Creature) {
+            ((Creature) mite).setTarget(attacker);
+        }
+    }
+
+    private boolean wasProvokedBy(Entity mite, Player player) {
+        if (mite == null || player == null || !mite.hasMetadata(PROVOKED_META)) return false;
+        try {
+            String raw = mite.getMetadata(PROVOKED_META).get(0).asString();
+            if (raw == null || raw.isEmpty()) return false;
+            String id = player.getUniqueId().toString();
+            String[] parts = raw.split(",");
+            for (int i = 0; i < parts.length; i++) {
+                if (id.equals(parts[i])) return true;
+            }
+        } catch (Exception ignored) {
+        }
+        return false;
     }
 
     private boolean isValidSilvermite(Entity e) {
@@ -479,13 +516,17 @@ public class GrindingMobManager implements Listener {
     // EVENTS
     // =========================================================
 
-    // Force damage through WorldGuard mob-damage deny regions
+    // Force damage through WorldGuard mob-damage deny regions — only vs players who hit first.
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = false)
     public void onEntityDamage(EntityDamageByEntityEvent event) {
         if (!(event.getDamager() instanceof Silverfish)) return;
         if (!event.getDamager().hasMetadata(METAKEY)) return;
         if (event.getEntity() instanceof Player) {
             Player victim = (Player) event.getEntity();
+            if (!wasProvokedBy(event.getDamager(), victim)) {
+                event.setCancelled(true);
+                return;
+            }
             if (plugin.getCombatManager() != null && plugin.getCombatManager().isTagged(victim)) {
                 event.setCancelled(true);
                 return;
@@ -494,6 +535,28 @@ public class GrindingMobManager implements Listener {
         if (event.isCancelled()) {
             event.setCancelled(false);
             if (event.getDamage() == 0) event.setDamage(2.0);
+        }
+    }
+
+    /** Neutral until a player hits them — then they only chase / bite that player. */
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onSilvermiteProvoked(EntityDamageByEntityEvent event) {
+        if (!isApexSilvermite(event.getEntity())) return;
+        Player attacker = resolveDamagerPlayer(event.getDamager());
+        if (attacker == null) return;
+        provokeFrom(event.getEntity(), attacker);
+    }
+
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onSilvermiteTarget(EntityTargetEvent event) {
+        if (!isApexSilvermite(event.getEntity())) return;
+        Entity target = event.getTarget();
+        if (target == null) return;
+        if (!(target instanceof Player) || !wasProvokedBy(event.getEntity(), (Player) target)) {
+            event.setCancelled(true);
+            if (event.getEntity() instanceof Creature) {
+                ((Creature) event.getEntity()).setTarget(null);
+            }
         }
     }
 

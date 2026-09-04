@@ -44,7 +44,7 @@ public class ClanListener implements Listener {
         Clan victimClan = plugin.getClanManager().getClanByPlayer(victim);
         if (victimClan != null) {
             victimClan.addDeath();
-            plugin.getClanManager().saveClan(victimClan);
+            plugin.getClanManager().saveClanDeferred(victimClan);
         }
 
         // Killer clan kill credit is handled in KillListener.handleImmediateRewards (with farm guard).

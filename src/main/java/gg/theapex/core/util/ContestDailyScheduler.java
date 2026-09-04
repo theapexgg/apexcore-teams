@@ -4,17 +4,25 @@ import gg.theapex.core.ApexCore;
 import org.bukkit.scheduler.BukkitRunnable;
 import org.bukkit.scheduler.BukkitTask;
 
+import java.time.DayOfWeek;
 import java.time.Duration;
+import java.time.LocalDate;
 import java.time.LocalTime;
 import java.time.ZoneId;
 import java.time.ZonedDateTime;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.logging.Level;
 
 /**
  * Fires a callback once per configured HH:mm slot in a given timezone
  * (Europe/Berlin by default — EU peak plus overnight NA evening slots).
+ *
+ * Ticks every second and catches slots missed during lag (up to
+ * {@link #CATCH_UP_MILLIS}). Returning {@code false} from {@link SlotAction}
+ * retries later in the same minute (e.g. waiting for 6 online).
  */
 public final class ContestDailyScheduler {
 
@@ -23,16 +31,81 @@ public final class ContestDailyScheduler {
 
     private final ApexCore plugin;
     private final ZoneId zoneId;
-    private final List<LocalTime> slots;
-    private final Runnable onSlot;
+    private final DaySlotSource slotSource;
+    private final SlotAction onSlot;
     private BukkitTask task;
     private String lastFired = "";
+    private ZonedDateTime lastCheck;
+
+    public interface SlotAction {
+        /**
+         * @return {@code true} to consume this slot for today;
+         *         {@code false} to retry while still in the slot minute
+         */
+        boolean run();
+    }
+
+    /** Clock times that should fire on a given calendar day. */
+    public interface DaySlotSource {
+        List<LocalTime> slotsOn(LocalDate date);
+    }
 
     public ContestDailyScheduler(ApexCore plugin, ZoneId zoneId, List<LocalTime> slots, Runnable onSlot) {
+        this(plugin, zoneId, fixedSlots(slots), wrap(onSlot));
+    }
+
+    public ContestDailyScheduler(ApexCore plugin, ZoneId zoneId, List<LocalTime> slots, SlotAction onSlot) {
+        this(plugin, zoneId, fixedSlots(slots), onSlot);
+    }
+
+    public ContestDailyScheduler(ApexCore plugin, ZoneId zoneId, DaySlotSource slotSource, SlotAction onSlot) {
         this.plugin = plugin;
         this.zoneId = zoneId;
-        this.slots = slots == null ? Collections.emptyList() : slots;
-        this.onSlot = onSlot;
+        this.slotSource = slotSource == null ? fixedSlots(null) : slotSource;
+        this.onSlot = onSlot == null ? wrap(null) : onSlot;
+    }
+
+    private static SlotAction wrap(final Runnable runnable) {
+        return new SlotAction() {
+            @Override
+            public boolean run() {
+                if (runnable != null) runnable.run();
+                return true;
+            }
+        };
+    }
+
+    public static DaySlotSource fixedSlots(List<LocalTime> slots) {
+        final List<LocalTime> copy = copyTimes(slots);
+        return new DaySlotSource() {
+            @Override
+            public List<LocalTime> slotsOn(LocalDate date) {
+                return copy;
+            }
+        };
+    }
+
+    public static DaySlotSource weekdayWeekend(List<LocalTime> weekday, List<LocalTime> weekend) {
+        final List<LocalTime> weekdayCopy = copyTimes(weekday);
+        final List<LocalTime> weekendCopy = copyTimes(weekend);
+        return new DaySlotSource() {
+            @Override
+            public List<LocalTime> slotsOn(LocalDate date) {
+                if (isWeekend(date)) return weekendCopy;
+                return weekdayCopy;
+            }
+        };
+    }
+
+    public static boolean isWeekend(LocalDate date) {
+        if (date == null) return false;
+        DayOfWeek dow = date.getDayOfWeek();
+        return dow == DayOfWeek.SATURDAY || dow == DayOfWeek.SUNDAY;
+    }
+
+    private static List<LocalTime> copyTimes(List<LocalTime> slots) {
+        if (slots == null || slots.isEmpty()) return Collections.emptyList();
+        return Collections.unmodifiableList(new ArrayList<LocalTime>(slots));
     }
 
     public static ZoneId parseZone(String id) {
@@ -46,7 +119,7 @@ public final class ContestDailyScheduler {
 
     public static List<LocalTime> parseTimes(List<String> raw) {
         if (raw == null || raw.isEmpty()) return Collections.emptyList();
-        List<LocalTime> out = new ArrayList<>();
+        List<LocalTime> out = new ArrayList<LocalTime>();
         for (String timeStr : raw) {
             if (timeStr == null) continue;
             String[] parts = timeStr.trim().split(":");
@@ -92,21 +165,14 @@ public final class ContestDailyScheduler {
     }
 
     public void start() {
-        if (slots.isEmpty()) return;
+        if (!hasSlots()) return;
         stop();
+        lastCheck = null;
+        lastFired = "";
         task = new BukkitRunnable() {
             @Override
             public void run() {
-                ZonedDateTime now = ZonedDateTime.now(zoneId);
-                LocalTime current = now.toLocalTime().withSecond(0).withNano(0);
-                for (LocalTime slot : slots) {
-                    if (!current.equals(slot)) continue;
-                    String key = now.toLocalDate() + "@" + slot;
-                    if (key.equals(lastFired)) return;
-                    lastFired = key;
-                    onSlot.run();
-                    return;
-                }
+                tick();
             }
         }.runTaskTimer(plugin, 20L, 20L);
     }
@@ -118,21 +184,92 @@ public final class ContestDailyScheduler {
         }
     }
 
+    private boolean hasSlots() {
+        LocalDate today = LocalDate.now(zoneId);
+        for (int i = 0; i < 7; i++) {
+            if (!slotSource.slotsOn(today.plusDays(i)).isEmpty()) return true;
+        }
+        return false;
+    }
+
+    private void tick() {
+        ZonedDateTime now = ZonedDateTime.now(zoneId);
+        ZonedDateTime from = lastCheck;
+        lastCheck = now;
+        LocalDate today = now.toLocalDate();
+        LocalTime currentMinute = now.toLocalTime().truncatedTo(ChronoUnit.MINUTES);
+
+        for (int dayOffset = 0; dayOffset <= 1; dayOffset++) {
+            LocalDate date = today.minusDays(dayOffset);
+            List<LocalTime> daySlots = slotSource.slotsOn(date);
+            if (daySlots == null || daySlots.isEmpty()) continue;
+
+            for (LocalTime slot : daySlots) {
+                LocalTime slotMinute = slot.truncatedTo(ChronoUnit.MINUTES);
+                ZonedDateTime occ = date.atTime(slotMinute).atZone(zoneId);
+                boolean inWindow = inCatchUpWindow(occ, from, now);
+                boolean inMinute = dayOffset == 0 && currentMinute.equals(slotMinute);
+                if (!inWindow && !inMinute) continue;
+
+                ZonedDateTime keyTime = inWindow ? occ : now;
+                String key = keyTime.toLocalDate() + "@" + slotMinute;
+                if (key.equals(lastFired)) continue;
+
+                boolean consumed = true;
+                try {
+                    consumed = onSlot.run();
+                } catch (Exception ex) {
+                    plugin.getLogger().log(Level.WARNING, "[Schedule] Slot " + key + " failed", ex);
+                    consumed = true;
+                }
+                if (consumed) lastFired = key;
+                return;
+            }
+        }
+    }
+
+    private static boolean inCatchUpWindow(ZonedDateTime occ, ZonedDateTime fromExclusive,
+            ZonedDateTime toInclusive) {
+        if (occ == null || toInclusive == null) return false;
+        ZonedDateTime from = fromExclusive;
+        if (from == null) {
+            from = toInclusive.truncatedTo(ChronoUnit.MINUTES).minusNanos(1L);
+        }
+        if (from.isAfter(toInclusive)) return false;
+        ZonedDateTime earliest = toInclusive.minus(CATCH_UP_MILLIS, ChronoUnit.MILLIS);
+        if (from.isBefore(earliest)) from = earliest;
+        return occ.isAfter(from) && !occ.isAfter(toInclusive);
+    }
+
     /**
      * Millis until the next configured HH:mm slot in this timezone,
      * or {@link Long#MAX_VALUE} if nothing is scheduled.
      */
     public long millisUntilNext() {
-        if (slots.isEmpty()) return Long.MAX_VALUE;
         ZonedDateTime now = ZonedDateTime.now(zoneId);
-        long best = Long.MAX_VALUE;
-        for (LocalTime slot : slots) {
-            ZonedDateTime next = now.toLocalDate().atTime(slot).atZone(zoneId);
-            if (!next.isAfter(now)) {
-                next = next.plusDays(1);
+        LocalDate today = now.toLocalDate();
+        LocalTime current = now.toLocalTime().truncatedTo(ChronoUnit.MINUTES);
+        List<LocalTime> todaySlots = slotSource.slotsOn(today);
+        if (todaySlots != null) {
+            for (LocalTime slot : todaySlots) {
+                LocalTime slotMinute = slot.truncatedTo(ChronoUnit.MINUTES);
+                String key = today + "@" + slotMinute;
+                if (current.equals(slotMinute) && !key.equals(lastFired)) {
+                    return 0L;
+                }
             }
-            long ms = Duration.between(now, next).toMillis();
-            if (ms >= 0L && ms < best) best = ms;
+        }
+        long best = Long.MAX_VALUE;
+        for (int dayOffset = 0; dayOffset <= 8; dayOffset++) {
+            LocalDate date = today.plusDays(dayOffset);
+            List<LocalTime> daySlots = slotSource.slotsOn(date);
+            if (daySlots == null) continue;
+            for (LocalTime slot : daySlots) {
+                ZonedDateTime next = date.atTime(slot).atZone(zoneId);
+                if (!next.isAfter(now)) continue;
+                long ms = Duration.between(now, next).toMillis();
+                if (ms >= 0L && ms < best) best = ms;
+            }
         }
         return best;
     }

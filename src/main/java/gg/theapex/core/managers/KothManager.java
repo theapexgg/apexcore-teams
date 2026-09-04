@@ -477,7 +477,10 @@ public class KothManager {
 
 
     public void shutdown() {
-        if (schedulerTask != null) schedulerTask.cancel();
+        if (schedulerTask != null) {
+            schedulerTask.cancel();
+            schedulerTask = null;
+        }
         if (kothTask != null) kothTask.cancel();
         for (BukkitTask task : pendingTeleports.values()) task.cancel();
         pendingTeleports.clear();
@@ -851,6 +854,10 @@ public class KothManager {
     }
 
     private void startScheduler() {
+        if (schedulerTask != null) {
+            schedulerTask.cancel();
+            schedulerTask = null;
+        }
         schedulerTask = new BukkitRunnable() {
             @Override
             public void run() {
@@ -886,7 +893,7 @@ public class KothManager {
                     break;
                 }
             }
-        }.runTaskTimer(plugin, 1200L, 1200L);
+        }.runTaskTimer(plugin, 20L, 20L);
     }
 
     public void setKothRegion(String region) {

@@ -11,7 +11,7 @@ public enum ApexEnchant {
     POISON("Poison", "poison", 3, EnchantType.WEAPON, EnchantRarity.COMMON,
             "Has a chance to poison enemies on hit.", 45),
     WISDOM("Wisdom", "wisdom", 3, EnchantType.WEAPON, EnchantRarity.COMMON,
-            "Grants extra Minecraft XP when you kill silvermites.", 32),
+            "Grants extra XP when you kill silvermites.", 32),
     CRIPPLE("Cripple", "cripple", 3, EnchantType.BOW, EnchantRarity.COMMON,
             "Has a chance to slow enemies hit by your arrows.", 70),
     AUTOSPEED("AutoSpeed", "autospeed", 2, EnchantType.BOOTS, EnchantRarity.COMMON,

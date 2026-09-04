@@ -46,6 +46,11 @@ public class FFAEvent extends GameEvent implements Listener {
     @Override public String getName() { return "Free For All"; }
 
     @Override
+    public boolean hideClanIdentity() {
+        return true;
+    }
+
+    @Override
     public void onStart() {
         Set<UUID> players = manager.getPlayers();
         if (players.size() < 2 || spawns.isEmpty()) {
@@ -66,6 +71,8 @@ public class FFAEvent extends GameEvent implements Listener {
         }
 
         manager.broadcast("&b&lFFA STARTED! &7Last man standing wins!");
+        manager.broadcast("&6&lFFA &8» &7Nametags are anonymous this match.");
+        manager.refreshAnonymousIdentity();
 
         this.timerTask = new BukkitRunnable() {
             @Override
@@ -89,6 +96,7 @@ public class FFAEvent extends GameEvent implements Listener {
         if (timerTask != null) timerTask.cancel();
         alivePlayers.clear();
         kills.clear();
+        // Identity restore happens in EventManager after isRunning is cleared.
     }
 
     // ── Called by EventManager.leaveEvent → onPlayerQuit ────────────────────

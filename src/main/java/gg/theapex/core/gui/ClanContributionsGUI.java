@@ -26,8 +26,8 @@ import java.util.Map;
 import java.util.UUID;
 
 /**
- * Leader-only roster ranking by credited Team Points from point history.
- * Season / Weekly toggle matches {@link ClanTopGUI} filter slot.
+ * Roster ranking by credited Team Points from point history.
+ * Any member of the team can open it. Season / Weekly toggle matches {@link ClanTopGUI}.
  */
 public class ClanContributionsGUI {
 
@@ -81,17 +81,17 @@ public class ClanContributionsGUI {
     }
 
     /**
-     * Opens the contributions GUI. Caller must already verify the viewer is the team leader.
-     * Re-checks leadership before opening (stale inventory / transferred lead).
+     * Opens the contributions GUI. Caller should already verify the viewer is on this roster.
+     * Re-checks membership before opening (left / kicked with the chest still open).
      */
     public static void open(Player viewer, Clan clan, Mode mode) {
         if (viewer == null || clan == null) return;
-        if (!clan.isLeader(viewer.getUniqueId())) {
-            viewer.sendMessage(ChatUtil.color("&cX &7Leader only."));
+        if (clan.getRole(viewer.getUniqueId()) == null) {
+            viewer.sendMessage(ChatUtil.color("&cX &7Your team only."));
             viewer.closeInventory();
             return;
         }
-        if (mode == null) mode = Mode.SEASON;
+        if (mode == null) mode = Mode.WEEKLY;
 
         ApexCore plugin = ApexCore.getInstance();
         if (plugin == null || plugin.getClanManager() == null) return;
@@ -119,7 +119,7 @@ public class ClanContributionsGUI {
     }
 
     public static void open(Player viewer, Clan clan) {
-        open(viewer, clan, Mode.SEASON);
+        open(viewer, clan, Mode.WEEKLY);
     }
 
     private static void fillFrame(Inventory inv) {

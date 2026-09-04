@@ -119,6 +119,8 @@ public class ClanCommand implements CommandExecutor, TabCompleter {
             case "friendlyfire": handleFriendlyFire(p, clan); break;
             case "promote": handlePromote(p, clan, args); break;
             case "demote": handleDemote(p, clan, args); break;
+            case "leader":
+            case "transfer": handleLeader(p, clan, args); break;
             case "chat":
             case "c": handleChat(p, clan, args); break;
             case "top":
@@ -657,12 +659,14 @@ public class ClanCommand implements CommandExecutor, TabCompleter {
 
         sendInfoHeaderRail(p, clan, online, total, weeklyRank);
 
-        boolean leaderViewingOwn = selfClan != null
-                && selfClan.getId().equals(clan.getId())
-                && clan.isLeader(p.getUniqueId());
+        boolean ownTeam = selfClan != null && selfClan.getId().equals(clan.getId());
         ClanManager.MemberPointSummary contribSummary = null;
-        if (leaderViewingOwn) {
-            contribSummary = clanManager.summarizeMemberPointHistory(clan, 0L);
+        if (ownTeam) {
+            long weekEpoch = 0L;
+            if (plugin.getTeamSprintManager() != null) {
+                weekEpoch = plugin.getTeamSprintManager().getCurrentEpochMs();
+            }
+            contribSummary = clanManager.summarizeMemberPointHistory(clan, weekEpoch);
         }
 
         sendInfoLabeledMembers(p, "Leader: ", Collections.singletonList(clan.getLeader()), clan, contribSummary);
@@ -670,7 +674,7 @@ public class ClanCommand implements CommandExecutor, TabCompleter {
         sendInfoLabeledMembers(p, "Members: ", membersWithRole(clan, ClanRole.MEMBER), clan, contribSummary);
 
         sendInfoBalanceLine(p, clan);
-        sendInfoPointsLine(p, clan, seasonRank, leaderViewingOwn);
+        sendInfoPointsLine(p, clan, seasonRank, ownTeam);
         sendInfoTokensLine(p, clan, selfClan);
         sendInfoOutpostsLine(p, heldOutposts);
         sendInfoStatsLine(p, clan, kdrStr);
@@ -852,7 +856,7 @@ public class ClanCommand implements CommandExecutor, TabCompleter {
             }
         }
         if (contribSummary != null) {
-            hover.append("\n&6Points &8· &e")
+            hover.append("\n&bThis week &8· &e")
                     .append(ClanManager.formatClanPoints(contribSummary.getMember(id)));
         }
         return hover.toString();
@@ -875,7 +879,7 @@ public class ClanCommand implements CommandExecutor, TabCompleter {
         sendLegacyInteractive(p, face, hover, null);
     }
 
-    private void sendInfoPointsLine(Player p, Clan clan, String seasonRank, boolean leaderViewingOwn) {
+    private void sendInfoPointsLine(Player p, Clan clan, String seasonRank, boolean ownTeam) {
         StringBuilder face = new StringBuilder();
         face.append(ChatColor.YELLOW).append("Points: ")
                 .append(ChatColor.GOLD).append(clanManager.formatBoardPoints(clan))
@@ -903,7 +907,7 @@ public class ClanCommand implements CommandExecutor, TabCompleter {
             hover.append("\n&7Strike tax &8· &aNone");
         }
         ClickEvent click;
-        if (leaderViewingOwn) {
+        if (ownTeam) {
             hover.append("\n&8Click for /team contributions");
             click = new ClickEvent(ClickEvent.Action.RUN_COMMAND, "/team contributions");
         } else {
@@ -1069,6 +1073,50 @@ public class ClanCommand implements CommandExecutor, TabCompleter {
         }
     }
 
+    private void handleLeader(Player p, Clan clan, String[] args) {
+        if (!checkClan(p, clan)) return;
+        if (!clan.isLeader(p.getUniqueId())) {
+            p.sendMessage(ERROR_PREFIX + "Leader only.");
+            return;
+        }
+        if (args.length < 2) {
+            p.sendMessage(ERROR_PREFIX + "Usage: /team leader <player>");
+            return;
+        }
+
+        UUID targetId = getMemberByName(clan, args[1]);
+        if (targetId == null) {
+            p.sendMessage(ERROR_PREFIX + "Member not found.");
+            return;
+        }
+        if (targetId.equals(p.getUniqueId())) {
+            p.sendMessage(ERROR_PREFIX + "You are already the leader.");
+            return;
+        }
+
+        String targetName = clan.getCachedMemberName(targetId);
+        if (targetName == null) targetName = Bukkit.getOfflinePlayer(targetId).getName();
+        if (targetName == null) targetName = args[1];
+
+        clanManager.transferLeadership(clan, targetId);
+
+        clan.broadcast(LINE);
+        clan.broadcast(" " + ChatColor.GOLD + ChatColor.BOLD + "NEW LEADER");
+        clan.broadcast(ChatColor.GRAY + "  " + ChatColor.GOLD + targetName + ChatColor.GRAY + " is now the team leader.");
+        clan.broadcast(LINE);
+
+        Player newLeader = Bukkit.getPlayer(targetId);
+        if (newLeader != null && newLeader.isOnline()) {
+            newLeader.sendMessage("");
+            newLeader.sendMessage(LINE);
+            newLeader.sendMessage(" " + ChatColor.GOLD + ChatColor.BOLD + "YOU ARE LEADER");
+            newLeader.sendMessage(ChatColor.GRAY + "  " + ChatColor.GOLD + p.getName() + ChatColor.GRAY + " transferred leadership of "
+                    + ChatColor.GOLD + clan.getName().toUpperCase() + ChatColor.GRAY + " to you.");
+            newLeader.sendMessage("");
+            newLeader.sendMessage(LINE);
+        }
+    }
+
     private void handleChat(Player p, Clan clan, String[] args) {
         if (!checkClan(p, clan)) return;
         if (args.length < 2) {
@@ -1122,7 +1170,7 @@ public class ClanCommand implements CommandExecutor, TabCompleter {
     private void handleLeave(Player p, Clan clan) {
         if (!checkClan(p, clan)) return;
         if (clan.isLeader(p.getUniqueId())) {
-            p.sendMessage(ERROR_PREFIX + "Disband the team instead.");
+            p.sendMessage(ERROR_PREFIX + "Transfer leadership first. /team leader <player>");
             return;
         }
 
@@ -1525,11 +1573,7 @@ public class ClanCommand implements CommandExecutor, TabCompleter {
 
     private void handleContributions(Player p, Clan clan) {
         if (!checkClan(p, clan)) return;
-        if (!clan.isLeader(p.getUniqueId())) {
-            p.sendMessage(ERROR_PREFIX + "Leader only.");
-            return;
-        }
-        ClanContributionsGUI.open(p, clan, ClanContributionsGUI.Mode.SEASON);
+        ClanContributionsGUI.open(p, clan, ClanContributionsGUI.Mode.WEEKLY);
     }
 
     private void handleDeposit(Player p, Clan clan, String[] args) {
@@ -1629,11 +1673,12 @@ public class ClanCommand implements CommandExecutor, TabCompleter {
         sendHelpLine(p, "upgrades", "/team upgrades", "/team upgrades", "Spend Team Tokens.", true);
         sendHelpLine(p, "tokens", "/team tokens", "/team tokens", "View token balance.", true);
         sendHelpLine(p, "challenges", "/team challenges", "/team challenges", "Weekly goals for tokens and Team Points.", true);
-        sendHelpLine(p, "contributions", "/team contributions", "/team contributions", "See who brought in Team Points.", true);
+        sendHelpLine(p, "contributions", "/team contributions", "/team contributions", "Who grinded the most Team Points this week.", true);
         sendHelpLine(p, "accolades", "/team accolades", "/team accolades", "View accolades.", true);
         sendHelpLine(p, "perms", "/team perms", "/team perms", "Edit rank permissions.", true);
         sendHelpLine(p, "promote", "/team promote <player>", "/team promote ", "Promote a member.", false);
         sendHelpLine(p, "demote", "/team demote <player>", "/team demote ", "Demote a captain.", false);
+        sendHelpLine(p, "leader", "/team leader <player>", "/team leader ", "Transfer leadership.", false);
         sendHelpLine(p, "ff", "/team ff", "/team ff", "Toggle friendly fire.", true);
         sendHelpLine(p, "disband", "/team disband", "/team disband", "Disband the team.", true);
 
@@ -1812,13 +1857,14 @@ public class ClanCommand implements CommandExecutor, TabCompleter {
                     "upgrade", "upgrades", "tokens", "token",
                     "challenges", "challenge", "contributions", "contribution", "contrib",
                     "accolades", "accolade",
-                    "ff", "friendlyfire", "promote", "demote",
+                    "ff", "friendlyfire", "promote", "demote", "leader", "transfer",
                     "chat", "c", "top", "list", "show", "wager", "ranked", "admin"));
             return filter(args[0], subs);
         }
         if (args.length == 2) {
             String sub = args[0].toLowerCase();
-            if (sub.equals("invite") || sub.equals("kick") || sub.equals("promote") || sub.equals("demote")) {
+            if (sub.equals("invite") || sub.equals("kick") || sub.equals("promote") || sub.equals("demote")
+                    || sub.equals("leader") || sub.equals("transfer")) {
                 return matchPlayers(args[1]);
             }
             if (sub.equals("info") || sub.equals("who") || sub.equals("show")) {

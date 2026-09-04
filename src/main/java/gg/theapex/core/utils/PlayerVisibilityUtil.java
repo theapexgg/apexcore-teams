@@ -1,6 +1,8 @@
 package gg.theapex.core.utils;
 
+import net.minecraft.server.v1_8_R3.EntityPlayer;
 import net.minecraft.server.v1_8_R3.PacketPlayOutEntityDestroy;
+import net.minecraft.server.v1_8_R3.PacketPlayOutPlayerInfo;
 import org.bukkit.Bukkit;
 import org.bukkit.craftbukkit.v1_8_R3.entity.CraftPlayer;
 import org.bukkit.entity.Player;
@@ -74,7 +76,16 @@ public final class PlayerVisibilityUtil {
         clearTrackingForHidden(quitting.getUniqueId());
         hiddenByViewer.remove(quitting.getUniqueId());
 
-        forceDestroyEntity(quitting, Bukkit.getOnlinePlayers());
+        forceRemoveFromClients(quitting, Bukkit.getOnlinePlayers());
+    }
+
+    /**
+     * Drop the player model and tab entry on every client immediately.
+     * Call from quit / combat-log so they do not stay standing in the world.
+     */
+    public static void forceRemoveFromClients(Player player, Collection<? extends Player> viewers) {
+        forceDestroyEntity(player, viewers);
+        forceRemoveFromTab(player, viewers);
     }
 
     /**
@@ -85,6 +96,24 @@ public final class PlayerVisibilityUtil {
         int entityId = player.getEntityId();
         try {
             PacketPlayOutEntityDestroy packet = new PacketPlayOutEntityDestroy(entityId);
+            for (Player viewer : viewers) {
+                if (viewer == null || viewer.equals(player) || !viewer.isOnline()) continue;
+                ((CraftPlayer) viewer).getHandle().playerConnection.sendPacket(packet);
+            }
+        } catch (Throwable ignored) {
+            // NMS unavailable — vanilla disconnect still applies.
+        }
+    }
+
+    /**
+     * Sends {@link PacketPlayOutPlayerInfo} REMOVE_PLAYER so tab/nametag ghosts clear.
+     */
+    public static void forceRemoveFromTab(Player player, Collection<? extends Player> viewers) {
+        if (player == null || viewers == null || viewers.isEmpty()) return;
+        try {
+            EntityPlayer handle = ((CraftPlayer) player).getHandle();
+            PacketPlayOutPlayerInfo packet = new PacketPlayOutPlayerInfo(
+                    PacketPlayOutPlayerInfo.EnumPlayerInfoAction.REMOVE_PLAYER, handle);
             for (Player viewer : viewers) {
                 if (viewer == null || viewer.equals(player) || !viewer.isOnline()) continue;
                 ((CraftPlayer) viewer).getHandle().playerConnection.sendPacket(packet);

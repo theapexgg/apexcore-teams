@@ -156,6 +156,11 @@ public class HungerGamesEvent extends GameEvent implements Listener {
     }
 
     @Override
+    public boolean hideClanIdentity() {
+        return true;
+    }
+
+    @Override
     public void onStart() {
         Set<UUID> players = manager.getPlayers();
         if (players.size() < 2 || spawns.isEmpty()) {
@@ -200,6 +205,8 @@ public class HungerGamesEvent extends GameEvent implements Listener {
             if (pad != null) p.teleport(pad);
         }
 
+        manager.broadcast("&6&lHUNGER GAMES &8» &7Nametags are anonymous this match.");
+        manager.refreshAnonymousIdentity();
         startVisualTask();
         if (startCountdownSeconds > 0) {
             manager.broadcast("&6&lHUNGER GAMES &8» &7Hold your pad.");

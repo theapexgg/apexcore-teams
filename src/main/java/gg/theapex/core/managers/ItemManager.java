@@ -637,6 +637,7 @@ public class ItemManager implements Listener {
         lore.add(ChatColor.DARK_GRAY + "Right-click to sell");
         meta.setLore(lore);
         skull.setItemMeta(meta);
+        ItemStack profileSource = skull.clone();
 
         try {
             NBTItem nbt = new NBTItem(skull);
@@ -644,7 +645,7 @@ public class ItemManager implements Listener {
             nbt.setDouble("apex_head_value", price);
             nbt.setString("apex_head_owner", owner != null ? owner : "");
             ItemStack tagged = nbt.getItem();
-            SkullTextureUtil.reapplyAfterMetaWrite(tagged, skull);
+            SkullTextureUtil.reapplyAfterMetaWrite(tagged, profileSource);
             return tagged;
         } catch (Throwable ignored) {
             return skull;

@@ -1,17 +1,28 @@
 # Merged live-server config: world/arena data from production, balance from plugin defaults.
-# Runtime state (vote party, monthly votes, quest weekly reset, outpost owners) is stored in MongoDB ÔÇö not here.
+# Runtime state (vote party, monthly votes, quest weekly reset, outpost owners) is stored in MongoDB — not here.
 
 dtc:
   enabled: true
-  # Clock: Europe/Berlin. Overnight = NA evening (ET/PT). Same as KoTH / Hardpoint.
+  # Clock: Europe/Berlin. Overnight = NA evening (ET/PT).
   timezone: Europe/Berlin
   # Walk-up warning before a scheduled start (Hardpoint uses 180).
   warning-seconds: 180
+  # Weekdays = EU gaps between KoTH / Hardpoint. Weekend list below adds NA overnight.
+  # Live fallback: if schedule-weekend is missing, `schedule` runs every day.
   schedule:
+  - '10:00'
+  - '12:15'
+  - '16:00'
+  - '18:15'
+  - '21:15'
+  schedule-weekend:
   - '01:30'
   - '05:30'
   - '10:00'
+  - '12:15'
   - '16:00'
+  - '18:15'
+  - '21:15'
   # A life is removed only after the core block is fully mined.
   max-health: 250
   announce-every-breaks: 25
@@ -23,9 +34,17 @@ dtc:
     clan-points: 600
     # Console commands support %player%, %uuid%, and %clan%.
     commands: []
-  # Filled automatically by /dtc setblock [lives].
+  # Two cores. Each event picks one at random and will not repeat the last.
+  # /dtc setblock 1   /dtc setblock 2
+  # /dtc setspawn 1   /dtc setspawn 2
+  sites:
+    1: {}
+    2: {}
+  last-site-id: 0
+  # Legacy single core (auto-copied to site 1 if sites.1 is empty).
+  # Filled automatically by /dtc setblock 1 [lives].
   core: {}
-  # Staff teleport lookout. Filled automatically by /dtc setspawn.
+  # Staff teleport lookout. Filled automatically by /dtc setspawn 1.
   spawn: {}
 
 events:
@@ -191,7 +210,7 @@ events:
     schedule:
       daily-min: 8
       daily-max: 12
-      # 0ÔÇô24 so NA evening (Berlin overnight) can roll hills too.
+      # 0–24 so NA evening (Berlin overnight) can roll hills too.
       hour-start: 0
       hour-end: 24
   koth:
@@ -455,9 +474,9 @@ messages:
   - '&8&m                                                '
   - '         &6&lTHE APEX &7// &e&lSEASON 3'
   - ''
-  - '      &6┬╗ &7Discord &8- &ftheapex.gg/discord'
-  - '      &6┬╗ &7Website &8- &ftheapex.gg'
-  - '      &6┬╗ &7Vote    &8- &ftheapex.gg/vote'
+  - '      &6» &7Discord &8- &ftheapex.gg/discord'
+  - '      &6» &7Website &8- &ftheapex.gg'
+  - '      &6» &7Vote    &8- &ftheapex.gg/vote'
   - ''
   - '         &7&oMake your way to the top'
   - '&8&m                                                '
@@ -476,16 +495,16 @@ onboarding:
   skip-reward-money: 100.0
   complete-open-hub: false
   complete-message: '&7Tour complete! Use &e/guide &7when you need more.'
-  go-fight-message: '&aYour turn &8┬À &7walk ahead from spawn and &cdrop into the warzone&7.'
+  go-fight-message: '&aYour turn &8· &7walk ahead from spawn and &cdrop into the warzone&7.'
   join-broadcast: '&8[&a+&8] &a%player%'
   quit-broadcast: '&8[&c-&8] &c%player%'
   welcome:
   - '&8&m                                                '
   - '         &6&lTHE APEX &7// &e&lSEASON 3'
   - ''
-  - '      &6┬╗ &7Discord &8- &ftheapex.gg/discord'
-  - '      &6┬╗ &7Website &8- &ftheapex.gg'
-  - '      &6┬╗ &7Vote    &8- &ftheapex.gg/vote'
+  - '      &6» &7Discord &8- &ftheapex.gg/discord'
+  - '      &6» &7Website &8- &ftheapex.gg'
+  - '      &6» &7Vote    &8- &ftheapex.gg/vote'
   - ''
   - '         &7&oMake your way to the top'
   - '&8&m                                                '
@@ -1041,7 +1060,7 @@ parkour:
     '2': {}
     '3': {}
 koth:
-  # Clock: Europe/Berlin. Overnight 00:00ÔÇô08:00 = NA evening (ET/PT).
+  # Clock: Europe/Berlin. Overnight 00:00–08:00 = NA evening (ET/PT).
   timezone: Europe/Berlin
   # If a slot is blocked (live hill / Hardpoint / pop gate), retry this long so Clash does not gap.
   # 90m covers a max Citadel so Sat 21:15 Clash still fires after 21:00 Citadel.
@@ -1446,7 +1465,7 @@ koth:
   auto-start: false
   auto-interval-minutes: 45
 hardpoint:
-  # Clock: Europe/Berlin. 01:00ÔÇô07:00 = NA evening; rest = EU peak.
+  # Clock: Europe/Berlin. 01:00–07:00 = NA evening; rest = EU peak.
   timezone: Europe/Berlin
   schedule:
   - '01:00'
@@ -1835,7 +1854,7 @@ lottery:
   payout-percent: 80.0
   max-pot: 1500000.0
   messages:
-    prefix: '&e&lLottery &8┬╗ &r'
+    prefix: '&e&lLottery &8» &r'
 vote:
   enabled: true
   rewards:
@@ -1856,15 +1875,15 @@ autobroadcast:
     a &fCommon book&7, and &bXP bottles&7. &e/vote'
   - '&6&lAPEX PASS &8┬╗ &7Unlock exclusive cosmetics and currency by completing daily
     challenges. &7View your progress: &e/pass &7or &e/quests'
-  - '&6&lPLAYER REPORTS &8┬╗ &7Witnessing rule-breakers? File a report. &e/report &7or
+  - '&6&lPLAYER REPORTS &8» &7Witnessing rule-breakers? File a report. &e/report &7or
     &b/discord'
-  - '&9&lDISCORD &8┬╗ &7Join other members for giveaways, changelogs, and support tickets.
+  - '&9&lDISCORD &8» &7Join other members for giveaways, changelogs, and support tickets.
     &bdiscord.gg/theapex'
-  - '&a&lNAMEMC &8┬╗ &7Like us on NameMC to receive an instant &a$500 &7bonus! You
+  - '&a&lNAMEMC &8» &7Like us on NameMC to receive an instant &a$500 &7bonus! You
     might also win a &fVote&7, &6Event&7, or &eSpring Key&7! &e/namemc'
-  - '&d&lGAMBLING &8┬╗ &7Feeling lucky? Wager your balance against others in high-stakes
+  - '&d&lGAMBLING &8» &7Feeling lucky? Wager your balance against others in high-stakes
     duels. &d/cf &7or &d/rps'
-  - '&e&lAUCTION HOUSE &8┬╗ &7Looking for cheap gear or selling rare loot? Browse the
+  - '&e&lAUCTION HOUSE &8» &7Looking for cheap gear or selling rare loot? Browse the
     player market today. &e/ah'
   - '&f&lSILVERFISH &8┬╗ &7XP farm + quests in &fSilverfish Arena&7. Light star drops
     ÔÇö watch for &econtests&7 for real payouts.'
@@ -1874,7 +1893,7 @@ autobroadcast:
     Spend them on gear and keys. &e/mobshop'
 motd:
   enabled: true
-  header: '&r               &6&lTHE APEX &8┬╗ &6&lSEASON 3 &7[1.8]'
+  header: '&r               &6&lTHE APEX &8» &6&lSEASON 3 &7[1.8]'
   lines:
   - '&r       &f&lCOMPETITIVE KITPVP &7- &6&lSEASON 3'
   - '&r             &e&lJOIN &fdiscord.theapex.gg &e&lNOW!'
@@ -1959,9 +1978,9 @@ reclaim:
   messages:
     disabled: '&cReclaim is currently disabled.'
     no-permission: '&cOnly &fVANGUARD&c, &fSERPENT&c and &fAPEX&c ranks can use /reclaim.'
-    already-claimed: '&cYou already claimed your reclaim for this map.'
-    claimed-header: '&6&lRECLAIM &8┬╗ &aYou claimed your Starter Keys Pack!'
-    claimed-footer: '&7This reclaim is now locked for the current map.'
+    already-claimed: "&cYou already claimed this rank's reclaim for this map."
+    claimed-header: '&6&lRECLAIM &8» &aYou claimed your &f%pack% &apack!'
+    claimed-footer: '&7This reclaim is now locked until you rank up or the map changes.'
   keys:
   - crate: vote
     amount: 5

@@ -44,6 +44,7 @@ public class EventManageGUI implements Listener {
         inv.setItem(25, createItem(Material.GOLD_SWORD, "&6&lLMS Editor", "&7Configure Warzone LMS"));
         inv.setItem(28, createItem(Material.NETHER_STAR, "&6&lRELIC Editor", "&7Configure Relic Arena"));
         inv.setItem(29, createItem(Material.CHEST, "&6&lHUNGER GAMES Editor", "&7Configure HG Bowl"));
+        inv.setItem(30, createItem(Material.BANNER, "&c&lRED ROVER Editor", "&7Configure team spawns"));
 
         p.openInventory(inv);
         p.playSound(p.getLocation(), Sound.CHEST_OPEN, 1f, 1f);
@@ -92,7 +93,7 @@ public class EventManageGUI implements Listener {
                     "&7Status: " + (isSet ? "&a&lSET" : "&c&lNOT SET"), "", isSet ? "&4&nShift-Click to Delete" : "&8Waiting..."));
         }
 
-        if (mode.equalsIgnoreCase("SUMO") || mode.equalsIgnoreCase("SPLEEF") || mode.equalsIgnoreCase("BLOCKPARTY") || mode.equalsIgnoreCase("HUNGERGAMES")) {
+        if (mode.equalsIgnoreCase("SUMO") || mode.equalsIgnoreCase("SPLEEF") || mode.equalsIgnoreCase("BLOCKPARTY") || mode.equalsIgnoreCase("HUNGERGAMES") || mode.equalsIgnoreCase("REDROVER")) {
             boolean regionSet = plugin.getConfig().contains("events." + mode.toLowerCase() + ".regions." + map);
             Material mat = regionSet ? Material.EMERALD_BLOCK : Material.REDSTONE_BLOCK;
             pointItems.add(createItem(mat, "&b&lREGION LINK", "&7Status: " + (regionSet ? "&a&lLINKED" : "&c&lUNLINKED"), "", "&7Use /event setlocation ... region"));
@@ -140,6 +141,7 @@ public class EventManageGUI implements Listener {
             else if (item.getType() == Material.GOLD_SWORD) openMapSelect(p, "LMS");
             else if (item.getType() == Material.NETHER_STAR) openMapSelect(p, "RELIC");
             else if (item.getType() == Material.CHEST) openMapSelect(p, "HUNGERGAMES");
+            else if (item.getType() == Material.BANNER) openMapSelect(p, "REDROVER");
         }
         else if (plainTitle.contains("Database:")) {
             String mode = plainTitle.replace("» Database: ", "").trim();

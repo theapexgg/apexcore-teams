@@ -159,10 +159,13 @@ public class LockedAirdropManager implements Listener {
         java.time.ZoneId zone = ContestDailyScheduler.parseZone(getTimezone());
         dailyScheduler = new ContestDailyScheduler(plugin, zone,
                 ContestDailyScheduler.parseTimes(getTimes()),
-                new Runnable() {
+                new ContestDailyScheduler.SlotAction() {
                     @Override
-                    public void run() {
-                        beginDropSequence(false);
+                    public boolean run() {
+                        if (dropInProgress || !isEnabled()) return true;
+                        if (!OnlinePopulation.allow(plugin, "AIRDROP")) return false;
+                        beginDropSequence(true);
+                        return true;
                     }
                 });
         dailyScheduler.start();

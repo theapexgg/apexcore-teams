@@ -17,11 +17,11 @@ crates:
     - '&7(Right-Click to open)'
     key-lore:
     - '&8'
-    - '&d&lÔ£ª &fSupport the server!'
-    - '&d&lÔ£ª &f/vote to claim!'
+    - '&d&l✦ &fSupport the server!'
+    - '&d&l✦ &f/vote to claim!'
     - '&7&oRight-click a crate to open.'
     - ''
-    - '&dVOTE &8┬╗ &7Vote Crate Key'
+    - '&dVOTE &8» &7Vote Crate Key'
     rewards:
     - name: '&e&lVote Helmet'
       chance: 5.0
@@ -193,11 +193,11 @@ crates:
     key-name: '&e&lParkour Key'
     key-lore:
     - '&8'
-    - '&e&lÔ£ª &fParkour Completion!'
-    - '&e&lÔ£ª &fMovement Rewards!'
+    - '&e&l✦ &fParkour Completion!'
+    - '&e&l✦ &fMovement Rewards!'
     - '&7&oRight-click a crate to open.'
     - ''
-    - '&ePARKOUR &8┬╗ &7Parkour Crate Key'
+    - '&ePARKOUR &8» &7Parkour Crate Key'
     rewards:
     - name: '&74x Ender Pearls'
       chance: 7.0
@@ -311,7 +311,7 @@ crates:
       chance: 9.6
       broadcast: false
       items:
-      - ENDER_CHEST 1 name:&a&lSmall_Money_Pouch lore:&8&mÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇ|__&7A_sealed_&5ender_pouch_&7holding|__&7mystery_currency._Open_it_to|__&7reveal_your_balance_reward.|&a|_&7Small_tier_&8-_&aquick_cash_drops||__&7Possible_payout:|__&a&l$250_&8┬╗_&a&l$1,000||__&7Result_&emay_broadcast_&7to_chat.|&8&mÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇ|__&eRight-click_&7to_open|
+      - ENDER_CHEST 1 name:&a&lSmall_Money_Pouch lore:&8&m─────────────────|__&7A_sealed_&5ender_pouch_&7holding|__&7mystery_currency._Open_it_to|__&7reveal_your_balance_reward.|&a|_&7Small_tier_&8-_&aquick_cash_drops||__&7Possible_payout:|__&a&l$250_&8»_&a&l$1,000||__&7Result_&emay_broadcast_&7to_chat.|&8&m─────────────────|__&eRight-click_&7to_open|
         DURABILITY:1
     - name: '&cStrength I (8:00)'
       chance: 6.0
@@ -322,13 +322,13 @@ crates:
       chance: 3.8
       broadcast: false
       items:
-      - ENDER_CHEST 1 name:&e&lMedium_Money_Pouch lore:&8&mÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇ|__&7A_sealed_&5ender_pouch_&7holding|__&7mystery_currency._Open_it_to|__&7reveal_your_balance_reward.|&e|_&7Medium_tier_&8-_&ebalanced_payouts||__&7Possible_payout:|__&e&l$1,000_&8┬╗_&e&l$5,000||__&7Result_&emay_broadcast_&7to_chat.|&8&mÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇ|__&eRight-click_&7to_open|
+      - ENDER_CHEST 1 name:&e&lMedium_Money_Pouch lore:&8&m─────────────────|__&7A_sealed_&5ender_pouch_&7holding|__&7mystery_currency._Open_it_to|__&7reveal_your_balance_reward.|&e|_&7Medium_tier_&8-_&ebalanced_payouts||__&7Possible_payout:|__&e&l$1,000_&8»_&e&l$5,000||__&7Result_&emay_broadcast_&7to_chat.|&8&m─────────────────|__&eRight-click_&7to_open|
         DURABILITY:1
     - name: '&6&lLarge Money Pouch'
       chance: 0.8
       broadcast: false
       items:
-      - ENDER_CHEST 1 name:&6&lLarge_Money_Pouch lore:&8&mÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇ|__&7A_sealed_&5ender_pouch_&7holding|__&7mystery_currency._Open_it_to|__&7reveal_your_balance_reward.|&6|_&7Large_tier_&8-_&6high_roller_rewards||__&7Possible_payout:|__&6&l$5,000_&8┬╗_&6&l$50,000||__&7Result_&emay_broadcast_&7to_chat.|&8&mÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇ|__&eRight-click_&7to_open|
+      - ENDER_CHEST 1 name:&6&lLarge_Money_Pouch lore:&8&m─────────────────|__&7A_sealed_&5ender_pouch_&7holding|__&7mystery_currency._Open_it_to|__&7reveal_your_balance_reward.|&6|_&7Large_tier_&8-_&6high_roller_rewards||__&7Possible_payout:|__&6&l$5,000_&8»_&6&l$50,000||__&7Result_&emay_broadcast_&7to_chat.|&8&m─────────────────|__&eRight-click_&7to_open|
         DURABILITY:1
   kill:
     name: '&4&lKILL'
@@ -337,11 +337,11 @@ crates:
     key-name: '&4&lKill Key'
     key-lore:
     - '&8 '
-    - '&4&lÔ£ª &fPvP Kill Rewards!'
-    - '&4&lÔ£ª &fEarned by killing!'
+    - '&4&l✦ &fPvP Kill Rewards!'
+    - '&4&l✦ &fEarned by killing!'
     - '&7&oRight-click a crate to open.'
     - ''
-    - '&4KILL &8┬╗ &7Kill Crate Key'
+    - '&4KILL &8» &7Kill Crate Key'
     - '&8 '
     rewards:
     - name: '&716x Ender Pearls'
@@ -493,11 +493,11 @@ crates:
     key-name: '&a&lKOTH Key'
     key-lore:
     - '&8 '
-    - '&a&lÔ£ª &fKing of the Hill!'
-    - '&a&lÔ£ª &fEvent Victory!'
+    - '&a&l✦ &fKing of the Hill!'
+    - '&a&l✦ &fEvent Victory!'
     - '&7&oRight-click a crate to open.'
     - ''
-    - '&aKOTH &8┬╗ &7KoTH Crate Key'
+    - '&aKOTH &8» &7KoTH Crate Key'
     - '&8 '
     rewards:
     - name: '&a&lKoTH Helmet'
@@ -648,11 +648,11 @@ crates:
     key-name: '&e&lSpring Key'
     key-lore:
     - '&8'
-    - '&e&lÔ£ª &fSpring Event Rewards!'
-    - '&e&lÔ£ª &fLimited Time Only!'
+    - '&e&l✦ &fSpring Event Rewards!'
+    - '&e&l✦ &fLimited Time Only!'
     - '&7&oRight-click a crate to open.'
     - ''
-    - '&eSPRING &8┬╗ &7Spring Crate Key'
+    - '&eSPRING &8» &7Spring Crate Key'
     rewards:
     - name: '&b&lGod Helmet'
       chance: 8.0
@@ -804,10 +804,10 @@ crates:
     key-name: '&6&lEvent Key'
     key-lore:
     - '&8 '
-    - '&6&lÔ£ª &fGod Tier Rewards!'
+    - '&6&l✦ &fGod Tier Rewards!'
     - '&7&oRight-click a crate to open.'
     - ''
-    - '&6EVENT &8┬╗ &7Event Crate Key'
+    - '&6EVENT &8» &7Event Crate Key'
     rewards:
     - name: '&b&lGod Helmet'
       chance: 9.97
@@ -1165,11 +1165,11 @@ crates:
     - '&7(Right-Click to open)'
     key-lore:
     - '&8'
-    - '&b&lÔ£ª &fStarter Keys Pack'
-    - '&b&lÔ£ª &fEarly map supplies'
+    - '&b&l✦ &fStarter Keys Pack'
+    - '&b&l✦ &fEarly map supplies'
     - '&7&oRight-click a crate to open.'
     - ''
-    - '&bTEST-KEY1 &8┬╗ &7Starter Crate Key'
+    - '&bTEST-KEY1 &8» &7Starter Crate Key'
     rewards:
     - name: '&a&lStarter Pearls'
       chance: 20.0
@@ -1207,11 +1207,11 @@ crates:
     - '&7(Right-Click to open)'
     key-lore:
     - '&8'
-    - '&d&lÔ£ª &fStarter Keys Pack'
-    - '&d&lÔ£ª &fRanked reclaim loot'
+    - '&d&l✦ &fStarter Keys Pack'
+    - '&d&l✦ &fRanked reclaim loot'
     - '&7&oRight-click a crate to open.'
     - ''
-    - '&dTEST-KEY2 &8┬╗ &7Starter Crate Key'
+    - '&dTEST-KEY2 &8» &7Starter Crate Key'
     rewards:
     - name: '&e&lStarter Sword'
       chance: 20.0
@@ -1249,7 +1249,7 @@ crates:
     - '&7(Right-Click to open)'
     key-lore:
     - '&8'
-    - '&6Boss &8Â» &7Team war loot'
+    - '&6Boss &8» &7Team war loot'
     - '&7From top boss damage'
     - '&7&oRight-click a crate to open.'
     rewards:
@@ -1317,7 +1317,7 @@ crates:
     - '&7(Right-Click to open)'
     key-lore:
     - '&8'
-    - '&ePremium Boss &8Â» &7#1 damage loot'
+    - '&ePremium Boss &8» &7#1 damage loot'
     - '&7Top individual on a world boss'
     - '&7&oRight-click a crate to open.'
     rewards:

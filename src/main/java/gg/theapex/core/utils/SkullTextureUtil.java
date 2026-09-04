@@ -97,7 +97,9 @@ public final class SkullTextureUtil {
             Property prop = textures.iterator().next();
             if (prop == null || prop.getValue() == null || prop.getValue().isEmpty()) return null;
             String profileName = profile.getName() != null ? profile.getName() : player.getName();
-            return new Skin(prop.getValue(), prop.getSignature(), profileName);
+            Skin skin = new Skin(prop.getValue(), prop.getSignature(), profileName);
+            CACHE.put(player.getUniqueId(), skin);
+            return skin;
         } catch (Exception ignored) {
             return null;
         }
@@ -166,10 +168,9 @@ public final class SkullTextureUtil {
         if (texture != null && !texture.isEmpty()) {
             profile.getProperties().put("textures", new Property("textures", texture));
         }
-        if (injectProfile(meta, profile)) return;
-        if (profileName != null && !"Unknown".equalsIgnoreCase(profileName)) {
-            meta.setOwner(profileName);
-        }
+        injectProfile(meta, profile);
+        // Never fall back to SkullMeta.setOwner — 1.8 fillProfileProperties can
+        // block the main thread on Mojang (classic PvP-kill hitch).
     }
 
     /** True when the skull already has a textures property (not waiting on {@code setOwner}). */
@@ -190,11 +191,7 @@ public final class SkullTextureUtil {
         if (source == null || target == null) return;
         GameProfile profile = readProfile(source);
         if (profile == null) return;
-        if (injectProfile(target, profile)) return;
-        String owner = source.getOwner();
-        if (owner != null && !owner.isEmpty()) {
-            target.setOwner(owner);
-        }
+        injectProfile(target, profile);
     }
 
     /**

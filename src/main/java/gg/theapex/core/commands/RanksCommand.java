@@ -161,7 +161,7 @@ public class RanksCommand implements CommandExecutor, Listener {
                         "&8┃ &7Always-on is diamond P3. Daily restocks. Weekly pieces build a set.",
                         "&8┃ &7Sets and crates still go higher than kits.",
                         "",
-                        "&8┃ &e/reclaim &7— Warrior+ once per map")
+                        "&8┃ &e/reclaim &7— Warrior+ once per rank / map")
                 .build());
 
         inv.setItem(SLOT_STORE, new ItemBuilder(Material.GOLD_INGOT)

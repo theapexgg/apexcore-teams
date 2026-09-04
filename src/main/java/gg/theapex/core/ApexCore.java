@@ -296,7 +296,8 @@ public class ApexCore extends JavaPlugin {
                 }
             }
         }
-        if (clanManager != null && !mongoWritesSuspended) clanManager.saveAll();
+        if (clanManager != null && !mongoWritesSuspended) clanManager.shutdown();
+        if (bountyManager != null) bountyManager.shutdown();
         if (playerDataManager != null && !mongoWritesSuspended) playerDataManager.saveAll();
         if (competitiveQuestManager != null) competitiveQuestManager.shutdown();
         if (teamChallengeManager != null) teamChallengeManager.shutdown();

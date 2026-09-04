@@ -260,7 +260,7 @@ public class EventCommand implements CommandExecutor, TabCompleter {
         p.sendMessage(ChatUtil.color("&8&m+---------------- &6&lEVENT REVIEW &8&m----------------+"));
         p.sendMessage(ChatUtil.color("&7Mode: &f" + mode + " &8| &7Map: &f" + map));
 
-        if (mode.equals("SUMO") || mode.equals("SPLEEF") || mode.equals("BLOCKPARTY") || mode.equals("HUNGERGAMES")) {
+        if (mode.equals("SUMO") || mode.equals("SPLEEF") || mode.equals("BLOCKPARTY") || mode.equals("HUNGERGAMES") || mode.equals("REDROVER")) {
             String region = plugin.getConfig().getString("events." + mode.toLowerCase() + ".regions." + map);
             p.sendMessage(ChatUtil.color("&7Region link: " + (region == null ? "&cMissing" : "&a" + region)));
             if (mode.equals("SPLEEF")) {
@@ -351,7 +351,7 @@ public class EventCommand implements CommandExecutor, TabCompleter {
         if (args.length == 4 && args[0].equalsIgnoreCase("setlocation")) {
             String mode = args[1].toUpperCase();
 
-            if (mode.equals("SUMO") || mode.equals("SPLEEF") || mode.equals("BLOCKPARTY") || mode.equals("HUNGERGAMES")) {
+            if (mode.equals("SUMO") || mode.equals("SPLEEF") || mode.equals("BLOCKPARTY") || mode.equals("HUNGERGAMES") || mode.equals("REDROVER")) {
                 if (Bukkit.getPluginManager().getPlugin("WorldGuard") != null) {
                     try {
                         return StringUtil.copyPartialMatches(args[3],

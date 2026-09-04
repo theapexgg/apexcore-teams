@@ -162,7 +162,7 @@ public class TeamChallengeManager {
             }
         }
         if (changed && plugin.getClanManager() != null) {
-            plugin.getClanManager().saveClan(clan);
+            plugin.getClanManager().saveClanDeferred(clan);
         }
     }
 

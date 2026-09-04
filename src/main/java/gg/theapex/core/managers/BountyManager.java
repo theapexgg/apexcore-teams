@@ -9,6 +9,7 @@ import org.bukkit.Bukkit;
 import org.bukkit.ChatColor;
 import org.bukkit.OfflinePlayer;
 import org.bukkit.entity.Player;
+import org.bukkit.scheduler.BukkitTask;
 
 import java.io.*;
 import java.lang.reflect.Type;
@@ -24,6 +25,7 @@ public class BountyManager {
 
     // UUID -> Bounty Amount
     private Map<UUID, Double> bounties = new ConcurrentHashMap<>();
+    private BukkitTask pendingSaveTask;
 
     private static final double TAX_PERCENT = 0.05; // 5% fee on placing — remainder goes to bounty pool
     private static final double MIN_BOUNTY = 500.0;
@@ -148,10 +150,39 @@ public class BountyManager {
     // --- IO ---
 
     private void saveBounties() {
+        if (pendingSaveTask != null) return;
+        pendingSaveTask = Bukkit.getScheduler().runTaskLater(plugin, new Runnable() {
+            @Override
+            public void run() {
+                pendingSaveTask = null;
+                writeBountiesAsync();
+            }
+        }, 10L);
+    }
+
+    private void writeBountiesAsync() {
+        final Map<UUID, Double> snapshot = new ConcurrentHashMap<UUID, Double>(bounties);
+        Bukkit.getScheduler().runTaskAsynchronously(plugin, new Runnable() {
+            @Override
+            public void run() {
+                writeBounties(snapshot);
+            }
+        });
+    }
+
+    public void shutdown() {
+        if (pendingSaveTask != null) {
+            pendingSaveTask.cancel();
+            pendingSaveTask = null;
+        }
+        writeBounties(new ConcurrentHashMap<UUID, Double>(bounties));
+    }
+
+    private void writeBounties(Map<UUID, Double> snapshot) {
         try (Writer writer = new FileWriter(file)) {
-            gson.toJson(bounties, writer);
+            gson.toJson(snapshot, writer);
         } catch (IOException e) {
-            e.printStackTrace();
+            plugin.getLogger().warning("[Bounty] Failed to save: " + e.getMessage());
         }
     }
 

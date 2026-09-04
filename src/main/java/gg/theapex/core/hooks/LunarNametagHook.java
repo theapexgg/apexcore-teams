@@ -200,6 +200,15 @@ public final class LunarNametagHook {
             net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer legacy =
                     net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer.legacySection();
 
+            // Solo anonymous matches (FFA / Hunger Games): white IGN only for
+            // non-staff viewers so clan colour / tags cannot mark teammates.
+            if (hidesClanIdentity(plugin, player) && !isStaffViewer(plugin, viewer)) {
+                java.util.List<net.kyori.adventure.text.Component> anon =
+                        new java.util.ArrayList<net.kyori.adventure.text.Component>();
+                anon.add(legacy.deserialize("\u00A7f" + player.getName()));
+                return anon;
+            }
+
             String bounty = NametagHook.getBountySuffix(player);
             String tdmSide = tdmSide(plugin, player);
             String viewerTdmSide = tdmSide(plugin, viewer);
@@ -265,6 +274,20 @@ public final class LunarNametagHook {
             }
             return lines;
         }
+
+        private static boolean hidesClanIdentity(ApexCore plugin, Player player) {
+            return plugin != null
+                    && plugin.getEventManager() != null
+                    && plugin.getEventManager().hidesClanIdentity(player);
+        }
+
+        private static boolean isStaffViewer(ApexCore plugin, Player viewer) {
+            return plugin != null
+                    && plugin.getStaffManager() != null
+                    && viewer != null
+                    && plugin.getStaffManager().isInStaffMode(viewer);
+        }
+
         private static boolean isEventTarget(ApexCore plugin, Player player) {
             return plugin != null
                     && plugin.getTargetEventManager() != null
@@ -328,6 +351,12 @@ public final class LunarNametagHook {
                 return;
             }
 
+            // Solo anonymous matches: no clan GPS for participants.
+            if (hidesClanIdentity(plugin, player)) {
+                resetClanTeamMembers(player);
+                return;
+            }
+
             if (plugin.getClanManager() == null) return;
             Clan clan = plugin.getClanManager().getClanByPlayer(player);
             if (clan == null) {
@@ -345,6 +374,8 @@ public final class LunarNametagHook {
 
             for (Player member : onlineMembers) {
                 if (member.equals(player)) continue;
+                // Outsiders must not see match players as GPS pins.
+                if (hidesClanIdentity(plugin, member)) continue;
                 org.bukkit.Location loc = member.getLocation();
                 members.add(com.lunarclient.apollo.module.team.TeamMember.builder()
                         .playerUuid(member.getUniqueId())

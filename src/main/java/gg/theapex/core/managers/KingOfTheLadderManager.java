@@ -53,6 +53,7 @@ public class KingOfTheLadderManager implements Listener {
     /** Prevents double-firing when the scheduler ticks multiple times in the same clock minute. */
     private LocalTime lastAutoStartSlot;
     private int lastAutoStartDayOfYear = -1;
+    private ZonedDateTime lastScheduleCheck;
     private int secondsLeft;
     /** Admin fallback when random region is unset or yields no candidates. */
     private Location persistedKotlSpawn;
@@ -457,25 +458,66 @@ public class KingOfTheLadderManager implements Listener {
     }
 
     private void startScheduler() {
-        // Every second: cheap checks; avoids missing a slot when interval was 30s.
-        schedulerTask = Bukkit.getScheduler().runTaskTimer(plugin, () -> {
-            if (active) return;
-            ZoneId zone = scheduleZone();
-            ZonedDateTime zoned = ZonedDateTime.now(zone);
-            LocalDate today = zoned.toLocalDate();
-            if (scheduledForDay == null || !scheduledForDay.equals(today)) {
-                rebuildDailySchedule();
+        if (schedulerTask != null) {
+            schedulerTask.cancel();
+            schedulerTask = null;
+        }
+        lastScheduleCheck = null;
+        schedulerTask = Bukkit.getScheduler().runTaskTimer(plugin, new Runnable() {
+            @Override
+            public void run() {
+                tickSchedule();
             }
-            LocalTime now = zoned.toLocalTime().withSecond(0).withNano(0);
-            if (!dailySchedule.contains(now)) return;
-            int doy = today.getDayOfYear();
-            if (lastAutoStartSlot != null && lastAutoStartSlot.equals(now) && lastAutoStartDayOfYear == doy) {
+        }, 20L, 20L);
+    }
+
+    private void tickSchedule() {
+        ZoneId zone = scheduleZone();
+        ZonedDateTime zoned = ZonedDateTime.now(zone);
+        LocalDate today = zoned.toLocalDate();
+        if (scheduledForDay == null || !scheduledForDay.equals(today)) {
+            rebuildDailySchedule();
+        }
+        ZonedDateTime from = lastScheduleCheck;
+        lastScheduleCheck = zoned;
+
+        if (active) {
+            consumeDueKotlSlots(from, zoned, zone);
+            return;
+        }
+
+        for (LocalTime slot : dailySchedule) {
+            ZonedDateTime occ = ContestDailyScheduler.dueOccurrence(
+                    slot, zone, from, zoned, ContestDailyScheduler.CATCH_UP_MILLIS);
+            boolean inMinute = ContestDailyScheduler.inSlotMinute(slot, zoned);
+            if (occ == null && !inMinute) continue;
+
+            ZonedDateTime keyTime = occ != null ? occ : zoned;
+            int doy = keyTime.toLocalDate().getDayOfYear();
+            if (lastAutoStartSlot != null && lastAutoStartSlot.equals(slot) && lastAutoStartDayOfYear == doy) {
+                continue;
+            }
+            if (!OnlinePopulation.allow(plugin, "KOTL")) {
                 return;
             }
-            lastAutoStartSlot = now;
+            lastAutoStartSlot = slot;
             lastAutoStartDayOfYear = doy;
-            if (OnlinePopulation.allow(plugin, "KOTL")) startNow();
-        }, 20L, 20L);
+            startNow();
+            return;
+        }
+    }
+
+    private void consumeDueKotlSlots(ZonedDateTime from, ZonedDateTime zoned, ZoneId zone) {
+        for (LocalTime slot : dailySchedule) {
+            ZonedDateTime occ = ContestDailyScheduler.dueOccurrence(
+                    slot, zone, from, zoned, ContestDailyScheduler.CATCH_UP_MILLIS);
+            boolean inMinute = ContestDailyScheduler.inSlotMinute(slot, zoned);
+            if (occ == null && !inMinute) continue;
+            ZonedDateTime keyTime = occ != null ? occ : zoned;
+            lastAutoStartSlot = slot;
+            lastAutoStartDayOfYear = keyTime.toLocalDate().getDayOfYear();
+            return;
+        }
     }
 
     private void rebuildDailySchedule() {
