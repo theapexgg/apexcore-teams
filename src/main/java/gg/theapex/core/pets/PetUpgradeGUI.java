@@ -49,20 +49,19 @@ public class PetUpgradeGUI implements Listener {
     // ─────────────────────────────────────────────
 
     public void openUpgradeGUI(Player player) {
-        plugin.getPetManager().ensureRepairedPetInHand(player);
         ItemStack hand = player.getItemInHand();
-
         if (hand == null || hand.getType() == Material.AIR) {
             player.sendMessage(ChatUtil.color("&cHold your pet item to upgrade it."));
             return;
         }
 
-        NBTItem nbt = new NBTItem(hand);
-        if (!nbt.hasKey("apex_pet")) {
+        ItemStack pet = plugin.getPetManager().resolvePetInHand(player);
+        if (pet == null) {
             player.sendMessage(ChatUtil.color("&cThat is not a pet item."));
             return;
         }
 
+        NBTItem nbt = new NBTItem(pet);
         int level = nbt.getInteger("apex_pet_lvl");
         if (level >= 3) {
             player.sendMessage(ChatUtil.color("&cYour pet is already &lMax Level&c!"));
@@ -74,7 +73,7 @@ public class PetUpgradeGUI implements Listener {
         int cost = UPGRADE_COSTS.getOrDefault(targetLevel, 0);
 
         // Snapshot the item so we can verify it hasn't been swapped when they click confirm
-        pendingUpgrades.put(player.getUniqueId(), hand.clone());
+        pendingUpgrades.put(player.getUniqueId(), pet.clone());
 
         Inventory gui = Bukkit.createInventory(null, 27, GUI_TITLE);
 

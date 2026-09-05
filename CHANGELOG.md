@@ -5,6 +5,7 @@ Player- and staff-facing notes for shipped changes. Newest first.
 ## 2026-09-05 — Bug hunt
 
 ### Fixed
+- **Pets:** `/pet upgrade` and `/pet repair` no longer say "That is not a pet item" after rebaking the skull. Custom NBT is written last so 1.8 `setItemMeta` cannot strip `apex_pet`. Healthy pets are left alone; lore-only lookalikes still migrate.
 - **Team vault:** upgrading rows no longer clones stash into an orphan GUI. Staff rename no longer rebuilds the vault.
 - **`/kit`:** rank dailies and weeklies follow your rank. Warrior cannot claim APEX kits with a shared donator node.
 - **Ranked:** specs cannot `/spawn` or `/home` out. Death no longer dumps your kit at spawn.
