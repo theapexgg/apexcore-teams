@@ -172,7 +172,7 @@ public class ApexCoinsCommand implements CommandExecutor, Listener, TabCompleter
             if (!overflow.isEmpty()) {
                 sender.sendMessage(ChatUtil.color("&eTheir inventory was full; excess dropped at their feet."));
             }
-            target.sendMessage(ChatUtil.color("&6&lAPEX COINS &8| &7" + label + " &7was added to your &f/ac &7award list."));
+            target.sendMessage(ChatUtil.color("&6&lAPEX COINS &8» &7" + label + " &7was added to your &f/ac &7award list."));
             target.sendMessage(ChatUtil.color("&7Check your &finventory &7for the &6Payout Token &7paper &8(if space available)&7."));
             return true;
         }

@@ -119,7 +119,7 @@ public class SilverfishContest {
             announceResults(top);
             rewardTop(top);
         } else {
-            ApexTheme.announce("&7&lSILVERFISH &8| &cEnded", "&7No kills this round.");
+            ApexTheme.announceContestResults("&7&lSILVERFISH", "kills", null, null, null);
         }
         leaderboard.clear();
     }
@@ -199,7 +199,7 @@ public class SilverfishContest {
             }
             hints[i] = hint.toString();
         }
-        ApexTheme.announceContestResults("&7&lSILVERFISH &8| &eResults", "kills", names, scores, hints);
+        ApexTheme.announceContestResults("&7&lSILVERFISH", "kills", names, scores, hints);
     }
 
     private void rewardTop(List<PlayerScore> top) {
@@ -220,7 +220,7 @@ public class SilverfishContest {
             if (online != null && online.isOnline()) {
                 online.playSound(online.getLocation(), Sound.LEVEL_UP, 1f, 1.0f);
                 StringBuilder personal = new StringBuilder(ChatUtil.color(
-                        "&7&lSILVERFISH &8| &7#" + placement + " &8· &a$" + MONEY.format(cashReward)));
+                        "&7&lSILVERFISH &8» &7#" + placement + " &8· &a$" + MONEY.format(cashReward)));
                 if (clanPointsApplied > 0) {
                     personal.append(ChatUtil.color(" &8· &6+"
                             + ClanManager.formatClanPoints(clanPointsApplied) + " CP"));
@@ -242,7 +242,7 @@ public class SilverfishContest {
                         };
                     }
                     plugin.getEventManager().announceMinigameWinner(
-                            "&7&lSILVERFISH &8| &6" + online.getName() + " &ewins",
+                            "&7&lSILVERFISH &8» &6" + online.getName() + " &ewins",
                             "&7Most silvermite kills this round.",
                             1, winReward,
                             extraParts);

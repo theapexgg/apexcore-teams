@@ -2,6 +2,22 @@
 
 Player- and staff-facing notes for shipped changes. Newest first.
 
+## 2026-09-05 — Event chat typography
+
+### Changed
+- **Hardpoint** start / upcoming / finish match KoTH: centered **HARDPOINT** header, one sentence, rotation and payouts on hover. No more indented reward wall.
+- **Target, King of the Ladder, fishing, silverfish** use the same stack. Contest prize lists sit on hover.
+- Channel tags in those chats use `»`. `|` stays on action bars.
+
+---
+
+## 2026-09-05 — Weekly kit keys
+
+### Added
+- **Weekly kits** drip Kill Keys on claim (once per 7 days): free/Warrior **1**, Vanguard **2**, Serpent **2**, APEX **3**. Serpent and APEX also get **1 Spring Key**. Vote / Event / APEX keys stay off `/kit`.
+
+---
+
 ## 2026-09-05 — Daily claim chat
 
 ### Changed

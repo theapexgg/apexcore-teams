@@ -150,7 +150,7 @@ public class LMSEvent extends GameEvent implements Listener {
             p.sendMessage(ChatUtil.color("&6&lLMS &8» &7Fight with your gear. &cDeath drops your items.&7 Last alive wins."));
         }
 
-        Bukkit.broadcastMessage(ChatUtil.color("&6&lLMS &8» &eLast Man Standing has begun! &7Border: &f" + (int) currentRadius + " blocks &8| &7Alive: &f" + alivePlayers.size()));
+        Bukkit.broadcastMessage(ChatUtil.color("&6&lLMS &8» &eLast Man Standing has begun! &7Border: &f" + (int) currentRadius + " blocks &8· &7Alive: &f" + alivePlayers.size()));
         startTimerTask();
         startBorderTask();
         startVisualTask();
@@ -336,7 +336,7 @@ public class LMSEvent extends GameEvent implements Listener {
                 if (timeLeft == 1800 || timeLeft == 1200 || timeLeft == 900 || timeLeft == 600
                         || timeLeft == 300 || timeLeft == 120 || timeLeft == 60 || timeLeft == 30
                         || timeLeft == 10 || timeLeft <= 5) {
-                    Bukkit.broadcastMessage(ChatUtil.color("&6&lLMS &8» &7Time left: &f" + formatTime(timeLeft) + " &8| &7Alive: &f" + alivePlayers.size()));
+                    Bukkit.broadcastMessage(ChatUtil.color("&6&lLMS &8» &7Time left: &f" + formatTime(timeLeft) + " &8· &7Alive: &f" + alivePlayers.size()));
                 }
                 timeLeft--;
             }

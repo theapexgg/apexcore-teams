@@ -194,7 +194,7 @@ public class TDMEvent extends GameEvent implements Listener {
 
                 String teamColor = "red".equals(kTeam) ? "&c" : "&9";
                 manager.broadcast(teamColor + killer.getName() + " &7eliminated &c" + victim.getName()
-                        + " &8[&7Red &c" + getTeamScore("red") + " &8| &7Blue &9" + getTeamScore("blue") + "&8]");
+                        + " &8[&7Red &c" + getTeamScore("red") + " &8· &7Blue &9" + getTeamScore("blue") + "&8]");
             }
         } else {
             manager.broadcast("&c" + victim.getName() + " &7died.");
@@ -351,13 +351,13 @@ public class TDMEvent extends GameEvent implements Listener {
             manager.announceTeamMinigameWin(
                     msg,
                     "&8» &cRed &7kills: &c" + getTeamScore("red")
-                            + " &8| &9Blue &7kills: &9" + getTeamScore("blue"),
+                            + " &8· &9Blue &7kills: &9" + getTeamScore("blue"),
                     1, rewardPerWinner);
         } else {
             manager.broadcast("");
             manager.broadcast(msg);
             manager.broadcast("&8» &cRed &7kills: &c" + getTeamScore("red")
-                    + " &8| &9Blue &7kills: &9" + getTeamScore("blue"));
+                    + " &8· &9Blue &7kills: &9" + getTeamScore("blue"));
             manager.broadcast("");
         }
 

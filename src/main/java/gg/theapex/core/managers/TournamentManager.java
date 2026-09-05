@@ -811,7 +811,7 @@ public class TournamentManager {
         startMatchTimeoutTask();
         saveSpecialProgress();
 
-        ApexTheme.broadcastTournament("&6&l" + getSpecialShortName() + " &8| &e16 Teams &7- &e3v3 &7- &eWeek 1 &7(&fBO3&7)");
+        ApexTheme.broadcastTournament("&6&l" + getSpecialShortName() + " &8· &e16 Teams &7- &e3v3 &7- &eWeek 1 &7(&fBO3&7)");
         TournamentMessages.send(sender, "&aAPEX x PURE Championship started. Matches will fill available arenas automatically.");
         new BukkitRunnable() {
             @Override public void run() { generateRoundMatches(); fillArenas(); }
@@ -1200,7 +1200,7 @@ public class TournamentManager {
         teams.removeIf(team -> team.getMembers().size() != teamSize);
 
         if (teams.size() < 2) {
-            ApexTheme.announce("&6&lTOURNAMENT &8| &cCannot Start", "&cNeed at least &f2 &7teams.");
+            ApexTheme.announce("&6&lTOURNAMENT &8» &cCannot Start", "&cNeed at least &f2 &7teams.");
             active = false;
             registrationOpen = false;
             cancelRegistrationTasks();
@@ -1525,7 +1525,7 @@ public class TournamentManager {
                     specialWeek++;
                     int targetWins = teams.size() <= 2 ? 3 : 2;
                     String stage = getSpecialStageLabel(teams.size());
-                    ApexTheme.broadcastTournament("&6&l" + getSpecialShortName() + " &8| &e" + stage
+                    ApexTheme.broadcastTournament("&6&l" + getSpecialShortName() + " &8· &e" + stage
                             + " &7begins soon &8(&f" + (targetWins == 3 ? "BO5" : "BO3") + "&8) &7- &f"
                             + teams.size() + " &7teams left.");
                     List<String> offline = refreshSpecialTeamRosters(teams, null, false);
@@ -1588,11 +1588,11 @@ public class TournamentManager {
         match.start();
 
         String format = " &7(" + match.getFormatLabel() + ")";
-        String msg = "&6&lMATCH &8| &e" + match.getTeamA().getName() + " &7vs &e" + match.getTeamB().getName()
-                + format + (specialMode ? " &8| &f" + match.getStageLabel() : "");
+        String msg = "&6&lMATCH &8» &e" + match.getTeamA().getName() + " &7vs &e" + match.getTeamB().getName()
+                + format + (specialMode ? " &8· &f" + match.getStageLabel() : "");
         if (teams.size() <= 4 || specialMode) {
             ApexTheme.broadcastTournament("&e" + match.getTeamA().getName() + " &7vs &e"
-                    + match.getTeamB().getName() + format + (specialMode ? " &8| &f" + match.getStageLabel() : ""));
+                    + match.getTeamB().getName() + format + (specialMode ? " &8· &f" + match.getStageLabel() : ""));
         } else {
             match.getTeamA().sendMessage(TournamentMessages.prefix(msg));
             match.getTeamB().sendMessage(TournamentMessages.prefix(msg));

@@ -445,26 +445,26 @@ public class HardpointManager {
         return lines;
     }
 
-    /** Pre-start broadcast with section headers, spacing, and reward bullets. */
+    /** Pre-start broadcast — rotation and payouts on hover. */
     public void announceUpcoming(int warnMinutes) {
-        ApexTheme.announce(
-                ApexTheme.eventTitle("HARDPOINT", ApexTheme.statusStartingIn(warnMinutes + " minutes")),
-                ApexTheme.metaLine("Rotation", "&e" + zoneDuration + " seconds per zone"),
-                ApexTheme.metaLine("First place", formatTierRewardSummary("first"))
-        );
+        ApexTheme.announceHardpointUpcoming(warnMinutes, hardpointStartHover());
     }
 
-    /** Live-start broadcast. */
+    /** Live-start broadcast — first zone still announces separately. */
     public void announceLive() {
-        ApexTheme.announce(
-                ApexTheme.eventTitle("HARDPOINT", ApexTheme.statusNowLive()),
-                ApexTheme.metaLine("Objective", "Control rotating zones to earn team points"),
-                ApexTheme.metaLine("Rotation", "&e" + zoneDuration + " seconds per zone"),
-                ApexTheme.metaLine("Scoring", "&e" + pointsPerSecond + " points per second on cap"),
-                null,
-                ApexTheme.metaLine("First place", formatTierRewardSummary("first")),
-                ApexTheme.metaLine("Most valuable player", formatTierRewardSummary("mvp"))
-        );
+        ApexTheme.announceHardpointLive(hardpointStartHover());
+    }
+
+    private String hardpointStartHover() {
+        StringBuilder hover = new StringBuilder();
+        hover.append("&7Hold rotating zones to score team points");
+        hover.append("\n").append(ApexTheme.metaLine("Rotation", "&e" + zoneDuration + " seconds per zone"));
+        hover.append("\n").append(ApexTheme.metaLine("Scoring",
+                "&e" + pointsPerSecond + " point" + (pointsPerSecond == 1 ? "" : "s")
+                        + " per second on cap"));
+        hover.append("\n\n").append(ApexTheme.metaLine("First place", formatTierRewardSummary("first")));
+        hover.append("\n").append(ApexTheme.metaLine("Most valuable player", formatTierRewardSummary("mvp")));
+        return hover.toString();
     }
 
     public String formatPlacementTag(int rank) {

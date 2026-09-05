@@ -119,7 +119,7 @@ public class FishingContest {
             announceResults(top);
             rewardTop(top);
         } else {
-            ApexTheme.announce("&a&lFISHING &8| &cEnded", "&7No catches this round.");
+            ApexTheme.announceContestResults("&a&lFISHING", "fish", null, null, null);
         }
         leaderboard.clear();
     }
@@ -199,7 +199,7 @@ public class FishingContest {
             }
             hints[i] = hint.toString();
         }
-        ApexTheme.announceContestResults("&a&lFISHING &8| &eResults", "fish", names, scores, hints);
+        ApexTheme.announceContestResults("&a&lFISHING", "fish", names, scores, hints);
     }
 
     private void rewardTop(List<PlayerScore> top) {
@@ -220,7 +220,7 @@ public class FishingContest {
             if (online != null && online.isOnline()) {
                 online.playSound(online.getLocation(), Sound.LEVEL_UP, 1f, 1.0f);
                 StringBuilder personal = new StringBuilder(ChatUtil.color(
-                        "&a&lFISHING &8| &7#" + placement + " &8· &a$" + MONEY.format(cashReward)));
+                        "&a&lFISHING &8» &7#" + placement + " &8· &a$" + MONEY.format(cashReward)));
                 if (clanPointsApplied > 0) {
                     personal.append(ChatUtil.color(" &8· &6+"
                             + ClanManager.formatClanPoints(clanPointsApplied) + " CP"));
@@ -242,7 +242,7 @@ public class FishingContest {
                         };
                     }
                     plugin.getEventManager().announceMinigameWinner(
-                            "&a&lFISHING &8| &6" + online.getName() + " &ewins",
+                            "&a&lFISHING &8» &6" + online.getName() + " &ewins",
                             "&7Most fish caught this round.",
                             1, winReward,
                             extraParts);

@@ -198,12 +198,11 @@ public class KingOfTheLadderManager implements Listener {
         secondsLeft = 5 * 60;
         topSeconds.clear();
 
-        ApexTheme.announce(
-                "&e&lKing of the Ladder",
-                "&7Climb and stand on the &firon peak&7.",
-                "&7Most seconds held wins &eevent key&7, &a" + getRewardMobCoins() + " MobCoins &7+ &6"
-                        + getRewardClanPoints() + " Team Points&7!",
-                "&7Duration &8» &f" + formatTime(secondsLeft));
+        String kotlHover = "&7Most seconds on the iron peak wins"
+                + "\n" + ApexTheme.metaLine("Rewards",
+                "&eevent key &7+ &a" + getRewardMobCoins() + " MobCoins &7+ &6"
+                        + getRewardClanPoints() + " Team Points");
+        ApexTheme.announceKotlStart(formatTime(secondsLeft), kotlHover);
 
         liveTask = Bukkit.getScheduler().runTaskTimer(plugin, () -> {
             if (!active) return;
@@ -224,7 +223,7 @@ public class KingOfTheLadderManager implements Listener {
         removeLadder();
         ladderBase = null;
         topSeconds.clear();
-        ApexTheme.announce("&c&lKoTL stopped", "&7" + reason);
+        ApexTheme.announceKotlEnded("&7" + reason);
     }
 
     /**
@@ -258,18 +257,15 @@ public class KingOfTheLadderManager implements Listener {
         if (winnerId != null) {
             Player winner = Bukkit.getPlayer(winnerId);
             String winnerName = winner != null ? winner.getName() : Bukkit.getOfflinePlayer(winnerId).getName();
-            ApexTheme.announce(
-                    "&e&lKing of the Ladder",
-                    "&6" + winnerName + " &7held the peak for &f" + best + "s&7.",
-                    "&7Rewards: &eevent key&7, &a" + getRewardMobCoins() + " MobCoins &7+ &6"
-                            + getRewardClanPoints() + " Team Points&7!");
+            String kotlHover = ApexTheme.metaLine("Rewards",
+                    "&eevent key &7+ &a" + getRewardMobCoins() + " MobCoins &7+ &6"
+                            + getRewardClanPoints() + " Team Points");
+            ApexTheme.announceKotlWinner(winnerName, best, kotlHover);
             if (winner != null) {
                 rewardWinner(winner);
             }
         } else {
-            ApexTheme.announce(
-                    "&7KoTL ended",
-                    "&7Nobody held the iron peak long enough.");
+            ApexTheme.announceKotlEnded("&7Nobody held the iron peak long enough.");
         }
         topSeconds.clear();
     }

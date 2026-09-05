@@ -319,13 +319,11 @@ public class HardpointEvent implements Listener {
             }
         });
 
-        List<String> resultLines = new ArrayList<String>();
+        String winnerName = null;
+        StringBuilder hover = new StringBuilder();
 
-        if (sortedClans.isEmpty()) {
-            resultLines.add("&7Nobody scored points this round");
-        } else {
-            resultLines.add(null);
-            resultLines.add("&7Standings");
+        if (!sortedClans.isEmpty()) {
+            hover.append("&7Standings");
             int rank = 1;
             for (Map.Entry<String, Integer> entry : sortedClans) {
                 if (rank > 3) break;
@@ -333,12 +331,14 @@ public class HardpointEvent implements Listener {
                 String clanName = clan != null ? clan.getName() : entry.getKey();
                 String tier = manager.tierKeyForRank(rank);
                 String medal = manager.formatPlacementTag(rank);
+                hover.append("\n").append(medal).append(" &f").append(clanName);
                 if (rank == 1) {
-                    resultLines.add(medal + " &f" + clanName + ApexTypography.SEP_META
-                            + "&6&lWINNER" + " &8· &e" + entry.getValue() + " points");
+                    winnerName = clanName;
+                    hover.append(ApexTypography.SEP_META).append("&6&lWINNER")
+                            .append(" &8· &e").append(entry.getValue()).append(" points");
                 } else {
-                    resultLines.add(medal + " &f" + clanName + ApexTypography.SEP_META
-                            + "&e" + entry.getValue() + " points");
+                    hover.append(ApexTypography.SEP_META)
+                            .append("&e").append(entry.getValue()).append(" points");
                 }
 
                 if (clan != null && tier != null) {
@@ -363,6 +363,7 @@ public class HardpointEvent implements Listener {
             }
         }
 
+        String mvpName = null;
         if (!soloScores.isEmpty()) {
             Map.Entry<UUID, Integer> mvp = null;
             for (Map.Entry<UUID, Integer> e : soloScores.entrySet()) {
@@ -372,12 +373,12 @@ public class HardpointEvent implements Listener {
             }
             if (mvp != null) {
                 Player mvpPlayer = Bukkit.getPlayer(mvp.getKey());
-                String mvpName = mvpPlayer != null ? mvpPlayer.getName() : Bukkit.getOfflinePlayer(mvp.getKey()).getName();
+                mvpName = mvpPlayer != null ? mvpPlayer.getName() : Bukkit.getOfflinePlayer(mvp.getKey()).getName();
                 if (mvpName == null) mvpName = "Unknown";
-                resultLines.add(null);
-                resultLines.add(ApexTheme.metaLine("Most valuable player", "&f" + mvpName
+                if (hover.length() > 0) hover.append("\n\n");
+                hover.append(ApexTheme.metaLine("Most valuable player", "&f" + mvpName
                         + " &8· &e" + mvp.getValue() + " points"));
-                resultLines.add("&7" + manager.formatTierRewardSummary("mvp"));
+                hover.append("\n").append(ApexTheme.metaLine("MVP", manager.formatTierRewardSummary("mvp")));
                 if (mvpPlayer != null && mvpPlayer.isOnline()) {
                     giveReward(mvpPlayer, "mvp");
                     TitleUtils.sendTitle(mvpPlayer, cc("&e&lMVP"), cc("&e" + mvp.getValue() + " points"), 10, 70, 15);
@@ -385,8 +386,16 @@ public class HardpointEvent implements Listener {
             }
         }
 
-        ApexTheme.announce(ApexTheme.eventTitle("HARDPOINT", "&aComplete"),
-                resultLines.toArray(new String[0]));
+        if (winnerName != null) {
+            hover.append("\n").append(ApexTheme.metaLine("First place", manager.formatTierRewardSummary("first")));
+            ApexTheme.announceHardpointResults(hover.toString(),
+                    "&6" + winnerName + " &7won the rotation.");
+        } else if (mvpName != null) {
+            ApexTheme.announceHardpointResults(hover.toString(),
+                    "&f" + mvpName + " &7was MVP.");
+        } else {
+            ApexTheme.announceHardpointResults(null, "&7Nobody scored this round.");
+        }
 
         for (Player p : Bukkit.getOnlinePlayers()) {
             p.playSound(p.getLocation(), Sound.LEVEL_UP, 1f, 1.5f);

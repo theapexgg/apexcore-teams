@@ -263,6 +263,26 @@ public final class ApexTheme {
 
     // ── Hardpoint chat broadcasts (centered stack, killstreak style) ─────────
 
+    /** Pre-start warning — rotation and payouts on hover. */
+    public static void announceHardpointUpcoming(int warnMinutes, String hoverAmpersand) {
+        int minutes = Math.max(1, warnMinutes);
+        BroadcastUtil.centeredStackHover(
+                "&6&lHARDPOINT",
+                hoverAmpersand,
+                "&7Starts in &e" + minutes
+                        + (minutes == 1 ? " minute" : " minutes") + "&7."
+        );
+    }
+
+    /** Event live — first zone still announces separately. */
+    public static void announceHardpointLive(String hoverAmpersand) {
+        BroadcastUtil.centeredStackHover(
+                "&6&lHARDPOINT",
+                hoverAmpersand,
+                "&7Rotating zones are live."
+        );
+    }
+
     /** Zone rotate / first zone active. */
     public static void announceHardpointZoneActive(String zoneDisplayName, String rotateHover) {
         BroadcastUtil.centeredStackHover(
@@ -289,8 +309,7 @@ public final class ApexTheme {
     }
 
     /**
-     * Results board — placement rows as body; rewards summary on hover.
-     * {@code bodyLines} should already include winner / #2 / #3 / MVP sentences.
+     * Winner sentence in chat; standings and payouts on hover.
      */
     public static void announceHardpointResults(String hoverAmpersand, String... bodyLines) {
         BroadcastUtil.centeredStackHover(
@@ -957,7 +976,7 @@ public final class ApexTheme {
     private static final String[] TOURNAMENT_TIERS = {"first", "second", "third"};
 
     public static void broadcastTournament(String body) {
-        Bukkit.broadcastMessage(ChatUtil.color("  &6&lTOURNAMENT &8| &r" + body));
+        Bukkit.broadcastMessage(ChatUtil.color("  &6&lTOURNAMENT &8» &r" + body));
     }
 
     public static void announceTournamentRegistration(String modeStr, String kitName, int maxTeams,
@@ -976,12 +995,12 @@ public final class ApexTheme {
         } else {
             body.add("&7Register with &f/t join");
         }
-        announce("&6&lTOURNAMENT &8| &aRegistration Open", body.toArray(new String[0]));
+        announce("&6&lTOURNAMENT &8» &aRegistration Open", body.toArray(new String[0]));
     }
 
     public static void announceTournamentStart(String modeStr, int teamCount) {
         announce(
-                "&6&lTOURNAMENT &8| &aBrackets Live",
+                "&6&lTOURNAMENT &8» &aBrackets Live",
                 "&7" + modeStr + " &8· &f" + teamCount + " &7teams",
                 "&7Matches start in &e5 &7seconds"
         );
@@ -989,28 +1008,28 @@ public final class ApexTheme {
 
     public static void announceTournamentRoundComplete(int teamsLeft) {
         announce(
-                "&6&lTOURNAMENT &8| &eRound Complete",
+                "&6&lTOURNAMENT &8» &eRound Complete",
                 "&f" + teamsLeft + " &7teams remain"
         );
     }
 
     public static void announceTournamentMatchResult(String winnerName, String loserName) {
         announce(
-                "&6&lTOURNAMENT &8| &aMatch Result",
+                "&6&lTOURNAMENT &8» &aMatch Result",
                 "&a" + winnerName + " &7defeated &c" + loserName
         );
     }
 
     public static void announceTournamentMatchTimeout() {
         announce(
-                "&6&lTOURNAMENT &8| &eMatch Timeout",
+                "&6&lTOURNAMENT &8» &eMatch Timeout",
                 "&7Resolving by total team health"
         );
     }
 
     public static void announceTournamentForfeit(String playerName, String teamName, String reason) {
         announce(
-                "&6&lTOURNAMENT &8| &cForfeit",
+                "&6&lTOURNAMENT &8» &cForfeit",
                 "&c" + playerName + " &7" + reason,
                 "&c" + teamName + " &7removed from the bracket"
         );
@@ -1018,14 +1037,14 @@ public final class ApexTheme {
 
     public static void announceTournamentCancelled(String reason) {
         announce(
-                "&6&lTOURNAMENT &8| &cCancelled",
+                "&6&lTOURNAMENT &8» &cCancelled",
                 reason != null && !reason.isEmpty() ? "&7" + reason : "&7Ended by staff"
         );
     }
 
     public static void announceTournamentRegistrationClosed() {
         announce(
-                "&6&lTOURNAMENT &8| &eRegistration Closed",
+                "&6&lTOURNAMENT &8» &eRegistration Closed",
                 "&7Waiting for staff to start brackets",
                 "&7Use &f/t start &7when ready"
         );
@@ -1033,7 +1052,7 @@ public final class ApexTheme {
 
     public static void announceTournamentRegistrationReminder(String modeStr, int teamCount, int maxTeams) {
         announce(
-                "&6&lTOURNAMENT &8| &eStill Open",
+                "&6&lTOURNAMENT &8» &eStill Open",
                 "&7" + modeStr + " &8· &f" + teamCount + "&7/&f" + maxTeams + " &7teams registered",
                 "&7Captain &f/t join &8· &7Invite &f/t invite <player>"
         );
@@ -1047,7 +1066,7 @@ public final class ApexTheme {
             body.add("&7Prizes");
             body.addAll(prizeBodyLines);
         }
-        announce("&6&lTOURNAMENT &8| &6Champions", body.toArray(new String[0]));
+        announce("&6&lTOURNAMENT &8» &6Champions", body.toArray(new String[0]));
     }
 
     /** Build Hardpoint-style prize section from tier maps. */
@@ -1088,50 +1107,30 @@ public final class ApexTheme {
     private static final String[] CONTEST_MEDALS = {"&6&l#1", "&e&l#2", "&f&l#3", "&7#4", "&7#5"};
 
     /**
-     * Contest begin — centered hook + duration, then a lined-up {@code »} payout list.
-     * Hover lists all five places.
+     * Contest begin — activity + duration. Payouts sit on hover.
      */
     public static void announceFishingStart(int durationSeconds, double[] cashRewards, double[] clanPointRewards) {
         announceContestStart(
                 "&a&lFISHING CONTEST",
-                "&7Head to a lake and start catching fish!",
+                "&7Head to a lake and start catching fish.",
                 durationSeconds, cashRewards, clanPointRewards);
     }
 
     public static void announceSilverfishStart(int durationSeconds, double[] cashRewards, double[] clanPointRewards) {
         announceContestStart(
                 "&7&lSILVERFISH CONTEST",
-                "&7Head to the pit and start slaying silvermites!",
+                "&7Head to the pit and start slaying silvermites.",
                 durationSeconds, cashRewards, clanPointRewards);
     }
 
     private static void announceContestStart(String header, String activityLine, int durationSeconds,
                                              double[] cashRewards, double[] clanPointRewards) {
-        BroadcastUtil.centeredStackHoverAligned(
+        BroadcastUtil.centeredStackHover(
                 header,
                 buildContestStartHover(activityLine, cashRewards, clanPointRewards),
-                new String[] {
-                        activityLine,
-                        "&7The contest runs for &f" + formatHumanDuration(durationSeconds) + "&7!"
-                },
-                ChatUtil.indentBlockCentered(contestBoardPrizes(cashRewards, clanPointRewards))
+                activityLine,
+                "&7The contest runs for &f" + formatHumanDuration(durationSeconds) + "&7."
         );
-    }
-
-    private static String[] contestBoardPrizes(double[] cashRewards, double[] clanPointRewards) {
-        int count = Math.min(3, contestPrizeCount(cashRewards, clanPointRewards));
-        String[] rows = new String[count];
-        int n = 0;
-        for (int i = 0; i < count; i++) {
-            String row = formatContestPlacementPrize(i, cashRewards, clanPointRewards);
-            if (row != null) {
-                rows[n++] = row;
-            }
-        }
-        if (n == rows.length) return rows;
-        String[] trimmed = new String[n];
-        System.arraycopy(rows, 0, trimmed, 0, n);
-        return trimmed;
     }
 
     private static String buildContestStartHover(String activityLine, double[] cashRewards, double[] clanPointRewards) {
@@ -1195,50 +1194,78 @@ public final class ApexTheme {
     }
 
     public static void broadcastFishing(String body) {
-        Bukkit.broadcastMessage(ChatUtil.color("&a&lFISHING &8| &r" + body));
+        Bukkit.broadcastMessage(ChatUtil.color("&a&lFISHING " + ApexTypography.SEP_CHANNEL + body));
     }
 
     public static void broadcastSilverfish(String body) {
-        Bukkit.broadcastMessage(ChatUtil.color("&7&lSILVERFISH &8| &r" + body));
+        Bukkit.broadcastMessage(ChatUtil.color("&7&lSILVERFISH " + ApexTypography.SEP_CHANNEL + body));
     }
 
     /**
-     * Results board for fishing / silverfish contests.
-     * {@code lines} entries are already color-coded placement rows (no medals applied here).
+     * Contest results — winner sentence in chat, podium and payouts on hover.
      */
-    public static void announceContestResults(String title, String unitLabel, String[] names, int[] scores,
+    public static void announceContestResults(String header, String unitLabel, String[] names, int[] scores,
                                               String[] rewardHints) {
-        List<String> body = new ArrayList<String>();
-        if (names == null || names.length == 0) {
-            body.add("&7Nobody scored this round.");
-            announce(title, body.toArray(new String[0]));
+        if (names == null || names.length == 0 || names[0] == null) {
+            BroadcastUtil.centeredStack(header, "&7Nobody scored this round.");
             return;
         }
+
+        StringBuilder hover = new StringBuilder();
+        hover.append("&7Standings");
         int count = Math.min(names.length, CONTEST_MEDALS.length);
         for (int i = 0; i < count; i++) {
             if (names[i] == null) continue;
-            StringBuilder row = new StringBuilder();
-            row.append(CONTEST_MEDALS[i]).append(" &f").append(names[i]);
+            hover.append("\n").append(CONTEST_MEDALS[i]).append(" &f").append(names[i]);
             if (scores != null && i < scores.length) {
-                row.append(" &8· &e").append(scores[i]).append(" &7").append(unitLabel);
+                hover.append(" &8· &e").append(scores[i]).append(" &7").append(unitLabel);
             }
-            if (rewardHints != null && i < rewardHints.length && rewardHints[i] != null && !rewardHints[i].isEmpty()) {
-                row.append(" &8· ").append(rewardHints[i]);
+            if (rewardHints != null && i < rewardHints.length
+                    && rewardHints[i] != null && !rewardHints[i].isEmpty()) {
+                hover.append(" &8· ").append(rewardHints[i]);
             }
-            body.add(row.toString());
         }
-        announce(title, body.toArray(new String[0]));
+
+        int winnerScore = (scores != null && scores.length > 0) ? scores[0] : 0;
+        BroadcastUtil.centeredStackHover(
+                header,
+                hover.toString(),
+                "&f" + names[0] + " &7won with &e" + winnerScore + " &7" + unitLabel + "."
+        );
+    }
+
+    public static void announceKotlStart(String duration, String hoverAmpersand) {
+        BroadcastUtil.centeredStackHover(
+                "&6&lKING OF THE LADDER",
+                hoverAmpersand,
+                "&7Climb and hold the &firon peak&7.",
+                "&7Ends in &e" + duration + "&7."
+        );
+    }
+
+    public static void announceKotlWinner(String winnerName, int secondsHeld, String hoverAmpersand) {
+        BroadcastUtil.centeredStackHover(
+                "&6&lKING OF THE LADDER",
+                hoverAmpersand,
+                "&f" + winnerName + " &7held the peak for &e" + secondsHeld + "s&7."
+        );
+    }
+
+    public static void announceKotlEnded(String bodyAmpersand) {
+        BroadcastUtil.centeredStack("&6&lKING OF THE LADDER", bodyAmpersand);
     }
 
     // ── Warzone rotations (Target, Bloodbath, Supply) ───────────────────────
 
     public static void announceTargetStart(String targetName, String duration, String rewardMoney, int teamPoints) {
-        announce(
-                eventTitle("TARGET", statusNowLive()),
-                "&c&l" + targetName + " &7is marked in &cWarzone",
-                metaLine("Objective", "Survive the timer or claim the bounty"),
-                metaLine("Time limit", duration),
-                metaLine("Bounty", "&a" + rewardMoney + " &7+ &6" + teamPoints + " Team Points")
+        StringBuilder hover = new StringBuilder();
+        hover.append("&7Survive the timer or claim the bounty");
+        hover.append("\n").append(metaLine("Time limit", duration));
+        hover.append("\n").append(metaLine("Bounty", "&a" + rewardMoney + " &7+ &6" + teamPoints + " Team Points"));
+        BroadcastUtil.centeredStackHover(
+                "&c&lTARGET",
+                hover.toString(),
+                "&c" + targetName + " &7is marked in &cWarzone&7."
         );
     }
 
@@ -1281,20 +1308,26 @@ public final class ApexTheme {
     }
 
     public static void announceTargetOneMinute() {
-        announce(eventTitle("TARGET", "&e1 Minute Left"),
-                "&7The Target must survive &c1 more minute &7to claim the bounty.");
+        BroadcastUtil.centeredStack(
+                "&c&lTARGET",
+                "&7The Target must survive &c1 more minute&7."
+        );
     }
 
     public static void announceTargetSurvived(String targetName, String rewardMoney) {
-        announce(eventTitle("TARGET", "&aComplete"),
-                "&f" + targetName + " &7survived the hunt",
-                metaLine("Bounty claimed", "&a" + rewardMoney));
+        BroadcastUtil.centeredStackHover(
+                "&c&lTARGET",
+                metaLine("Bounty", "&a" + rewardMoney),
+                "&f" + targetName + " &7survived the hunt."
+        );
     }
 
     public static void announceTargetClaimed(String targetName, String killerName, String rewardMoney) {
-        announce(eventTitle("TARGET", "&aComplete"),
-                "&c" + targetName + " &7was eliminated by &f" + killerName,
-                metaLine("Bounty claimed", "&a" + rewardMoney));
+        BroadcastUtil.centeredStackHover(
+                "&c&lTARGET",
+                metaLine("Bounty", "&a" + rewardMoney),
+                "&c" + targetName + " &7was eliminated by &f" + killerName + "&7."
+        );
     }
 
     public static void announceSupplyCaches(int count, int minutes) {

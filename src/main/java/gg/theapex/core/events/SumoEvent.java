@@ -142,7 +142,7 @@ public class SumoEvent extends GameEvent implements Listener {
 
         manager.broadcast("&6&lSUMO &8» &e" + p1.getName()
                 + " &7vs &e" + p2.getName()
-                + " &8| &7Queue: &e" + queue.size());
+                + " &8· &7Queue: &e" + queue.size());
 
         new BukkitRunnable() {
             int count = 3;
