@@ -357,6 +357,8 @@ public class DuelArena {
     // ── Stop / cleanup ────────────────────────────────────────────────────────
 
     public void forceStop() {
+        clearArenaCombatWebs();
+
         if (wagerPot > 0) {
             refundHeldWagers();
         }
@@ -390,6 +392,17 @@ public class DuelArena {
             if (!processed.contains(s)) leave(s, false);
         }
         spectators.clear();
+    }
+
+    /** Timed combat webs only — map cobwebs are left alone. */
+    private void clearArenaCombatWebs() {
+        ApexCore core = ApexCore.getInstance();
+        if (core == null || core.getCombatWebManager() == null) return;
+        double radius = Math.sqrt(PEARL_ARENA_RANGE_SQ);
+        Location a = firstBase.getSpawnLocation();
+        Location b = secondBase.getSpawnLocation();
+        if (a != null) core.getCombatWebManager().clearNearby(a, radius);
+        if (b != null) core.getCombatWebManager().clearNearby(b, radius);
     }
 
     public void stop() {

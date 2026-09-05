@@ -49,13 +49,37 @@ public class DuelBase {
     /**
      * Applies kit loadout to all players in this base.
      * No-op for OWN_ITEMS — player keeps their own items.
+     * 1v1 duels also get practice Web x32 (tournaments use DuelKitManager directly).
      */
     public void applyKit() {
         ApexCore core = ApexCore.getInstance();
         if (core == null || core.getDuelKitManager().isOwnItems(kitId)) return;
         for (Player p : players) {
             core.getDuelKitManager().applyTo(p, kitId);
+            givePracticeWebs(core, p);
         }
+    }
+
+    /** Named combat Web stack for trap practice — hotbar first; packed kits use slot 7. */
+    private static void givePracticeWebs(ApexCore core, Player player) {
+        if (player == null || !player.isOnline()) return;
+        if (core.getItemManager() == null) return;
+        ItemStack webs = core.getItemManager().getCombatWeb(32);
+        if (webs == null) return;
+
+        ItemStack[] contents = player.getInventory().getContents();
+        int slot = -1;
+        for (int i = 0; i < 9; i++) {
+            if (contents[i] == null) {
+                slot = i;
+                break;
+            }
+        }
+        if (slot < 0) {
+            slot = 7; // NoDebuff fills every slot — one splash heal for practice webs
+        }
+        player.getInventory().setItem(slot, webs);
+        player.updateInventory();
     }
 
     /**
