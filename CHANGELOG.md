@@ -2,6 +2,13 @@
 
 Player- and staff-facing notes for shipped changes. Newest first.
 
+## 2026-09-05 — Enchant Shop books
+
+### Fixed
+- **`/shop` Enchant Shop** shows vanilla books again (Prot / Sharp / Unbreaking / Fire Aspect / Knockback / Power / Infinity) plus last-resort custom enchants. The book page had been left empty.
+
+---
+
 ## 2026-09-05 — DTC idle regen
 
 ### Changed

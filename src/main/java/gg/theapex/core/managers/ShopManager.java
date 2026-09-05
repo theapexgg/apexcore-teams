@@ -52,8 +52,8 @@ public class ShopManager {
     public static String TITLE_PAGE_1 = ChatUtil.color("&8Item Shop");
     public static String TITLE_PAGE_2 = ChatUtil.color("&8Enchant Shop");
 
-    /** Bump when default page1-items change so live shop.yml rewrites on load. */
-    static final int SHOP_SEED_VERSION = 3;
+    /** Bump when default page1/page2 listings change so live shop.yml rewrites on load. */
+    static final int SHOP_SEED_VERSION = 4;
 
     /** Inner rows only — avoids overwriting the glass frame (see shop.yml comments). */
     private static final int[] VALID_ITEM_SLOTS = {
@@ -103,6 +103,7 @@ public class ShopManager {
             applyDefaultTitlesAndRotation();
             loadPageOne();
             pageTwoItems.clear();
+            fillDefaultEnchantShopSlots();
             return;
         }
         try {
@@ -116,6 +117,7 @@ public class ShopManager {
                 applyDefaultTitlesAndRotation();
                 loadPageOne();
                 pageTwoItems.clear();
+                fillDefaultEnchantShopSlots();
                 return;
             }
             TITLE_PAGE_1 = color(shop.getString("page1-title", "&8Item Shop"));
@@ -172,7 +174,7 @@ public class ShopManager {
                         if (parsed.getMaxStock() > 0) initStock(2, slot, parsed.getMaxStock());
                     }
                 }
-                fillDefaultCeShopSlots();
+                fillDefaultEnchantShopSlots();
             }
         } catch (Throwable t) {
             plugin.getLogger().log(Level.WARNING, "[Shop] Failed to load shop.yml; using built-in shop.", t);
@@ -180,6 +182,7 @@ public class ShopManager {
             applyDefaultTitlesAndRotation();
             loadPageOne();
             pageTwoItems.clear();
+            fillDefaultEnchantShopSlots();
         }
     }
 
@@ -191,7 +194,8 @@ public class ShopManager {
 
     /**
      * Live shop.yml lives in the data folder. When seed-version lags the JAR,
-     * rewrite page1-items from the jar catalog (custom page2 stays).
+     * rewrite page1-items from the jar catalog. Empty page2 gets the jar enchant
+     * shop; a customized page2 is left alone (runtime fill covers missing slots).
      *
      * @return true if the file was rewritten and should be reloaded
      */
@@ -213,6 +217,13 @@ public class ShopManager {
         if (page1 == null || page1.isEmpty()) return false;
 
         shop.set("page1-items", page1);
+        List<?> livePage2 = shop.getMapList("page2-items");
+        if (livePage2 == null || livePage2.isEmpty()) {
+            List<?> page2 = jarShop.getMapList("page2-items");
+            if (page2 != null && !page2.isEmpty()) {
+                shop.set("page2-items", page2);
+            }
+        }
         shop.set("seed-version", SHOP_SEED_VERSION);
         try {
             live.save(liveFile);
@@ -239,31 +250,52 @@ public class ShopManager {
     }
 
     /**
-     * Live shop.yml often predates CE listings. Fill leftover enchant-shop slots
-     * so last-resort books appear without wiping existing vanilla books.
+     * Live shop.yml often has an empty or CE-only page 2. Fill leftover slots
+     * so vanilla books and last-resort CE appear without wiping custom listings.
      */
-    private void fillDefaultCeShopSlots() {
+    private void fillDefaultEnchantShopSlots() {
         int added = 0;
-        added += putCeIfEmpty(32, new ShopItem(createMysteryBook("Common"), 1500.0, "Common", null, -1));
-        added += putCeIfEmpty(33, new ShopItem(createMysteryBook("Rare"), 4000.0, "Rare", null, -1));
-        added += putCeIfEmpty(34, new ShopItem(createMysteryBook("Legendary"), 12000.0, "Legendary", null, -1));
-        added += putCeIfEmpty(37, namedCe(ApexEnchant.POISON, 1, 2500.0));
-        added += putCeIfEmpty(38, namedCe(ApexEnchant.CRIPPLE, 1, 2500.0));
-        added += putCeIfEmpty(39, namedCe(ApexEnchant.AUTOSPEED, 1, 2500.0));
-        added += putCeIfEmpty(40, namedCe(ApexEnchant.JUMPBOOST, 1, 2500.0));
-        added += putCeIfEmpty(41, namedCe(ApexEnchant.WITHER, 1, 6500.0));
-        added += putCeIfEmpty(42, namedCe(ApexEnchant.WEB, 1, 6500.0));
-        added += putCeIfEmpty(43, namedCe(ApexEnchant.BLAZE, 1, 6500.0));
+        added += putPageTwoIfEmpty(10, vanillaBook(Enchantment.PROTECTION_ENVIRONMENTAL, 1, "&bProtection I Book", 80));
+        added += putPageTwoIfEmpty(11, vanillaBook(Enchantment.PROTECTION_ENVIRONMENTAL, 2, "&bProtection II Book", 160));
+        added += putPageTwoIfEmpty(12, vanillaBook(Enchantment.PROTECTION_ENVIRONMENTAL, 3, "&bProtection III Book", 280));
+        added += putPageTwoIfEmpty(13, vanillaBook(Enchantment.PROTECTION_ENVIRONMENTAL, 4, "&bProtection IV Book", 400));
+        added += putPageTwoIfEmpty(14, vanillaBook(Enchantment.DAMAGE_ALL, 1, "&cSharpness I Book", 80));
+        added += putPageTwoIfEmpty(15, vanillaBook(Enchantment.DAMAGE_ALL, 2, "&cSharpness II Book", 160));
+        added += putPageTwoIfEmpty(16, vanillaBook(Enchantment.DAMAGE_ALL, 3, "&cSharpness III Book", 280));
+        added += putPageTwoIfEmpty(19, vanillaBook(Enchantment.DURABILITY, 1, "&eUnbreaking I Book", 60));
+        added += putPageTwoIfEmpty(20, vanillaBook(Enchantment.DURABILITY, 2, "&eUnbreaking II Book", 140));
+        added += putPageTwoIfEmpty(21, vanillaBook(Enchantment.DURABILITY, 3, "&eUnbreaking III Book", 280));
+        added += putPageTwoIfEmpty(22, vanillaBook(Enchantment.FIRE_ASPECT, 1, "&6Fire Aspect I Book", 150));
+        added += putPageTwoIfEmpty(23, vanillaBook(Enchantment.FIRE_ASPECT, 2, "&6Fire Aspect II Book", 350));
+        added += putPageTwoIfEmpty(24, vanillaBook(Enchantment.KNOCKBACK, 1, "&7Knockback I Book", 120));
+        added += putPageTwoIfEmpty(25, vanillaBook(Enchantment.KNOCKBACK, 2, "&7Knockback II Book", 280));
+        added += putPageTwoIfEmpty(28, vanillaBook(Enchantment.ARROW_DAMAGE, 1, "&aPower I Book", 80));
+        added += putPageTwoIfEmpty(29, vanillaBook(Enchantment.ARROW_DAMAGE, 2, "&aPower II Book", 160));
+        added += putPageTwoIfEmpty(30, vanillaBook(Enchantment.ARROW_DAMAGE, 3, "&aPower III Book", 280));
+        added += putPageTwoIfEmpty(31, vanillaBook(Enchantment.ARROW_INFINITE, 1, "&dInfinity Book", 1000));
+        added += putPageTwoIfEmpty(32, new ShopItem(createMysteryBook("Common"), 1500.0, "Common", null, -1));
+        added += putPageTwoIfEmpty(33, new ShopItem(createMysteryBook("Rare"), 4000.0, "Rare", null, -1));
+        added += putPageTwoIfEmpty(34, new ShopItem(createMysteryBook("Legendary"), 12000.0, "Legendary", null, -1));
+        added += putPageTwoIfEmpty(37, namedCe(ApexEnchant.POISON, 1, 2500.0));
+        added += putPageTwoIfEmpty(38, namedCe(ApexEnchant.CRIPPLE, 1, 2500.0));
+        added += putPageTwoIfEmpty(39, namedCe(ApexEnchant.AUTOSPEED, 1, 2500.0));
+        added += putPageTwoIfEmpty(40, namedCe(ApexEnchant.JUMPBOOST, 1, 2500.0));
+        added += putPageTwoIfEmpty(41, namedCe(ApexEnchant.WITHER, 1, 6500.0));
+        added += putPageTwoIfEmpty(42, namedCe(ApexEnchant.WEB, 1, 6500.0));
+        added += putPageTwoIfEmpty(43, namedCe(ApexEnchant.BLAZE, 1, 6500.0));
         if (added > 0) {
-            plugin.getLogger().info("[Shop] Filled " + added
-                    + " empty enchant-shop slot(s) with last-resort custom enchants.");
+            plugin.getLogger().info("[Shop] Filled " + added + " empty enchant-shop slot(s).");
         }
     }
 
-    private int putCeIfEmpty(int slot, ShopItem item) {
+    private int putPageTwoIfEmpty(int slot, ShopItem item) {
         if (item == null || pageTwoItems.containsKey(slot)) return 0;
         pageTwoItems.put(slot, item);
         return 1;
+    }
+
+    private ShopItem vanillaBook(Enchantment ench, int level, String name, double price) {
+        return new ShopItem(createEnchantedBook(ench, level, name), price);
     }
 
     private ShopItem namedCe(ApexEnchant enchant, int level, double price) {
@@ -505,6 +537,7 @@ public class ShopManager {
         else if (key.equals("POWER")) key = "ARROW_DAMAGE";
         else if (key.equals("INFINITY") || key.equals("INFINITE")) key = "ARROW_INFINITE";
         else if (key.equals("FIREASPECT")) key = "FIRE_ASPECT";
+        else if (key.equals("PUNCH")) key = "ARROW_KNOCKBACK";
         return Enchantment.getByName(key);
     }
 
