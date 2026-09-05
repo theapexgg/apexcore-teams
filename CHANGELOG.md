@@ -9,6 +9,59 @@ Player- and staff-facing notes for shipped changes. Newest first.
 
 ---
 
+## 2026-09-05 — Paid /fix a bit cheaper
+
+### Changed
+- Paid `/fix` (and shift-click anvil) is **$50** cheaper: unranked **$450**, Warrior **$400**, Vanguard **$350**, Serpent **$300**, APEX **$250**. Free repairs per 12 hours are unchanged.
+
+---
+
+## 2026-09-05 — Parkour chains to next course
+
+### Changed
+- Finishing a parkour chest now warps you to the **next course** (1 → 2 → 3 → 1) instead of spawn. Last daily key still pays, then you keep running for practice.
+- Wrong-course finish sends you to the course that still pays a key.
+
+---
+
+## 2026-09-05 — Event chat typography
+
+### Changed
+- **Hardpoint** start / upcoming / finish match KoTH: centered **HARDPOINT** header, one sentence, rotation and payouts on hover. No more indented reward wall.
+- **Target, King of the Ladder, fishing, silverfish** use the same stack. Contest prize lists sit on hover.
+- Channel tags in those chats use `»`. `|` stays on action bars.
+
+---
+
+## 2026-09-05 — Weekly kit keys
+
+### Added
+- **Weekly kits** drip Kill Keys on claim (once per 7 days): free/Warrior **1**, Vanguard **2**, Serpent **2**, APEX **3**. Serpent and APEX also get **1 Spring Key**. Vote / Event / APEX keys stay off `/kit`.
+
+---
+
+## 2026-09-05 — Daily claim chat
+
+### Changed
+- **`/daily` claims** no longer list cash, keys, and items in public chat. It's `Maldivians claimed Day 1 (/daily)`.
+- **`/playtime` claims** match that: `Maldivians claimed 1d playtime (/playtime)`. The claimer still sees the loot line.
+
+---
+
+## 2026-09-05 — Duel practice webs
+
+### Added
+- **1v1 duels** give **Web x32** on every combat kit (not Web Field). They place in the arena while the fight is live — same 4s delay / 2s trap as world webs. Tournaments and clan wars stay unchanged.
+
+---
+
+## 2026-09-05 — Hardpoint lasts longer
+
+### Changed
+- **Hardpoint** hills stay up **2 minutes** (was 60s) and the event runs **10 minutes** (was 5.5). Five rotates, same as before — enough time to pearl in and actually fight. Live `config.yml` still on 60s / 5.5m rewrites on boot.
+
+---
+
 ## 2026-09-05 — Enchant Shop books
 
 ### Fixed
@@ -27,6 +80,7 @@ Player- and staff-facing notes for shipped changes. Newest first.
 ## 2026-09-05 — Bug hunt
 
 ### Fixed
+- **Pets:** `/pet upgrade` and `/pet repair` no longer say "That is not a pet item" after rebaking the skull. Custom NBT is written last so 1.8 `setItemMeta` cannot strip `apex_pet`. Healthy pets are left alone; lore-only lookalikes still migrate.
 - **Team vault:** upgrading rows no longer clones stash into an orphan GUI. Staff rename no longer rebuilds the vault.
 - **`/kit`:** rank dailies and weeklies follow your rank. Warrior cannot claim APEX kits with a shared donator node.
 - **Ranked:** specs cannot `/spawn` or `/home` out. Death no longer dumps your kit at spawn.

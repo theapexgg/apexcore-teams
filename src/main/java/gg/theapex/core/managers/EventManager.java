@@ -388,9 +388,9 @@ public class EventManager {
 
         LMSEvent event = new LMSEvent(plugin, this, resolvedMap);
         return beginLmsCountdown(event,
-                "&8| &7Map &f" + resolvedMap,
-                "&8| &7All online players will be teleported with &ftheir own gear",
-                "&8| &cDeath drops your inventory &8— &7last alive wins");
+                "&7Map &f" + resolvedMap,
+                "&7All online players teleport with &ftheir own gear",
+                "&cDeath drops your inventory &8— &7last alive wins");
     }
 
     /**
@@ -417,9 +417,9 @@ public class EventManager {
         Location center = host.getLocation().clone();
         LMSEvent event = new LMSEvent(plugin, this, center);
         return beginLmsCountdown(event,
-                "&8| &7Centered on &f" + host.getName(),
-                "&8| &7Everyone teleports to the arena with &ftheir own gear",
-                "&8| &cDeath drops your inventory &8— &7last alive wins");
+                "&7Centered on &f" + host.getName(),
+                "&7Everyone teleports to the arena with &ftheir own gear",
+                "&cDeath drops your inventory &8— &7last alive wins");
     }
 
     private String beginLmsCountdown(LMSEvent event, String... announceBody) {
@@ -647,12 +647,12 @@ public class EventManager {
             int current = players.size();
             int max = currentEvent != null ? currentEvent.getMaxPlayers() : 100;
             Bukkit.broadcastMessage("");
-            Bukkit.broadcastMessage(ChatUtil.color("  &6&lMINIGAME &8| &eStarts in " + formatCountdownTime(secondsLeft)));
+            Bukkit.broadcastMessage(ChatUtil.color("  &6&lMINIGAME &8» &eStarts in " + formatCountdownTime(secondsLeft)));
             Bukkit.broadcastMessage(ChatUtil.color("  &7Lobby &f" + current + "&7/&f" + max + " &7players"));
             sendJoinCtaLine();
             Bukkit.broadcastMessage("");
         } else {
-            ApexTheme.line("&6&lMINIGAME &8| &e&lSTARTS IN " + formatCountdownTime(secondsLeft));
+            ApexTheme.line("&6&lMINIGAME &8» &e&lSTARTS IN " + formatCountdownTime(secondsLeft));
         }
         playMinigameCountdownSound(secondsLeft);
     }
@@ -674,17 +674,15 @@ public class EventManager {
 
     /** Server-wide when lobby countdown stops but the mini game stays open. */
     public void announceMinigameCountdownCancelled(String detail) {
-        ApexTheme.announce(
-                "&6&lMINIGAME &8| &cCountdown cancelled",
-                "&7" + detail
-        );
+        BroadcastUtil.centeredStack("&c&lMINIGAME", "&7" + detail);
     }
 
     /** Server-wide cancellation block when the lobby expires or is fully cancelled. */
     public void announceMinigameCancelled(String eventName, String detail) {
-        ApexTheme.announce(
-                "&6&lMINIGAME &8| &c&lCancelled",
-                "&7" + eventName + " &8— &c" + formatCancellationDetail(detail)
+        BroadcastUtil.centeredStack(
+                "&c&lMINIGAME",
+                "&f" + eventName + " &7was cancelled.",
+                "&7" + formatCancellationDetail(detail)
         );
     }
 
@@ -692,15 +690,15 @@ public class EventManager {
     public void announceMinigameStarting() {
         if (currentEvent == null) return;
         String mapName = currentEvent.getMapName() == null ? "Global" : currentEvent.getMapName();
-        ApexTheme.announce(
-                "&6&lMINIGAME &8| &aNow Starting",
-                "&7" + currentEvent.getName() + " &7on &f" + mapName
+        BroadcastUtil.centeredStack(
+                "&6&lMINIGAME",
+                "&f" + currentEvent.getName() + " &7is starting on &f" + mapName + "&7."
         );
     }
 
     /** Server-wide message when the LMS warzone begins. */
     public void announceLmsStarting() {
-        ApexTheme.line("&6&lLMS &8| &a&lNOW STARTING! &7Last Man Standing &8— &fown loadout, real drops");
+        BroadcastUtil.inlineChannel("LMS", "&aStarting &8· &7own loadout, real drops");
     }
 
     /** Lobby-only chat for players already in the queue. */
@@ -755,9 +753,9 @@ public class EventManager {
         if (currentEvent == null) { p.sendMessage(ChatUtil.color("&c&l! &7No mini game running.")); return; }
         if (currentEvent instanceof LMSEvent) {
             if (isLmsCountdownActive()) {
-                p.sendMessage(ChatUtil.color("&6&lLMS &8| &7You will be teleported automatically when the countdown ends."));
+                p.sendMessage(ChatUtil.color("&6&lLMS &8» &7You will be teleported automatically when the countdown ends."));
             } else {
-                p.sendMessage(ChatUtil.color("&6&lLMS &8| &7This is a server-wide event — manual join is disabled."));
+                p.sendMessage(ChatUtil.color("&6&lLMS &8» &7This is a server-wide event — manual join is disabled."));
             }
             return;
         }
@@ -773,11 +771,11 @@ public class EventManager {
         if (players.size() >= currentEvent.getMaxPlayers()) { p.sendMessage(ChatUtil.color("&c&l! &7This mini game lobby is full.")); return; }
         if (isRunning) { p.sendMessage(ChatUtil.color("&c&l! &7Match in progress.")); return; }
         if (plugin.getCombatManager() != null && plugin.getCombatManager().isTagged(p)) {
-            p.sendMessage(ChatUtil.color("&6&lMINIGAME &8| &cYou cannot join while in combat."));
+            p.sendMessage(ChatUtil.color("&6&lMINIGAME &8» &cYou cannot join while in combat."));
             return;
         }
         if (!SpawnRegionUtil.isInSpawn(p)) {
-            p.sendMessage(ChatUtil.color("&6&lMINIGAME &8| &cYou must be at spawn to join a mini game."));
+            p.sendMessage(ChatUtil.color("&6&lMINIGAME &8» &cYou must be at spawn to join a mini game."));
             return;
         }
 
@@ -827,7 +825,7 @@ public class EventManager {
             p.sendMessage(ChatUtil.color("&6&lRELIC &8» &aYou joined. &7Hold the nether star to score. First to &e"
                     + relic.getTargetSeconds() + "s&7."));
         } else {
-            p.sendMessage(ChatUtil.color("&6&lMINIGAME &8| &aYou joined the lobby!"));
+            p.sendMessage(ChatUtil.color("&6&lMINIGAME &8» &aYou joined the lobby!"));
         }
         plugin.getQueueManager().onPlayerJoin(p);
         if (plugin.getCompetitiveQuestManager() != null) {
@@ -993,7 +991,7 @@ public class EventManager {
         if (currentEvent instanceof HungerGamesEvent) {
             ((HungerGamesEvent) currentEvent).attachWorldBorder(p);
         }
-        p.sendMessage(ChatUtil.color("&6&lSPECTATE &8| &7Watching &f" + target.getName() + "&7."));
+        p.sendMessage(ChatUtil.color("&6&lSPECTATE &8» &7Watching &f" + target.getName() + "&7."));
         offerSpectatorExit(p, false);
     }
 
@@ -1015,7 +1013,7 @@ public class EventManager {
         if (teleportToSpawn) {
             Location spawn = getSpawn();
             if (spawn != null) p.teleport(spawn);
-            p.sendMessage(ChatUtil.color("&6&lSPECTATE &8| &7Stopped watching."));
+            p.sendMessage(ChatUtil.color("&6&lSPECTATE &8» &7Stopped watching."));
         }
         if (currentEvent instanceof HungerGamesEvent) {
             ((HungerGamesEvent) currentEvent).detachWorldBorder(p);
@@ -1103,7 +1101,7 @@ public class EventManager {
         leaveEvent(p);
         boolean left = !players.contains(p.getUniqueId());
         if (left && wasSpectator && matchLive) {
-            p.sendMessage(ChatUtil.color("&6&lMINIGAME &8| &7Returned to spawn."));
+            p.sendMessage(ChatUtil.color("&6&lMINIGAME &8» &7Returned to spawn."));
         }
         return left;
     }
@@ -1189,7 +1187,7 @@ public class EventManager {
     }
 
     public void sendEventMessage(Player p, GameEvent e) {
-        if (e != null) p.sendMessage(ChatUtil.color("&6&lMINIGAME &8| &7Current mini game: &e" + e.getName()));
+        if (e != null) p.sendMessage(ChatUtil.color("&6&lMINIGAME &8» &7Current mini game: &e" + e.getName()));
     }
 
     private void savePreviousState(Player p) {

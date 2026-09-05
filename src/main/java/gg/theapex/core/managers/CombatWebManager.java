@@ -5,6 +5,8 @@ import com.sk89q.worldguard.protection.ApplicableRegionSet;
 import com.sk89q.worldguard.protection.managers.RegionManager;
 import com.sk89q.worldguard.protection.regions.ProtectedRegion;
 import gg.theapex.core.ApexCore;
+import gg.theapex.core.duels.DuelArena;
+import gg.theapex.core.duels.DuelState;
 import gg.theapex.core.events.HungerGamesEvent;
 import gg.theapex.core.utils.ChatUtil;
 import org.bukkit.Bukkit;
@@ -151,6 +153,15 @@ public class CombatWebManager {
         return canPlaceInRegion(loc, null);
     }
 
+    /** 1v1 practice: webs only while fighting, inside the same pad bound as pearls. */
+    private boolean isDuelFightingPlacementAllowed(Player player, Location loc) {
+        if (plugin.getDuelManager() == null) return false;
+        if (!plugin.getDuelManager().isInDuel(player)) return false;
+        DuelArena arena = plugin.getDuelManager().getPlayerArena(player);
+        if (arena == null || arena.getState() != DuelState.FIGHTING) return false;
+        return arena.isPearlLandingAllowed(loc);
+    }
+
     private boolean canPlaceInRegion(Location loc, Player player) {
         if (player != null && plugin.getEventManager() != null
                 && plugin.getEventManager().getCurrentEvent() instanceof HungerGamesEvent) {
@@ -158,6 +169,9 @@ public class CombatWebManager {
             if (hg.isLootAllowed(player) && hg.isInArena(loc)) {
                 return true;
             }
+        }
+        if (player != null && isDuelFightingPlacementAllowed(player, loc)) {
+            return true;
         }
         if (worldGuard == null) return true;
 

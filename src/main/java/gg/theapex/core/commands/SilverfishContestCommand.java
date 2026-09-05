@@ -15,7 +15,7 @@ import java.util.List;
 
 public class SilverfishContestCommand implements CommandExecutor, TabCompleter {
 
-    private static final String PREFIX = ChatUtil.color("&7&lSILVERFISH &8| &r");
+    private static final String PREFIX = ChatUtil.color("&7&lSILVERFISH &8» ");
     private static final String NO_PERM = ChatUtil.color("&cYou don't have permission to do that.");
 
     private final GrindingMobManager manager;

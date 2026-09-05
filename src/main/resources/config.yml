@@ -1495,10 +1495,12 @@ hardpoint:
     hp_stones: Stones
     hp_castle: Castle
     hp_mini_castle: Mini Castle
-  event-duration-seconds: 330
-  zone-duration-seconds: 60
+  # Bump HardpointManager.TIMING_SEED when these three change so live config.yml rewrites.
+  seed-version: 1
+  event-duration-seconds: 600
+  zone-duration-seconds: 120
   points-per-second: 1
-  max-points-per-zone: 60
+  max-points-per-zone: 120
   warning-seconds: 150
   secured-broadcast-cooldown-ms: 15000
   rewards:

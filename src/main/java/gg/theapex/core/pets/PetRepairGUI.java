@@ -49,20 +49,19 @@ public class PetRepairGUI implements Listener {
     // ── Open ─────────────────────────────────────────────────────────────────
 
     public void open(Player player) {
-        plugin.getPetManager().ensureRepairedPetInHand(player);
         ItemStack hand = player.getItemInHand();
-
         if (hand == null || hand.getType() == Material.AIR) {
             player.sendMessage(ChatUtil.color("&cHold your pet item to repair it."));
             return;
         }
 
-        NBTItem nbt = new NBTItem(hand);
-        if (!nbt.hasKey("apex_pet")) {
+        ItemStack pet = plugin.getPetManager().resolvePetInHand(player);
+        if (pet == null) {
             player.sendMessage(ChatUtil.color("&cThat is not a pet item."));
             return;
         }
 
+        NBTItem nbt = new NBTItem(pet);
         PetType type  = PetType.valueOf(nbt.getString("apex_pet"));
         if (type == PetType.LION) {
             player.sendMessage(ChatUtil.color("&6&lPET &8» &cThe Lion pet was retired. Keep it as a trophy."));
@@ -78,7 +77,7 @@ public class PetRepairGUI implements Listener {
         }
 
         int cost = calculateCost(type, level, curUses);
-        pendingRepairs.put(player.getUniqueId(), hand.clone());
+        pendingRepairs.put(player.getUniqueId(), pet.clone());
 
         Inventory gui = Bukkit.createInventory(null, 27, GUI_TITLE);
 

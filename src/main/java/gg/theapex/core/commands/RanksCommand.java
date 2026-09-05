@@ -83,7 +83,7 @@ public class RanksCommand implements CommandExecutor, Listener {
                     "",
                     "&aFeatures",
                     "&8┃ &7MobCoins &a1.25x",
-                    "&8┃ &7Paid /fix: &a$450",
+                    "&8┃ &7Paid /fix: &a$400",
                     "",
                     "&8┃ &7Earn a 30d tag: &evote 5 times &8(once)"));
         } else {
@@ -100,7 +100,7 @@ public class RanksCommand implements CommandExecutor, Listener {
                     "",
                     "&aFeatures",
                     "&8┃ &7MobCoins &a1.25x",
-                    "&8┃ &7Paid /fix: &a$450"));
+                    "&8┃ &7Paid /fix: &a$400"));
         }
 
         inv.setItem(21, rankItem(Material.GOLD_CHESTPLATE, 1, tier,
@@ -117,7 +117,7 @@ public class RanksCommand implements CommandExecutor, Listener {
                 "&aFeatures",
                 "&8┃ &7Shop discount &a3%",
                 "&8┃ &7MobCoins &a1.5x",
-                "&8┃ &7Paid /fix: &a$400"));
+                "&8┃ &7Paid /fix: &a$350"));
 
         inv.setItem(23, rankItem(Material.EMERALD, 2, tier,
                 "&a&lSERPENT",
@@ -134,7 +134,7 @@ public class RanksCommand implements CommandExecutor, Listener {
                 "&8┃ &7Name color &8· &e/rankcolor",
                 "&8┃ &7Shop discount &a6%",
                 "&8┃ &7MobCoins &a2x",
-                "&8┃ &7Paid /fix: &a$350"));
+                "&8┃ &7Paid /fix: &a$300"));
 
         inv.setItem(25, rankItem(Material.NETHER_STAR, 3, tier,
                 "&6&lAPEX",
@@ -152,7 +152,7 @@ public class RanksCommand implements CommandExecutor, Listener {
                 "&8┃ &7Shop discount &a10%",
                 "&8┃ &7Kill gold &a+25%",
                 "&8┃ &7MobCoins &a2x",
-                "&8┃ &7Paid /fix: &a$300  &8·  &7No PV cooldown"));
+                "&8┃ &7Paid /fix: &a$250  &8·  &7No PV cooldown"));
 
         inv.setItem(31, new ItemBuilder(Material.BOOK)
                 .setName("&f&lHow kits work")

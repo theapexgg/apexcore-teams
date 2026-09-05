@@ -40,6 +40,11 @@ import java.util.Locale;
 public class HardpointManager {
 
     private static final String CFG = "hardpoint.";
+    /** Bump when default hill / event length changes so live config.yml rewrites. */
+    private static final int TIMING_SEED = 1;
+    private static final int DEFAULT_EVENT_DURATION = 600;
+    private static final int DEFAULT_ZONE_DURATION = 120;
+    private static final int DEFAULT_MAX_POINTS_PER_ZONE = 120;
     /** Inline broadcasts — ASCII separators only (1.8.9 chat safe). */
     public static final String PREFIX = "&6&lHARDPOINT " + ApexTypography.SEP_CHANNEL;
 
@@ -69,17 +74,41 @@ public class HardpointManager {
 
     public void reload() {
         plugin.reloadConfig();
+        migrateTimingSeedIfNeeded();
         zonePool        = plugin.getConfig().getStringList(CFG + "zones");
         scheduledTimes  = plugin.getConfig().getStringList(CFG + "schedule");
         scheduleZone    = ContestDailyScheduler.parseZone(
                 plugin.getConfig().getString(CFG + "timezone", "Europe/Berlin"));
-        eventDuration   = plugin.getConfig().getInt(CFG + "event-duration-seconds", 300);
-        zoneDuration    = plugin.getConfig().getInt(CFG + "zone-duration-seconds", 45);
+        eventDuration   = plugin.getConfig().getInt(CFG + "event-duration-seconds", DEFAULT_EVENT_DURATION);
+        zoneDuration    = plugin.getConfig().getInt(CFG + "zone-duration-seconds", DEFAULT_ZONE_DURATION);
         pointsPerSecond = plugin.getConfig().getInt(CFG + "points-per-second", 1);
-        maxPointsPerZone= plugin.getConfig().getInt(CFG + "max-points-per-zone", 60);
+        maxPointsPerZone= plugin.getConfig().getInt(CFG + "max-points-per-zone", DEFAULT_MAX_POINTS_PER_ZONE);
         warningSeconds  = plugin.getConfig().getInt(CFG + "warning-seconds", 180);
         securedBroadcastCooldownMs = Math.max(0L,
                 plugin.getConfig().getLong(CFG + "secured-broadcast-cooldown-ms", 15_000L));
+    }
+
+    /**
+     * Live servers still on the 5.5m / 60s snack timings get the new hill clock.
+     * Staff times already longer than that are left alone.
+     */
+    private void migrateTimingSeedIfNeeded() {
+        int seed = plugin.getConfig().getInt(CFG + "seed-version", 0);
+        if (seed >= TIMING_SEED) return;
+
+        int event = plugin.getConfig().getInt(CFG + "event-duration-seconds", 330);
+        int zone = plugin.getConfig().getInt(CFG + "zone-duration-seconds", 60);
+        int cap = plugin.getConfig().getInt(CFG + "max-points-per-zone", 60);
+        if (event <= 330 && zone <= 60) {
+            plugin.getConfig().set(CFG + "event-duration-seconds", DEFAULT_EVENT_DURATION);
+            plugin.getConfig().set(CFG + "zone-duration-seconds", DEFAULT_ZONE_DURATION);
+            if (cap <= 60) {
+                plugin.getConfig().set(CFG + "max-points-per-zone", DEFAULT_MAX_POINTS_PER_ZONE);
+            }
+            plugin.getLogger().info("[Hardpoint] Hills 2m, event 10m (was 60s / 5.5m).");
+        }
+        plugin.getConfig().set(CFG + "seed-version", TIMING_SEED);
+        plugin.saveConfig();
     }
 
     // ── Scheduler ─────────────────────────────────────────────────────────────
@@ -416,26 +445,26 @@ public class HardpointManager {
         return lines;
     }
 
-    /** Pre-start broadcast with section headers, spacing, and reward bullets. */
+    /** Pre-start broadcast — rotation and payouts on hover. */
     public void announceUpcoming(int warnMinutes) {
-        ApexTheme.announce(
-                ApexTheme.eventTitle("HARDPOINT", ApexTheme.statusStartingIn(warnMinutes + " minutes")),
-                ApexTheme.metaLine("Rotation", "&e" + zoneDuration + " seconds per zone"),
-                ApexTheme.metaLine("First place", formatTierRewardSummary("first"))
-        );
+        ApexTheme.announceHardpointUpcoming(warnMinutes, hardpointStartHover());
     }
 
-    /** Live-start broadcast. */
+    /** Live-start broadcast — first zone still announces separately. */
     public void announceLive() {
-        ApexTheme.announce(
-                ApexTheme.eventTitle("HARDPOINT", ApexTheme.statusNowLive()),
-                ApexTheme.metaLine("Objective", "Control rotating zones to earn team points"),
-                ApexTheme.metaLine("Rotation", "&e" + zoneDuration + " seconds per zone"),
-                ApexTheme.metaLine("Scoring", "&e" + pointsPerSecond + " points per second on cap"),
-                null,
-                ApexTheme.metaLine("First place", formatTierRewardSummary("first")),
-                ApexTheme.metaLine("Most valuable player", formatTierRewardSummary("mvp"))
-        );
+        ApexTheme.announceHardpointLive(hardpointStartHover());
+    }
+
+    private String hardpointStartHover() {
+        StringBuilder hover = new StringBuilder();
+        hover.append("&7Hold rotating zones to score team points");
+        hover.append("\n").append(ApexTheme.metaLine("Rotation", "&e" + zoneDuration + " seconds per zone"));
+        hover.append("\n").append(ApexTheme.metaLine("Scoring",
+                "&e" + pointsPerSecond + " point" + (pointsPerSecond == 1 ? "" : "s")
+                        + " per second on cap"));
+        hover.append("\n\n").append(ApexTheme.metaLine("First place", formatTierRewardSummary("first")));
+        hover.append("\n").append(ApexTheme.metaLine("Most valuable player", formatTierRewardSummary("mvp")));
+        return hover.toString();
     }
 
     public String formatPlacementTag(int rank) {

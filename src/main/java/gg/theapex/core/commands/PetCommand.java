@@ -5,6 +5,7 @@ import gg.theapex.core.ApexCore;
 import gg.theapex.core.pets.PetType;
 import gg.theapex.core.utils.ChatUtil;
 import org.bukkit.Bukkit;
+import org.bukkit.Material;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandExecutor;
 import org.bukkit.command.CommandSender;
@@ -44,7 +45,6 @@ public class PetCommand implements CommandExecutor, TabCompleter {
                     sender.sendMessage("Console cannot upgrade pets.");
                     return true;
                 }
-                plugin.getPetManager().ensureRepairedPetInHand((Player) sender);
                 plugin.getPetUpgradeGUI().openUpgradeGUI((Player) sender);
                 return true;
             case "repair":
@@ -52,13 +52,17 @@ public class PetCommand implements CommandExecutor, TabCompleter {
                     sender.sendMessage("Console cannot repair pets.");
                     return true;
                 }
-                plugin.getPetManager().ensureRepairedPetInHand((Player) sender);
                 plugin.getPetRepairGUI().open((Player) sender);
                 return true;
             case "info":
                 if (!(sender instanceof Player)) return true;
                 Player p = (Player) sender;
-                ItemStack hand = plugin.getPetManager().ensureRepairedPetInHand(p);
+                ItemStack held = p.getItemInHand();
+                if (held == null || held.getType() == Material.AIR) {
+                    p.sendMessage(ChatUtil.color("&cHold a pet to view info."));
+                    return true;
+                }
+                ItemStack hand = plugin.getPetManager().resolvePetInHand(p);
                 if (hand == null) {
                     p.sendMessage(ChatUtil.color("&cHold a pet to view info."));
                     return true;

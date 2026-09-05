@@ -54,7 +54,7 @@ public class LeaveCommand implements CommandExecutor {
             DuelArena arena = dm.getArenaForSpectator(p);
             if (arena != null) {
                 dm.releasePlayerFromDuel(p, arena, null);
-                p.sendMessage(ChatUtil.color("&6&lSPECTATE &8| &7Stopped watching."));
+                p.sendMessage(ChatUtil.color("&6&lSPECTATE &8» &7Stopped watching."));
             }
             return true;
         }

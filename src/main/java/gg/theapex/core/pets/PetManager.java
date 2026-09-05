@@ -189,18 +189,13 @@ public class PetManager implements Listener {
         meta.setLore(buildLore(type, level, uses));
         skull.setItemMeta(meta);
 
+        // NBT last — 1.8 setItemMeta after NBT strips custom tags (same as CE books).
         NBTItem nbt = new NBTItem(skull);
         nbt.setString("apex_pet", type.name());
         nbt.setInteger("apex_pet_lvl", level);
         nbt.setInteger("apex_pet_uses", uses);
         nbt.setInteger("apex_pet_max_uses", type.getMaxUses(level));
-        ItemStack item = nbt.getItem();
-        ItemMeta outMeta = item.getItemMeta();
-        if (outMeta instanceof SkullMeta) {
-            applyPetSkullMeta((SkullMeta) outMeta, type);
-            item.setItemMeta(outMeta);
-        }
-        return item;
+        return nbt.getItem();
     }
 
     /**
@@ -272,18 +267,40 @@ public class PetManager implements Listener {
     }
 
     /**
+     * Held pet with NBT restored / skin rebaked / lore lookalike migrated.
+     * {@code null} if the hand is not a pet. Never replaces a working pet with a non-pet stack.
+     */
+    public ItemStack resolvePetInHand(Player player) {
+        if (player == null) return null;
+        ItemStack hand = player.getItemInHand();
+        if (hand == null || hand.getType() == Material.AIR) return null;
+
+        if (isPetStack(hand)) {
+            ItemStack repaired = refreshPetStack(hand);
+            if (repaired == null) return hand;
+            if (!isPetStack(repaired)) return hand;
+            player.setItemInHand(repaired);
+            player.updateInventory();
+            return repaired;
+        }
+
+        if (isLegacyPetLookalike(hand)) {
+            ItemStack migrated = migrateLegacyPet(hand);
+            if (migrated != null && isPetStack(migrated)) {
+                migrated.setAmount(hand.getAmount());
+                player.setItemInHand(migrated);
+                player.updateInventory();
+                return migrated;
+            }
+        }
+        return null;
+    }
+
+    /**
      * Held pet with NBT restored / skin rebaked. {@code null} if the hand is not a pet.
      */
     public ItemStack ensureRepairedPetInHand(Player player) {
-        if (player == null) return null;
-        ItemStack hand = player.getItemInHand();
-        ItemStack repaired = repairStack(hand);
-        if (repaired != null) {
-            player.setItemInHand(repaired);
-            player.updateInventory();
-            return isPetStack(repaired) ? repaired : null;
-        }
-        return isPetStack(hand) ? hand : null;
+        return resolvePetInHand(player);
     }
 
     @EventHandler
@@ -312,6 +329,8 @@ public class PetManager implements Listener {
 
         if (isPetStack(stack)) {
             ItemStack fresh = refreshPetStack(stack);
+            // Never replace a tagged pet with a stack that lost apex_pet.
+            if (fresh != null && !isPetStack(fresh)) return null;
             return fresh;
         }
 
@@ -320,6 +339,7 @@ public class PetManager implements Listener {
             if (migrated != null) {
                 migrated.setAmount(stack.getAmount());
             }
+            if (migrated != null && !isPetStack(migrated)) return null;
             return migrated;
         }
 
@@ -371,25 +391,41 @@ public class PetManager implements Listener {
         }
     }
 
-    /** Rebuild a pet stack so baked skull skins stay current (login + shop load). */
+    /**
+     * Rebuild a pet stack when NBT type/level/uses are invalid or the skin is unloaded.
+     * {@code null} if the stack is already healthy (no rewrite needed).
+     */
     public ItemStack refreshPetStack(ItemStack stack) {
         if (!isPetStack(stack)) return null;
         NBTItem nbt = new NBTItem(stack);
-        PetType type = parsePetType(nbt.getString("apex_pet"));
+        String rawType = nbt.getString("apex_pet");
+        PetType type = parsePetType(rawType);
         if (type == null) {
             type = parseTypeFromMeta(stack);
         }
         if (type == null) return null;
+
         int level = nbt.getInteger("apex_pet_lvl");
-        if (level < 1 || level > 3) {
+        boolean levelInvalid = level < 1 || level > 3;
+        if (levelInvalid) {
             Integer parsed = parseLevel(stack);
             level = parsed != null ? parsed : 1;
         }
         level = Math.max(1, Math.min(3, level));
-        int uses = nbt.hasKey("apex_pet_uses")
-                ? nbt.getInteger("apex_pet_uses")
-                : type.getMaxUses(level);
+
+        boolean missingUses = !nbt.hasKey("apex_pet_uses");
+        int uses = missingUses ? type.getMaxUses(level) : nbt.getInteger("apex_pet_uses");
+
+        boolean typeMismatch = !type.name().equalsIgnoreCase(rawType);
+        boolean missingSkin = !(stack.getItemMeta() instanceof SkullMeta)
+                || !SkullTextureUtil.hasBakedTexture((SkullMeta) stack.getItemMeta());
+
+        if (!missingSkin && !levelInvalid && !missingUses && !typeMismatch) {
+            return null;
+        }
+
         ItemStack fresh = createPetItem(type, level, uses);
+        if (!isPetStack(fresh)) return null;
         fresh.setAmount(stack.getAmount());
         return fresh;
     }
@@ -457,6 +493,10 @@ public class PetManager implements Listener {
                 return type;
             }
         }
+        // Crate / legacy display aliases
+        if (upper.contains("SPEED PET")) return PetType.CHEETAH;
+        if (upper.contains("ABSORPTION PET")) return PetType.RHINO;
+        if (upper.contains("STRENGTH PET")) return PetType.LION;
         return null;
     }
 
@@ -569,11 +609,12 @@ public class PetManager implements Listener {
             player.sendMessage(ChatUtil.color("&cHold your pet item to upgrade it."));
             return false;
         }
-        NBTItem nbt = new NBTItem(hand);
-        if (!nbt.hasKey("apex_pet")) {
+        ItemStack pet = resolvePetInHand(player);
+        if (pet == null) {
             player.sendMessage(ChatUtil.color("&cThat is not a pet item."));
             return false;
         }
+        NBTItem nbt = new NBTItem(pet);
         int level = nbt.getInteger("apex_pet_lvl");
         if (level >= 3) {
             player.sendMessage(ChatUtil.color("&cYour pet is already max level!"));

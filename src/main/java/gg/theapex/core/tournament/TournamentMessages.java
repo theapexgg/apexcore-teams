@@ -9,7 +9,7 @@ import java.util.List;
 
 public final class TournamentMessages {
 
-    public static final String PREFIX = "&6&lTOURNAMENT &8| ";
+    public static final String PREFIX = "&6&lTOURNAMENT &8» ";
 
     private TournamentMessages() {}
 
