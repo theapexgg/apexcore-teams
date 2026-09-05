@@ -2,6 +2,21 @@
 
 Player- and staff-facing notes for shipped changes. Newest first.
 
+## 2026-09-05 — Paid /fix a bit cheaper
+
+### Changed
+- Paid `/fix` (and shift-click anvil) is **$50** cheaper: unranked **$450**, Warrior **$400**, Vanguard **$350**, Serpent **$300**, APEX **$250**. Free repairs per 12 hours are unchanged.
+
+---
+
+## 2026-09-05 — Parkour chains to next course
+
+### Changed
+- Finishing a parkour chest now warps you to the **next course** (1 → 2 → 3 → 1) instead of spawn. Last daily key still pays, then you keep running for practice.
+- Wrong-course finish sends you to the course that still pays a key.
+
+---
+
 ## 2026-09-05 — Event chat typography
 
 ### Changed
