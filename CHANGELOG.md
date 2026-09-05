@@ -2,6 +2,14 @@
 
 Player- and staff-facing notes for shipped changes. Newest first.
 
+## 2026-09-05 — Daily claim chat
+
+### Changed
+- **`/daily` claims** no longer list cash, keys, and items in public chat. It's `Maldivians claimed Day 1 (/daily)`.
+- **`/playtime` claims** match that: `Maldivians claimed 1d playtime (/playtime)`. The claimer still sees the loot line.
+
+---
+
 ## 2026-09-05 — Duel practice webs
 
 ### Added

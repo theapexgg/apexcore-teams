@@ -863,15 +863,14 @@ public class RetentionManager {
 
         plugin.getPlayerDataManager().saveData(p.getUniqueId());
 
-        String extras = moneyExtras + keyExtras + itemExtras;
         p.sendMessage(ChatUtil.channel("REWARDS")
                 + ChatUtil.color("&7Claimed &f" + formatTime(tier.seconds)
-                + " &8» &a$" + (int) tier.money + extras));
+                + " &8» &a$" + (int) tier.money + moneyExtras + keyExtras + itemExtras));
         p.playSound(p.getLocation(), Sound.NOTE_PLING, 1f, 2f);
 
         Bukkit.broadcastMessage(ChatUtil.channel("REWARDS")
                 + ChatUtil.color("&f" + p.getName() + " &7claimed &e" + formatTime(tier.seconds)
-                + " &7playtime &8» &a$" + (int) tier.money + extras));
+                + " &7playtime &7(/playtime)"));
 
         plugin.getRetentionGUI().openPlaytimeGUI(p);
     }
@@ -931,8 +930,8 @@ public class RetentionManager {
         if (tier == null) return;
 
         plugin.getEconomyManager().deposit(p, tier.money, false);
-        String keyExtras = grantKeyGrants(p, tier.keys);
-        String itemExtras = grantItemGrants(p, tier.items);
+        grantKeyGrants(p, tier.keys);
+        grantItemGrants(p, tier.items);
 
         data.setDailyStreak(currentDay + 1);
         data.setLastDailyClaim(now);
@@ -941,12 +940,11 @@ public class RetentionManager {
         plugin.getPlayerDataManager().saveData(p.getUniqueId());
 
         int claimedDay = currentDay + 1;
-        String extras = keyExtras + itemExtras;
         p.playSound(p.getLocation(), Sound.LEVEL_UP, 1f, 1.5f);
 
         Bukkit.broadcastMessage(ChatUtil.channel("DAILY")
-                + ChatUtil.color("&f" + p.getName() + " &7claimed &eDay " + claimedDay
-                + " &8» &a$" + (int) tier.money + extras));
+                + ChatUtil.color("&f" + p.getName() + " &7claimed Day " + claimedDay
+                + " &7(/daily)"));
 
         plugin.getRetentionGUI().openDailyGUI(p);
     }
