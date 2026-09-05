@@ -106,7 +106,7 @@ public class Crate3DViewCosmetic {
             boolean rewardPhaseActive  = false;
             boolean finished           = false;
             int     rewardFlyStart     = 0;
-            int     currentRewardIndex = -1;
+            int     lastGrantedIndex   = -1;
 
             final List<ArmorStand> rewardStands = new ArrayList<>();
 
@@ -349,7 +349,6 @@ public class Crate3DViewCosmetic {
                             center.getWorld().strikeLightningEffect(center.clone().add(0, 1, 0));
                             center.getWorld().playSound(center, Sound.NOTE_PLING, 0.9f, 1.4f);
                             center.getWorld().playSound(center, Sound.NOTE_BASS,  0.5f, 0.8f);
-                            currentRewardIndex = expectedIndex;
                         }
 
                         // ── 5b: Fly to Player (20–64) ─────────────────────────────
@@ -399,6 +398,7 @@ public class Crate3DViewCosmetic {
                             player.getWorld().playSound(player.getLocation(), Sound.NOTE_PLING,  1f, 1.8f);
 
                             CrateOpenGUI.giveRewardSilent(player, activeReward, crate);
+                            lastGrantedIndex = expectedIndex;
                             player.sendMessage(ChatUtil.color(
                                     ApexTypography.SEP_META.trim() + " &7You received " + activeReward.getName()));
                         }
@@ -432,7 +432,7 @@ public class Crate3DViewCosmetic {
                 }
                 rewardStands.clear();
 
-                for (int i = currentRewardIndex + 1; i < winningRewards.size(); i++) {
+                for (int i = lastGrantedIndex + 1; i < winningRewards.size(); i++) {
                     CrateOpenGUI.giveRewardSilent(player, winningRewards.get(i), crate);
                 }
 

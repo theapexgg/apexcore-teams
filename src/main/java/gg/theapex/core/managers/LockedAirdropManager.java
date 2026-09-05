@@ -162,10 +162,9 @@ public class LockedAirdropManager implements Listener {
                 new ContestDailyScheduler.SlotAction() {
                     @Override
                     public boolean run() {
-                        if (dropInProgress || !isEnabled()) return true;
-                        if (!OnlinePopulation.allow(plugin, "AIRDROP")) return false;
-                        beginDropSequence(true);
-                        return true;
+                        if (!isEnabled()) return true;
+                        if (dropInProgress) return true;
+                        return beginDropSequence(false);
                     }
                 });
         dailyScheduler.start();
@@ -270,14 +269,14 @@ public class LockedAirdropManager implements Listener {
         beginDropSequence(false);
     }
 
-    private void beginDropSequence(boolean forced) {
-        if (dropInProgress || !isEnabled()) return;
-        if (!forced && !OnlinePopulation.allow(plugin, "AIRDROP")) return;
+    private boolean beginDropSequence(boolean forced) {
+        if (dropInProgress || !isEnabled()) return false;
+        if (!forced && !OnlinePopulation.allow(plugin, "AIRDROP")) return false;
 
         final Location target = pickLandingSpot();
         if (target == null) {
             plugin.getLogger().warning("[AIRDROP] No landing spot found — drop skipped.");
-            return;
+            return false;
         }
         dropInProgress = true;
 
@@ -298,6 +297,7 @@ public class LockedAirdropManager implements Listener {
                 dropChest(target);
             }
         }.runTaskLater(plugin, warnSeconds * 20L));
+        return true;
     }
 
     // ─── Landing spot (envoy region scan, one random pick) ──────────────────

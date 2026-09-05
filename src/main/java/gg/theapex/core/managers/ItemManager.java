@@ -2600,7 +2600,10 @@ public class ItemManager implements Listener {
         Bukkit.getScheduler().runTaskLater(plugin, new Runnable() {
             @Override
             public void run() {
-                if (!p.isOnline()) return;
+                if (!p.isOnline() || p.isDead() || isInStrippedCombatMode(p)) {
+                    if (p.isOnline()) clearStimulantState(p.getUniqueId());
+                    return;
+                }
                 int ticks = chugTicksFor(potionType);
                 if (ticks > 0) {
                     applyStimulantEffect(p, PotionEffectType.INCREASE_DAMAGE, 0, ticks);
@@ -2723,6 +2726,10 @@ public class ItemManager implements Listener {
      * - restores old effects when the final active stimulant window ends.
      */
     private void applyStimulantEffect(Player player, PotionEffectType type, int amplifier, int durationTicks) {
+        if (player == null || !player.isOnline() || player.isDead() || isInStrippedCombatMode(player)) {
+            if (player != null) clearStimulantState(player.getUniqueId());
+            return;
+        }
         UUID uuid = player.getUniqueId();
         long now = System.currentTimeMillis();
         long expiresAt = now + (durationTicks * 50L);

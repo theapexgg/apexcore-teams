@@ -2,6 +2,28 @@
 
 Player- and staff-facing notes for shipped changes. Newest first.
 
+## 2026-09-05 — Bug hunt
+
+### Fixed
+- **Team vault:** upgrading rows no longer clones stash into an orphan GUI. Staff rename no longer rebuilds the vault.
+- **`/kit`:** rank dailies and weeklies follow your rank. Warrior cannot claim APEX kits with a shared donator node.
+- **Ranked:** specs cannot `/spawn` or `/home` out. Death no longer dumps your kit at spawn.
+- **Cap knockback:** Punch/KB comes back on the sword you hit with, not whatever is in hand a tick later.
+- **Poison / Wither:** procs are I, not II. Duration still scales with the book.
+- **Stims:** delayed Strength cannot land in a duel, tournament, or minigame.
+- **3D crate:** quitting mid-reveal still pays remaining prizes once, not a skipped index.
+- **Hills:** dead / spec / creative bodies do not contest Hardpoint or outposts.
+- **Schedule:** Hardpoint, DTC, fishing, silverfish, and locked drops retry for **90 minutes** instead of burning the slot. Hardpoint waits if a hill is live.
+- **Events:** outsiders cannot shoot into Ranked, Hunger Games, Relic, LMS, FFA, or TDM.
+- **Challenges:** kill boards pay Team Tokens only. Team Points stay off farmable kill quests.
+- **`/mobshop`:** armor is mergeable P4U3 with a Prot IV book, matching `/shop`.
+- **`/ec`:** shrinking from a higher rank spills extra rows to inventory instead of deleting them.
+- **Lion pet:** crate rolls give Rhino. Repair is blocked. Copy no longer points at salvage.
+- **Invsee:** spare GUI slots are filler and cannot eat items.
+- **Combat log:** logout no longer leaves a hanging player model. Gear saves after the combat-log death so drops are not cloned on rejoin.
+
+---
+
 ## 2026-09-04 — Bug hunt
 
 ### Fixed

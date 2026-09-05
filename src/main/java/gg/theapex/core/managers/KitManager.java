@@ -1172,18 +1172,14 @@ public class KitManager {
         if ("default".equals(kitId) || kitId == null) return true;
         int required = getMinRankTierForKitId(kitId);
         if (required < 0) return true;
-        int tier = getRankTier(p);
-        if (tier >= required) return true;
-        return p.hasPermission("apex.donator.daily");
+        return getRankTier(p) >= required;
     }
 
     private boolean canClaimDonatorWeeklyKit(Player p, String kitId) {
         if ("defaultweekly".equals(kitId)) return true;
         int required = getMinRankTierForKitId(kitId);
         if (required < 0) return true;
-        int tier = getRankTier(p);
-        if (tier >= required) return true;
-        return p.hasPermission("apex.donator.weekly");
+        return getRankTier(p) >= required;
     }
 
     private int[] getSlotsForCount(int count) {

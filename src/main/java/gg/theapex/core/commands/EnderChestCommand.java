@@ -3,6 +3,7 @@ package gg.theapex.core.commands;
 import gg.theapex.core.ApexCore;
 import gg.theapex.core.data.PlayerData;
 import gg.theapex.core.utils.BukkitSerialization;
+import gg.theapex.core.utils.ChatUtil;
 import gg.theapex.core.utils.HiddenItemLore;
 import org.bukkit.Bukkit;
 import org.bukkit.ChatColor;
@@ -87,6 +88,7 @@ public class EnderChestCommand implements CommandExecutor, Listener {
                 ItemStack[] resized = new ItemStack[size];
                 System.arraycopy(raw, 0, resized, 0, Math.min(raw.length, size));
                 inv.setContents(resized);
+                spillEnderOverflow(player, raw, size);
             } catch (Exception ignored) {
                 endSession(player.getUniqueId());
                 return;
@@ -98,8 +100,29 @@ public class EnderChestCommand implements CommandExecutor, Listener {
         }
         HiddenItemLore.sanitizeInventory(inv);
 
+        persistEnderChest(player.getUniqueId(), inv, size);
         openSizes.put(player.getUniqueId(), size);
         player.openInventory(inv);
+    }
+
+    /** Rank shrink used to drop slots 27–53. Extra rows go to inventory / ground. */
+    private void spillEnderOverflow(Player player, ItemStack[] raw, int size) {
+        if (player == null || raw == null || raw.length <= size) return;
+        boolean any = false;
+        for (int i = size; i < raw.length; i++) {
+            ItemStack extra = raw[i];
+            if (extra == null || extra.getType() == Material.AIR) continue;
+            any = true;
+            HashMap<Integer, ItemStack> leftover = player.getInventory().addItem(extra);
+            for (ItemStack drop : leftover.values()) {
+                if (drop == null || drop.getType() == Material.AIR) continue;
+                player.getWorld().dropItemNaturally(player.getLocation(), drop);
+            }
+        }
+        if (any) {
+            player.sendMessage(ChatUtil.channel("EC") + ChatUtil.color(
+                    "&7Your chest is smaller now. Extra items went to your inventory."));
+        }
     }
 
     @EventHandler

@@ -12,6 +12,7 @@ import org.bukkit.Material;
 import org.bukkit.Sound;
 import org.bukkit.World;
 import org.bukkit.entity.Player;
+import org.bukkit.entity.Projectile;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.HandlerList;
@@ -23,6 +24,7 @@ import org.bukkit.event.entity.PlayerDeathEvent;
 import org.bukkit.event.player.PlayerMoveEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.event.player.PlayerRespawnEvent;
+import org.bukkit.projectiles.ProjectileSource;
 import org.bukkit.scheduler.BukkitRunnable;
 import org.bukkit.scheduler.BukkitTask;
 import org.bukkit.util.Vector;
@@ -209,13 +211,22 @@ public class LMSEvent extends GameEvent implements Listener {
     @EventHandler
     public void onDamage(EntityDamageByEntityEvent e) {
         if (!(e.getEntity() instanceof Player)) return;
-        if (!(e.getDamager() instanceof Player)) return;
         Player victim = (Player) e.getEntity();
-        Player damager = (Player) e.getDamager();
-        if (!manager.isPlayerInEvent(victim) && !manager.isPlayerInEvent(damager)) return;
-        if (!alivePlayers.contains(victim.getUniqueId()) || !alivePlayers.contains(damager.getUniqueId())) {
+        Player damager = resolveAttacker(e);
+        if (!manager.isPlayerInEvent(victim) && (damager == null || !manager.isPlayerInEvent(damager))) return;
+        if (damager == null || !alivePlayers.contains(victim.getUniqueId())
+                || !alivePlayers.contains(damager.getUniqueId())) {
             e.setCancelled(true);
         }
+    }
+
+    private Player resolveAttacker(EntityDamageByEntityEvent e) {
+        if (e.getDamager() instanceof Player) return (Player) e.getDamager();
+        if (e.getDamager() instanceof Projectile) {
+            ProjectileSource src = ((Projectile) e.getDamager()).getShooter();
+            if (src instanceof Player) return (Player) src;
+        }
+        return null;
     }
 
     @EventHandler

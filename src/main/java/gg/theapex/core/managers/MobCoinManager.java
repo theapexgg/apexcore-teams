@@ -939,22 +939,20 @@ public class MobCoinManager implements Listener {
         ItemManager items = plugin.getItemManager();
 
         // ═══════════════════════════════════════════════════════════════════
-        //  TAB 1: ARMOR — mergeable P3U3 catch-up. P4U3 stays loot/crates.
-        //  Prot IV book is the slow anvil bump. Named sets stay crates/events.
+        //  TAB 1: ARMOR — mergeable P4U3 catch-up. Prot IV book is the anvil bump.
+        //  Named sets stay crates/events.
         // ═══════════════════════════════════════════════════════════════════
-        essentialEntries.add(new ShopEntry("P3U3 Helmet",
-                35, "Finished Prot III Unb III", items.createP3U3Armor(Material.DIAMOND_HELMET)));
-        essentialEntries.add(new ShopEntry("P3U3 Chestplate",
-                55, "Finished Prot III Unb III", items.createP3U3Armor(Material.DIAMOND_CHESTPLATE)));
-        essentialEntries.add(new ShopEntry("P3U3 Leggings",
-                45, "Finished Prot III Unb III", items.createP3U3Armor(Material.DIAMOND_LEGGINGS)));
-        essentialEntries.add(new ShopEntry("P3U3 Boots",
-                35, "Finished Prot III Unb III", items.createP3U3Armor(Material.DIAMOND_BOOTS)));
+        essentialEntries.add(new ShopEntry("P4U3 Helmet",
+                45, "Finished Prot IV Unb III", items.createP4U3Armor(Material.DIAMOND_HELMET)));
+        essentialEntries.add(new ShopEntry("P4U3 Chestplate",
+                70, "Finished Prot IV Unb III", items.createP4U3Armor(Material.DIAMOND_CHESTPLATE)));
+        essentialEntries.add(new ShopEntry("P4U3 Leggings",
+                55, "Finished Prot IV Unb III", items.createP4U3Armor(Material.DIAMOND_LEGGINGS)));
+        essentialEntries.add(new ShopEntry("P4U3 Boots",
+                45, "Finished Prot IV Unb III", items.createP4U3Armor(Material.DIAMOND_BOOTS)));
 
-        essentialEntries.add(new ShopEntry("Protection III Book",
-                90, "Anvil onto any armor piece", vanillaBook(org.bukkit.enchantments.Enchantment.PROTECTION_ENVIRONMENTAL, 3, "&bProtection III Book")));
         essentialEntries.add(new ShopEntry("Protection IV Book",
-                100, "Anvil onto armor — bump a P3 piece", vanillaBook(org.bukkit.enchantments.Enchantment.PROTECTION_ENVIRONMENTAL, 4, "&dProtection IV Book")));
+                100, "Anvil onto armor — bump a piece", vanillaBook(org.bukkit.enchantments.Enchantment.PROTECTION_ENVIRONMENTAL, 4, "&dProtection IV Book")));
         essentialEntries.add(new ShopEntry("Unbreaking III Book",
                 60, "Anvil onto armor or weapons", vanillaBook(org.bukkit.enchantments.Enchantment.DURABILITY, 3, "&fUnbreaking III Book")));
         essentialEntries.add(new ShopEntry("XP Bottle x16",

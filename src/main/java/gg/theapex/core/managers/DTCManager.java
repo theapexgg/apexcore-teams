@@ -726,7 +726,7 @@ public class DTCManager implements Listener {
         String conflict = scheduleConflict();
         if (conflict != null) {
             plugin.getLogger().info("[DTC] Skipped scheduled start — " + conflict);
-            return true;
+            return false;
         }
         if (!hasAnySite() || !isEnabled()) {
             plugin.getLogger().info("[DTC] Skipped scheduled start — core is not set.");
@@ -741,7 +741,7 @@ public class DTCManager implements Listener {
         int warn = warningSeconds;
         if (warn <= 0) {
             startFromSchedule();
-            return true;
+            return active;
         }
         ApexTheme.announceDtcUpcoming(
                 Math.max(1, warn / 60),

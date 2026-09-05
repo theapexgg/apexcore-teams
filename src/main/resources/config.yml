@@ -371,7 +371,7 @@ team-challenges:
       description: Score 50 eligible team kills.
       target: 50
       tokens: 70
-      points: 35
+      points: 0
     unique-15:
       type: UNIQUE_OPPONENTS
       name: Wide Net
@@ -384,7 +384,7 @@ team-challenges:
       description: Eliminate 25 unique opponents.
       target: 25
       tokens: 80
-      points: 45
+      points: 0
     contributors-3:
       type: UNIQUE_CONTRIBUTORS
       name: Squad Work
@@ -545,6 +545,8 @@ team-sprints:
   - target-event
   - locked-airdrop
   - clanwar-
+  - fishing-contest
+  - silverfish-contest
 contest-presence:
   enabled: true
   min-seconds: 5

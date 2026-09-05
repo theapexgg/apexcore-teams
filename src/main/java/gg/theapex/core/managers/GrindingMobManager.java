@@ -110,8 +110,7 @@ public class GrindingMobManager implements Listener {
                     public boolean run() {
                         if (silverfishContest != null && silverfishContest.isActive()) return true;
                         if (!OnlinePopulation.allow(plugin, "SILVERFISH")) return false;
-                        startSilverfishContest(duration);
-                        return true;
+                        return startSilverfishContest(duration);
                     }
                 });
         silverfishScheduler.start();
@@ -680,10 +679,11 @@ public class GrindingMobManager implements Listener {
         return null;
     }
 
-    public void startSilverfishContest(int durationSeconds) {
-        if (silverfishContest != null && silverfishContest.isActive()) return;
+    public boolean startSilverfishContest(int durationSeconds) {
+        if (silverfishContest != null && silverfishContest.isActive()) return false;
         silverfishContest = new SilverfishContest(plugin, durationSeconds);
         silverfishContest.start();
+        return true;
     }
 
     public void stopSilverfishContest() {

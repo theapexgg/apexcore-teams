@@ -27,6 +27,7 @@ import org.bukkit.block.Block;
 import org.bukkit.block.Chest;
 import org.bukkit.block.DoubleChest;
 import org.bukkit.entity.Player;
+import org.bukkit.entity.Projectile;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.HandlerList;
@@ -38,6 +39,7 @@ import org.bukkit.event.entity.EntityDamageByEntityEvent;
 import org.bukkit.event.entity.PlayerDeathEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.event.player.PlayerMoveEvent;
+import org.bukkit.projectiles.ProjectileSource;
 import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.event.player.PlayerRespawnEvent;
 import org.bukkit.inventory.Inventory;
@@ -267,13 +269,30 @@ public class HungerGamesEvent extends GameEvent implements Listener {
     public void onDamage(EntityDamageByEntityEvent e) {
         if (!(e.getEntity() instanceof Player)) return;
         Player victim = (Player) e.getEntity();
-        if (!alivePlayers.contains(victim.getUniqueId())) {
-            if (manager.isPlayerInEvent(victim)) e.setCancelled(true);
+        Player attacker = resolveAttacker(e);
+        boolean victimAlive = alivePlayers.contains(victim.getUniqueId());
+        boolean attackerAlive = attacker != null && alivePlayers.contains(attacker.getUniqueId());
+        if (victimAlive || attackerAlive) {
+            if (!victimAlive || !attackerAlive) {
+                e.setCancelled(true);
+                return;
+            }
+        } else if (manager.isPlayerInEvent(victim)) {
+            e.setCancelled(true);
             return;
         }
-        if (gracePeriod || padLocked) {
+        if (victimAlive && (gracePeriod || padLocked)) {
             e.setCancelled(true);
         }
+    }
+
+    private Player resolveAttacker(EntityDamageByEntityEvent e) {
+        if (e.getDamager() instanceof Player) return (Player) e.getDamager();
+        if (e.getDamager() instanceof Projectile) {
+            ProjectileSource src = ((Projectile) e.getDamager()).getShooter();
+            if (src instanceof Player) return (Player) src;
+        }
+        return null;
     }
 
     @EventHandler

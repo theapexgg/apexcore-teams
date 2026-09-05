@@ -627,7 +627,7 @@ public class PetManager implements Listener {
         // Old items stay in inventories as trophies but can no longer activate.
         if (type == PetType.LION) {
             player.sendMessage(ChatUtil.color("&6&lPET &8» &cThe Lion pet was retired in Season 3. "
-                    + "&7Keep it as a trophy, or use &e/pet repair &7to salvage tokens."));
+                    + "&7Keep it as a trophy."));
             player.playSound(player.getLocation(), Sound.NOTE_BASS, 1f, 0.5f);
             return;
         }

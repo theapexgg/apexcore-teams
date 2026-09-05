@@ -5,16 +5,19 @@ import gg.theapex.core.managers.EventManager;
 import gg.theapex.core.utils.ChatUtil;
 import org.bukkit.*;
 import org.bukkit.entity.Player;
+import org.bukkit.entity.Projectile;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.HandlerList;
 import org.bukkit.event.Listener;
 import org.bukkit.event.block.BlockBreakEvent;
 import org.bukkit.event.block.BlockPlaceEvent;
+import org.bukkit.event.entity.EntityDamageByEntityEvent;
 import org.bukkit.event.entity.PlayerDeathEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.event.player.PlayerRespawnEvent;
 import org.bukkit.inventory.ItemStack;
+import org.bukkit.projectiles.ProjectileSource;
 import org.bukkit.scheduler.BukkitRunnable;
 import org.bukkit.scheduler.BukkitTask;
 
@@ -121,6 +124,31 @@ public class FFAEvent extends GameEvent implements Listener {
         if (!alivePlayers.contains(p.getUniqueId())) return;
         alivePlayers.remove(p.getUniqueId());
         checkWin();
+    }
+
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    public void onDamage(EntityDamageByEntityEvent e) {
+        if (!(e.getEntity() instanceof Player)) return;
+        Player victim = (Player) e.getEntity();
+        Player attacker = resolveAttacker(e);
+        boolean victimAlive = alivePlayers.contains(victim.getUniqueId());
+        boolean attackerAlive = attacker != null && alivePlayers.contains(attacker.getUniqueId());
+        if (victimAlive || attackerAlive) {
+            if (!victimAlive || !attackerAlive) {
+                e.setCancelled(true);
+            }
+        } else if (manager.isPlayerInEvent(victim)) {
+            e.setCancelled(true);
+        }
+    }
+
+    private Player resolveAttacker(EntityDamageByEntityEvent e) {
+        if (e.getDamager() instanceof Player) return (Player) e.getDamager();
+        if (e.getDamager() instanceof Projectile) {
+            ProjectileSource src = ((Projectile) e.getDamager()).getShooter();
+            if (src instanceof Player) return (Player) src;
+        }
+        return null;
     }
 
     @EventHandler

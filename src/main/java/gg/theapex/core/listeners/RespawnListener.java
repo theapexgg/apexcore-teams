@@ -42,6 +42,9 @@ public class RespawnListener implements Listener {
                 && plugin.getClanWarManager().getFights().isInFight(player)) {
             return;
         }
+        if (plugin.getWagerManager() != null && plugin.getWagerManager().shouldKeepRankedKit(player)) {
+            return;
+        }
 
         // [BUG FIX] Clear fire ticks and potion effects immediately upon respawn
         player.setFireTicks(0);

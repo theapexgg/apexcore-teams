@@ -1252,8 +1252,13 @@ public class WagerManager implements Listener {
         if (!(e.getEntity() instanceof Player)) return;
         Player victim = (Player) e.getEntity();
         Player attacker = resolveAttacker(e);
-        if (attacker == null) return;
-        if (!isInWager(victim) || !isInWager(attacker)) return;
+        boolean victimIn = isInWager(victim);
+        boolean attackerIn = attacker != null && isInWager(attacker);
+        if (!victimIn && !attackerIn) return;
+        if (!victimIn || !attackerIn) {
+            e.setCancelled(true);
+            return;
+        }
         if (live.eliminated.contains(victim.getUniqueId()) || live.eliminated.contains(attacker.getUniqueId())) {
             e.setCancelled(true);
             return;
@@ -1383,7 +1388,6 @@ public class WagerManager implements Listener {
     public void onCommand(PlayerCommandPreprocessEvent e) {
         Player p = e.getPlayer();
         if (!isInWager(p) || live == null) return;
-        if (live.eliminated.contains(p.getUniqueId())) return;
         String msg = e.getMessage().toLowerCase();
         if (msg.startsWith("/spawn") || msg.startsWith("/home") || msg.startsWith("/warp")
                 || msg.startsWith("/kit") || msg.startsWith("/tp ") || msg.startsWith("/tpa")

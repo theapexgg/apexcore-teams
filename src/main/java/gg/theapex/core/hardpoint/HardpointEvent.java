@@ -506,6 +506,7 @@ public class HardpointEvent implements Listener {
     /** Public for CapKnockbackListener — Punch/KB velocity is dampened on the live point. */
     public boolean isPlayerInActiveZone(Player p) {
         if (activeRegion == null) return false;
+        if (p.isDead()) return false;
         if (p.getGameMode() == GameMode.SPECTATOR || p.getGameMode() == GameMode.CREATIVE) return false;
         
         WorldGuardPlugin wg = WGBukkit.getPlugin();

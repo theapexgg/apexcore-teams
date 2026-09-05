@@ -149,8 +149,7 @@ public class FishingManager {
                     public boolean run() {
                         if (contest != null && contest.isActive()) return true;
                         if (!OnlinePopulation.allow(plugin, "FISHING")) return false;
-                        startContest(duration);
-                        return true;
+                        return startContest(duration);
                     }
                 });
         dailyScheduler.start();
@@ -164,10 +163,11 @@ public class FishingManager {
      *
      * @param duration Length of the contest in seconds.
      */
-    public void startContest(int duration) {
-        if (contest != null && contest.isActive()) return;
+    public boolean startContest(int duration) {
+        if (contest != null && contest.isActive()) return false;
         contest = new FishingContest(plugin, duration);
         contest.start();
+        return true;
     }
 
     public FishingContest getFishingContest() { return contest; }

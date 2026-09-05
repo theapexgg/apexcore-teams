@@ -240,6 +240,10 @@ public class OutpostManager {
         final Map<Outpost, Map<UUID, List<Player>>> playersByClanByOutpost = new HashMap<>();
 
         for (Player p : Bukkit.getOnlinePlayers()) {
+            if (p.isDead() || p.getGameMode() == GameMode.SPECTATOR
+                    || p.getGameMode() == GameMode.CREATIVE) {
+                continue;
+            }
             Clan clan = plugin.getClanManager().getClanByPlayer(p);
             if (clan == null) continue;
             UUID clanId = safeClanUuid(clan);

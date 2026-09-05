@@ -20,6 +20,7 @@ import org.bukkit.entity.ArmorStand;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.Item;
 import org.bukkit.entity.Player;
+import org.bukkit.entity.Projectile;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.HandlerList;
@@ -38,6 +39,7 @@ import org.bukkit.event.player.PlayerPickupItemEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
+import org.bukkit.projectiles.ProjectileSource;
 import org.bukkit.potion.PotionEffect;
 import org.bukkit.potion.PotionEffectType;
 import org.bukkit.scheduler.BukkitRunnable;
@@ -411,10 +413,27 @@ public class RelicEvent extends GameEvent implements Listener {
     public void onDamage(EntityDamageByEntityEvent e) {
         if (!(e.getEntity() instanceof Player)) return;
         Player victim = (Player) e.getEntity();
-        if (!alivePlayers.contains(victim.getUniqueId())) return;
-        if (gracePeriod) {
+        Player attacker = resolveAttacker(e);
+        boolean victimAlive = alivePlayers.contains(victim.getUniqueId());
+        boolean attackerAlive = attacker != null && alivePlayers.contains(attacker.getUniqueId());
+        if (victimAlive || attackerAlive) {
+            if (!victimAlive || !attackerAlive) {
+                e.setCancelled(true);
+                return;
+            }
+        }
+        if (victimAlive && gracePeriod) {
             e.setCancelled(true);
         }
+    }
+
+    private Player resolveAttacker(EntityDamageByEntityEvent e) {
+        if (e.getDamager() instanceof Player) return (Player) e.getDamager();
+        if (e.getDamager() instanceof Projectile) {
+            ProjectileSource src = ((Projectile) e.getDamager()).getShooter();
+            if (src instanceof Player) return (Player) src;
+        }
+        return null;
     }
 
     @EventHandler

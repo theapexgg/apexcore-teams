@@ -22,7 +22,8 @@ import java.util.logging.Level;
  *
  * Ticks every second and catches slots missed during lag (up to
  * {@link #CATCH_UP_MILLIS}). Returning {@code false} from {@link SlotAction}
- * retries later in the same minute (e.g. waiting for 6 online).
+ * keeps the slot pending for {@code contests.schedule-catchup-minutes}
+ * (falls back to {@code koth.schedule-catchup-minutes}, default 90).
  */
 public final class ContestDailyScheduler {
 
@@ -35,12 +36,14 @@ public final class ContestDailyScheduler {
     private final SlotAction onSlot;
     private BukkitTask task;
     private String lastFired = "";
+    private String pendingKey = "";
+    private long pendingUntilMs;
     private ZonedDateTime lastCheck;
 
     public interface SlotAction {
         /**
          * @return {@code true} to consume this slot for today;
-         *         {@code false} to retry while still in the slot minute
+         *         {@code false} to retry during the catch-up window
          */
         boolean run();
     }
@@ -169,6 +172,8 @@ public final class ContestDailyScheduler {
         stop();
         lastCheck = null;
         lastFired = "";
+        pendingKey = "";
+        pendingUntilMs = 0L;
         task = new BukkitRunnable() {
             @Override
             public void run() {
@@ -182,6 +187,8 @@ public final class ContestDailyScheduler {
             task.cancel();
             task = null;
         }
+        pendingKey = "";
+        pendingUntilMs = 0L;
     }
 
     private boolean hasSlots() {
@@ -194,6 +201,19 @@ public final class ContestDailyScheduler {
 
     private void tick() {
         ZonedDateTime now = ZonedDateTime.now(zoneId);
+        long nowMs = System.currentTimeMillis();
+
+        if (pendingKey != null && !pendingKey.isEmpty()) {
+            if (nowMs > pendingUntilMs) {
+                pendingKey = "";
+                pendingUntilMs = 0L;
+            } else if (tryConsume(pendingKey)) {
+                return;
+            } else {
+                return;
+            }
+        }
+
         ZonedDateTime from = lastCheck;
         lastCheck = now;
         LocalDate today = now.toLocalDate();
@@ -215,17 +235,35 @@ public final class ContestDailyScheduler {
                 String key = keyTime.toLocalDate() + "@" + slotMinute;
                 if (key.equals(lastFired)) continue;
 
-                boolean consumed = true;
-                try {
-                    consumed = onSlot.run();
-                } catch (Exception ex) {
-                    plugin.getLogger().log(Level.WARNING, "[Schedule] Slot " + key + " failed", ex);
-                    consumed = true;
-                }
-                if (consumed) lastFired = key;
+                if (tryConsume(key)) return;
+                pendingKey = key;
+                pendingUntilMs = nowMs + catchupMillis();
                 return;
             }
         }
+    }
+
+    private boolean tryConsume(String key) {
+        boolean consumed = true;
+        try {
+            consumed = onSlot.run();
+        } catch (Exception ex) {
+            plugin.getLogger().log(Level.WARNING, "[Schedule] Slot " + key + " failed", ex);
+            consumed = true;
+        }
+        if (consumed) {
+            lastFired = key;
+            pendingKey = "";
+            pendingUntilMs = 0L;
+        }
+        return consumed;
+    }
+
+    private long catchupMillis() {
+        int minutes = plugin.getConfig().getInt("contests.schedule-catchup-minutes",
+                plugin.getConfig().getInt("koth.schedule-catchup-minutes", 90));
+        if (minutes < 1) minutes = 1;
+        return minutes * 60L * 1000L;
     }
 
     private static boolean inCatchUpWindow(ZonedDateTime occ, ZonedDateTime fromExclusive,
@@ -246,6 +284,10 @@ public final class ContestDailyScheduler {
      * or {@link Long#MAX_VALUE} if nothing is scheduled.
      */
     public long millisUntilNext() {
+        if (pendingKey != null && !pendingKey.isEmpty()
+                && System.currentTimeMillis() <= pendingUntilMs) {
+            return 0L;
+        }
         ZonedDateTime now = ZonedDateTime.now(zoneId);
         LocalDate today = now.toLocalDate();
         LocalTime current = now.toLocalTime().truncatedTo(ChronoUnit.MINUTES);

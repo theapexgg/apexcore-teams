@@ -80,6 +80,10 @@ public class SpawnCommand implements CommandExecutor {
             player.sendMessage(ChatUtil.color("&6&l⚔ TEAM WAR &8» &cFinish the fight."));
             return true;
         }
+        if (plugin.getWagerManager() != null && plugin.getWagerManager().isInWager(player)) {
+            player.sendMessage(ChatUtil.color("&6&lRANKED &8» &cFinish the fight."));
+            return true;
+        }
 
         // Cancel pending warmup
         if (pendingTasks.containsKey(uuid)) {

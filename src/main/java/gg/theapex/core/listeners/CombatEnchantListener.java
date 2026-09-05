@@ -209,7 +209,7 @@ public class CombatEnchantListener implements Listener {
                 double chance = poisonProcChanceBase + poison * poisonProcChancePerLevel;
                 if (roll(chance)) {
                     int ticks = poison * poisonDurationTicksPerLevel;
-                    victim.addPotionEffect(new PotionEffect(PotionEffectType.POISON, ticks, 1, true));
+                    victim.addPotionEffect(new PotionEffect(PotionEffectType.POISON, ticks, 0, true));
                     setCooldown(victim, "poison", poisonCooldownMs);
                     notifyEnchantProc(attacker, "&6Used Poison");
                 }
@@ -221,7 +221,7 @@ public class CombatEnchantListener implements Listener {
                 double chance = witherProcChanceBase + wither * witherProcChancePerLevel;
                 if (roll(chance)) {
                     int ticks = wither * witherDurationTicksPerLevel;
-                    victim.addPotionEffect(new PotionEffect(PotionEffectType.WITHER, ticks, 1, true));
+                    victim.addPotionEffect(new PotionEffect(PotionEffectType.WITHER, ticks, 0, true));
                     setCooldown(victim, "wither", witherCooldownMs);
                     notifyEnchantProc(attacker, "&6Used Wither");
                 }
@@ -281,7 +281,7 @@ public class CombatEnchantListener implements Listener {
                     setCooldown(victim, "web", webCooldownMs);
                     int size = ApexEnchant.getWebFloorSize(web);
                     Set<Location> placed = plugin.getCombatWebManager().placeWebFloor(
-                            victim.getLocation().getBlock().getLocation(), size, false);
+                            victim.getLocation().getBlock().getLocation(), size, true, attacker);
                     if (!placed.isEmpty()) {
                         long ticks = Math.round(ApexEnchant.WEB.getValue(web) * 20D);
                         plugin.getCombatWebManager().scheduleWebRemoval(placed, ticks);

@@ -742,8 +742,6 @@ public class ClanAdminGUI implements Listener {
                             ChatUtil.color("&6&lTEAM &8» &7Type the new team name (or &ccancel&7):"));
                     return;
                 }
-                clan.saveVaultState();
-                clan.setVaultLevel(clan.getVaultLevel());
                 LogUtil.logAdminAction(staff.getName(), "team rename", oldName + " -> " + message);
                 staff.sendMessage(ChatColor.GREEN + "✔ Renamed " + oldName + " to " + message + ".");
                 open(staff, clan);

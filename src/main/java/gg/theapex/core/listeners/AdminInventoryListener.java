@@ -19,6 +19,7 @@ import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.PlayerInventory;
+import org.bukkit.inventory.meta.ItemMeta;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -51,6 +52,7 @@ public class AdminInventoryListener implements Listener {
         InvSeeHolder holder = new InvSeeHolder(target.getUniqueId(), true);
         Inventory inv = Bukkit.createInventory(holder, InvSeeHolder.SIZE, invSeeTitle(true, target.getName()));
         fillFromPlayer(inv, target);
+        fillUnusedInvSeeSlots(inv);
         clearOnlineInvSeeState(admin.getUniqueId());
         if (canEditInvSee(admin)) {
             onlineInvSeeTouchedSlots.put(admin.getUniqueId(), new HashSet<>());
@@ -94,6 +96,8 @@ public class AdminInventoryListener implements Listener {
                 }
             }
         }
+
+        fillUnusedInvSeeSlots(inv);
 
         if (canEditInvSee(admin)) {
             offlineInvSeeBaselines.put(admin.getUniqueId(), snapshotInventoryGui(inv));
@@ -168,6 +172,23 @@ public class AdminInventoryListener implements Listener {
             ItemStack stack = (i < armor.length) ? armor[i] : null;
             inv.setItem(InvSeeHolder.ARMOR_START + i, cloneOrNull(stack));
         }
+    }
+
+    private static void fillUnusedInvSeeSlots(Inventory inv) {
+        if (inv == null) return;
+        ItemStack pane = new ItemStack(Material.STAINED_GLASS_PANE, 1, (short) 15);
+        ItemMeta meta = pane.getItemMeta();
+        if (meta != null) {
+            meta.setDisplayName(ChatColor.DARK_GRAY + " ");
+            pane.setItemMeta(meta);
+        }
+        for (int i = 40; i < Math.min(InvSeeHolder.SIZE, inv.getSize()); i++) {
+            inv.setItem(i, pane);
+        }
+    }
+
+    private static boolean isPaddingSlot(int rawSlot, int topSize) {
+        return rawSlot >= 40 && rawSlot < topSize && rawSlot < InvSeeHolder.SIZE;
     }
 
     private static void applyTouchedGuiToPlayer(Inventory inv, Player target, Set<Integer> touchedSlots) {
@@ -331,6 +352,11 @@ public class AdminInventoryListener implements Listener {
             return;
         }
 
+        if (isPaddingSlot(e.getRawSlot(), top.getSize())) {
+            e.setCancelled(true);
+            return;
+        }
+
         if (!holder.isOnline()) return; // Offline invsee edits are saved on close for trusted staff.
 
         Player target = Bukkit.getPlayer(holder.getTargetId());
@@ -364,7 +390,6 @@ public class AdminInventoryListener implements Listener {
         }
 
         InvSeeHolder holder = (InvSeeHolder) top.getHolder();
-        if (!holder.isOnline()) return; // Offline edits are applied on close for staff.
 
         boolean touchesTop = false;
         int topSize = top.getSize();
@@ -375,6 +400,15 @@ public class AdminInventoryListener implements Listener {
             }
         }
         if (!touchesTop) return;
+        for (int raw : e.getRawSlots()) {
+            if (isPaddingSlot(raw, topSize)) {
+                e.setCancelled(true);
+                return;
+            }
+        }
+
+        if (!holder.isOnline()) return; // Offline edits are applied on close for staff.
+
         Set<Integer> touched = touchedSlotsFor(viewer.getUniqueId());
         for (int raw : e.getRawSlots()) {
             if (isManagedSlot(raw, topSize)) touched.add(raw);

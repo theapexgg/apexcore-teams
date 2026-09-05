@@ -253,8 +253,9 @@ public class TeamChallengeManager {
             plugin.getTeamTokenManager().award(clan, challenge.getTokenReward(),
                     source, player.getName(), challenge.getDisplayName());
         }
-        if (plugin.getClanManager() != null && challenge.getPointsReward() > 0) {
-            plugin.getClanManager().modifyCompetitivePoints(clan, challenge.getPointsReward(), true,
+        int points = claimablePoints(challenge);
+        if (plugin.getClanManager() != null && points > 0) {
+            plugin.getClanManager().modifyCompetitivePoints(clan, points, true,
                     source, player.getName(), challenge.getDisplayName());
         }
         if (plugin.getClanManager() != null) plugin.getClanManager().saveClan(clan);
@@ -272,12 +273,23 @@ public class TeamChallengeManager {
         if (challenge.getTokenReward() > 0) {
             sb.append("&b+").append(challenge.getTokenReward()).append(" &7Team Tokens");
         }
-        if (challenge.getPointsReward() > 0) {
+        int points = claimablePoints(challenge);
+        if (points > 0) {
             if (sb.length() > 0) sb.append("&7, ");
-            sb.append("&6+").append(challenge.getPointsReward()).append(" &7Team Points");
+            sb.append("&6+").append(points).append(" &7Team Points");
         }
         if (sb.length() == 0) return ".";
         return " &7(" + sb.toString() + "&7).";
+    }
+
+    /** Kill boards are farmable — tokens only, never Team Points. */
+    private static int claimablePoints(TeamChallenge challenge) {
+        if (challenge == null) return 0;
+        TeamChallengeType type = challenge.getTypeEnum();
+        if (type == TeamChallengeType.TEAM_KILLS || type == TeamChallengeType.UNIQUE_OPPONENTS) {
+            return 0;
+        }
+        return challenge.getPointsReward();
     }
 
     private void startTasks() {

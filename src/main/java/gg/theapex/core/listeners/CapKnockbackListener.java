@@ -54,14 +54,14 @@ public class CapKnockbackListener implements Listener {
 
             hand.removeEnchantment(Enchantment.KNOCKBACK);
             pendingRestore.put(attacker.getUniqueId(), kbLevel);
+            final ItemStack weapon = hand;
 
             Bukkit.getScheduler().runTask(plugin, () -> {
                 Integer level = pendingRestore.remove(attacker.getUniqueId());
-                if (level == null || !attacker.isOnline()) return;
-                ItemStack current = attacker.getItemInHand();
-                if (current != null && current.getType() != Material.AIR
-                        && current.getEnchantmentLevel(Enchantment.KNOCKBACK) == 0) {
-                    current.addUnsafeEnchantment(Enchantment.KNOCKBACK, level);
+                if (level == null) return;
+                if (weapon.getType() == Material.AIR) return;
+                if (weapon.getEnchantmentLevel(Enchantment.KNOCKBACK) == 0) {
+                    weapon.addUnsafeEnchantment(Enchantment.KNOCKBACK, level);
                 }
             });
         }

@@ -451,7 +451,7 @@ public class CrateOpenGUI implements Listener {
                 break;
             case "LION_PET":
             case "STRENGTH_PET":
-                out.add("pet give " + playerName + " lion 3");
+                out.add("pet give " + playerName + " rhino 3");
                 break;
             case "RHINO_PET":
             case "ABSORPTION_PET":
@@ -654,7 +654,7 @@ public class CrateOpenGUI implements Listener {
      * Gives pet crate rewards through PetManager + {@link #safeGive} so a full inventory
      * drops the skull at the player's feet instead of vanishing inside {@code /pet give}.
      *
-     * @return true when the command was a pet give (even if Lion is refused)
+     * @return true when the command was a pet give
      */
     private static boolean trySilentPetGive(Player p, String resolved) {
         if (resolved == null) return false;
@@ -670,8 +670,7 @@ public class CrateOpenGUI implements Listener {
         try {
             PetType type = PetType.valueOf(parts[3].toUpperCase(Locale.ROOT));
             if (type == PetType.LION) {
-                Bukkit.getLogger().warning("[Crates] Refused retired Lion pet for " + p.getName());
-                return true;
+                type = PetType.RHINO;
             }
             int level = 1;
             if (parts.length >= 5) {

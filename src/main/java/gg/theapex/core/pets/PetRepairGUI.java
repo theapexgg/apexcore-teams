@@ -64,6 +64,10 @@ public class PetRepairGUI implements Listener {
         }
 
         PetType type  = PetType.valueOf(nbt.getString("apex_pet"));
+        if (type == PetType.LION) {
+            player.sendMessage(ChatUtil.color("&6&lPET &8» &cThe Lion pet was retired. Keep it as a trophy."));
+            return;
+        }
         int level     = nbt.getInteger("apex_pet_lvl");
         int maxUses   = type.getMaxUses(level);
         int curUses   = nbt.hasKey("apex_pet_uses") ? nbt.getInteger("apex_pet_uses") : maxUses;

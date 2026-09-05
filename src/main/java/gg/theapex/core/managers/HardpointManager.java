@@ -9,7 +9,6 @@ import gg.theapex.core.utils.ApexTheme;
 import gg.theapex.core.utils.ApexTypography;
 import org.bukkit.Bukkit;
 import org.bukkit.command.CommandSender;
-import org.bukkit.scheduler.BukkitTask;
 
 import java.time.ZoneId;
 import java.util.ArrayList;
@@ -47,7 +46,7 @@ public class HardpointManager {
     private final ApexCore plugin;
     private HardpointEvent activeEvent = null;
     private ContestDailyScheduler dailyScheduler;
-    private BukkitTask pendingStartTask;
+    private long scheduledStartAtMs;
 
     // Config-driven settings (cached on load)
     private List<String> zonePool = new ArrayList<String>();
@@ -90,7 +89,7 @@ public class HardpointManager {
             dailyScheduler.stop();
             dailyScheduler = null;
         }
-        cancelPendingStart();
+        scheduledStartAtMs = 0L;
         if (scheduledTimes.isEmpty()) return;
 
         dailyScheduler = new ContestDailyScheduler(
@@ -106,33 +105,28 @@ public class HardpointManager {
         dailyScheduler.start();
     }
 
+    /**
+     * Warn first, then arm. A live hill or empty pop keeps the slot pending
+     * for the catch-up window instead of burning it.
+     */
     private boolean onScheduleSlot() {
-        if (activeEvent != null && activeEvent.isActive()) return true;
-        if (pendingStartTask != null) return true;
+        if (isActive()) return true;
+        if (zonePool.isEmpty()) return true;
         if (!OnlinePopulation.allow(plugin, "HARDPOINT")) return false;
+        if (plugin.getKothManager() != null && plugin.getKothManager().isRunning()) return false;
 
-        if (warningSeconds <= 0) {
-            startEvent(Bukkit.getConsoleSender());
-            return true;
-        }
-        int warnMin = Math.max(1, warningSeconds / 60);
-        announceUpcoming(warnMin);
-        pendingStartTask = Bukkit.getScheduler().runTaskLater(plugin, new Runnable() {
-            @Override
-            public void run() {
-                pendingStartTask = null;
-                if (!OnlinePopulation.allow(plugin, "HARDPOINT")) return;
-                startEvent(Bukkit.getConsoleSender());
+        long now = System.currentTimeMillis();
+        if (warningSeconds > 0) {
+            if (scheduledStartAtMs <= 0L) {
+                scheduledStartAtMs = now + warningSeconds * 1000L;
+                announceUpcoming(Math.max(1, warningSeconds / 60));
+                return false;
             }
-        }, 20L * warningSeconds);
-        return true;
-    }
-
-    private void cancelPendingStart() {
-        if (pendingStartTask != null) {
-            pendingStartTask.cancel();
-            pendingStartTask = null;
+            if (now < scheduledStartAtMs) return false;
         }
+        startEvent(Bukkit.getConsoleSender());
+        scheduledStartAtMs = 0L;
+        return isActive();
     }
 
     // ── Public API ────────────────────────────────────────────────────────────
@@ -150,6 +144,7 @@ public class HardpointManager {
                     + ApexTypography.SEP_META + "&7hardpoint.zones"));
             return;
         }
+        scheduledStartAtMs = 0L;
         activeEvent = new HardpointEvent(plugin, this);
         activeEvent.start();
         caller.sendMessage(color(PREFIX + "&aArmed" + ApexTypography.SEP_META + "&e" + caller.getName()));
@@ -183,7 +178,7 @@ public class HardpointManager {
             dailyScheduler.stop();
             dailyScheduler = null;
         }
-        cancelPendingStart();
+        scheduledStartAtMs = 0L;
         if (activeEvent != null && activeEvent.isActive()) {
             try { activeEvent.forceEnd("Server shutdown"); } catch (Exception ignored) {}
         }

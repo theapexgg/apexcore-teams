@@ -9,6 +9,7 @@ import gg.theapex.core.quests.Quest;
 import gg.theapex.core.utils.GuiTitles;
 import org.bukkit.Bukkit;
 import org.bukkit.ChatColor;
+import org.bukkit.entity.HumanEntity;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.InventoryHolder;
@@ -291,6 +292,13 @@ public class Clan {
         if (vaultInventory != null) {
             vaultBase64 = gg.theapex.core.utils.BukkitSerialization
                     .toBase64(vaultInventory.getContents());
+        }
+    }
+
+    private void closeVaultViewers() {
+        if (vaultInventory == null) return;
+        for (HumanEntity viewer : new ArrayList<HumanEntity>(vaultInventory.getViewers())) {
+            if (viewer != null) viewer.closeInventory();
         }
     }
 
@@ -819,7 +827,26 @@ public class Clan {
     public List<String> getStrikeRecords()    { return strikeRecords; }
 
     public int    getVaultLevel()             { return vaultLevel; }
-    public void   setVaultLevel(int l)        { this.vaultLevel = l; vaultInventory = null; }
+
+    /**
+     * Persist first. Same size keeps the live inventory so open viewers cannot
+     * empty an orphan GUI while Mongo still holds the stash. Size change closes
+     * viewers, then recreates from Base64 on next {@link #getVault()}.
+     */
+    public void setVaultLevel(int l) {
+        int next = Math.max(1, l);
+        int newSize = Math.max(9, next * 9);
+        if (vaultInventory != null) {
+            saveVaultState();
+            if (vaultInventory.getSize() == newSize) {
+                this.vaultLevel = next;
+                return;
+            }
+            closeVaultViewers();
+            vaultInventory = null;
+        }
+        this.vaultLevel = next;
+    }
 
     public Map<String, Integer> getUpgradeLevels() {
         if (upgradeLevels == null) upgradeLevels = new LinkedHashMap<>();

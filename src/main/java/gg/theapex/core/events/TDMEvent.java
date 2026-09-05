@@ -148,6 +148,10 @@ public class TDMEvent extends GameEvent implements Listener {
         if (!manager.isPlayerInEvent(victim)) return;
 
         Player damager = resolveAttacker(e.getDamager());
+        if (damager != null && !manager.isPlayerInEvent(damager)) {
+            e.setCancelled(true);
+            return;
+        }
         if (damager == null) return;
 
         String vTeam = teamMap.get(victim.getUniqueId());
