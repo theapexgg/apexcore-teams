@@ -31,7 +31,7 @@ public class FishingContest {
 
     /** Cash stays event-tier so a slot beats a strong sell session. Team Points stay under Hardpoint. */
     private static final double[] DEFAULT_REWARDS = {2500.0, 1500.0, 900.0, 500.0, 300.0};
-    private static final double[] DEFAULT_CLAN_POINT_REWARDS = {200.0, 120.0, 75.0, 45.0, 25.0};
+    private static final double[] DEFAULT_CLAN_POINT_REWARDS = ContestPlacementPayouts.FISHING_CLAN_POINTS.clone();
 
     private static final int TITLE_FADE_IN = 5;
     private static final int TITLE_STAY = 40;
@@ -54,25 +54,10 @@ public class FishingContest {
         this.plugin = plugin;
         this.maxTime = maxTime;
         this.timer = maxTime;
-        this.rewards = loadPlacementRewards(plugin, "events.fishingcontest.placement-rewards");
-        this.clanPointRewards = loadPlacementRewards(plugin, "events.fishingcontest.placement-clan-points",
-                DEFAULT_CLAN_POINT_REWARDS);
-    }
-
-    private static double[] loadPlacementRewards(ApexCore plugin, String path) {
-        return loadPlacementRewards(plugin, path, DEFAULT_REWARDS);
-    }
-
-    private static double[] loadPlacementRewards(ApexCore plugin, String path, double[] defaults) {
-        List<Double> configured = plugin.getConfig().getDoubleList(path);
-        if (configured == null || configured.isEmpty()) {
-            return defaults.clone();
-        }
-        double[] loaded = new double[configured.size()];
-        for (int i = 0; i < configured.size(); i++) {
-            loaded[i] = configured.get(i);
-        }
-        return loaded;
+        this.rewards = ContestPlacementPayouts.load(plugin, "events.fishingcontest.placement-rewards",
+                DEFAULT_REWARDS, false);
+        this.clanPointRewards = ContestPlacementPayouts.load(plugin,
+                "events.fishingcontest.placement-clan-points", DEFAULT_CLAN_POINT_REWARDS, true);
     }
 
     public void start() {

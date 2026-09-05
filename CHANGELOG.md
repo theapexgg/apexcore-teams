@@ -2,6 +2,13 @@
 
 Player- and staff-facing notes for shipped changes. Newest first.
 
+## 2026-09-05 — Contest Team Points actually apply
+
+### Fixed
+- **Fishing / Silverfish contests** no longer keep the old **1,000 / 800** Team Point jackpots on a live `config.yml`. Restart rewrites those tables to **200 / 120 / 75 / 45 / 25** and **150 / 90 / 55 / 35 / 20**. Payouts also cap at that table so a stale file cannot pay the jackpot.
+
+---
+
 ## 2026-09-05 — Enchant Shop books
 
 ### Fixed

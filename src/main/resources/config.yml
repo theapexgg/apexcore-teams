@@ -176,6 +176,8 @@ events:
     - 75
     - 45
     - 25
+  # Live configs still on the old 1000 / 800 jackpot get rewritten once.
+  contest-clan-points-seed: 1
   silverfishcontest:
     enabled: true
     duration: 600

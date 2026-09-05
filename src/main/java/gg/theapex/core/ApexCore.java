@@ -264,6 +264,7 @@ public class ApexCore extends JavaPlugin {
 
         setupConsoleFilter();
         saveDefaultConfig();
+        ContestPlacementPayouts.migrateLiveConfig(this);
         loadWarpsConfig();
 
         setupDatabases();
@@ -1569,6 +1570,7 @@ public class ApexCore extends JavaPlugin {
         if (dtcManager != null && !dtcManager.isActive()) {
             dtcManager.reload();
         }
+        ContestPlacementPayouts.migrateLiveConfig(this);
     }
 
 }
