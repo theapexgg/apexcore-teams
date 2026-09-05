@@ -25,11 +25,15 @@ import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.block.BlockBreakEvent;
 import org.bukkit.event.block.BlockBurnEvent;
+import org.bukkit.event.block.BlockDamageEvent;
 import org.bukkit.event.block.BlockExplodeEvent;
 import org.bukkit.event.block.BlockPistonExtendEvent;
 import org.bukkit.event.block.BlockPistonRetractEvent;
 import org.bukkit.event.block.BlockPlaceEvent;
 import org.bukkit.event.entity.EntityExplodeEvent;
+import org.bukkit.event.player.PlayerAnimationEvent;
+import org.bukkit.event.player.PlayerAnimationType;
+import org.bukkit.inventory.ItemStack;
 import org.bukkit.scheduler.BukkitTask;
 
 import java.time.LocalDate;
@@ -41,6 +45,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
 
@@ -72,6 +77,8 @@ public class DTCManager implements Listener {
     private int lastSiteId;
     private int maxHealth;
     private int health;
+    private int regenIdleSeconds;
+    private long lastHitAtMs;
     private boolean active;
     private BukkitTask statusTask;
     private BukkitTask restoreTask;
@@ -95,6 +102,8 @@ public class DTCManager implements Listener {
         FileConfiguration config = plugin.getConfig();
         this.maxHealth = Math.max(1,
                 config.getInt("dtc.max-health", 250));
+        this.regenIdleSeconds = Math.max(0,
+                config.getInt("dtc.regen-idle-seconds", 27));
         this.warningSeconds = Math.max(0,
                 config.getInt("dtc.warning-seconds", 180));
         this.scheduleZone = ContestDailyScheduler.parseZone(
@@ -134,12 +143,6 @@ public class DTCManager implements Listener {
 
     public boolean isActive() {
         return active;
-    }
-
-    /** DTC is a single core; site holos treat the live core as site 1. */
-    public int getActiveSiteId() {
-        if (active || isPendingStart()) return 1;
-        return 0;
     }
 
     /** True while DTC is live and the player is standing at the core (not the 80-block action-bar bubble). */
@@ -344,6 +347,7 @@ public class DTCManager implements Listener {
         cancelRestoreTask();
         restoreAllSiteCores();
         this.health = maxHealth;
+        this.lastHitAtMs = 0L;
         this.active = true;
         this.damageByPlayer.clear();
         this.corePresenceSeconds.clear();
@@ -463,6 +467,23 @@ public class DTCManager implements Listener {
         damageCore(player);
     }
 
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = false)
+    public void onCoreDamage(BlockDamageEvent event) {
+        if (!active || !isActiveCore(event.getBlock())) return;
+        if (!isLiveMiner(event.getPlayer())) return;
+        markHit();
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onCoreSwing(PlayerAnimationEvent event) {
+        if (!active || !hasCore()) return;
+        if (event.getAnimationType() != PlayerAnimationType.ARM_SWING) return;
+        Player player = event.getPlayer();
+        if (!isLiveMiner(player)) return;
+        Block target = player.getTargetBlock((Set<Material>) null, 6);
+        if (isActiveCore(target)) markHit();
+    }
+
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = false)
     public void onCorePlace(BlockPlaceEvent event) {
         if (isConfiguredCore(event.getBlock()) && (active || protectWhenInactive())) {
@@ -508,6 +529,7 @@ public class DTCManager implements Listener {
 
         health--;
         damageByPlayer.merge(player.getUniqueId(), 1, Integer::sum);
+        markHit();
 
         Block core = getCoreBlock();
         if (core != null) {
@@ -537,6 +559,53 @@ public class DTCManager implements Listener {
         }
 
         if (health <= 0) finish(player);
+    }
+
+    private void markHit() {
+        lastHitAtMs = System.currentTimeMillis();
+    }
+
+    private boolean isLiveMiner(Player player) {
+        if (player == null) return false;
+        GameMode mode = player.getGameMode();
+        if (mode != GameMode.SURVIVAL && mode != GameMode.ADVENTURE) return false;
+        return isPickaxe(player.getItemInHand());
+    }
+
+    private static boolean isPickaxe(ItemStack item) {
+        if (item == null) return false;
+        switch (item.getType()) {
+            case WOOD_PICKAXE:
+            case STONE_PICKAXE:
+            case IRON_PICKAXE:
+            case GOLD_PICKAXE:
+            case DIAMOND_PICKAXE:
+                return true;
+            default:
+                return false;
+        }
+    }
+
+    private void tickIdleRegen() {
+        if (regenIdleSeconds <= 0 || health >= maxHealth || lastHitAtMs <= 0L) return;
+        long idleMs = System.currentTimeMillis() - lastHitAtMs;
+        if (idleMs < regenIdleSeconds * 1000L) return;
+        regenerateCore();
+    }
+
+    private void regenerateCore() {
+        if (!active || health >= maxHealth) return;
+        health = maxHealth;
+        DtcSite site = siteOrNull(activeSiteId);
+        if (site != null) restoreSiteCore(site);
+        Block core = getCoreBlock();
+        if (core != null) {
+            core.getWorld().playEffect(core.getLocation(),
+                    Effect.STEP_SOUND, coreMaterial);
+            core.getWorld().playSound(core.getLocation(),
+                    Sound.DIG_STONE, 1F, 0.6F);
+        }
+        ApexTheme.broadcastChannel("DTC", "&7The core regenerated.");
     }
 
     private void finish(Player winner) {
@@ -651,6 +720,7 @@ public class DTCManager implements Listener {
         cancelStatusTask();
         statusTask = Bukkit.getScheduler().runTaskTimer(plugin, () -> {
             if (!active || !hasCore()) return;
+            tickIdleRegen();
             String bar = actionBarText();
             for (Player player : Bukkit.getOnlinePlayers()) {
                 if (isOnLiveCap(player)) {
@@ -1082,7 +1152,16 @@ public class DTCManager implements Listener {
                 topName = op.getName();
             }
         }
-        return ApexTheme.barDtc(health, maxHealth, healthColor(), topName);
+        return ApexTheme.barDtc(health, maxHealth, healthColor(), topName, regenHudSeconds());
+    }
+
+    private int regenHudSeconds() {
+        if (regenIdleSeconds <= 0 || health >= maxHealth || lastHitAtMs <= 0L) return 0;
+        long elapsed = System.currentTimeMillis() - lastHitAtMs;
+        if (elapsed < 3000L) return 0;
+        long remainMs = regenIdleSeconds * 1000L - elapsed;
+        if (remainMs <= 0L) return 0;
+        return (int) ((remainMs + 999L) / 1000L);
     }
 
     private String healthColor() {

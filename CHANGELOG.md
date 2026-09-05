@@ -2,6 +2,13 @@
 
 Player- and staff-facing notes for shipped changes. Newest first.
 
+## 2026-09-05 — DTC idle regen
+
+### Changed
+- **DTC:** if the core is not mined for **27 seconds**, lives restore to full. A pick swinging on it or a completed break resets the timer. Nearby HUD shows the regen countdown after a few seconds of idle.
+
+---
+
 ## 2026-09-05 — Bug hunt
 
 ### Fixed

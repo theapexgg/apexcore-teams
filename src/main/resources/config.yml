@@ -25,6 +25,8 @@ dtc:
   - '21:15'
   # A life is removed only after the core block is fully mined.
   max-health: 250
+  # If nobody mines the core for this long, lives restore to full. 0 = off.
+  regen-idle-seconds: 27
   announce-every-breaks: 25
   protect-when-inactive: true
   restore-delay-seconds: 5

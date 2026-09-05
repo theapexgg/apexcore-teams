@@ -435,14 +435,22 @@ public final class ApexTheme {
     }
 
     public static String barDtc(int health, int maxHealth, String healthColorAmpersand, String topName) {
+        return barDtc(health, maxHealth, healthColorAmpersand, topName, 0);
+    }
+
+    public static String barDtc(int health, int maxHealth, String healthColorAmpersand, String topName, int regenInSeconds) {
         String color = healthColorAmpersand != null ? healthColorAmpersand : "&a";
         String lives = color + Math.max(0, health) + "&7/&f" + Math.max(1, maxHealth) + " lives";
-        if (topName != null && !topName.isEmpty()) {
-            return ChatUtil.channel("DTC") + ChatUtil.color(
-                    lives + ApexTypography.SEP_META + "&7#1 &6" + topName);
+        String extra;
+        if (regenInSeconds > 0) {
+            extra = "&7regen &e" + regenInSeconds + "s";
+        } else if (topName != null && !topName.isEmpty()) {
+            extra = "&7#1 &6" + topName;
+        } else {
+            extra = "&fmine the core";
         }
         return ChatUtil.channel("DTC") + ChatUtil.color(
-                lives + ApexTypography.SEP_META + "&fmine the core");
+                lives + ApexTypography.SEP_META + extra);
     }
 
     // ── Boss chat broadcasts (centered stack, killstreak / outpost style) ─────
