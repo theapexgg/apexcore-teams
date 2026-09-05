@@ -2,6 +2,13 @@
 
 Player- and staff-facing notes for shipped changes. Newest first.
 
+## 2026-09-05 — Hardpoint lasts longer
+
+### Changed
+- **Hardpoint** hills stay up **2 minutes** (was 60s) and the event runs **10 minutes** (was 5.5). Five rotates, same as before — enough time to pearl in and actually fight. Live `config.yml` still on 60s / 5.5m rewrites on boot.
+
+---
+
 ## 2026-09-05 — Bug hunt
 
 ### Fixed
