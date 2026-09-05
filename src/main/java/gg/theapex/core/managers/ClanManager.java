@@ -970,7 +970,7 @@ public class ClanManager {
         if (prefixes == null || prefixes.isEmpty()) {
             prefixes = Arrays.asList(
                     "koth-", "citadel-", "clash-", "hardpoint-", "dtc-",
-                    "boss-", "bloodbath", "target-event", "locked-airdrop", "clanwar-");
+                    "boss-", "bloodbath", "target-event", "locked-airdrop", "clanwar-", "well-");
         }
         String lower = source.toLowerCase(Locale.ROOT);
         for (String raw : prefixes) {

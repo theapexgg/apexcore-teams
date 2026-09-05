@@ -29,7 +29,7 @@ public class SilverfishContest {
     /** Quiet timing warnings only (was spammy at 5 marks). */
     private static final int[] ANNOUNCE_AT = {60, 10};
 
-    /** Cash stays event-tier; Team Points sit under fishing (pit is easier to farm). */
+    /** Cash stays event-tier. Team Points stay on fight objectives. */
     private static final double[] DEFAULT_REWARDS = {2000.0, 1200.0, 700.0, 400.0, 250.0};
     private static final double[] DEFAULT_CLAN_POINT_REWARDS = ContestPlacementPayouts.SILVERFISH_CLAN_POINTS.clone();
 

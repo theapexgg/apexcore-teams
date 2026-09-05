@@ -37,10 +37,10 @@ public class CompetitiveQuestManager {
     private static final long WEEKLY_RESET_INTERVAL = 7 * 24 * 60 * 60 * 1000L;
     private static final long QUEST_SAVE_THROTTLE_MS = 25_000L;
 
-    private static final double DEFAULT_QUEST_CLAN_POINTS_EASY = 25;
-    private static final double DEFAULT_QUEST_CLAN_POINTS_NORMAL = 100;
-    private static final double DEFAULT_QUEST_CLAN_POINTS_HARD = 300;
-    private static final double DEFAULT_QUEST_CLAN_POINTS_WEEKLY = 2000;
+    private static final double DEFAULT_QUEST_CLAN_POINTS_EASY = 0;
+    private static final double DEFAULT_QUEST_CLAN_POINTS_NORMAL = 0;
+    private static final double DEFAULT_QUEST_CLAN_POINTS_HARD = 0;
+    private static final double DEFAULT_QUEST_CLAN_POINTS_WEEKLY = 0;
 
     public CompetitiveQuestManager(ApexCore plugin) {
         this.plugin = plugin;

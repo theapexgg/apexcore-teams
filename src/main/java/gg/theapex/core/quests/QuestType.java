@@ -82,8 +82,7 @@ public enum QuestType {
     }
 
     /**
-     * Weekly Team Points (2k) only for contested events. Kill / grind / crate / vote
-     * weeklies are alt-farmable and must not pad Top Team.
+     * Weekly Team Points stay on the fight tables. Quests do not pad Top Team.
      */
     public boolean paysWeeklyTeamPoints() {
         switch (this) {

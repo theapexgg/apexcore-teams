@@ -45,7 +45,7 @@ import java.util.concurrent.ThreadLocalRandom;
 public class EventManager {
 
     private static final int DEFAULT_WIN_MOBCOINS = 125;
-    private static final double DEFAULT_MINIGAME_WIN_CLAN_POINTS = 175;
+    private static final double DEFAULT_MINIGAME_WIN_CLAN_POINTS = 0;
     /** Countdown marks that re-broadcast the join call (easy to miss the initial host message). */
     private static final int[] COUNTDOWN_JOIN_REMINDER_SECONDS = {60, 30};
 
@@ -1536,7 +1536,9 @@ public class EventManager {
         String keyBit = keys > 1
                 ? "&6×" + keys + " Event Keys"
                 : "&6Event Keys";
-        return who + keyBit + "&7, &6MobCoins &7& &6Team Points";
+        double clanPts = plugin.getConfig().getDouble("clan-points.minigame-win", DEFAULT_MINIGAME_WIN_CLAN_POINTS);
+        String extra = clanPts > 0 ? "&7, &6MobCoins &7& &6Team Points" : "&7, &6MobCoins";
+        return who + keyBit + extra;
     }
 
     private double minigameBonusLootChancePercent() {

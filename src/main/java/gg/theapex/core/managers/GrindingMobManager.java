@@ -655,7 +655,7 @@ public class GrindingMobManager implements Listener {
             plugin.getStatsManager().addStat(killer.getUniqueId(), "silverfish_kills", 1);
         }
 
-        // No Team Points on baseline kills — contest placements still award CP.
+        // No Team Points on baseline kills — contest placements pay 0.
         // MobCoins: chance-gated (config mobcoins.per-mob.SILVERFISH).
 
         handleMobCoinReward(killer);

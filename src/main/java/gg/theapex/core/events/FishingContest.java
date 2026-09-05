@@ -29,7 +29,7 @@ public class FishingContest {
     /** Quiet timing warnings only. */
     private static final int[] ANNOUNCE_AT = {60, 10};
 
-    /** Cash stays event-tier so a slot beats a strong sell session. Team Points stay under Hardpoint. */
+    /** Cash stays event-tier so a slot beats a strong sell session. Team Points stay on fight objectives. */
     private static final double[] DEFAULT_REWARDS = {2500.0, 1500.0, 900.0, 500.0, 300.0};
     private static final double[] DEFAULT_CLAN_POINT_REWARDS = ContestPlacementPayouts.FISHING_CLAN_POINTS.clone();
 

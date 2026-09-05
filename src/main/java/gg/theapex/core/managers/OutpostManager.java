@@ -15,6 +15,7 @@ import gg.theapex.core.data.Outpost.*;
 import gg.theapex.core.util.OnlinePopulation;
 import gg.theapex.core.utils.ApexTheme;
 import gg.theapex.core.utils.ChatUtil;
+import gg.theapex.core.utils.ContestPresence;
 import gg.theapex.core.utils.TitleUtils;
 import gg.theapex.core.utils.VanillaXpUtil;
 import org.bukkit.*;
@@ -126,6 +127,7 @@ public class OutpostManager {
         instance = this;
         setupWorldGuard();
         loadOutpostStateFile();
+        migrateWellSeed();
         loadOutpostsFromConfig();
         migrateOwnersToStateFile();
         rebuildRegionIndex();
@@ -174,6 +176,7 @@ public class OutpostManager {
         holdNeutralWarnSent.clear();
         playerCaptureLockUntil.clear();
         loadOutpostStateFile();
+        migrateWellSeed();
         loadOutpostsFromConfig();
         rebuildRegionIndex();
         if (!capturedAtTime.isEmpty()) {
@@ -1468,14 +1471,21 @@ public class OutpostManager {
             case CLAN_POINTS_DRIP: {
                 Double preview = nextClanPointsDripPreview.remove(outpost.getId());
                 double points = preview != null ? preview : rollClanPointsDripAmount(config);
-                double applied = plugin.getClanManager().modifyCompetitivePoints(owner, points, true,
-                        "outpost-drip", "system", outpost.getId());
-                // Team chat only — frequent small ticks must never hit global chat.
-                broadcastToClan(owner,
-                        ApexTheme.prefix("&eOutpost payout"),
-                        ChatUtil.color("&6+" + formatPoints(applied) + " team points &7from &f"
-                                + outpost.getDisplayName() + "&7."));
-                // Roll the *following* payout so holos show "12 Team Points in 7m …" until it fires
+                if (isWellOutpost(outpost)) {
+                    int present = countOwnerBodiesOnPlate(outpost, owner);
+                    points = ContestPresence.scaleTeamPoints(plugin, points, present);
+                }
+                if (points > 0) {
+                    String source = isWellOutpost(outpost) ? "well-hold" : "outpost-drip";
+                    double applied = plugin.getClanManager().modifyCompetitivePoints(owner, points, true,
+                            source, "system", outpost.getId());
+                    if (applied > 0) {
+                        broadcastToClan(owner,
+                                ApexTheme.prefix("&eOutpost payout"),
+                                ChatUtil.color("&6+" + formatPoints(applied) + " team points &7from &f"
+                                        + outpost.getDisplayName() + "&7."));
+                    }
+                }
                 nextClanPointsDripPreview.put(outpost.getId(), rollClanPointsDripAmount(config));
                 break;
             }
@@ -2389,6 +2399,66 @@ public class OutpostManager {
     private void createDefaultConfig() {
         // This will be filled by config template
         plugin.getLogger().info("[OutpostManager] Creating default outpost configuration...");
+    }
+
+    private static boolean isWellOutpost(Outpost outpost) {
+        return outpost != null && "well".equalsIgnoreCase(outpost.getId());
+    }
+
+    /** Bodies on the plate at tick time — empty Well pays 0. */
+    private int countOwnerBodiesOnPlate(Outpost outpost, Clan owner) {
+        if (outpost == null || owner == null) return 0;
+        int present = 0;
+        for (Player p : Bukkit.getOnlinePlayers()) {
+            if (p == null || !p.isOnline() || p.isDead()) continue;
+            if (p.getGameMode() == GameMode.SPECTATOR || p.getGameMode() == GameMode.CREATIVE) continue;
+            Clan clan = plugin.getClanManager() != null ? plugin.getClanManager().getClanByPlayer(p) : null;
+            if (clan == null || !clan.getId().equals(owner.getId())) continue;
+            if (findOutpostCovering(p) == outpost) present++;
+        }
+        return present;
+    }
+
+    /**
+     * Adds The Well if live config still has four sites. Does not overwrite a staff region.
+     */
+    private void migrateWellSeed() {
+        int current = plugin.getConfig().getInt("outposts.well.seed-version", 0);
+        boolean missing = !plugin.getConfig().isConfigurationSection("outposts.well");
+        if (current >= 1 && !missing) return;
+        String path = "outposts.well";
+        if (missing || current < 1) {
+            if (!plugin.getConfig().isSet(path + ".name")) {
+                plugin.getConfig().set(path + ".name", "The Well");
+            }
+            if (!plugin.getConfig().isSet(path + ".region")) {
+                plugin.getConfig().set(path + ".region", "outpost_well");
+            }
+            plugin.getConfig().set(path + ".capture-time", 20);
+            plugin.getConfig().set(path + ".max-hold-minutes", 30);
+            plugin.getConfig().set(path + ".min-online", 5);
+            plugin.getConfig().set(path + ".hidden", false);
+            plugin.getConfig().set(path + ".post-capture-lock-mode", "none");
+            plugin.getConfig().set(path + ".capture-points", 0);
+            plugin.getConfig().set(path + ".owner", "None");
+            plugin.getConfig().set(path + ".rewards.clan_points_drip.interval", 120);
+            plugin.getConfig().set(path + ".rewards.clan_points_drip.amount", 12);
+            plugin.getConfig().set(path + ".rewards.clan_points_drip.first-interval", 120);
+            plugin.getConfig().set(path + ".seed-version", 1);
+            ensureRegionOnList("combat.no-knockback-regions", "outpost_well");
+            ensureRegionOnList("warzone.regions", "outpost_well");
+            plugin.saveConfig();
+            plugin.getLogger().info("[OutpostManager] Seeded The Well (30m hold, +12 Team Points / 2m). Bind WG with /outpost admin setregion well <region>.");
+        }
+    }
+
+    private void ensureRegionOnList(String path, String region) {
+        List<String> list = new ArrayList<String>(plugin.getConfig().getStringList(path));
+        for (String existing : list) {
+            if (existing != null && existing.equalsIgnoreCase(region)) return;
+        }
+        list.add(region);
+        plugin.getConfig().set(path, list);
     }
 
     /**

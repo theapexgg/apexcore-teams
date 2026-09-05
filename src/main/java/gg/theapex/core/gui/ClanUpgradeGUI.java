@@ -356,9 +356,11 @@ public class ClanUpgradeGUI {
         lore.add(color("&fBalance: &b&l" + clan.getTeamTokens()));
         lore.add(color(""));
         lore.add(color("&f&lHow to earn"));
-        lore.add(color(" &8» &7KoTH / Hardpoint placements"));
+        lore.add(color(" &8» &7KoTH / Hardpoint / DTC / Clash"));
         lore.add(color(" &8» &7Official event wins"));
-        lore.add(color(" &8» &7Weekly Team Challenges (tokens + points)"));
+        lore.add(color(" &8» &7Weekly Team Challenges"));
+        lore.add(color(" &8» &7Voting (&b+3&7)"));
+        lore.add(color(" &8» &7Killstreaks 100–1000"));
         lore.add(color(" &8» &7Voting (&b+3&7)"));
         lore.add(color(" &8» &7Killstreaks 100–1000"));
         lore.add(color(""));

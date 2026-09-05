@@ -71,4 +71,15 @@ pages:
   - content: '&8&m                              '
     height: 0.18
 
+  - content: '&3&lThe Well &8[&7Hold&8]'
+    height: 0.25
+  - content: '%apex_outpost_holo_status_well%'
+    height: 0.22
+  - content: '%apex_outpost_holo_lock_well%'
+    height: 0.18
+  - content: '%apex_outpost_holo_points_well%'
+    height: 0.34
+  - content: '&8&m                              '
+    height: 0.18
+
   actions: {}

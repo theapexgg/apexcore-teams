@@ -201,6 +201,8 @@ public class OutpostGUI {
                 return Material.ENCHANTMENT_TABLE;
             case "mint":
                 return Material.EMERALD;
+            case "well":
+                return Material.WATER_BUCKET;
             default:
                 return Material.BEACON;
         }
@@ -216,6 +218,8 @@ public class OutpostGUI {
                 return c("&8XP & defence &8· &7always open");
             case "mint":
                 return c("&8Kill money &8· &7coin multiplier");
+            case "well":
+                return c("&8Team Points &8· &730 minute hold");
             default:
                 return null;
         }
@@ -331,6 +335,7 @@ public class OutpostGUI {
         lore.add(c("&7buffs while you hold it."));
         lore.add("");
         lore.add(c("&7Held sites drop after &f1 hour"));
+        lore.add(c("&7The Well drops after &f30 minutes"));
         lore.add(c("&7Loot to vault. Keys to the team leader."));
         lore.add(RULE);
 

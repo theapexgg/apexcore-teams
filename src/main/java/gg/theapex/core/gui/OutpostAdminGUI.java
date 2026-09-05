@@ -350,6 +350,7 @@ public class OutpostAdminGUI implements Listener {
             case "forge": return Material.NETHER_STAR;
             case "shrine": return Material.COMPASS;
             case "mint": return Material.EMERALD;
+            case "well": return Material.WATER_BUCKET;
             case "drip": return Material.WATER_BUCKET;
             default: return Material.BEACON;
         }

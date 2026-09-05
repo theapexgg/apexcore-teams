@@ -105,11 +105,12 @@ public class TeamChallengeGUI {
         if (challenge.getTokenReward() > 0) {
             lore.add(color("&fReward: &b" + challenge.getTokenReward() + " Team Tokens"));
         }
-        if (challenge.getPointsReward() > 0) {
+        int pointsReward = TeamChallengeManager.claimablePoints(challenge);
+        if (pointsReward > 0) {
             lore.add(color((challenge.getTokenReward() > 0 ? "&f        " : "&fReward: ")
-                    + "&6" + challenge.getPointsReward() + " Team Points"));
+                    + "&6" + pointsReward + " Team Points"));
         }
-        if (challenge.getTokenReward() <= 0 && challenge.getPointsReward() <= 0) {
+        if (challenge.getTokenReward() <= 0 && pointsReward <= 0) {
             lore.add(color("&fReward: &7none"));
         }
         lore.add(color(""));

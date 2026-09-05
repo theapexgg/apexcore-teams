@@ -58,7 +58,7 @@ public class TargetEventManager implements Listener {
             "koth_colosseum", "koth_end_cap", "koth_dinosaur_cap", "mesa_koth_cap",
             "end_koth_zone", "conquest_zone",
             "thearsenal", "thearsenal_cap", "theforge_cap",
-            "outpostshrine_cap", "outpost_mint", "outpost_drip",
+            "outpostshrine_cap", "outpost_mint", "outpost_drip", "outpost_well",
             "arena_envoy",
             "hp_castle", "hp_mini_castle", "hp_big_tree", "hp_ice", "hp_grass", "hp_stones"
     );

@@ -2,6 +2,15 @@
 
 Player- and staff-facing notes for shipped changes. Newest first.
 
+## 2026-09-05 — Team Points on fight objectives
+
+### Changed
+- **Team Points** sit on the fights: KoTH, Citadel, Clash, Hardpoint, DTC, bosses. Fishing / silverfish contests, KOTL, chat games, quests, minigames, and votes pay **0**. Cash and tokens on those stay.
+- **The Well** is a 30-minute hold outpost. **+12 Team Points / 2 minutes** while your team is on the plate (1 body 50%, 2 75%, 3+ full). Closed below 5 online. No capture bonus. Flips after 30 minutes. Bind the pad: `/outpost admin setregion well <region>`.
+- Weekly `$` follows those fight sources plus The Well. Contest placements are off that board.
+
+---
+
 ## 2026-09-05 — Contest Team Points actually apply
 
 ### Fixed

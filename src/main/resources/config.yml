@@ -169,15 +169,14 @@ events:
     - 900
     - 500
     - 300
-    # Safe PvE — keep under Hardpoint / daily KoTH. Cash is the show-up prize.
+    # Cash is the show-up prize. Team Points stay on fight objectives.
     placement-clan-points:
-    - 200
-    - 120
-    - 75
-    - 45
-    - 25
-  # Live configs still on the old 1000 / 800 jackpot get rewritten once.
-  contest-clan-points-seed: 1
+    - 0
+    - 0
+    - 0
+    - 0
+    - 0
+  contest-clan-points-seed: 2
   silverfishcontest:
     enabled: true
     duration: 600
@@ -194,13 +193,12 @@ events:
     - 700
     - 400
     - 250
-    # Pit is easier than fishing — slightly under that contest.
     placement-clan-points:
-    - 150
-    - 90
-    - 55
-    - 35
-    - 20
+    - 0
+    - 0
+    - 0
+    - 0
+    - 0
   kotl:
     random-region: ''
     random-world: ''
@@ -270,22 +268,25 @@ clans:
       enabled: true
 clan-points:
   history-limit: 5000
-  minigame-win: 200
+  # Fight objectives pay via their own tables. These keys stay 0 so PvE / minigames cannot pad Top Team.
+  table-seed: 1
+  minigame-win: 0
   target-event-win: 150
   fishing-catch: 0
-  fishing-rare: 5
-  fishing-super-rare: 6
-  fishing-legendary: 7
+  fishing-rare: 0
+  fishing-super-rare: 0
+  fishing-legendary: 0
   pvp-kill: 0
   pvp-death: 0
   silvermite-kill: 0
-  kotl-win: 200
-  chat-game-win: 50
-  chat-game-win-streak: 100
-  quest-easy: 25
-  quest-normal: 100
-  quest-hard: 300
-  quest-weekly: 400
+  kotl-win: 0
+  chat-game-win: 0
+  chat-game-win-streak: 0
+  quest-easy: 0
+  quest-normal: 0
+  quest-hard: 0
+  quest-weekly: 0
+  vote: 0
 clan-points-chance:
   fishing-catch: 0.25
   silvermite-kill: 0
@@ -549,8 +550,7 @@ team-sprints:
   - target-event
   - locked-airdrop
   - clanwar-
-  - fishing-contest
-  - silverfish-contest
+  - well-
 contest-presence:
   enabled: true
   min-seconds: 5
@@ -1673,6 +1673,23 @@ outposts:
       x: 1884.3513919167165
       y: 20.0
       z: 1961.0272336971066
+  # 30-minute fight hold. Bind the WorldGuard pad: /outpost admin setregion well <region>
+  well:
+    name: The Well
+    region: outpost_well
+    capture-time: 20
+    max-hold-minutes: 30
+    min-online: 5
+    hidden: false
+    post-capture-lock-mode: none
+    capture-points: 0
+    seed-version: 1
+    owner: None
+    rewards:
+      clan_points_drip:
+        interval: 120
+        amount: 12
+        first-interval: 120
 duels:
   arenas:
     pokemon:
@@ -2229,6 +2246,7 @@ combat:
   - outpostshrine_cap
   - outpost_mint
   - outpost_drip
+  - outpost_well
   - conquest_zone
   cage-instant-god-apple: true
 kill-money-booster:
@@ -2303,6 +2321,7 @@ warzone:
   - outpostshrine_cap
   - outpost_mint
   - outpost_drip
+  - outpost_well
   - arena_envoy
   - hp_castle
   - hp_mini_castle

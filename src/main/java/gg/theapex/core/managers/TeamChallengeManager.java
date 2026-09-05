@@ -282,14 +282,10 @@ public class TeamChallengeManager {
         return " &7(" + sb.toString() + "&7).";
     }
 
-    /** Kill boards are farmable — tokens only, never Team Points. */
-    private static int claimablePoints(TeamChallenge challenge) {
+    /** Team Challenges pay tokens. Team Points come from the fight objectives themselves. */
+    public static int claimablePoints(TeamChallenge challenge) {
         if (challenge == null) return 0;
-        TeamChallengeType type = challenge.getTypeEnum();
-        if (type == TeamChallengeType.TEAM_KILLS || type == TeamChallengeType.UNIQUE_OPPONENTS) {
-            return 0;
-        }
-        return challenge.getPointsReward();
+        return 0;
     }
 
     private void startTasks() {

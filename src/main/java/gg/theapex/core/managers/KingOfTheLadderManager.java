@@ -199,9 +199,7 @@ public class KingOfTheLadderManager implements Listener {
         topSeconds.clear();
 
         String kotlHover = "&7Most seconds on the iron peak wins"
-                + "\n" + ApexTheme.metaLine("Rewards",
-                "&eevent key &7+ &a" + getRewardMobCoins() + " MobCoins &7+ &6"
-                        + getRewardClanPoints() + " Team Points");
+                + "\n" + ApexTheme.metaLine("Rewards", kotlRewardHover());
         ApexTheme.announceKotlStart(formatTime(secondsLeft), kotlHover);
 
         liveTask = Bukkit.getScheduler().runTaskTimer(plugin, () -> {
@@ -257,9 +255,7 @@ public class KingOfTheLadderManager implements Listener {
         if (winnerId != null) {
             Player winner = Bukkit.getPlayer(winnerId);
             String winnerName = winner != null ? winner.getName() : Bukkit.getOfflinePlayer(winnerId).getName();
-            String kotlHover = ApexTheme.metaLine("Rewards",
-                    "&eevent key &7+ &a" + getRewardMobCoins() + " MobCoins &7+ &6"
-                            + getRewardClanPoints() + " Team Points");
+            String kotlHover = ApexTheme.metaLine("Rewards", kotlRewardHover());
             ApexTheme.announceKotlWinner(winnerName, best, kotlHover);
             if (winner != null) {
                 rewardWinner(winner);
@@ -376,6 +372,16 @@ public class KingOfTheLadderManager implements Listener {
     private static String formatTime(int totalSeconds) {
         int s = Math.max(0, totalSeconds);
         return String.format("%d:%02d", s / 60, s % 60);
+    }
+
+    private String kotlRewardHover() {
+        StringBuilder sb = new StringBuilder("&eevent key &7+ &a");
+        sb.append(getRewardMobCoins()).append(" MobCoins");
+        int pts = getRewardClanPoints();
+        if (pts > 0) {
+            sb.append(" &7+ &6").append(pts).append(" Team Points");
+        }
+        return sb.toString();
     }
 
     private int getRewardClanPoints() {

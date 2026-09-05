@@ -140,13 +140,14 @@ public class VoteManager {
             boolean doubleVotesActive = WeekendRewardBoost.isVoteActive(plugin);
             int multiplier = WeekendRewardBoost.multiplier(plugin, WeekendRewardBoost.VOTE_CFG);
 
-            int clanPoints = 10 * multiplier;
+            int clanPoints = (int) Math.max(0, plugin.getConfig().getDouble("clan-points.vote", 0));
+            if (clanPoints > 0) clanPoints *= multiplier;
             int clanPointsGranted = 0;
             int teamTokensGranted = 0;
             Clan clan = null;
             if (plugin.getClanManager() != null) {
                 clan = plugin.getClanManager().getClanByPlayer(player);
-                if (clan != null) {
+                if (clan != null && clanPoints > 0) {
                     plugin.getClanManager().modifyCompetitivePoints(clan, clanPoints, true,
                             "vote-reward", player.getName(), "vote reward");
                     clanPointsGranted = clanPoints;
