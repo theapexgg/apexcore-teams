@@ -1472,8 +1472,9 @@ public class ShopManager {
         }
 
         public ItemStack getDisplayStack(int discountPercent, int currentStock) {
-            ItemStack display = realItem.clone();
+            ItemStack display = visibleShopIcon(realItem);
             ItemMeta meta = display.getItemMeta();
+            if (meta == null) return display;
             List<String> lore = (meta.hasLore()) ? new ArrayList<>(meta.getLore()) : new ArrayList<>();
 
             lore.add(ChatUtil.color("&8&m─────────────────"));
@@ -1503,6 +1504,44 @@ public class ShopManager {
 
         public ItemStack getRealItem() {
             return realItem.clone();
+        }
+
+        /**
+         * 1.8 survival (and some filters) skip {@code ENCHANTED_BOOK} with no
+         * StoredEnchantments NBT. Staff in creative still see those icons.
+         * Rebuild a clean display copy so players see the same shelf.
+         */
+        private ItemStack visibleShopIcon(ItemStack source) {
+            if (source == null) return new ItemStack(Material.BOOK);
+            if (source.getType() != Material.ENCHANTED_BOOK) {
+                return source.clone();
+            }
+            ItemMeta srcMeta = source.getItemMeta();
+            ItemStack book = new ItemStack(Material.ENCHANTED_BOOK);
+            EnchantmentStorageMeta meta = (EnchantmentStorageMeta) book.getItemMeta();
+            if (meta == null) return source.clone();
+            boolean stored = false;
+            if (srcMeta instanceof EnchantmentStorageMeta) {
+                for (Map.Entry<Enchantment, Integer> e
+                        : ((EnchantmentStorageMeta) srcMeta).getStoredEnchants().entrySet()) {
+                    if (e.getKey() == null || e.getValue() == null || e.getValue() <= 0) continue;
+                    meta.addStoredEnchant(e.getKey(), e.getValue(), true);
+                    stored = true;
+                }
+            }
+            if (!stored) {
+                meta.addStoredEnchant(Enchantment.DURABILITY, 1, true);
+                meta.addItemFlags(ItemFlag.HIDE_ENCHANTS, ItemFlag.HIDE_POTION_EFFECTS);
+            }
+            if (srcMeta != null) {
+                if (srcMeta.hasDisplayName()) meta.setDisplayName(srcMeta.getDisplayName());
+                if (srcMeta.hasLore()) meta.setLore(new ArrayList<String>(srcMeta.getLore()));
+                if (srcMeta.hasItemFlag(ItemFlag.HIDE_ENCHANTS)) {
+                    meta.addItemFlags(ItemFlag.HIDE_ENCHANTS);
+                }
+            }
+            book.setItemMeta(meta);
+            return book;
         }
 
         public double getPrice() {

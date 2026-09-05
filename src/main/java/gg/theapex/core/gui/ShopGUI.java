@@ -15,7 +15,10 @@ import org.bukkit.event.inventory.InventoryClickEvent;
 import org.bukkit.event.inventory.InventoryDragEvent;
 import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.InventoryHolder;
+import org.bukkit.enchantments.Enchantment;
+import org.bukkit.inventory.ItemFlag;
 import org.bukkit.inventory.ItemStack;
+import org.bukkit.inventory.meta.EnchantmentStorageMeta;
 import org.bukkit.inventory.meta.ItemMeta;
 
 import java.util.ArrayList;
@@ -298,9 +301,16 @@ public final class ShopGUI implements Listener {
         }
         lore.add(ChatUtil.color("&8&m─────────────────"));
         meta.setLore(lore);
+        if (meta instanceof EnchantmentStorageMeta) {
+            EnchantmentStorageMeta storage = (EnchantmentStorageMeta) meta;
+            if (!storage.hasStoredEnchants()) {
+                storage.addStoredEnchant(Enchantment.DURABILITY, 1, true);
+            }
+            storage.addItemFlags(ItemFlag.HIDE_ENCHANTS, ItemFlag.HIDE_POTION_EFFECTS);
+        }
         if (current) {
-            meta.addEnchant(org.bukkit.enchantments.Enchantment.DURABILITY, 1, true);
-            meta.addItemFlags(org.bukkit.inventory.ItemFlag.HIDE_ENCHANTS);
+            meta.addEnchant(Enchantment.DURABILITY, 1, true);
+            meta.addItemFlags(ItemFlag.HIDE_ENCHANTS);
         }
         item.setItemMeta(meta);
         return item;

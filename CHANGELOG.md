@@ -6,6 +6,7 @@ Player- and staff-facing notes for shipped changes. Newest first.
 
 ### Fixed
 - **`/shop` Enchant Shop** shows vanilla books again (Prot / Sharp / Unbreaking / Fire Aspect / Knockback / Power / Infinity) plus last-resort custom enchants. The book page had been left empty.
+- Survival players can see those book icons. Staff in creative still saw custom-enchant books with no stored vanilla NBT; 1.8 survival skipped them.
 
 ---
 
