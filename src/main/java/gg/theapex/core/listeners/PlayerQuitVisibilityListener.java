@@ -17,8 +17,8 @@ public class PlayerQuitVisibilityListener implements Listener {
     @EventHandler(priority = EventPriority.MONITOR)
     public void onQuit(PlayerQuitEvent event) {
         Player player = event.getPlayer();
-        PlayerVisibilityUtil.onPlayerQuit(player);
         ApexCore plugin = ApexCore.getInstance();
+        PlayerVisibilityUtil.onPlayerQuit(player, plugin);
         if (plugin != null && plugin.getMessageManager() != null) {
             plugin.getMessageManager().unload(player.getUniqueId());
         }

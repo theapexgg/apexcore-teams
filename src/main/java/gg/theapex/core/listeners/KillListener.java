@@ -277,8 +277,9 @@ public class KillListener implements Listener {
     @EventHandler(priority = EventPriority.MONITOR)
     public void onDeathPose(PlayerDeathEvent event) {
         Player victim = event.getEntity();
-        if (plugin.getCombatManager() != null && plugin.getCombatManager().consumeCombatLogDeath(victim)) {
-            // Combat-log quit: skip fall pose and force-remove the model from nearby clients.
+        boolean combatLog = plugin.getCombatManager() != null && plugin.getCombatManager().isCombatLogDeath(victim);
+        if (combatLog || !victim.isOnline()) {
+            // Combat-log / already disconnecting: skip fall pose (duplicate deaths would hang a corpse).
             PlayerVisibilityUtil.forceRemoveFromClients(victim, Bukkit.getOnlinePlayers());
             return;
         }

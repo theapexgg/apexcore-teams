@@ -6,6 +6,7 @@ import net.minecraft.server.v1_8_R3.PacketPlayOutPlayerInfo;
 import org.bukkit.Bukkit;
 import org.bukkit.craftbukkit.v1_8_R3.entity.CraftPlayer;
 import org.bukkit.entity.Player;
+import org.bukkit.plugin.Plugin;
 
 import java.util.Collection;
 import java.util.Map;
@@ -25,6 +26,8 @@ public final class PlayerVisibilityUtil {
     private static final Map<UUID, Set<UUID>> hiddenByViewer = new ConcurrentHashMap<>();
     /** Hidden player UUID -> viewers who cannot see them. */
     private static final Map<UUID, Set<UUID>> hiddenFromViewers = new ConcurrentHashMap<>();
+    /** Tracker destroy on the quit tick is unreliable on 1.8; re-send after they leave the world. */
+    private static final long[] QUIT_DESTROY_DELAYS = {1L, 5L};
 
     private PlayerVisibilityUtil() {}
 
@@ -71,12 +74,22 @@ public final class PlayerVisibilityUtil {
      * Clears hide tracking and force-destroys the quitting player's entity on every client.
      */
     public static void onPlayerQuit(Player quitting) {
+        onPlayerQuit(quitting, null);
+    }
+
+    /**
+     * Same as {@link #onPlayerQuit(Player)}, then re-sends destroy for the old entity id
+     * after the player is gone from the world. A fast rejoin gets a new entity id.
+     */
+    public static void onPlayerQuit(Player quitting, Plugin plugin) {
         if (quitting == null) return;
 
         clearTrackingForHidden(quitting.getUniqueId());
         hiddenByViewer.remove(quitting.getUniqueId());
 
+        int entityId = quitting.getEntityId();
         forceRemoveFromClients(quitting, Bukkit.getOnlinePlayers());
+        scheduleDestroyEntityId(plugin, entityId);
     }
 
     /**
@@ -92,12 +105,33 @@ public final class PlayerVisibilityUtil {
      * Sends {@link PacketPlayOutEntityDestroy} so clients drop the player model immediately.
      */
     public static void forceDestroyEntity(Player player, Collection<? extends Player> viewers) {
-        if (player == null || viewers == null || viewers.isEmpty()) return;
-        int entityId = player.getEntityId();
+        if (player == null) return;
+        forceDestroyEntityId(player.getEntityId(), viewers, player);
+    }
+
+    /**
+     * Destroys a captured entity id for every online viewer. Safe after the player has quit:
+     * a rejoin uses a new id, so the old ghost still drops.
+     */
+    public static void forceDestroyEntityId(int entityId, Collection<? extends Player> viewers) {
+        forceDestroyEntityId(entityId, viewers, null);
+    }
+
+    private static void scheduleDestroyEntityId(Plugin plugin, final int entityId) {
+        if (plugin == null || !plugin.isEnabled()) return;
+        for (long delay : QUIT_DESTROY_DELAYS) {
+            plugin.getServer().getScheduler().runTaskLater(plugin,
+                    () -> forceDestroyEntityId(entityId, Bukkit.getOnlinePlayers()), delay);
+        }
+    }
+
+    private static void forceDestroyEntityId(int entityId, Collection<? extends Player> viewers, Player except) {
+        if (viewers == null || viewers.isEmpty()) return;
         try {
             PacketPlayOutEntityDestroy packet = new PacketPlayOutEntityDestroy(entityId);
             for (Player viewer : viewers) {
-                if (viewer == null || viewer.equals(player) || !viewer.isOnline()) continue;
+                if (viewer == null || !viewer.isOnline()) continue;
+                if (except != null && viewer.equals(except)) continue;
                 ((CraftPlayer) viewer).getHandle().playerConnection.sendPacket(packet);
             }
         } catch (Throwable ignored) {

@@ -327,6 +327,7 @@ public class CombatManager implements Listener {
             if (!p.isDead()) {
                 p.setHealth(0.0);
             }
+            combatLogDeaths.remove(uuid);
             PlayerVisibilityUtil.forceRemoveFromClients(p, Bukkit.getOnlinePlayers());
         }
 
@@ -434,16 +435,12 @@ public class CombatManager implements Listener {
         actionBarOverrideMsg.remove(p.getUniqueId());
     }
 
-    /** @return true if this death was caused by combat-logging on disconnect. */
+    /**
+     * Peek: true while a disconnect combat-log death is being processed.
+     * Duplicate {@link PlayerDeathEvent}s on 1.8 must all skip the fall pose.
+     */
     public boolean isCombatLogDeath(Player p) {
         return p != null && combatLogDeaths.contains(p.getUniqueId());
-    }
-
-    /**
-     * @return true if this death was caused by combat-logging on disconnect; clears the flag.
-     */
-    public boolean consumeCombatLogDeath(Player p) {
-        return p != null && combatLogDeaths.remove(p.getUniqueId());
     }
 
     /**
