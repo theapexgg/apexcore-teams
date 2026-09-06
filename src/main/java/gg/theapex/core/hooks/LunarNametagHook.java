@@ -6,6 +6,8 @@ import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
 import org.bukkit.scheduler.BukkitTask;
 
+import java.util.UUID;
+
 /**
  * Lunar Client (Apollo) HCF-style nametags for Lunar viewers:
  * <pre>
@@ -72,6 +74,19 @@ public final class LunarNametagHook {
         if (refreshTask != null) {
             refreshTask.cancel();
             refreshTask = null;
+        }
+    }
+
+    /**
+     * Drops Apollo nametag overlay for a player who has left (or is leaving)
+     * so Lunar cannot pin a ghost model with the old UUID.
+     */
+    public static void reset(UUID playerId) {
+        if (playerId == null || !isAvailable()) return;
+        try {
+            Bridge.reset(playerId);
+        } catch (NoClassDefFoundError | Exception ignored) {
+            // Apollo missing or API mismatch — never break quit flow.
         }
     }
 
@@ -165,6 +180,16 @@ public final class LunarNametagHook {
     // ── Apollo API isolation ─────────────────────────────────────────────────
 
     private static final class Bridge {
+
+        static void reset(UUID playerId) {
+            com.lunarclient.apollo.module.nametag.NametagModule module =
+                    com.lunarclient.apollo.Apollo.getModuleManager()
+                            .getModule(com.lunarclient.apollo.module.nametag.NametagModule.class);
+            if (module == null) return;
+            com.lunarclient.apollo.recipients.Recipients everyone =
+                    com.lunarclient.apollo.recipients.Recipients.ofEveryone();
+            module.resetNametag(everyone, playerId);
+        }
 
         static void apply(Player player, Clan clan) {
             com.lunarclient.apollo.module.nametag.NametagModule module =

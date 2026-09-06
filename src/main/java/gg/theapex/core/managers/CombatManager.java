@@ -1,7 +1,6 @@
 package gg.theapex.core.managers;
 
 import gg.theapex.core.ApexCore;
-import gg.theapex.core.utils.PlayerVisibilityUtil;
 import gg.theapex.core.utils.TitleUtils;
 import org.bukkit.Bukkit;
 import org.bukkit.ChatColor;
@@ -328,7 +327,6 @@ public class CombatManager implements Listener {
                 p.setHealth(0.0);
             }
             combatLogDeaths.remove(uuid);
-            PlayerVisibilityUtil.forceRemoveFromClients(p, Bukkit.getOnlinePlayers());
         }
 
         clearTag(p);

@@ -1,13 +1,17 @@
 package gg.theapex.core.utils;
 
 import net.minecraft.server.v1_8_R3.EntityPlayer;
+import net.minecraft.server.v1_8_R3.Packet;
 import net.minecraft.server.v1_8_R3.PacketPlayOutEntityDestroy;
+import net.minecraft.server.v1_8_R3.PacketPlayOutEntityTeleport;
 import net.minecraft.server.v1_8_R3.PacketPlayOutPlayerInfo;
 import org.bukkit.Bukkit;
+import org.bukkit.Location;
 import org.bukkit.craftbukkit.v1_8_R3.entity.CraftPlayer;
 import org.bukkit.entity.Player;
 import org.bukkit.plugin.Plugin;
 
+import java.lang.reflect.Field;
 import java.util.Collection;
 import java.util.Map;
 import java.util.Set;
@@ -19,6 +23,8 @@ import java.util.concurrent.ConcurrentHashMap;
  *
  * <p>In 1.8, viewers who had a player hidden via {@code hidePlayer} may not receive the normal
  * entity-destroy packet when that player disconnects, leaving a client-side ghost model.
+ * Sending destroy/tab-remove on the quit tick is also unsafe: the tracker can re-spawn them
+ * before world removal, which freezes a mid-air orphan on the client.
  */
 public final class PlayerVisibilityUtil {
 
@@ -26,8 +32,33 @@ public final class PlayerVisibilityUtil {
     private static final Map<UUID, Set<UUID>> hiddenByViewer = new ConcurrentHashMap<>();
     /** Hidden player UUID -> viewers who cannot see them. */
     private static final Map<UUID, Set<UUID>> hiddenFromViewers = new ConcurrentHashMap<>();
-    /** Tracker destroy on the quit tick is unreliable on 1.8; re-send after they leave the world. */
-    private static final long[] QUIT_DESTROY_DELAYS = {1L, 5L};
+    /** After the player has left the world. Vanilla may already have sent both; duplicates are safe. */
+    private static final long[] QUIT_DESTROY_DELAYS = {1L, 3L, 5L, 10L, 20L};
+    /** 1.8 teleport packet uses floor(y * 32). Drop leftovers into the void if destroy is ignored. */
+    private static final int VOID_Y32 = -64 * 32;
+
+    private static Field teleportId;
+    private static Field teleportX;
+    private static Field teleportY;
+    private static Field teleportZ;
+    private static Field teleportYaw;
+    private static Field teleportPitch;
+    private static Field teleportOnGround;
+
+    static {
+        try {
+            Class<?> type = PacketPlayOutEntityTeleport.class;
+            teleportId = accessible(type, "a");
+            teleportX = accessible(type, "b");
+            teleportY = accessible(type, "c");
+            teleportZ = accessible(type, "d");
+            teleportYaw = accessible(type, "e");
+            teleportPitch = accessible(type, "f");
+            teleportOnGround = accessible(type, "g");
+        } catch (Throwable ignored) {
+            // NMS layout changed — void teleport is skipped; destroy/tab-remove still run.
+        }
+    }
 
     private PlayerVisibilityUtil() {}
 
@@ -71,15 +102,15 @@ public final class PlayerVisibilityUtil {
 
     /**
      * Called from a {@code PlayerQuitEvent} MONITOR handler after all other quit logic.
-     * Clears hide tracking and force-destroys the quitting player's entity on every client.
+     * Clears hide tracking. Does not send packets on this tick.
      */
     public static void onPlayerQuit(Player quitting) {
         onPlayerQuit(quitting, null);
     }
 
     /**
-     * Same as {@link #onPlayerQuit(Player)}, then re-sends destroy for the old entity id
-     * after the player is gone from the world. A fast rejoin gets a new entity id.
+     * Captures entity id and tab-remove on the quit tick, then wipes the old model
+     * after the player has left the world. A fast rejoin gets a new entity id.
      */
     public static void onPlayerQuit(Player quitting, Plugin plugin) {
         if (quitting == null) return;
@@ -88,13 +119,20 @@ public final class PlayerVisibilityUtil {
         hiddenByViewer.remove(quitting.getUniqueId());
 
         int entityId = quitting.getEntityId();
-        forceRemoveFromClients(quitting, Bukkit.getOnlinePlayers());
-        scheduleDestroyEntityId(plugin, entityId);
+        int x32 = 0;
+        int z32 = 0;
+        Location loc = quitting.getLocation();
+        if (loc != null) {
+            x32 = (int) Math.floor(loc.getX() * 32.0D);
+            z32 = (int) Math.floor(loc.getZ() * 32.0D);
+        }
+        PacketPlayOutPlayerInfo removeTab = snapshotRemoveFromTab(quitting);
+        scheduleQuitCleanup(plugin, entityId, x32, z32, removeTab);
     }
 
     /**
      * Drop the player model and tab entry on every client immediately.
-     * Call from quit / combat-log so they do not stay standing in the world.
+     * Do not call during {@code PlayerQuitEvent} — the tracker can re-spawn them.
      */
     public static void forceRemoveFromClients(Player player, Collection<? extends Player> viewers) {
         forceDestroyEntity(player, viewers);
@@ -117,11 +155,16 @@ public final class PlayerVisibilityUtil {
         forceDestroyEntityId(entityId, viewers, null);
     }
 
-    private static void scheduleDestroyEntityId(Plugin plugin, final int entityId) {
+    private static void scheduleQuitCleanup(Plugin plugin, final int entityId, final int x32, final int z32,
+                                            final PacketPlayOutPlayerInfo removeTab) {
         if (plugin == null || !plugin.isEnabled()) return;
         for (long delay : QUIT_DESTROY_DELAYS) {
-            plugin.getServer().getScheduler().runTaskLater(plugin,
-                    () -> forceDestroyEntityId(entityId, Bukkit.getOnlinePlayers()), delay);
+            plugin.getServer().getScheduler().runTaskLater(plugin, () -> {
+                Collection<? extends Player> viewers = Bukkit.getOnlinePlayers();
+                sendVoidTeleport(entityId, x32, z32, viewers);
+                forceDestroyEntityId(entityId, viewers);
+                sendToViewers(removeTab, viewers);
+            }, delay);
         }
     }
 
@@ -129,6 +172,55 @@ public final class PlayerVisibilityUtil {
         if (viewers == null || viewers.isEmpty()) return;
         try {
             PacketPlayOutEntityDestroy packet = new PacketPlayOutEntityDestroy(entityId);
+            sendToViewers(packet, viewers, except);
+        } catch (Throwable ignored) {
+            // NMS unavailable — vanilla disconnect still applies.
+        }
+    }
+
+    private static PacketPlayOutPlayerInfo snapshotRemoveFromTab(Player player) {
+        try {
+            EntityPlayer handle = ((CraftPlayer) player).getHandle();
+            return new PacketPlayOutPlayerInfo(
+                    PacketPlayOutPlayerInfo.EnumPlayerInfoAction.REMOVE_PLAYER, handle);
+        } catch (Throwable ignored) {
+            return null;
+        }
+    }
+
+    /**
+     * Sends {@link PacketPlayOutPlayerInfo} REMOVE_PLAYER so tab/nametag ghosts clear.
+     */
+    public static void forceRemoveFromTab(Player player, Collection<? extends Player> viewers) {
+        if (player == null || viewers == null || viewers.isEmpty()) return;
+        sendToViewers(snapshotRemoveFromTab(player), viewers, player);
+    }
+
+    private static void sendVoidTeleport(int entityId, int x32, int z32, Collection<? extends Player> viewers) {
+        if (viewers == null || viewers.isEmpty()) return;
+        if (teleportId == null || teleportX == null || teleportY == null || teleportZ == null) return;
+        try {
+            PacketPlayOutEntityTeleport packet = new PacketPlayOutEntityTeleport();
+            teleportId.setInt(packet, entityId);
+            teleportX.setInt(packet, x32);
+            teleportY.setInt(packet, VOID_Y32);
+            teleportZ.setInt(packet, z32);
+            if (teleportYaw != null) teleportYaw.setByte(packet, (byte) 0);
+            if (teleportPitch != null) teleportPitch.setByte(packet, (byte) 0);
+            if (teleportOnGround != null) teleportOnGround.setBoolean(packet, true);
+            sendToViewers(packet, viewers);
+        } catch (Throwable ignored) {
+            // Reflection mismatch — destroy/tab-remove still run.
+        }
+    }
+
+    private static void sendToViewers(Packet<?> packet, Collection<? extends Player> viewers) {
+        sendToViewers(packet, viewers, null);
+    }
+
+    private static void sendToViewers(Packet<?> packet, Collection<? extends Player> viewers, Player except) {
+        if (packet == null || viewers == null || viewers.isEmpty()) return;
+        try {
             for (Player viewer : viewers) {
                 if (viewer == null || !viewer.isOnline()) continue;
                 if (except != null && viewer.equals(except)) continue;
@@ -139,22 +231,10 @@ public final class PlayerVisibilityUtil {
         }
     }
 
-    /**
-     * Sends {@link PacketPlayOutPlayerInfo} REMOVE_PLAYER so tab/nametag ghosts clear.
-     */
-    public static void forceRemoveFromTab(Player player, Collection<? extends Player> viewers) {
-        if (player == null || viewers == null || viewers.isEmpty()) return;
-        try {
-            EntityPlayer handle = ((CraftPlayer) player).getHandle();
-            PacketPlayOutPlayerInfo packet = new PacketPlayOutPlayerInfo(
-                    PacketPlayOutPlayerInfo.EnumPlayerInfoAction.REMOVE_PLAYER, handle);
-            for (Player viewer : viewers) {
-                if (viewer == null || viewer.equals(player) || !viewer.isOnline()) continue;
-                ((CraftPlayer) viewer).getHandle().playerConnection.sendPacket(packet);
-            }
-        } catch (Throwable ignored) {
-            // NMS unavailable — vanilla disconnect still applies.
-        }
+    private static Field accessible(Class<?> type, String name) throws NoSuchFieldException {
+        Field field = type.getDeclaredField(name);
+        field.setAccessible(true);
+        return field;
     }
 
     private static void untrack(UUID viewerUuid, UUID targetUuid) {

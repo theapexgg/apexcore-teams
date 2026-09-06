@@ -2,6 +2,13 @@
 
 Player- and staff-facing notes for shipped changes. Newest first.
 
+## 2026-09-06 — Logout no longer freezes you in the air
+
+### Fixed
+- **Logout** no longer leaves a frozen player model where you jumped / disconnected, in or out of combat.
+
+---
+
 ## 2026-09-06 — Weekly reset Monday 20:00
 
 ### Changed

@@ -9,7 +9,6 @@ import gg.theapex.core.quests.QuestType;
 import gg.theapex.core.utils.ApexTheme;
 import gg.theapex.core.utils.BroadcastUtil;
 import gg.theapex.core.utils.DeathRespawnUtil;
-import gg.theapex.core.utils.PlayerVisibilityUtil;
 import gg.theapex.core.utils.StackableItemUtil;
 import gg.theapex.core.utils.StatTrakKillMessages;
 import gg.theapex.core.utils.VanillaXpUtil;
@@ -280,7 +279,6 @@ public class KillListener implements Listener {
         boolean combatLog = plugin.getCombatManager() != null && plugin.getCombatManager().isCombatLogDeath(victim);
         if (combatLog || !victim.isOnline()) {
             // Combat-log / already disconnecting: skip fall pose (duplicate deaths would hang a corpse).
-            PlayerVisibilityUtil.forceRemoveFromClients(victim, Bukkit.getOnlinePlayers());
             return;
         }
         DeathRespawnUtil.playDeathAnimation(plugin, victim);
