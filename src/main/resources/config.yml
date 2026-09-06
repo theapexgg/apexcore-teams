@@ -269,7 +269,7 @@ clans:
 clan-points:
   history-limit: 5000
   # Fight objectives pay via their own tables. These keys stay 0 so PvE / minigames cannot pad Top Team.
-  table-seed: 1
+    table-seed: 2
   minigame-win: 0
   target-event-win: 150
   fishing-catch: 0
@@ -538,6 +538,8 @@ team-sprints:
   timezone: Europe/Berlin
   start: 2026-08-21T20:00
   first-reset: 2026-08-31T00:00
+  # Later Mondays (7 Sep / 14 Sep / 21 Sep). Do not change first-reset mid-season.
+  weekly-reset-time: '20:00'
   # Weekly $ only mirrors these Team Point sources (prefix match). Season totals still get everything.
   weekly-sources:
   - koth-
@@ -1683,13 +1685,13 @@ outposts:
     hidden: false
     post-capture-lock-mode: none
     capture-points: 0
-    seed-version: 1
+    seed-version: 2
     owner: None
     rewards:
       clan_points_drip:
-        interval: 120
-        amount: 12
-        first-interval: 120
+        interval: 600
+        amount: 20
+        first-interval: 600
 duels:
   arenas:
     pokemon:
@@ -2343,24 +2345,24 @@ bloodbath:
   rewards:
     first:
       money: 1500
-      clan-points: 150
+      clan-points: 50
       tokens: 25
     second:
       money: 750
-      clan-points: 75
+      clan-points: 25
       tokens: 15
     third:
       money: 400
-      clan-points: 40
+      clan-points: 15
       tokens: 10
     money:
     - 2500
     - 1500
     - 800
     clan-points:
-    - 100
-    - 60
-    - 35
+    - 50
+    - 25
+    - 15
   enabled: true
   duration-seconds: 600
   min-players: 3

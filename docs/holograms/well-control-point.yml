@@ -12,7 +12,7 @@ pages:
 - lines:
   - content: '<#ANIM:wave:&3&l,&b&l>THE WELL</#ANIM>'
     height: 0.3
-  - content: '&7Hold 30 minutes &8· &7+12 Team Points / 2m'
+  - content: '&7Hold 30 minutes &8· &7+20 Team Points / 10m'
     height: 0.45
   - content: '&7Status &8» &f%apex_outpost_owner_well%'
     height: 0.25

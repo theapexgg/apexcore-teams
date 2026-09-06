@@ -2,11 +2,34 @@
 
 Player- and staff-facing notes for shipped changes. Newest first.
 
+## 2026-09-06 — Weekly reset Monday 20:00
+
+### Changed
+- Weekly Team Points now reset **Monday 20:00 CEST**, not midnight. Week 2 stays live until **7 Sep 20:00**; then 14 Sep / 21 Sep at 20:00. `/team top` copy matches.
+
+---
+
+## 2026-09-06 — Bloodbath and The Well pulled back
+
+### Changed
+- **Bloodbath** Team Points are a warzone sprinkle: **50 / 25 / 15** (was 100–150 on #1). Clash and hills stay the board.
+- **The Well** pays **+20 / 10 minutes** (was +12 / 2m). A full 30-minute hold is two or three ticks, not a spam printer.
+
+---
+
+## 2026-09-06 — APEX 3D crate tighter
+
+### Changed
+- **APEX crate** still does the orbit / vortex / pop, then fans all 4–6 prizes at once and flies them in overlapping. Full open is closer to **14s** instead of ~25s.
+- Only **one lightning** at the pop. Extra opens wait (or sneak-click to skip) instead of falling back to the chest GUI. Rings bias toward named / broadcast loot. Stands are marker FX — no walking through them, no stripping gear off them.
+
+---
+
 ## 2026-09-05 — Team Points on fight objectives
 
 ### Changed
 - **Team Points** sit on the fights: KoTH, Citadel, Clash, Hardpoint, DTC, bosses. Fishing / silverfish contests, KOTL, chat games, quests, minigames, and votes pay **0**. Cash and tokens on those stay.
-- **The Well** is a 30-minute hold outpost. **+12 Team Points / 2 minutes** while your team is on the plate (1 body 50%, 2 75%, 3+ full). Closed below 5 online. No capture bonus. Flips after 30 minutes. Bind the pad: `/outpost admin setregion well <region>`.
+- **The Well** is a 30-minute hold outpost. **+20 Team Points / 10 minutes** while your team is on the plate (1 body 50%, 2 75%, 3+ full). Closed below 5 online. No capture bonus. Flips after 30 minutes. Bind the pad: `/outpost admin setregion well <region>`.
 - Weekly `$` follows those fight sources plus The Well. Contest placements are off that board.
 
 ---

@@ -26,7 +26,7 @@ Companion to `minecraft-1.8.9.mdc`. CarbonSpigot 1.8.9 / Java 8 only.
 - **Team Tokens** = spendable upgrade currency
 - Do not award Team Points on raw PvP kills or deaths (farmable)
 - Do not pad Top Team from safe PvE (silvermite baseline CP stays 0; fishing / silverfish contests pay 0)
-- Team Points sit on fight objectives: KoTH, Citadel, Clash, Hardpoint, DTC, bosses, and The Well (30m hold)
+- Team Points sit on fight objectives: KoTH, Citadel, Clash, Hardpoint, DTC, bosses, and The Well (+20 / 10m hold). Bloodbath is a small warzone sprinkle, not a hill.
 - Keep sinks intentional when changing kill rewards or death tax
 
 ## Immersion copy

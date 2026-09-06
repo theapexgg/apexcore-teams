@@ -367,7 +367,7 @@ public class BloodbathManager implements Listener {
     }
 
     private List<Integer> pointsPodium() {
-        return podiumList("bloodbath.rewards.clan-points", 150, 90, 55);
+        return podiumList("bloodbath.rewards.clan-points", 50, 25, 15);
     }
 
     private List<Integer> podiumList(String path, int first, int second, int third) {

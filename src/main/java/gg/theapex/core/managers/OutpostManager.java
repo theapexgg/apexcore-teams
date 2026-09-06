@@ -2420,20 +2420,15 @@ public class OutpostManager {
     }
 
     /**
-     * Adds The Well if live config still has four sites. Does not overwrite a staff region.
+     * Adds The Well if missing, then keeps the 10-minute Team Points cadence in sync.
      */
     private void migrateWellSeed() {
         int current = plugin.getConfig().getInt("outposts.well.seed-version", 0);
         boolean missing = !plugin.getConfig().isConfigurationSection("outposts.well");
-        if (current >= 1 && !missing) return;
         String path = "outposts.well";
-        if (missing || current < 1) {
-            if (!plugin.getConfig().isSet(path + ".name")) {
-                plugin.getConfig().set(path + ".name", "The Well");
-            }
-            if (!plugin.getConfig().isSet(path + ".region")) {
-                plugin.getConfig().set(path + ".region", "outpost_well");
-            }
+        if (missing) {
+            plugin.getConfig().set(path + ".name", "The Well");
+            plugin.getConfig().set(path + ".region", "outpost_well");
             plugin.getConfig().set(path + ".capture-time", 20);
             plugin.getConfig().set(path + ".max-hold-minutes", 30);
             plugin.getConfig().set(path + ".min-online", 5);
@@ -2441,15 +2436,18 @@ public class OutpostManager {
             plugin.getConfig().set(path + ".post-capture-lock-mode", "none");
             plugin.getConfig().set(path + ".capture-points", 0);
             plugin.getConfig().set(path + ".owner", "None");
-            plugin.getConfig().set(path + ".rewards.clan_points_drip.interval", 120);
-            plugin.getConfig().set(path + ".rewards.clan_points_drip.amount", 12);
-            plugin.getConfig().set(path + ".rewards.clan_points_drip.first-interval", 120);
-            plugin.getConfig().set(path + ".seed-version", 1);
             ensureRegionOnList("combat.no-knockback-regions", "outpost_well");
             ensureRegionOnList("warzone.regions", "outpost_well");
-            plugin.saveConfig();
-            plugin.getLogger().info("[OutpostManager] Seeded The Well (30m hold, +12 Team Points / 2m). Bind WG with /outpost admin setregion well <region>.");
         }
+        if (current >= 2 && !missing) return;
+        plugin.getConfig().set(path + ".max-hold-minutes", 30);
+        plugin.getConfig().set(path + ".min-online", 5);
+        plugin.getConfig().set(path + ".rewards.clan_points_drip.interval", 600);
+        plugin.getConfig().set(path + ".rewards.clan_points_drip.amount", 20);
+        plugin.getConfig().set(path + ".rewards.clan_points_drip.first-interval", 600);
+        plugin.getConfig().set(path + ".seed-version", 2);
+        plugin.saveConfig();
+        plugin.getLogger().info("[OutpostManager] The Well seed " + current + " -> 2 (+20 Team Points / 10m). Bind WG with /outpost admin setregion well <region>.");
     }
 
     private void ensureRegionOnList(String path, String region) {

@@ -256,9 +256,9 @@ public class BloodbathEventManager implements Listener {
 
     private static int defaultTp(int rank) {
         switch (rank) {
-            case 0: return 150;
-            case 1: return 90;
-            default: return 55;
+            case 0: return 50;
+            case 1: return 25;
+            default: return 15;
         }
     }
 

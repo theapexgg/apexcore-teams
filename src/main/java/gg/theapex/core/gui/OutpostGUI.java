@@ -219,7 +219,7 @@ public class OutpostGUI {
             case "mint":
                 return c("&8Kill money &8· &7coin multiplier");
             case "well":
-                return c("&8Team Points &8· &730 minute hold");
+                return c("&8Team Points &8· &7every 10 minutes");
             default:
                 return null;
         }

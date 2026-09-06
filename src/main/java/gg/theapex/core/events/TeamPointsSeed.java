@@ -12,7 +12,7 @@ import java.util.List;
  */
 public final class TeamPointsSeed {
 
-    public static final int VERSION = 1;
+    public static final int VERSION = 2;
     private static final String PATH = "clan-points.table-seed";
 
     private TeamPointsSeed() {}
@@ -41,6 +41,11 @@ public final class TeamPointsSeed {
         plugin.getConfig().set("clan-points.pvp-death", 0);
         plugin.getConfig().set("clan-points.silvermite-kill", 0);
 
+        plugin.getConfig().set("bloodbath.rewards.first.clan-points", 50);
+        plugin.getConfig().set("bloodbath.rewards.second.clan-points", 25);
+        plugin.getConfig().set("bloodbath.rewards.third.clan-points", 15);
+        plugin.getConfig().set("bloodbath.rewards.clan-points", Arrays.asList(50, 25, 15));
+
         List<String> weekly = new ArrayList<String>(plugin.getConfig().getStringList("team-sprints.weekly-sources"));
         if (weekly.isEmpty()) {
             weekly.addAll(Arrays.asList(
@@ -56,7 +61,7 @@ public final class TeamPointsSeed {
         plugin.getConfig().set(PATH, VERSION);
         plugin.saveConfig();
         plugin.getLogger().info("[Team Points] table-seed " + seed + " -> " + VERSION
-                + " (fight objectives only; contests / quests / minigames / KOTL / chat / votes pay 0).");
+                + " (fight tables; Bloodbath 50/25/15; Well cadence is outpost seed).");
     }
 
     private static boolean containsPrefix(List<String> weekly, String prefix) {
