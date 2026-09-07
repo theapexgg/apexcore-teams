@@ -107,6 +107,7 @@ public class GUIListener implements Listener {
                 (plugin.getGuideGUI() != null && plugin.getGuideGUI().isGuideTitle(title)) ||
                 (plugin.getOnboardingGUI() != null && plugin.getOnboardingGUI().isOnboardingTitle(title)) ||
                 title.equals(RanksCommand.GUI_MENU_TITLE) ||
+                title.equals(VaultHubGUI.UI_TITLE) ||
                 (plugin.getRulesGUI() != null && plugin.getRulesGUI().isRulesInventory(title)) ||
                 title.equals(SetsCommand.GUI_MENU_TITLE) ||
                 title.equals(KothGUI.TITLE) ||
@@ -213,6 +214,7 @@ public class GUIListener implements Listener {
 
         // Holder-routed protected GUIs (immune to title renames)
         boolean holderProtected = topHolder instanceof CoinflipRollGUI.RollHolder
+                || topHolder instanceof VaultHubGUI.HubHolder
                 || topHolder instanceof KitManager.HubGUIHolder
                 || topHolder instanceof KitManager.SubGUIHolder
                 || topHolder instanceof KitManager.PreviewGUIHolder

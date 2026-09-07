@@ -176,6 +176,10 @@ public class VaultManager {
         return title != null && title.startsWith(ChatColor.GOLD + "Vault #");
     }
 
+    public boolean isAdminViewer(Player player) {
+        return player != null && adminViewers.containsKey(player.getUniqueId());
+    }
+
     public void saveVault(Player viewer, int vaultId, Inventory inv) {
         persistVault(viewer, vaultId, inv, true);
     }

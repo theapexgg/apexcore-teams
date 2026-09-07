@@ -1,8 +1,8 @@
 package gg.theapex.core.listeners;
 
 import gg.theapex.core.ApexCore;
+import gg.theapex.core.gui.VaultHubGUI;
 import gg.theapex.core.managers.VaultManager;
-import org.bukkit.ChatColor;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
@@ -27,19 +27,23 @@ public class VaultListener implements Listener {
         String title = event.getView().getTitle();
         if (!VaultManager.isVaultTitle(title)) return;
 
+        boolean ownVault = !vaultManager.isAdminViewer(player);
         try {
             String[] parts = title.split("#");
             if (parts.length < 2) {
-                vaultManager.forceCloseVault(player); // Failsafe
-                return;
+                vaultManager.forceCloseVault(player);
+            } else {
+                int vaultId = Integer.parseInt(parts[1].trim());
+                vaultManager.saveVault(player, vaultId, event.getInventory());
             }
-
-            int vaultId = Integer.parseInt(parts[1].trim());
-            vaultManager.saveVault(player, vaultId, event.getInventory());
         } catch (Exception e) {
             plugin.getLogger().severe("Error saving vault for " + player.getName() + ": " + e.getMessage());
-            vaultManager.forceCloseVault(player); // Release lock to prevent player getting stuck
+            vaultManager.forceCloseVault(player);
         }
+
+        if (!ownVault) return;
+        VaultHubGUI hub = plugin.getVaultHubGUI();
+        if (hub != null) hub.openAfterVaultClose(player);
     }
 
     @EventHandler

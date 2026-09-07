@@ -2,6 +2,13 @@
 
 Player- and staff-facing notes for shipped changes. Newest first.
 
+## 2026-09-07 — Esc from /pv returns to the vault menu
+
+### Changed
+- Closing a personal vault (Esc or `/pv 6`) opens **Private Vaults** again instead of dumping you into the world. Staff inspect (`/pv 6 <player>`) still closes. Combat, death, and quit skip the return.
+
+---
+
 ## 2026-09-07 — APEX unlocks vault 6
 
 ### Fixed
