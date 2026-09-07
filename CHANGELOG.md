@@ -2,6 +2,13 @@
 
 Player- and staff-facing notes for shipped changes. Newest first.
 
+## 2026-09-07 — APEX unlocks vault 6
+
+### Fixed
+- **APEX `/pv 6`** now opens. Vault count (and APEX's no-cooldown) follows `apex.rank.*` like `/kit` and `/ec`, not only the leftover `apex.vault.*` nodes. `/ranks` already advertised 6 vaults.
+
+---
+
 ## 2026-09-06 — Logout no longer freezes you in the air
 
 ### Fixed

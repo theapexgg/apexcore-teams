@@ -56,7 +56,8 @@ public class VaultHubGUI implements Listener {
             } else {
                 vaultIcon = new ItemBuilder(Material.MINECART)
                         .setName("&c&lVault #" + vaultId + " &7(Locked)")
-                        .setLore("&7Capacity: &f54 Slots", "&7Status: &cLocked", "", "&cRequires &bVIP &cor higher", "&ePurchase at: store.theapex.gg")
+                        .setLore("&7Capacity: &f54 Slots", "&7Status: &cLocked", "",
+                                "&7Needs " + requiredRankLabel(vaultId), "&7store.theapex.gg")
                         .build();
             }
             inv.setItem(vaultSlots[i], vaultIcon);
@@ -97,6 +98,14 @@ public class VaultHubGUI implements Listener {
                 sendUpsellMessage(player, clickedVaultId);
             }
         }
+    }
+
+    /** Vault 1 is free. 2–3 Warrior, 4 Vanguard, 5 Serpent, 6 APEX. */
+    private static String requiredRankLabel(int vaultId) {
+        if (vaultId >= 6) return "&6APEX";
+        if (vaultId == 5) return "&aSerpent";
+        if (vaultId == 4) return "&dVanguard";
+        return "&bWarrior";
     }
 
     private void sendUpsellMessage(Player player, int vaultId) {

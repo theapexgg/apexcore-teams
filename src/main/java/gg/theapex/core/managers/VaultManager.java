@@ -37,15 +37,21 @@ public class VaultManager {
     }
 
     /**
-     * Quantity-based progression matching the APEX Monetization Strategy.
+     * Paid ranks use {@code apex.rank.*} (same as /kit, /ec, /fix).
+     * {@code apex.vault.*} still works for store vouchers / legacy nodes.
      */
     public int getMaxVaults(Player player) {
-        if (player.hasPermission("apex.vault.apex")) return 6;      // $50 Tier
-        if (player.hasPermission("apex.vault.serpent")) return 5;   // $25 Tier
-        if (player.hasPermission("apex.vault.vanguard")) return 4;  // $15 Tier
-        if (player.hasPermission("apex.vault.warrior")) return 3;
-        if (player.hasPermission("apex.vault.vip")) return 2;       // $5 Tier
-        return 1; // Default Free Tier (apex.vault.free)
+        if (hasVaultTier(player, "apex")) return 6;
+        if (hasVaultTier(player, "serpent")) return 5;
+        if (hasVaultTier(player, "vanguard")) return 4;
+        if (hasVaultTier(player, "warrior")) return 3;
+        if (player.hasPermission("apex.vault.vip")) return 2;
+        return 1;
+    }
+
+    private static boolean hasVaultTier(Player player, String tier) {
+        return player.hasPermission("apex.vault." + tier)
+                || player.hasPermission("apex.rank." + tier);
     }
 
     public boolean canAccessVault(Player player, int vaultId) {
@@ -264,12 +270,11 @@ public class VaultManager {
     }
 
     private int getCooldownSeconds(Player p) {
-        if (p.hasPermission("apex.vault.apex") || p.hasPermission("apex.vault.bypass")) return 0;
-        if (p.hasPermission("apex.vault.serpent")) return 1;
-        if (p.hasPermission("apex.vault.vanguard")) return 2;
-        if (p.hasPermission("apex.vault.warrior") || p.hasPermission("apex.rank.warrior")) return 3;
-        if (p.hasPermission("apex.vault.vip")) return 3;
-        return 5; // Default free player cooldown to prevent DB spam
+        if (hasVaultTier(p, "apex") || p.hasPermission("apex.vault.bypass")) return 0;
+        if (hasVaultTier(p, "serpent")) return 1;
+        if (hasVaultTier(p, "vanguard")) return 2;
+        if (hasVaultTier(p, "warrior") || p.hasPermission("apex.vault.vip")) return 3;
+        return 5;
     }
 
     public void forceCloseVault(Player player) {

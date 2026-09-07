@@ -759,18 +759,38 @@ permissions:
   apex.reclaim:
     description: Allows access to /reclaim through rank-specific permissions
     default: false
+  apex.vault.warrior:
+    description: Three personal vaults (Warrior)
+    default: false
+  apex.vault.vanguard:
+    description: Four personal vaults (Vanguard)
+    default: false
+  apex.vault.serpent:
+    description: Five personal vaults (Serpent)
+    default: false
+  apex.vault.apex:
+    description: Six personal vaults and no PV cooldown (APEX)
+    default: false
   apex.rank.warrior:
     description: Warrior rank reclaim permission
     default: false
+    children:
+      apex.vault.warrior: true
   apex.rank.vanguard:
     description: Vanguard rank reclaim permission
     default: false
+    children:
+      apex.vault.vanguard: true
   apex.rank.serpent:
     description: Serpent rank reclaim permission
     default: false
+    children:
+      apex.vault.serpent: true
   apex.rank.apex:
     description: APEX rank reclaim permission
     default: false
+    children:
+      apex.vault.apex: true
   apex.jailcredits.admin:
     description: Allows staff/store commands to give, take, set, and view Jail Credits
     default: op
