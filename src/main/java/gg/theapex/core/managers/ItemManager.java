@@ -58,6 +58,8 @@ public class ItemManager implements Listener {
     private static final int TITAN_CHUG_TICKS = 20 * 60 * 5;
     private static final int RAGE_CHUG_TICKS = 20 * 60 * 7;
     private static final int APEX_CHUG_TICKS = 20 * 60 * 10;
+    /** Regen IV + Res III window on Apex Stim. Strength still uses {@link #APEX_CHUG_TICKS}. */
+    private static final int APEX_COCKTAIL_TICKS = 20 * 45;
     /**
      * Per-player baseline effects that existed before stimulant overrides.
      * Baselines are captured once per effect type and restored after the last
@@ -81,6 +83,7 @@ public class ItemManager implements Listener {
 
     /** 1.8 double-fires interact, and spawn holograms also fire entity-interact. */
     private final Set<UUID> voucherRedeemedThisTick = ConcurrentHashMap.newKeySet();
+    private final Set<UUID> stimRedeemedThisTick = ConcurrentHashMap.newKeySet();
 
     // --- SET BONUS CACHE ---
     private final Map<UUID, SetBonus> activeSetCache = new ConcurrentHashMap<>();
@@ -144,6 +147,7 @@ public class ItemManager implements Listener {
         invalidateCache(e.getPlayer().getUniqueId());
         renameSessions.remove(e.getPlayer().getUniqueId());
         voucherRedeemedThisTick.remove(e.getPlayer().getUniqueId());
+        stimRedeemedThisTick.remove(e.getPlayer().getUniqueId());
         specialPotionCooldowns.remove(e.getPlayer().getUniqueId());
         clearStimulantState(e.getPlayer().getUniqueId());
     }
@@ -177,6 +181,8 @@ public class ItemManager implements Listener {
         activeSetCache.clear();
         renameSessions.clear();
         specialPotionCooldowns.clear();
+        voucherRedeemedThisTick.clear();
+        stimRedeemedThisTick.clear();
         stimulantBaselines.clear();
         activeStimEffects.clear();
     }
@@ -1289,9 +1295,24 @@ public class ItemManager implements Listener {
     /** @deprecated use {@link #createTitanStimulant()} */
     public ItemStack createStrengthIIBurstPotion() { return createTitanStimulant(); }
 
-    // ----- Apex Stim — Strength I chug (10:00) -----
+    // ----- Apex Stim — Strength I (10:00) + Regen IV / Res III (0:45) -----
     public ItemStack createApexStim() {
-        return createStrengthChug("apex_stim", "&d&lApex Stim", "&c", "&c", APEX_CHUG_TICKS, (short) 8257);
+        ItemStack potion = new ItemStack(Material.POTION, 1, (short) 8257);
+        ItemMeta meta = potion.getItemMeta();
+        meta.setDisplayName(ChatColor.translateAlternateColorCodes('&', "&d&lApex Stim"));
+        meta.addItemFlags(ItemFlag.HIDE_POTION_EFFECTS);
+        List<String> lore = new ArrayList<>();
+        lore.add(ChatColor.translateAlternateColorCodes('&', "&8▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬"));
+        lore.add(ChatColor.translateAlternateColorCodes('&', "&e| &cStrength &c1 &7(" + formatChugClock(APEX_CHUG_TICKS) + ")"));
+        lore.add(ChatColor.translateAlternateColorCodes('&', "&e| &dRegen 4 &7+ &eRes 3 &7(" + formatChugClock(APEX_COCKTAIL_TICKS) + ")"));
+        lore.add(ChatColor.translateAlternateColorCodes('&', "&8▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬"));
+        lore.add(ChatColor.translateAlternateColorCodes('&', "&7Right-click to stim"));
+        meta.setLore(lore);
+        potion.setItemMeta(meta);
+        NBTItem nbt = new NBTItem(potion);
+        nbt.setString("apex_item_type", "special_potion");
+        nbt.setString("apex_special_potion", "apex_stim");
+        return nbt.getItem();
     }
 
     private ItemStack createStrengthChug(String nbtType, String name, String labelColor, String valueColor,
@@ -1305,7 +1326,7 @@ public class ItemManager implements Listener {
         lore.add(ChatColor.translateAlternateColorCodes('&', "&e| " + labelColor + "Strength " + valueColor + "1"));
         lore.add(ChatColor.translateAlternateColorCodes('&', "&e| &7Duration: &f" + formatChugClock(durationTicks)));
         lore.add(ChatColor.translateAlternateColorCodes('&', "&8▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬"));
-        lore.add(ChatColor.translateAlternateColorCodes('&', "&7Drink to chug"));
+        lore.add(ChatColor.translateAlternateColorCodes('&', "&7Right-click to chug"));
         meta.setLore(lore);
         potion.setItemMeta(meta);
         NBTItem nbt = new NBTItem(potion);
@@ -1858,37 +1879,27 @@ public class ItemManager implements Listener {
     // =========================================================================
 
     /**
-     * Named Strength chugs redeem after the drink animation completes (not on right-click start).
+     * Block vanilla drink finish so leftover bottle data cannot overlay (or delete) stim effects.
+     * Instant redeem is {@link #tryRedeemSpecialPotion}; this is the fallback if a drink still completes.
      */
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
     public void onSpecialPotionConsume(PlayerItemConsumeEvent e) {
         ItemStack item = e.getItem();
-        if (item == null || item.getType() != Material.POTION || !item.hasItemMeta()) return;
+        if (item == null || item.getType() != Material.POTION) return;
+        if (resolveSpecialPotionType(item, item.getItemMeta()) == null) return;
 
-        ItemMeta meta = item.getItemMeta();
-        String potionType = resolveSpecialPotionType(item, meta);
-        if (potionType == null) return;
-
+        e.setCancelled(true);
         Player p = e.getPlayer();
-        String blocked = stimBlockedReason(p);
-        if (blocked != null) {
-            e.setCancelled(true);
-            p.sendMessage(blocked);
+        if (stimRedeemedThisTick.contains(p.getUniqueId())) {
             p.updateInventory();
             return;
         }
-        long now = System.currentTimeMillis();
-        long cooldownUntil = specialPotionCooldowns.getOrDefault(p.getUniqueId(), 0L);
-        if (cooldownUntil > now) {
-            e.setCancelled(true);
-            long left = (cooldownUntil - now + 999L) / 1000L;
-            p.sendMessage(ChatColor.RED + "Special potions are on cooldown for " + left + "s.");
+        ItemStack hand = p.getItemInHand();
+        if (hand == null || hand.getType() != Material.POTION) {
+            p.updateInventory();
             return;
         }
-
-        applySpecialPotionEffects(p, potionType);
-        specialPotionCooldowns.put(p.getUniqueId(), now + SPECIAL_POTION_COOLDOWN_MS);
-        stripVanillaDrinkEffects(p, potionType);
+        tryRedeemSpecialPotion(p, hand);
     }
 
     /**
@@ -1999,7 +2010,12 @@ public class ItemManager implements Listener {
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = false)
     public void onLoadoutVoucherEntity(PlayerInteractEntityEvent e) {
         Player p = e.getPlayer();
-        if (!tryRedeemLoadoutVoucher(p, p.getItemInHand())) return;
+        ItemStack hand = p.getItemInHand();
+        if (tryRedeemSpecialPotion(p, hand)) {
+            e.setCancelled(true);
+            return;
+        }
+        if (!tryRedeemLoadoutVoucher(p, hand)) return;
         e.setCancelled(true);
     }
 
@@ -2009,8 +2025,18 @@ public class ItemManager implements Listener {
 
         Player p = e.getPlayer();
         ItemStack hand = p.getItemInHand();
+        if (hand == null || hand.getType() == Material.AIR) return;
 
-        if (hand == null || hand.getType() == Material.AIR || !hand.hasItemMeta() || !hand.getItemMeta().hasDisplayName()) return;
+        if (hand.getType() == Material.POTION && tryRedeemSpecialPotion(p, hand)) {
+            e.setCancelled(true);
+            e.setUseItemInHand(Event.Result.DENY);
+            if (e.getAction() == Action.RIGHT_CLICK_BLOCK) {
+                e.setUseInteractedBlock(Event.Result.DENY);
+            }
+            return;
+        }
+
+        if (!hand.hasItemMeta() || !hand.getItemMeta().hasDisplayName()) return;
 
         ItemMeta meta = hand.getItemMeta();
         String name = ChatColor.stripColor(meta.getDisplayName());
@@ -2176,20 +2202,6 @@ public class ItemManager implements Listener {
         }
 
         // XP bottles — handled by XPBottleListener (must block vanilla throw separately)
-
-        // Special potions — only block drink start while on cooldown; effects apply on finish (see onSpecialPotionConsume)
-        if (hand.getType() == Material.POTION) {
-            String potionType = resolveSpecialPotionType(hand, meta);
-            if (potionType != null) {
-                long cooldownUntil = specialPotionCooldowns.getOrDefault(p.getUniqueId(), 0L);
-                if (cooldownUntil > System.currentTimeMillis()) {
-                    e.setCancelled(true);
-                    long left = (cooldownUntil - System.currentTimeMillis() + 999L) / 1000L;
-                    p.sendMessage(ChatColor.RED + "Special potions are on cooldown for " + left + "s.");
-                }
-                return;
-            }
-        }
 
         // Private vault unlocker
         if (hand.getType() == Material.PAPER && meta.hasLore()) {
@@ -2546,6 +2558,50 @@ public class ItemManager implements Listener {
         return name.endsWith("_SWORD") || name.endsWith("_AXE") || type == Material.BOW;
     }
 
+    /** Instant stim redeem. Returns true when this click was a special potion (consumed or blocked). */
+    private boolean tryRedeemSpecialPotion(Player p, ItemStack hand) {
+        if (p == null || hand == null || hand.getType() != Material.POTION) return false;
+        ItemMeta meta = hand.hasItemMeta() ? hand.getItemMeta() : null;
+        String potionType = resolveSpecialPotionType(hand, meta);
+        if (potionType == null) return false;
+
+        UUID uuid = p.getUniqueId();
+        if (stimRedeemedThisTick.contains(uuid)) return true;
+        stimRedeemedThisTick.add(uuid);
+        Bukkit.getScheduler().runTask(plugin, new Runnable() {
+            @Override
+            public void run() {
+                stimRedeemedThisTick.remove(uuid);
+            }
+        });
+
+        String blocked = stimBlockedReason(p);
+        if (blocked != null) {
+            p.sendMessage(blocked);
+            p.updateInventory();
+            return true;
+        }
+
+        long now = System.currentTimeMillis();
+        long cooldownUntil = specialPotionCooldowns.getOrDefault(uuid, 0L);
+        if (cooldownUntil > now) {
+            long left = (cooldownUntil - now + 999L) / 1000L;
+            p.sendMessage(ChatColor.RED + "Special potions are on cooldown for " + left + "s.");
+            p.updateInventory();
+            return true;
+        }
+
+        applySpecialPotionEffects(p, potionType);
+        specialPotionCooldowns.put(uuid, now + SPECIAL_POTION_COOLDOWN_MS);
+        consumeItem(p, hand);
+        stripVanillaDrinkEffects(p, potionType);
+        return true;
+    }
+
+    private static boolean isApexStimType(String potionType) {
+        return "hyper".equals(potionType) || "apex_stim".equals(potionType);
+    }
+
     private String resolveSpecialPotionType(ItemStack item, ItemMeta meta) {
         try {
             NBTItem nbt = new NBTItem(item);
@@ -2572,9 +2628,12 @@ public class ItemManager implements Listener {
         int ticks = chugTicksFor(potionType);
         if (ticks <= 0) return;
         applyStimulantEffect(p, PotionEffectType.INCREASE_DAMAGE, 0, ticks);
-        if ("hyper".equals(potionType) || "apex_stim".equals(potionType)) {
+        if (isApexStimType(potionType)) {
+            applyStimulantEffect(p, PotionEffectType.REGENERATION, 3, APEX_COCKTAIL_TICKS);
+            applyStimulantEffect(p, PotionEffectType.DAMAGE_RESISTANCE, 2, APEX_COCKTAIL_TICKS);
             p.sendMessage(ChatColor.translateAlternateColorCodes('&',
-                    "&8[&d&lApex Stim&8] &dStrength I &7for &f" + formatChugClock(ticks) + "&7."));
+                    "&8[&d&lApex Stim&8] &dRegen IV &7+ &eRes III &7for &f" + formatChugClock(APEX_COCKTAIL_TICKS)
+                            + "&7, &cStrength I &7for &f" + formatChugClock(ticks) + "&7."));
         } else if ("strength3".equals(potionType) || "rage_serum".equals(potionType)) {
             p.sendMessage(ChatColor.translateAlternateColorCodes('&',
                     "&8[&c&lRage Serum&8] &cStrength I &7for &f" + formatChugClock(ticks) + "&7."));
@@ -2594,7 +2653,7 @@ public class ItemManager implements Listener {
 
     /**
      * Vanilla bottle data still applies a 3:00 Strength or Regen overlay.
-     * Re-assert the chug window next tick and drop leftover Apex cocktail effects.
+     * Re-assert stim effects next tick. Leftover Apex bottles used to lose Regen / Res here.
      */
     private void stripVanillaDrinkEffects(Player p, final String potionType) {
         Bukkit.getScheduler().runTaskLater(plugin, new Runnable() {
@@ -2608,9 +2667,9 @@ public class ItemManager implements Listener {
                 if (ticks > 0) {
                     applyStimulantEffect(p, PotionEffectType.INCREASE_DAMAGE, 0, ticks);
                 }
-                if ("hyper".equals(potionType) || "apex_stim".equals(potionType)) {
-                    p.removePotionEffect(PotionEffectType.REGENERATION);
-                    p.removePotionEffect(PotionEffectType.DAMAGE_RESISTANCE);
+                if (isApexStimType(potionType)) {
+                    applyStimulantEffect(p, PotionEffectType.REGENERATION, 3, APEX_COCKTAIL_TICKS);
+                    applyStimulantEffect(p, PotionEffectType.DAMAGE_RESISTANCE, 2, APEX_COCKTAIL_TICKS);
                     p.removePotionEffect(PotionEffectType.SLOW);
                 }
             }

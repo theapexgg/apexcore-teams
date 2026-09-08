@@ -2,6 +2,14 @@
 
 Player- and staff-facing notes for shipped changes. Newest first.
 
+## 2026-09-08 — Apex Stim is Regen 4 / Res 3 again
+
+### Fixed
+- **Apex Stim** applies **Regen IV + Resistance III** for **0:45** (plus Strength I for **10:00**). Drink finish used to strip Regen / Res, so leftover bottles did nothing.
+- **Stims** land on right-click. No drink animation, so spawn / looking at a player cannot eat the click.
+
+---
+
 ## 2026-09-07 — Esc from /pv returns to the vault menu
 
 ### Changed
