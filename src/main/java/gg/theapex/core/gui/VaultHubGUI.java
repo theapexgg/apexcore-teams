@@ -46,17 +46,19 @@ public class VaultHubGUI implements Listener {
         openHub(player, false);
     }
 
-    /** Next-tick reopen after Esc from a personal vault. Skips combat, quit, and other GUIs. */
+    /** Reopen after Esc from a personal vault. Skips combat, quit, cursor items, and other GUIs. */
     public void openAfterVaultClose(Player player) {
         Bukkit.getScheduler().runTaskLater(plugin, new Runnable() {
             @Override
             public void run() {
                 if (!plugin.isEnabled() || !player.isOnline() || player.isDead()) return;
                 if (plugin.getCombatManager() != null && plugin.getCombatManager().isTagged(player)) return;
+                if (plugin.getVaultManager() != null && plugin.getVaultManager().hasOpenOrPendingVault(player)) return;
+                if (hasCursorItem(player)) return;
                 if (!isIdleInventory(player)) return;
                 openHub(player, true);
             }
-        }, 1L);
+        }, 2L);
     }
 
     private void openHub(Player player, boolean returning) {
@@ -176,6 +178,11 @@ public class VaultHubGUI implements Listener {
         if (view == null) return true;
         InventoryType type = view.getType();
         return type == InventoryType.CRAFTING || type == InventoryType.CREATIVE;
+    }
+
+    private static boolean hasCursorItem(Player player) {
+        ItemStack cursor = player.getItemOnCursor();
+        return cursor != null && cursor.getType() != Material.AIR && cursor.getAmount() > 0;
     }
 
     /** Vault 1 is free. 2–3 Warrior, 4 Vanguard, 5 Serpent, 6 APEX. */

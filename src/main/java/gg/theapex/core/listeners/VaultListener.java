@@ -34,7 +34,7 @@ public class VaultListener implements Listener {
                 vaultManager.forceCloseVault(player);
             } else {
                 int vaultId = Integer.parseInt(parts[1].trim());
-                vaultManager.saveVault(player, vaultId, event.getInventory());
+                vaultManager.saveVault(player, vaultId, event.getView().getTopInventory());
             }
         } catch (Exception e) {
             plugin.getLogger().severe("Error saving vault for " + player.getName() + ": " + e.getMessage());

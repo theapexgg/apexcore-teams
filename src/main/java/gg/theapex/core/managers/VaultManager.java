@@ -19,7 +19,9 @@ import java.math.BigInteger;
 import java.security.MessageDigest;
 import java.util.Base64;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 
 public class VaultManager {
@@ -28,6 +30,8 @@ public class VaultManager {
     private final Map<UUID, UUID> adminViewers = new HashMap<>();
     /** ownerId:vaultId -> viewer holding the session (prevents concurrent PV overwrite dupes) */
     private final Map<String, UUID> vaultSessions = new HashMap<>();
+    /** Viewer currently loading a vault (async). Blocks spam-click stale-copy dupes. */
+    private final Set<UUID> pendingOpens = new HashSet<UUID>();
 
     // APEX Standard: All vaults are exactly 54 slots (6 rows)
     private static final int VAULT_SIZE = 54;
@@ -60,7 +64,7 @@ public class VaultManager {
             return false;
         }
 
-        if (openVaults.containsKey(player.getUniqueId())) {
+        if (hasOpenOrPendingVault(player)) {
             player.sendMessage(ChatColor.RED + "Close your current vault first!");
             return false;
         }
@@ -120,30 +124,56 @@ public class VaultManager {
         return Math.min(6, base + bonus);
     }
 
+    public boolean hasOpenOrPendingVault(Player player) {
+        if (player == null) return false;
+        UUID id = player.getUniqueId();
+        return openVaults.containsKey(id) || pendingOpens.contains(id);
+    }
+
     private void loadAndOpen(Player viewer, UUID targetId, int vaultId, boolean isAdminView) {
-        if (!tryAcquireVaultSession(targetId, vaultId, viewer.getUniqueId())) {
+        UUID viewerId = viewer.getUniqueId();
+        if (!pendingOpens.add(viewerId)) {
+            viewer.sendMessage(ChatColor.RED + "Close your current vault first!");
+            return;
+        }
+        if (!tryAcquireVaultSession(targetId, vaultId, viewerId)) {
+            pendingOpens.remove(viewerId);
             viewer.sendMessage(ChatColor.RED + "This vault is currently open by another player. Try again later.");
             return;
         }
 
         Bukkit.getScheduler().runTaskAsynchronously(plugin, () -> {
-            Inventory vaultInv = loadVault(targetId, vaultId, viewer.getName());
+            Inventory vaultInv;
+            try {
+                vaultInv = loadVault(targetId, vaultId, viewer.getName());
+            } catch (Exception e) {
+                Bukkit.getScheduler().runTask(plugin, () -> abortPendingOpen(viewerId, targetId, vaultId));
+                return;
+            }
             Bukkit.getScheduler().runTask(plugin, () -> {
+                pendingOpens.remove(viewerId);
+                if (!ownsSession(targetId, vaultId, viewerId)) return;
                 if (!viewer.isOnline()) {
-                    releaseVaultSession(targetId, vaultId, viewer.getUniqueId());
+                    releaseVaultSession(targetId, vaultId, viewerId);
                     return;
                 }
+                if (openVaults.containsKey(viewerId)) return;
                 if (plugin.getPetManager() != null) {
                     plugin.getPetManager().repairInventory(vaultInv);
                 }
                 HiddenItemLore.sanitizeInventory(vaultInv);
                 viewer.openInventory(vaultInv);
-                openVaults.put(viewer.getUniqueId(), vaultId);
+                openVaults.put(viewerId, vaultId);
                 if (isAdminView) {
-                    adminViewers.put(viewer.getUniqueId(), targetId);
+                    adminViewers.put(viewerId, targetId);
                 }
             });
         });
+    }
+
+    private void abortPendingOpen(UUID viewerId, UUID targetId, int vaultId) {
+        pendingOpens.remove(viewerId);
+        releaseVaultSession(targetId, vaultId, viewerId);
     }
 
     public Inventory loadVault(UUID ownerId, int vaultId, String viewerName) {
@@ -287,30 +317,40 @@ public class VaultManager {
     }
 
     private void forceCloseVault(UUID viewerId) {
+        pendingOpens.remove(viewerId);
         Integer vaultId = openVaults.remove(viewerId);
         UUID ownerId = adminViewers.remove(viewerId);
         if (ownerId == null) ownerId = viewerId;
         if (vaultId != null) releaseVaultSession(ownerId, vaultId, viewerId);
+        releaseSessionsHeldBy(viewerId);
     }
 
     private static String vaultSessionKey(UUID ownerId, int vaultId) {
         return ownerId + ":" + vaultId;
     }
 
+    private boolean ownsSession(UUID ownerId, int vaultId, UUID viewerId) {
+        return viewerId.equals(vaultSessions.get(vaultSessionKey(ownerId, vaultId)));
+    }
+
     private boolean tryAcquireVaultSession(UUID ownerId, int vaultId, UUID viewerId) {
         String key = vaultSessionKey(ownerId, vaultId);
-        UUID holder = vaultSessions.get(key);
-        if (holder == null) {
-            vaultSessions.put(key, viewerId);
-            return true;
-        }
-        return holder.equals(viewerId);
+        if (vaultSessions.containsKey(key)) return false;
+        vaultSessions.put(key, viewerId);
+        return true;
     }
 
     private void releaseVaultSession(UUID ownerId, int vaultId, UUID viewerId) {
         String key = vaultSessionKey(ownerId, vaultId);
         UUID holder = vaultSessions.get(key);
         if (viewerId.equals(holder)) vaultSessions.remove(key);
+    }
+
+    private void releaseSessionsHeldBy(UUID viewerId) {
+        java.util.Iterator<Map.Entry<String, UUID>> it = vaultSessions.entrySet().iterator();
+        while (it.hasNext()) {
+            if (viewerId.equals(it.next().getValue())) it.remove();
+        }
     }
 
     // --- SERIALIZATION & HASHING (Unchanged but optimized) ---

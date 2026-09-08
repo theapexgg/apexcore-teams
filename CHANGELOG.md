@@ -2,6 +2,13 @@
 
 Player- and staff-facing notes for shipped changes. Newest first.
 
+## 2026-09-08 — Private vault double-open dupe
+
+### Fixed
+- Spam-clicking a vault from the menu could open a stale copy and write it back. Only one load runs at a time. Esc-to-menu waits 2 ticks and skips if an item is still on the cursor.
+
+---
+
 ## 2026-09-08 — Apex Stim is Regen 4 / Res 3 again
 
 ### Fixed
