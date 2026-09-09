@@ -100,6 +100,8 @@ public class Clan {
     /** Delimiter for strike records: timestamp|admin|reason */
     public static final String STRIKE_RECORD_DELIM = "|";
     private List<String> strikeRecords = new ArrayList<>();
+    /** Player UUIDs already auto-struck for a cheat jail on this clan this season. */
+    private List<String> autoCheatStrikeUuids = new ArrayList<String>();
 
     // ─── Upgrades ────────────────────────────────────────────────────────────
     private int vaultLevel = 1;
@@ -184,6 +186,7 @@ public class Clan {
         if (pointHistory    == null) pointHistory     = new ArrayList<>();
         if (tokenHistory    == null) tokenHistory     = new ArrayList<>();
         if (strikeRecords   == null) strikeRecords    = new ArrayList<>();
+        if (autoCheatStrikeUuids == null) autoCheatStrikeUuids = new ArrayList<String>();
         if (pendingRewards  == null) pendingRewards   = new ArrayList<>();
         if (memberNameCache == null) memberNameCache  = new LinkedHashMap<>();
         if (upgradeLevels   == null) upgradeLevels    = new LinkedHashMap<>();
@@ -720,6 +723,49 @@ public class Clan {
     public void clearStrikes() {
         strikes = 0;
         strikeRecords.clear();
+        if (autoCheatStrikeUuids != null) autoCheatStrikeUuids.clear();
+    }
+
+    public List<String> getAutoCheatStrikeUuids() {
+        if (autoCheatStrikeUuids == null) autoCheatStrikeUuids = new ArrayList<String>();
+        return autoCheatStrikeUuids;
+    }
+
+    public boolean hasAutoCheatStrike(UUID uuid) {
+        return uuid != null && getAutoCheatStrikeUuids().contains(uuid.toString());
+    }
+
+    public void markAutoCheatStrike(UUID uuid) {
+        if (uuid == null) return;
+        String id = uuid.toString();
+        if (!getAutoCheatStrikeUuids().contains(id)) {
+            getAutoCheatStrikeUuids().add(id);
+        }
+    }
+
+    public boolean unmarkAutoCheatStrike(UUID uuid) {
+        return uuid != null && getAutoCheatStrikeUuids().remove(uuid.toString());
+    }
+
+    /**
+     * Removes one strike whose stored reason contains {@code needle} (newest first).
+     * @return true if a record was removed
+     */
+    public boolean removeStrikeRecordContaining(String needle) {
+        if (needle == null || needle.isEmpty() || strikeRecords == null || strikeRecords.isEmpty()) {
+            return false;
+        }
+        String want = needle.toLowerCase(Locale.ROOT);
+        for (int i = strikeRecords.size() - 1; i >= 0; i--) {
+            String[] parts = parseStrikeRecord(strikeRecords.get(i));
+            if (parts == null || parts.length < 3 || parts[2] == null) continue;
+            if (parts[2].toLowerCase(Locale.ROOT).contains(want)) {
+                strikeRecords.remove(i);
+                if (strikes > 0) strikes--;
+                return true;
+            }
+        }
+        return false;
     }
 
     // ─────────────────────────────────────────────────────────────────────────

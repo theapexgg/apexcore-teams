@@ -176,7 +176,8 @@ public class ClanAdminGUI implements Listener {
         infoLore.add(cc("&7KDR: &f" + DF.format(clan.getKDR())));
         infoLore.add(cc("&7KoTH Wins: &6" + clan.getKothWins()));
         infoLore.add(cc("&7Balance: &a$" + DF.format(clan.getBalance())));
-        infoLore.add(cc("&7Strikes: " + (clan.getStrikes() >= 2 ? "&c" : "&e") + clan.getStrikes() + "/3"));
+        infoLore.add(cc("&7Strikes: " + (clan.getStrikes() >= 2 ? "&c" : "&e") + clan.getStrikes()
+                + "/" + cm.getStrikeMax()));
         if (clan.getAnnouncement() != null && !clan.getAnnouncement().isEmpty()) {
             infoLore.add(cc("&7MOTD: &f" + clan.getAnnouncement()));
         }
@@ -213,14 +214,14 @@ public class ClanAdminGUI implements Listener {
         inv.setItem(SLOT_STRIKE, makeItem(Material.REDSTONE,
                 cc("&c&lISSUE STRIKE"),
                 Arrays.asList(cc("&7Left-click, then type a reason in chat."),
-                        cc("&8Standing tax: 1st=−10% of all points, 2nd=−20%, 3rd=disband."),
+                        cc("&8Standing tax: 1st=−20% of all points, 2nd=−40%, 3rd=disband."),
                         cc("&8The cut stays on the board until the strike is removed."))));
 
         inv.setItem(SLOT_RMSTRIKE, makeItem(Material.EMERALD,
                 cc("&a&lREMOVE LAST STRIKE"),
                 Arrays.asList(cc("&7Removes the most recent strike."),
                         cc("&7Restores that slice of points on the board."),
-                        cc("&7Current: &e" + clan.getStrikes() + "/3"))));
+                        cc("&7Current: &e" + clan.getStrikes() + "/" + plugin.getClanManager().getStrikeMax()))));
 
         inv.setItem(SLOT_CLRSTRIKE, makeItem(Material.BARRIER,
                 cc("&e&lCLEAR ALL STRIKES"),
@@ -437,7 +438,7 @@ public class ClanAdminGUI implements Listener {
                 plugin.getClanManager().saveClan(clan);
                 plugin.getClanManager().updateLeaderboard();
                 staff.sendMessage(ChatColor.GREEN + "✔ Removed one strike. Now: "
-                        + clan.getStrikes() + "/3");
+                        + clan.getStrikes() + "/" + plugin.getClanManager().getStrikeMax());
                 int tax = plugin.getClanManager().getActiveStrikePenaltyPercent(clan);
                 if (tax > 0) {
                     staff.sendMessage(ChatColor.GRAY + "Standing board tax is now -" + tax + "%.");

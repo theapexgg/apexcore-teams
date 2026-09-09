@@ -262,10 +262,24 @@ clans:
     max: 3
     disband-at: 3
     penalties:
-    - 10
     - 20
+    - 40
+    penalty-seed: 2
     announce:
       enabled: true
+    auto-on-ban:
+      enabled: true
+      categories:
+      - Cheating
+      - Exploiting
+      - Refusing SS
+      - Botting
+      - Combat Cheating
+      lookback-days: 7
+      min-tenure-hours: 1
+      once-per-player: true
+      force-remove: true
+      reverse-on-false-unban: true
 clan-points:
   history-limit: 5000
   # Hills / Citadel / The Well pay via their own tables. Bosses are a loot path (tiny TP sprinkle).

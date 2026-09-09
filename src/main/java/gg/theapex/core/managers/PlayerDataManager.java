@@ -8,6 +8,7 @@ import com.mongodb.client.model.ReturnDocument;
 import com.mongodb.client.model.UpdateOptions;
 import com.mongodb.client.model.Updates;
 import gg.theapex.core.ApexCore;
+import gg.theapex.core.data.ClanStint;
 import gg.theapex.core.data.PlayerData;
 import gg.theapex.core.data.Punishment;
 import gg.theapex.core.utils.BukkitSerialization;
@@ -149,6 +150,48 @@ public class PlayerDataManager {
         if (!(raw instanceof List)) return out;
         for (Object o : (List<?>) raw) {
             if (o instanceof Number) out.add(((Number) o).longValue());
+        }
+        return out;
+    }
+
+    private static void loadClanStints(PlayerData data, Object raw) {
+        if (!(raw instanceof List) || data == null) return;
+        List<ClanStint> stints = new ArrayList<ClanStint>();
+        for (Object o : (List<?>) raw) {
+            String clanId = null;
+            Object joinedRaw = null;
+            Object leftRaw = null;
+            if (o instanceof Document) {
+                Document d = (Document) o;
+                clanId = d.getString("clanId");
+                joinedRaw = d.get("joinedAt");
+                leftRaw = d.get("leftAt");
+            } else if (o instanceof Map) {
+                Map<?, ?> m = (Map<?, ?>) o;
+                Object idObj = m.get("clanId");
+                clanId = idObj != null ? String.valueOf(idObj) : null;
+                joinedRaw = m.get("joinedAt");
+                leftRaw = m.get("leftAt");
+            } else {
+                continue;
+            }
+            if (clanId == null || clanId.isEmpty()) continue;
+            long joined = joinedRaw instanceof Number ? ((Number) joinedRaw).longValue() : 0L;
+            long left = leftRaw instanceof Number ? ((Number) leftRaw).longValue() : 0L;
+            stints.add(new ClanStint(clanId, joined, left));
+        }
+        data.setClanStints(stints);
+    }
+
+    private static List<Document> snapshotClanStints(PlayerData data) {
+        List<Document> out = new ArrayList<Document>();
+        if (data == null) return out;
+        for (ClanStint s : data.getClanStints()) {
+            if (s == null || s.getClanId() == null || s.getClanId().isEmpty()) continue;
+            out.add(new Document()
+                    .append("clanId", s.getClanId())
+                    .append("joinedAt", s.getJoinedAt())
+                    .append("leftAt", s.getLeftAt()));
         }
         return out;
     }
@@ -433,6 +476,16 @@ public class PlayerDataManager {
                         data.getJailFlags().add(f);
                 }
 
+                loadClanStints(data, doc.get("clanStints"));
+                Object locksRaw = doc.get("cheatRejoinLockClanIds");
+                if (locksRaw instanceof List) {
+                    for (Object o : (List<?>) locksRaw) {
+                        if (o != null) data.addCheatRejoinLock(String.valueOf(o));
+                    }
+                }
+                data.setLastCheatBanClanId(doc.getString("lastCheatBanClanId"));
+                data.setLastCheatBanIssuedStrike(doc.getBoolean("lastCheatBanIssuedStrike", false));
+
                 // ── Apex+ flag ─────────────────────────────────────────────
                 data.setApexPlus(doc.getBoolean("apexPlusPersisted", false));
 
@@ -689,6 +742,10 @@ public class PlayerDataManager {
         final String  staffArmorBackupSnap     = data.getStaffArmorBackup();
         final boolean staffModePersistedSnap   = data.isStaffModePersisted();
         final List<String> jailFlagsSnap      = new ArrayList<>(data.getJailFlags());
+        final List<Document> clanStintsSnap   = snapshotClanStints(data);
+        final List<String> cheatRejoinLocksSnap = new ArrayList<String>(data.getCheatRejoinLockClanIds());
+        final String lastCheatBanClanIdSnap = data.getLastCheatBanClanId();
+        final boolean lastCheatBanIssuedStrikeSnap = data.isLastCheatBanIssuedStrike();
         final Map<String, Integer> virtualCrateKeysSnap = new LinkedHashMap<>(data.getVirtualCrateKeys());
 
         // Inventory / ender / vault
@@ -813,6 +870,10 @@ public class PlayerDataManager {
                         .append("jailCredits",     jailCreditsSnap)
                         .append("jailTaskFinished", jailTaskFinishedSnap)
                         .append("jailFlags",       jailFlagsSnap)
+                        .append("clanStints",      clanStintsSnap)
+                        .append("cheatRejoinLockClanIds", cheatRejoinLocksSnap)
+                        .append("lastCheatBanClanId", lastCheatBanClanIdSnap)
+                        .append("lastCheatBanIssuedStrike", lastCheatBanIssuedStrikeSnap)
                         .append("vaultContents",   vcDoc)
                         .append("vaultHashes",     vhDoc);
 

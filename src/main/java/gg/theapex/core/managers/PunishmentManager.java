@@ -419,6 +419,9 @@ public class PunishmentManager {
             }
 
             broadcastBanAnnounce(targetName, issuerName, reason, duration);
+            if (plugin.getClanManager() != null) {
+                plugin.getClanManager().onCheatBan(targetUUID, targetName, reason);
+            }
 
         } else if (type == Punishment.Type.MUTE) {
             if (target != null) {
@@ -509,8 +512,12 @@ public class PunishmentManager {
         }
 
         List<Punishment> history = getHistory(targetUUID);
+        String revokedBanReason = null;
         for (Punishment p : history) {
             if (p.getType() == type && p.isActive()) {
+                if (type == Punishment.Type.BAN && p.getReason() != null) {
+                    revokedBanReason = p.getReason();
+                }
                 p.setActive(false);
                 p.setRemovedBy(issuer.getName());
                 p.setRemoveReason("Manual Revoke");
@@ -532,6 +539,10 @@ public class PunishmentManager {
                 Player target = Bukkit.getPlayer(targetUUID);
                 if (target != null) plugin.getJailManager().unjailPlayer(target);
                 else plugin.getJailManager().forceOfflineUnjail(targetUUID);
+                if (!countsTowardLadder && plugin.getClanManager() != null
+                        && plugin.getClanManager().isAutoStrikeBanReason(revokedBanReason)) {
+                    plugin.getClanManager().onFalseCheatUnban(targetUUID, targetName);
+                }
             } else if (type == Punishment.Type.BLACKLIST) {
                 unregisterBlacklistIps(targetUUID);
             }

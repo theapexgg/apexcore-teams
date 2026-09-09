@@ -208,6 +208,13 @@ public class PlayerData {
     private String      jailInventoryBackup;
     private String      jailArmorBackup;
 
+    /** Recent clan roster stretches (newest last). Cap in {@link #recordClanJoin}. */
+    private List<ClanStint> clanStints = new ArrayList<ClanStint>();
+    /** Clan ids this player cannot rejoin this season after a cheat jail. */
+    private Set<String> cheatRejoinLockClanIds = new LinkedHashSet<String>();
+    private String lastCheatBanClanId;
+    private boolean lastCheatBanIssuedStrike;
+
     // ── Staff mode backup (crash-safe inventory restore) ─────────────────────
     // Written when a staff member enters staff mode, cleared on disable/restore.
     // If populated on login, JoinListener will restore and wipe.
@@ -304,6 +311,8 @@ public class PlayerData {
         if (awardedBalances        == null) awardedBalances        = new CopyOnWriteArrayList<>();
         if (tebexGiftCards         == null) tebexGiftCards         = new CopyOnWriteArrayList<>();
         if (parkourClaimTimes      == null) parkourClaimTimes      = new ArrayList<>();
+        if (clanStints             == null) clanStints             = new ArrayList<ClanStint>();
+        if (cheatRejoinLockClanIds == null) cheatRejoinLockClanIds = new LinkedHashSet<String>();
     }
 
     // ─────────────────────────────────────────────────────────────────────────
@@ -666,6 +675,96 @@ public class PlayerData {
     public int         getJailCredits()                 { return jailCredits; }
     public void        setJailCredits(int c)            { jailCredits = c; }
     public void        addJailCredit()                  { jailCredits++; }
+
+    private static final int MAX_CLAN_STINTS = 8;
+
+    public List<ClanStint> getClanStints() {
+        if (clanStints == null) clanStints = new ArrayList<ClanStint>();
+        return clanStints;
+    }
+
+    public void setClanStints(List<ClanStint> stints) {
+        this.clanStints = stints != null ? stints : new ArrayList<ClanStint>();
+    }
+
+    public void recordClanJoin(String clanId, long joinedAt) {
+        if (clanId == null || clanId.isEmpty()) return;
+        long now = System.currentTimeMillis();
+        long join = joinedAt > 0L ? joinedAt : now;
+        List<ClanStint> stints = getClanStints();
+        for (int i = 0; i < stints.size(); i++) {
+            ClanStint s = stints.get(i);
+            if (s != null && s.isOpen()) {
+                s.setLeftAt(now);
+            }
+        }
+        stints.add(new ClanStint(clanId, join, 0L));
+        trimClanStints();
+    }
+
+    public void recordClanLeave(String clanId, long joinedAtFallback) {
+        if (clanId == null || clanId.isEmpty()) return;
+        long now = System.currentTimeMillis();
+        List<ClanStint> stints = getClanStints();
+        for (int i = stints.size() - 1; i >= 0; i--) {
+            ClanStint s = stints.get(i);
+            if (s == null || !s.isOpen()) continue;
+            if (clanId.equals(s.getClanId())) {
+                s.setLeftAt(now);
+                return;
+            }
+        }
+        long joined = joinedAtFallback > 0L ? joinedAtFallback : now;
+        stints.add(new ClanStint(clanId, joined, now));
+        trimClanStints();
+    }
+
+    public void ensureOpenClanStint(String clanId, long joinedAt) {
+        if (clanId == null || clanId.isEmpty()) return;
+        List<ClanStint> stints = getClanStints();
+        for (int i = 0; i < stints.size(); i++) {
+            ClanStint s = stints.get(i);
+            if (s != null && s.isOpen() && clanId.equals(s.getClanId())) {
+                return;
+            }
+        }
+        recordClanJoin(clanId, joinedAt);
+    }
+
+    private void trimClanStints() {
+        List<ClanStint> stints = getClanStints();
+        while (stints.size() > MAX_CLAN_STINTS) {
+            stints.remove(0);
+        }
+    }
+
+    public Set<String> getCheatRejoinLockClanIds() {
+        if (cheatRejoinLockClanIds == null) cheatRejoinLockClanIds = new LinkedHashSet<String>();
+        return cheatRejoinLockClanIds;
+    }
+
+    public boolean isCheatRejoinLocked(String clanId) {
+        return clanId != null && getCheatRejoinLockClanIds().contains(clanId);
+    }
+
+    public void addCheatRejoinLock(String clanId) {
+        if (clanId == null || clanId.isEmpty()) return;
+        getCheatRejoinLockClanIds().add(clanId);
+    }
+
+    public boolean removeCheatRejoinLock(String clanId) {
+        if (clanId == null) return false;
+        return getCheatRejoinLockClanIds().remove(clanId);
+    }
+
+    public void clearCheatRejoinLocks() {
+        getCheatRejoinLockClanIds().clear();
+    }
+
+    public String getLastCheatBanClanId() { return lastCheatBanClanId; }
+    public void setLastCheatBanClanId(String clanId) { this.lastCheatBanClanId = clanId; }
+    public boolean isLastCheatBanIssuedStrike() { return lastCheatBanIssuedStrike; }
+    public void setLastCheatBanIssuedStrike(boolean issued) { this.lastCheatBanIssuedStrike = issued; }
     public boolean     isJailTaskFinished()             { return jailTaskFinished; }
     public void        setJailTaskFinished(boolean v)   { jailTaskFinished = v; }
     public Set<String> getJailFlags()                   { return jailFlags; }

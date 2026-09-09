@@ -451,7 +451,7 @@ public class ClanCommand implements CommandExecutor, TabCompleter {
             LogUtil.logAdminAction(p.getName(), "clan removestrike", c.getName());
             for (Player member : c.getOnlineMembers()) {
                 member.sendMessage(ChatColor.GREEN + "+ A strike has been removed from your team by " + p.getName() + ".");
-                member.sendMessage(ChatColor.GRAY + "Current Strikes: " + ChatColor.YELLOW + c.getStrikes() + "/3");
+                member.sendMessage(ChatColor.GRAY + "Current Strikes: " + ChatColor.YELLOW + c.getStrikes() + "/" + clanManager.getStrikeMax());
                 if (tax > 0) {
                     member.sendMessage(ChatColor.GRAY + "Point tax is now " + ChatColor.YELLOW + "-" + tax + "%"
                             + ChatColor.GRAY + " on the board.");
@@ -500,7 +500,7 @@ public class ClanCommand implements CommandExecutor, TabCompleter {
             p.sendMessage(LINE);
             p.sendMessage("         " + ChatColor.RED + ChatColor.BOLD + c.getName().toUpperCase() + " STRIKES");
             p.sendMessage("");
-            p.sendMessage(TEXT + "  Current Strikes: " + (c.getStrikes() >= 2 ? ChatColor.RED : ChatColor.YELLOW) + c.getStrikes() + "/3");
+            p.sendMessage(TEXT + "  Current Strikes: " + (c.getStrikes() >= 2 ? ChatColor.RED : ChatColor.YELLOW) + c.getStrikes() + "/" + clanManager.getStrikeMax());
             p.sendMessage("");
 
             if (c.getStrikeRecords().isEmpty()) {
@@ -526,6 +526,36 @@ public class ClanCommand implements CommandExecutor, TabCompleter {
                 }
             }
             p.sendMessage(LINE);
+        }
+        else if (action.equalsIgnoreCase("unlock")) {
+            if (args.length < 3) {
+                p.sendMessage(ERROR_PREFIX + "Usage: /team admin unlock <player> [team]");
+                return;
+            }
+            org.bukkit.OfflinePlayer target = Bukkit.getOfflinePlayer(args[2]);
+            if (target == null || target.getUniqueId() == null) {
+                p.sendMessage(ERROR_PREFIX + "Player not found.");
+                return;
+            }
+            Clan lockClan = null;
+            if (args.length >= 4) {
+                lockClan = clanManager.getClanByName(args[3]);
+                if (lockClan == null) {
+                    p.sendMessage(ERROR_PREFIX + "Team not found.");
+                    return;
+                }
+            }
+            int removed = clanManager.unlockCheatRejoin(target.getUniqueId(), lockClan);
+            String who = target.getName() != null ? target.getName() : args[2];
+            if (removed <= 0) {
+                p.sendMessage(ERROR_PREFIX + who + " has no cheat rejoin lock"
+                        + (lockClan != null ? " for " + lockClan.getName() : "") + ".");
+                return;
+            }
+            LogUtil.logAdminAction(p.getName(), "clan unlock", who
+                    + (lockClan != null ? " -> " + lockClan.getName() : " (all)"));
+            p.sendMessage(SUCCESS_PREFIX + "Cleared rejoin lock for " + who
+                    + (lockClan != null ? " on " + lockClan.getName() : "") + ".");
         }
 
     }
@@ -566,6 +596,10 @@ public class ClanCommand implements CommandExecutor, TabCompleter {
         Player target = Bukkit.getPlayer(args[1]);
         if (target == null) { p.sendMessage(ERROR_PREFIX + "Player not found."); return; }
         if (clanManager.getClanByPlayer(target) != null) { p.sendMessage(ERROR_PREFIX + "Player is already in a team."); return; }
+        if (clanManager.isCheatRejoinLocked(target.getUniqueId(), clan)) {
+            p.sendMessage(ERROR_PREFIX + "They cannot rejoin this team this season.");
+            return;
+        }
 
         clanManager.invitePlayer(target.getUniqueId(), clan);
         p.sendMessage(SUCCESS_PREFIX + "Invited " + VALUE + target.getName() + TEXT + ".");
@@ -606,6 +640,10 @@ public class ClanCommand implements CommandExecutor, TabCompleter {
 
         if (target.getMembers().size() >= target.getMaxMembers()) {
             p.sendMessage(ERROR_PREFIX + "Team is full.");
+            return;
+        }
+        if (clanManager.isCheatRejoinLocked(p.getUniqueId(), target)) {
+            p.sendMessage(ERROR_PREFIX + "You cannot rejoin this team this season.");
             return;
         }
 
@@ -954,7 +992,7 @@ public class ClanCommand implements CommandExecutor, TabCompleter {
                 : (clan.getStrikes() == 1 ? "&e" : "&a");
         String hover = "&7KoTH &8· &f" + clan.getKothWins()
                 + "\n&7FF &8· " + ff
-                + "\n&7Strikes &8· " + strikesColor + clan.getStrikes() + "/3";
+                + "\n&7Strikes &8· " + strikesColor + clan.getStrikes() + "/" + clanManager.getStrikeMax();
         sendLegacyInteractive(p, face, hover, null);
     }
 
@@ -1892,7 +1930,9 @@ public class ClanCommand implements CommandExecutor, TabCompleter {
                 return filter(args[1], w);
             }
             if (sub.equals("admin") && sender.hasPermission("apex.admin")) {
-                return filter(args[1], Arrays.asList("inspect", "list", "history", "summary"));
+                return filter(args[1], Arrays.asList("inspect", "list", "history", "summary",
+                        "strike", "removestrike", "clearstrikes", "strikeinfo", "unlock",
+                        "forcejoin", "forcekick", "disband", "points", "tokens"));
             }
         }
         if (args.length == 3 && (args[0].equalsIgnoreCase("wager") || args[0].equalsIgnoreCase("ranked"))) {
@@ -1921,6 +1961,9 @@ public class ClanCommand implements CommandExecutor, TabCompleter {
                     if (c.getName().toLowerCase().startsWith(p)) out.add(c.getName());
                 }
                 return out;
+            }
+            if (action.equals("unlock") || action.equals("forcekick") || action.equals("forcejoin")) {
+                return matchPlayers(args[2]);
             }
         }
         return Collections.emptyList();

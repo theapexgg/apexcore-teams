@@ -68,8 +68,10 @@ public class ClanListener implements Listener {
         p.sendMessage(ChatColor.GRAY + "  Members online: " + ChatColor.WHITE
                 + clan.getOnlineMembers().size() + "/" + clan.getMaxMembers());
         if (clan.getStrikes() > 0) {
-            p.sendMessage(ChatColor.RED + "  ⚠ Your team has " + clan.getStrikes() + "/3 strikes!");
+            p.sendMessage(ChatColor.RED + "  ⚠ Your team has " + clan.getStrikes()
+                    + "/" + plugin.getClanManager().getStrikeMax() + " strikes!");
         }
+        plugin.getClanManager().ensureOpenClanStint(p);
         p.sendMessage("");
 
         // Notify other online members

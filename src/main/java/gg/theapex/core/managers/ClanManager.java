@@ -6,6 +6,8 @@ import gg.theapex.core.ApexCore;
 import gg.theapex.core.clans.ClanRole;
 import gg.theapex.core.clans.TeamUpgrade;
 import gg.theapex.core.data.Clan;
+import gg.theapex.core.data.ClanStint;
+import gg.theapex.core.data.PlayerData;
 import gg.theapex.core.hooks.NametagHook;
 import gg.theapex.core.utils.ApexTheme;
 import gg.theapex.core.utils.BukkitSerialization;
@@ -56,6 +58,7 @@ public class ClanManager {
         this.plugin = plugin;
         this.gson = new GsonBuilder().registerTypeHierarchyAdapter(ItemStack.class, new ItemStackAdapter()).create();
         loadStrikeAnnounceConfig();
+        migrateStrikePenaltySeed();
         loadClans();
         this.deferredSaveTask = Bukkit.getScheduler().runTaskTimer(plugin, new Runnable() {
             @Override
@@ -68,6 +71,19 @@ public class ClanManager {
     /** Reload strike announce switch from config.yml (e.g. after /reload). */
     public void loadStrikeAnnounceConfig() {
         strikeAnnounceEnabled = plugin.getConfig().getBoolean("clans.strikes.announce.enabled", true);
+    }
+
+    private static final int STRIKE_PENALTY_SEED = 2;
+
+    /** One-shot: live configs still on −10%/−20% become −20%/−40%. */
+    private void migrateStrikePenaltySeed() {
+        int seed = plugin.getConfig().getInt("clans.strikes.penalty-seed", 0);
+        if (seed >= STRIKE_PENALTY_SEED) return;
+        plugin.getConfig().set("clans.strikes.penalties", Arrays.asList(20, 40));
+        plugin.getConfig().set("clans.strikes.penalty-seed", STRIKE_PENALTY_SEED);
+        plugin.saveConfig();
+        plugin.getLogger().info("[ClanManager] strike penalty-seed " + seed + " -> " + STRIKE_PENALTY_SEED
+                + " (standing tax 20% / 40%).");
     }
 
     public void loadClans() {
@@ -526,6 +542,7 @@ public class ClanManager {
         clan.setTag(seed);
         clan.setMaxMembers(MAX_MEMBERS);
         cacheClan(clan);
+        recordPlayerClanJoin(owner.getUniqueId(), owner.getName(), clan);
         saveClan(clan);
         NametagHook.update(owner, clan);
         return clan;
@@ -581,13 +598,16 @@ public class ClanManager {
         }
 
         // ── 4. Remove from caches ──────────────────────────────────────────
-        clansById.remove(clan.getId());
-        clansByName.remove(clan.getName().toLowerCase());
-        clan.getMembers().keySet().forEach(uuid -> {
+        List<UUID> memberIds = new ArrayList<UUID>(clan.getMembers().keySet());
+        for (int i = 0; i < memberIds.size(); i++) {
+            UUID uuid = memberIds.get(i);
+            recordPlayerClanLeave(uuid, clan);
             playerClanCache.remove(uuid);
             Player p = Bukkit.getPlayer(uuid);
             if (p != null) NametagHook.update(p, (Clan) null);
-        });
+        }
+        clansById.remove(clan.getId());
+        clansByName.remove(clan.getName().toLowerCase());
 
         // ── 5. Finally delete the Mongo doc ────────────────────────────────
         CompletableFuture.runAsync(() -> plugin.getMongoManager().getClanCollection().deleteOne(new Document("_id", clan.getId().toString())));
@@ -707,8 +727,8 @@ public class ClanManager {
         if (strikeNumber <= 0) return 0;
         List<Integer> penalties = plugin.getConfig().getIntegerList("clans.strikes.penalties");
         if (penalties == null || penalties.isEmpty()) {
-            if (strikeNumber == 1) return 10;
-            if (strikeNumber == 2) return 20;
+            if (strikeNumber == 1) return 20;
+            if (strikeNumber == 2) return 40;
             return 0;
         }
         int idx = strikeNumber - 1;
@@ -718,7 +738,7 @@ public class ClanManager {
 
     /**
      * Standing board tax for the clan's current strike count.
-     * Strike 1 = 10%, strike 2 = 20% (not stacked). Zero strikes = 0.
+     * Strike 1 = 20%, strike 2 = 40% (not stacked). Zero strikes = 0.
      */
     public int getActiveStrikePenaltyPercent(Clan clan) {
         if (clan == null || clan.getStrikes() <= 0) return 0;
@@ -831,24 +851,38 @@ public class ClanManager {
      * Stored (earned) points are not mutated — the board shows earned minus the strike percent.
      */
     public StrikeIssueResult issueStrike(Player staff, Clan clan, String reason) {
-        clan.addStrike(reason, staff.getName());
+        return issueStrike(staff != null ? staff.getName() : "Apex", clan, reason, reason);
+    }
+
+    public StrikeIssueResult issueStrike(String issuerName, Clan clan, String reason) {
+        return issueStrike(issuerName, clan, reason, reason);
+    }
+
+    public StrikeIssueResult issueStrike(String issuerName, Clan clan, String storedReason, String announceReason) {
+        if (clan == null) {
+            return new StrikeIssueResult(0, getStrikeMax(), false, 0, 0);
+        }
+        String issuer = (issuerName == null || issuerName.trim().isEmpty()) ? "Apex" : issuerName.trim();
+        String stored = storedReason != null ? storedReason : "No reason";
+        String announced = announceReason != null && !announceReason.trim().isEmpty() ? announceReason : stored;
+        clan.addStrike(stored, issuer);
         int currentStrikes = clan.getStrikes();
         int strikeMax = getStrikeMax();
         int disbandAt = getStrikeDisbandAt();
 
-        LogUtil.logAdminAction(staff.getName(), "clan strike", clan.getName() + " (" + reason + ")");
+        LogUtil.logAdminAction(issuer, "clan strike", clan.getName() + " (" + stored + ")");
 
         if (currentStrikes >= disbandAt) {
-            notifyMembersOfStrike(clan, reason, currentStrikes, strikeMax, disbandAt, staff.getName());
-            broadcastStrikeDisband(clan, reason, disbandAt);
+            notifyMembersOfStrike(clan, announced, currentStrikes, strikeMax, disbandAt, issuer);
+            broadcastStrikeDisband(clan, announced, disbandAt);
             disbandClan(clan);
             return new StrikeIssueResult(currentStrikes, strikeMax, true, 0, 0);
         }
 
         int penaltyPercent = getStrikePenaltyPercent(currentStrikes);
         double withheld = getStandingStrikeWithheld(clan);
-        broadcastStrikeAnnounce(clan, reason, currentStrikes, strikeMax, penaltyPercent);
-        notifyMembersOfStrike(clan, reason, currentStrikes, strikeMax, disbandAt, staff.getName());
+        broadcastStrikeAnnounce(clan, announced, currentStrikes, strikeMax, penaltyPercent);
+        notifyMembersOfStrike(clan, announced, currentStrikes, strikeMax, disbandAt, issuer);
         saveClan(clan);
         updateLeaderboard();
         return new StrikeIssueResult(currentStrikes, strikeMax, false, withheld, penaltyPercent);
@@ -890,10 +924,12 @@ public class ClanManager {
         clan.addMember(p.getUniqueId());
         clan.cacheMemberName(p.getUniqueId(), p.getName());
         playerClanCache.put(p.getUniqueId(), clan);
+        recordPlayerClanJoin(p.getUniqueId(), p.getName(), clan);
         saveClan(clan);
         NametagHook.update(p, clan);
     }
     public void leaveClan(Player p, Clan clan) {
+        recordPlayerClanLeave(p.getUniqueId(), clan);
         clan.removeMember(p.getUniqueId());
         playerClanCache.remove(p.getUniqueId());
         saveClan(clan);
@@ -907,6 +943,7 @@ public class ClanManager {
     public boolean kickMember(UUID uuid, Clan clan) {
         if (clan == null || uuid == null) return false;
         if (clan.isLeader(uuid)) return false;
+        recordPlayerClanLeave(uuid, clan);
         clan.removeMember(uuid);
         playerClanCache.remove(uuid);
         saveClan(clan);
@@ -914,6 +951,256 @@ public class ClanManager {
         if (p != null) NametagHook.update(p, (Clan) null);
         return true;
     }
+
+    public boolean isCheatRejoinLocked(UUID uuid, Clan clan) {
+        if (uuid == null || clan == null) return false;
+        PlayerData data = getPlayerData(uuid, null);
+        return data != null && data.isCheatRejoinLocked(clan.getId());
+    }
+
+    public boolean isCheatRejoinLocked(UUID uuid, String clanId) {
+        if (uuid == null || clanId == null) return false;
+        PlayerData data = getPlayerData(uuid, null);
+        return data != null && data.isCheatRejoinLocked(clanId);
+    }
+
+    /**
+     * Staff: clear season rejoin lock after a cheat jail.
+     * @return number of locks removed
+     */
+    public int unlockCheatRejoin(UUID uuid, Clan clan) {
+        PlayerData data = getPlayerData(uuid, null);
+        if (data == null) return 0;
+        int removed = 0;
+        if (clan != null) {
+            if (data.removeCheatRejoinLock(clan.getId())) removed++;
+        } else {
+            removed = data.getCheatRejoinLockClanIds().size();
+            data.clearCheatRejoinLocks();
+        }
+        data.setLastCheatBanClanId(null);
+        data.setLastCheatBanIssuedStrike(false);
+        savePlayerData(data);
+        return removed;
+    }
+
+    public void ensureOpenClanStint(Player player) {
+        if (player == null) return;
+        Clan clan = getClanByPlayer(player);
+        if (clan == null) return;
+        PlayerData data = getPlayerData(player.getUniqueId(), player.getName());
+        if (data == null) return;
+        data.ensureOpenClanStint(clan.getId(), clan.getMemberJoinedAt(player.getUniqueId()));
+        savePlayerData(data);
+    }
+
+    /**
+     * First attributed cheat jail: strike the last real team, boot, season lock.
+     * Same player does not eat a second strike on that tag.
+     */
+    public void onCheatBan(UUID uuid, String playerName, String reason) {
+        if (uuid == null) return;
+        if (!plugin.getConfig().getBoolean("clans.strikes.auto-on-ban.enabled", true)) return;
+        if (!isAutoStrikeBanReason(reason)) return;
+
+        PlayerData data = getPlayerData(uuid, playerName);
+        Clan clan = resolveCheatBanClan(uuid, data);
+        if (clan == null) return;
+
+        String clanId = clan.getId();
+        boolean already = clan.hasAutoCheatStrike(uuid)
+                && plugin.getConfig().getBoolean("clans.strikes.auto-on-ban.once-per-player", true);
+        boolean issuedStrike = false;
+        if (!already) {
+            String display = cheatStrikeDisplayReason(reason, playerName);
+            String stored = display + " " + uuid.toString();
+            clan.markAutoCheatStrike(uuid);
+            StrikeIssueResult result = issueStrike("Apex", clan, stored, display);
+            issuedStrike = true;
+            if (result.isDisbanded()) {
+                applyCheatRejoinLock(data, clanId, true);
+                return;
+            }
+            clan = getClanById(clanId);
+        }
+        if (clan != null && clan.getMembers().containsKey(uuid)) {
+            bootAfterCheatBan(clan, uuid);
+        }
+        applyCheatRejoinLock(data, clanId, issuedStrike);
+    }
+
+    /** {@code /unban -f} — drop the auto-strike from that ban if we issued one. */
+    public void onFalseCheatUnban(UUID uuid, String playerName) {
+        if (uuid == null) return;
+        if (!plugin.getConfig().getBoolean("clans.strikes.auto-on-ban.reverse-on-false-unban", true)) {
+            return;
+        }
+        PlayerData data = getPlayerData(uuid, playerName);
+        if (data == null) return;
+        String clanId = data.getLastCheatBanClanId();
+        boolean issued = data.isLastCheatBanIssuedStrike();
+        if (clanId != null) {
+            data.removeCheatRejoinLock(clanId);
+            Clan clan = getClanById(clanId);
+            if (issued && clan != null) {
+                clan.unmarkAutoCheatStrike(uuid);
+                boolean removed = clan.removeStrikeRecordContaining(uuid.toString());
+                if (!removed && playerName != null) {
+                    clan.removeStrikeRecordContaining("(" + playerName + ")");
+                }
+                saveClan(clan);
+                updateLeaderboard();
+            }
+        }
+        data.setLastCheatBanClanId(null);
+        data.setLastCheatBanIssuedStrike(false);
+        savePlayerData(data);
+    }
+
+    public boolean isAutoStrikeBanReason(String reason) {
+        if (reason == null || reason.trim().isEmpty()) return false;
+        List<String> categories = plugin.getConfig().getStringList("clans.strikes.auto-on-ban.categories");
+        if (categories == null || categories.isEmpty()) {
+            categories = Arrays.asList("Cheating", "Exploiting", "Refusing SS", "Botting", "Combat Cheating");
+        }
+        String parsed = reason;
+        int cut = reason.indexOf(" (");
+        if (cut > 0) parsed = reason.substring(0, cut);
+        String parsedLower = parsed.toLowerCase(Locale.ROOT);
+        String reasonLower = reason.toLowerCase(Locale.ROOT);
+        for (int i = 0; i < categories.size(); i++) {
+            String cat = categories.get(i);
+            if (cat == null || cat.trim().isEmpty()) continue;
+            String want = cat.trim();
+            if (parsed.equalsIgnoreCase(want) || reason.regionMatches(true, 0, want, 0, want.length())) {
+                return true;
+            }
+            if (want.length() >= 6 && parsedLower.contains(want.toLowerCase(Locale.ROOT))) {
+                return true;
+            }
+            if (want.equalsIgnoreCase("Cheating") && reasonLower.contains("cheating")) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private String cheatStrikeDisplayReason(String reason, String playerName) {
+        String who = playerName != null && !playerName.trim().isEmpty() ? playerName.trim() : "Unknown";
+        String cat = "Cheating";
+        if (reason != null) {
+            int cut = reason.indexOf(" (");
+            String parsed = cut > 0 ? reason.substring(0, cut) : reason;
+            if (parsed != null && !parsed.trim().isEmpty()) cat = parsed.trim();
+        }
+        return cat + " (" + who + ")";
+    }
+
+    private Clan resolveCheatBanClan(UUID uuid, PlayerData data) {
+        long minTenureMs = Math.max(0, plugin.getConfig().getInt("clans.strikes.auto-on-ban.min-tenure-hours", 1))
+                * 3600_000L;
+        long lookbackMs = Math.max(1, plugin.getConfig().getInt("clans.strikes.auto-on-ban.lookback-days", 7))
+                * 24L * 3600_000L;
+        long now = System.currentTimeMillis();
+
+        Clan current = getClanByPlayer(uuid);
+        if (current != null) {
+            long joined = current.getMemberJoinedAt(uuid);
+            long tenure = joined > 0L ? now - joined : minTenureMs;
+            if (tenure >= minTenureMs) return current;
+        }
+
+        if (data == null) return null;
+        List<ClanStint> stints = data.getClanStints();
+        for (int i = stints.size() - 1; i >= 0; i--) {
+            ClanStint stint = stints.get(i);
+            if (stint == null || stint.getClanId() == null) continue;
+            if (current != null && stint.getClanId().equals(current.getId())) continue;
+            if (!stint.isOpen() && now - stint.getLeftAt() > lookbackMs) continue;
+            if (stint.getJoinedAt() > 0L && stint.tenureMs(now) < minTenureMs) continue;
+            Clan found = getClanById(stint.getClanId());
+            if (found != null) return found;
+        }
+        return null;
+    }
+
+    private void bootAfterCheatBan(Clan clan, UUID uuid) {
+        if (clan == null || uuid == null) return;
+        if (!clan.getMembers().containsKey(uuid)) return;
+        if (!plugin.getConfig().getBoolean("clans.strikes.auto-on-ban.force-remove", true)) return;
+        if (clan.isLeader(uuid)) {
+            UUID successor = pickLeadershipSuccessor(clan, uuid);
+            if (successor == null) return;
+            transferLeadership(clan, successor);
+        }
+        kickMember(uuid, clan);
+    }
+
+    private UUID pickLeadershipSuccessor(Clan clan, UUID exclude) {
+        UUID bestCaptain = null;
+        long bestCaptainJoined = Long.MAX_VALUE;
+        UUID bestMember = null;
+        long bestMemberJoined = Long.MAX_VALUE;
+        for (Map.Entry<UUID, ClanRole> entry : clan.getMembers().entrySet()) {
+            UUID id = entry.getKey();
+            if (id == null || id.equals(exclude)) continue;
+            long joined = clan.getMemberJoinedAt(id);
+            if (joined <= 0L) joined = 0L;
+            if (entry.getValue() == ClanRole.CAPTAIN) {
+                if (joined < bestCaptainJoined) {
+                    bestCaptainJoined = joined;
+                    bestCaptain = id;
+                }
+            } else if (joined < bestMemberJoined) {
+                bestMemberJoined = joined;
+                bestMember = id;
+            }
+        }
+        return bestCaptain != null ? bestCaptain : bestMember;
+    }
+
+    private void applyCheatRejoinLock(PlayerData data, String clanId, boolean issuedStrike) {
+        if (data == null || clanId == null) return;
+        data.addCheatRejoinLock(clanId);
+        data.setLastCheatBanClanId(clanId);
+        data.setLastCheatBanIssuedStrike(issuedStrike);
+        savePlayerData(data);
+    }
+
+    private void recordPlayerClanJoin(UUID uuid, String name, Clan clan) {
+        if (uuid == null || clan == null) return;
+        PlayerData data = getPlayerData(uuid, name);
+        if (data == null) return;
+        data.recordClanJoin(clan.getId(), clan.getMemberJoinedAt(uuid));
+        savePlayerData(data);
+    }
+
+    private void recordPlayerClanLeave(UUID uuid, Clan clan) {
+        if (uuid == null || clan == null) return;
+        long joined = clan.getMemberJoinedAt(uuid);
+        PlayerData data = getPlayerData(uuid, clan.getCachedMemberName(uuid));
+        if (data == null) return;
+        data.recordClanLeave(clan.getId(), joined);
+        savePlayerData(data);
+    }
+
+    private PlayerData getPlayerData(UUID uuid, String fallbackName) {
+        if (uuid == null || plugin.getPlayerDataManager() == null) return null;
+        PlayerData cached = plugin.getPlayerDataManager().getData(uuid);
+        if (cached != null) return cached;
+        String name = fallbackName;
+        if (name == null || name.trim().isEmpty()) {
+            Player online = Bukkit.getPlayer(uuid);
+            if (online != null) name = online.getName();
+        }
+        return plugin.getPlayerDataManager().getOrLoadData(uuid, name);
+    }
+
+    private void savePlayerData(PlayerData data) {
+        if (data == null || plugin.getPlayerDataManager() == null) return;
+        plugin.getPlayerDataManager().saveDataDirectly(data, false);
+    }
+
     public int getPointHistoryLimit() {
         return Math.max(50, plugin.getConfig().getInt("clan-points.history-limit", 200));
     }
