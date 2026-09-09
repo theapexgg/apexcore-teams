@@ -8,6 +8,7 @@ Player- and staff-facing notes for shipped changes. Newest first.
 - **Standing strike tax** is **−20% / −40%** (was −10% / −20%). Third strike still force-disbands.
 - A **cheat jail** (Cheating, Exploiting, Refusing SS, Botting, Combat Cheating) now strikes the last real team automatically. Leaving or getting kicked in the last **7 days** does not dodge it. Same player does not eat two strikes on that tag.
 - That player is **booted** and **cannot rejoin that tag this season**. Staff `/unban -f` undoes the auto-strike and the lock. `/team admin unlock <player> [team]` clears a lock only.
+- Strike hits the team they actually play for (current roster, or last tag if they hopped under an hour). A fresh recruit still counts. Staff cannot stack another cheat strike for that same jail.
 
 ---
 

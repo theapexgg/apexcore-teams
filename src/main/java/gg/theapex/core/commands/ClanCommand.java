@@ -402,6 +402,11 @@ public class ClanCommand implements CommandExecutor, TabCompleter {
             }
             String reason = reasonBuilder.toString();
 
+            if (clanManager.isDuplicateCheatStaffStrike(c, reason)) {
+                p.sendMessage(ERROR_PREFIX + "Cheat jails already strike that tag. Don't stack another for the same cheater.");
+                return;
+            }
+
             ClanManager.StrikeIssueResult result = clanManager.issueStrike(p, c, reason);
 
             p.sendMessage(SUCCESS_PREFIX + "Issued strike to " + c.getName()
@@ -992,7 +997,10 @@ public class ClanCommand implements CommandExecutor, TabCompleter {
                 : (clan.getStrikes() == 1 ? "&e" : "&a");
         String hover = "&7KoTH &8· &f" + clan.getKothWins()
                 + "\n&7FF &8· " + ff
-                + "\n&7Strikes &8· " + strikesColor + clan.getStrikes() + "/" + clanManager.getStrikeMax();
+                + "\n&7Strikes &8· " + strikesColor + clan.getStrikes() + "/" + clanManager.getStrikeMax()
+                + (clan.getStrikes() > 0
+                ? "\n&8Cheat jail on the roster, or staff for other offences."
+                : "\n&8Cheat jail on the roster strikes the tag.");
         sendLegacyInteractive(p, face, hover, null);
     }
 

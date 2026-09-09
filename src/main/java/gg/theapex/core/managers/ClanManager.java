@@ -1008,6 +1008,7 @@ public class ClanManager {
         if (clan == null) return;
 
         String clanId = clan.getId();
+        if (playerName != null) clan.cacheMemberName(uuid, playerName);
         boolean already = clan.hasAutoCheatStrike(uuid)
                 && plugin.getConfig().getBoolean("clans.strikes.auto-on-ban.once-per-player", true);
         boolean issuedStrike = false;
@@ -1017,6 +1018,7 @@ public class ClanManager {
             clan.markAutoCheatStrike(uuid);
             StrikeIssueResult result = issueStrike("Apex", clan, stored, display);
             issuedStrike = true;
+            notifyStaffCheatStrike(clan.getName(), display, issuedStrike, already);
             if (result.isDisbanded()) {
                 applyCheatRejoinLock(data, clanId, true);
                 return;
@@ -1027,6 +1029,9 @@ public class ClanManager {
             bootAfterCheatBan(clan, uuid);
         }
         applyCheatRejoinLock(data, clanId, issuedStrike);
+        if (already) {
+            notifyStaffCheatStrike(clan != null ? clan.getName() : clanId, playerName, false, true);
+        }
     }
 
     /** {@code /unban -f} — drop the auto-strike from that ban if we issued one. */
@@ -1085,6 +1090,57 @@ public class ClanManager {
         return false;
     }
 
+    /**
+     * Staff {@code /team admin strike} for a cheat reason after auto already
+     * hit this tag for that player, or a generic cheat reason on a tag that
+     * already ate a cheat-jail strike this season.
+     */
+    public boolean isDuplicateCheatStaffStrike(Clan clan, String reason) {
+        if (clan == null || !isAutoStrikeBanReason(reason)) return false;
+        List<String> ids = clan.getAutoCheatStrikeUuids();
+        if (ids == null || ids.isEmpty()) return false;
+        String lower = reason.toLowerCase(Locale.ROOT);
+        for (int i = 0; i < ids.size(); i++) {
+            String id = ids.get(i);
+            if (id != null && lower.contains(id.toLowerCase(Locale.ROOT))) return true;
+            try {
+                UUID uuid = UUID.fromString(id);
+                String cached = clan.getCachedMemberName(uuid);
+                if (cached != null && lower.contains(cached.toLowerCase(Locale.ROOT))) return true;
+            } catch (IllegalArgumentException ignored) {
+            }
+        }
+        String parsed = reason;
+        int cut = reason.indexOf(" (");
+        if (cut > 0) parsed = reason.substring(0, cut);
+        String trimmed = parsed.trim();
+        return trimmed.equalsIgnoreCase("Cheating")
+                || trimmed.equalsIgnoreCase("Combat Cheating")
+                || trimmed.equalsIgnoreCase("Exploiting")
+                || trimmed.equalsIgnoreCase("Refusing SS")
+                || trimmed.equalsIgnoreCase("Botting");
+    }
+
+    private void notifyStaffCheatStrike(String clanName, String display, boolean issued, boolean already) {
+        String tag = clanName != null ? clanName : "that team";
+        String line;
+        if (already) {
+            line = ChatUtil.color("&7Teams &8» &e" + tag
+                    + " &7already has a cheat strike for this player. Don't add another.");
+        } else if (issued) {
+            line = ChatUtil.color("&7Teams &8» &e" + tag
+                    + " &7auto-struck &8· &f" + display
+                    + "&7. Don't /team admin strike them for this jail.");
+        } else {
+            return;
+        }
+        for (Player staff : Bukkit.getOnlinePlayers()) {
+            if (staff.hasPermission("apex.staff") || staff.hasPermission("apex.admin")) {
+                staff.sendMessage(line);
+            }
+        }
+    }
+
     private String cheatStrikeDisplayReason(String reason, String playerName) {
         String who = playerName != null && !playerName.trim().isEmpty() ? playerName.trim() : "Unknown";
         String cat = "Cheating";
@@ -1103,19 +1159,43 @@ public class ClanManager {
                 * 24L * 3600_000L;
         long now = System.currentTimeMillis();
 
-        Clan current = getClanByPlayer(uuid);
+        Clan current = findClanContaining(uuid);
         if (current != null) {
             long joined = current.getMemberJoinedAt(uuid);
             long tenure = joined > 0L ? now - joined : minTenureMs;
             if (tenure >= minTenureMs) return current;
+            Clan previous = findLookbackCheatClan(uuid, data, current, now, minTenureMs, lookbackMs);
+            if (previous != null) return previous;
+            return current;
         }
+        return findLookbackCheatClan(uuid, data, null, now, minTenureMs, lookbackMs);
+    }
 
+    /** Online/offline roster lookup. Cache first, then scan loaded clans. */
+    private Clan findClanContaining(UUID uuid) {
+        if (uuid == null) return null;
+        Clan cached = playerClanCache.get(uuid);
+        if (cached != null && cached.getMembers() != null && cached.getMembers().containsKey(uuid)) {
+            return cached;
+        }
+        for (Clan clan : clansById.values()) {
+            if (clan != null && clan.getMembers() != null && clan.getMembers().containsKey(uuid)) {
+                playerClanCache.put(uuid, clan);
+                return clan;
+            }
+        }
+        return null;
+    }
+
+    private Clan findLookbackCheatClan(UUID uuid, PlayerData data, Clan skip,
+                                       long now, long minTenureMs, long lookbackMs) {
         if (data == null) return null;
+        String skipId = skip != null ? skip.getId() : null;
         List<ClanStint> stints = data.getClanStints();
         for (int i = stints.size() - 1; i >= 0; i--) {
             ClanStint stint = stints.get(i);
             if (stint == null || stint.getClanId() == null) continue;
-            if (current != null && stint.getClanId().equals(current.getId())) continue;
+            if (skipId != null && skipId.equals(stint.getClanId())) continue;
             if (!stint.isOpen() && now - stint.getLeftAt() > lookbackMs) continue;
             if (stint.getJoinedAt() > 0L && stint.tenureMs(now) < minTenureMs) continue;
             Clan found = getClanById(stint.getClanId());

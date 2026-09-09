@@ -214,8 +214,9 @@ public class ClanAdminGUI implements Listener {
         inv.setItem(SLOT_STRIKE, makeItem(Material.REDSTONE,
                 cc("&c&lISSUE STRIKE"),
                 Arrays.asList(cc("&7Left-click, then type a reason in chat."),
-                        cc("&8Standing tax: 1st=−20% of all points, 2nd=−40%, 3rd=disband."),
-                        cc("&8The cut stays on the board until the strike is removed."))));
+                        cc("&8Cheat jails already strike the tag. Use this"),
+                        cc("&8for other roster offences, not the same cheater."),
+                        cc("&8Standing tax: 1st=−20%, 2nd=−40%, 3rd=disband."))));
 
         inv.setItem(SLOT_RMSTRIKE, makeItem(Material.EMERALD,
                 cc("&a&lREMOVE LAST STRIKE"),
@@ -701,6 +702,12 @@ public class ClanAdminGUI implements Listener {
             }
 
             case STRIKE: {
+                if (cm.isDuplicateCheatStaffStrike(clan, message)) {
+                    staff.sendMessage(ChatColor.RED + "✖ " + ChatColor.GRAY
+                            + "Cheat jails already strike that tag. Don't stack another for the same cheater.");
+                    open(staff, clan);
+                    break;
+                }
                 ClanManager.StrikeIssueResult result = cm.issueStrike(staff, clan, message);
                 staff.sendMessage(ChatColor.GREEN + "✔ Issued strike to " + clan.getName()
                         + ". They now have " + result.getCurrentStrikes() + " strikes.");

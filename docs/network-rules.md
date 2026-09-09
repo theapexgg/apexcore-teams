@@ -117,17 +117,20 @@ Exploiting event rules may result in punishment.
 
 Clans compete for season standings and rewards. Clan leaders are responsible for member conduct.
 
-### Clan Strike System
+### When a team is struck
 
-Staff may issue strikes when a clan or its members break network rules or harm the community.
+A team receives a strike when:
+
+- A member is **jailed for cheating, exploiting, refusing SS, or botting** (automatic). Leaving or getting kicked in the last 7 days does not dodge it. Same player does not add a second strike on that tag.
+- Staff issue one for **other roster offences** (stacking abuse, remaking to wipe the tax). Not for kicking the banned player, mutes, or sitting the mines.
+
+After a cheat-jail strike that player cannot rejoin that tag for the rest of the season. `/unban -f` undoes a false anticheat strike.
 
 | Strike | Penalty |
 |--------|---------|
 | **1st** | Standing −20% of all Team Points (board always shows 80% of earned) |
 | **2nd** | Standing −40% of all Team Points (board always shows 60% of earned) |
 | **3rd** | Clan force-disbanded |
-
-A cheat jail (Cheating / Exploiting / Refusing SS / Botting) strikes the last team that player was on for at least an hour, including if they left or were kicked in the last 7 days. That player cannot rejoin that tag for the rest of the season. `/unban -f` undoes a false anticheat strike.
 
 Strikes are visible on `/clan info`. All online members are notified when a strike is issued. A server-wide announcement is broadcast when a strike is issued.
 
