@@ -24,6 +24,15 @@ import java.util.stream.Collectors;
 
 public class KothManager {
 
+    /** Bump when default hill times change so live config.yml rewrites. */
+    private static final int SCHEDULE_SEED = 1;
+    private static final List<String> EVERY_DAY = Collections.unmodifiableList(Arrays.asList(
+            "MONDAY", "TUESDAY", "WEDNESDAY", "THURSDAY", "FRIDAY", "SATURDAY", "SUNDAY"));
+    private static final List<String> EXCEPT_SATURDAY = Collections.unmodifiableList(Arrays.asList(
+            "MONDAY", "TUESDAY", "WEDNESDAY", "THURSDAY", "FRIDAY", "SUNDAY"));
+    private static final List<String> SATURDAY = Collections.unmodifiableList(Collections.singletonList("SATURDAY"));
+    private static final List<String> SUNDAY = Collections.unmodifiableList(Collections.singletonList("SUNDAY"));
+
     private final ApexCore plugin;
     private final List<KothSchedule> schedules = new ArrayList<>();
     private ZoneId scheduleZone = ZoneId.of("Europe/Berlin");
@@ -410,6 +419,10 @@ public class KothManager {
     }
 
     public void startEvent(KothEvent.KothType type, KothHill hill) {
+        if (type == KothEvent.KothType.CLASH) {
+            plugin.getLogger().warning("[KoTH] Clash is retired. Use The Well outpost.");
+            return;
+        }
         if (isRunning()) {
             stopKoth();
         } else {
@@ -656,11 +669,15 @@ public class KothManager {
         }
 
         loadRewards(section);
+        migrateScheduleSeedIfNeeded();
+        section = plugin.getConfig().getConfigurationSection("koth");
+        if (section == null) return;
 
         schedules.clear();
         List<Map<?, ?>> list = section.getMapList("schedules");
         if (list == null || list.isEmpty()) return;
 
+        boolean droppedRetired = false;
         for (Map<?, ?> map : list) {
             if (map == null) continue;
             Object timeObj = map.get("time");
@@ -673,7 +690,8 @@ public class KothManager {
 
             if (typeObj != null) {
                 String typeStr = String.valueOf(typeObj);
-                if (typeStr.equalsIgnoreCase("CONQUEST")) {
+                if (typeStr.equalsIgnoreCase("CONQUEST") || typeStr.equalsIgnoreCase("CLASH")) {
+                    droppedRetired = true;
                     continue;
                 }
                 if (typeStr.equalsIgnoreCase("CITADEL")) {
@@ -699,6 +717,68 @@ public class KothManager {
                 schedules.add(new KothSchedule(timeStr, dayStrs, parsedType, hill));
             } catch (Exception ignored) {}
         }
+        if (droppedRetired) {
+            saveSchedulesToConfig();
+            plugin.getLogger().info("[KoTH] Dropped retired Clash / Conquest schedule slots.");
+        }
+    }
+
+    /**
+     * Live {@code config.yml} keeps staff-edited times until this seed lags the JAR.
+     */
+    private void migrateScheduleSeedIfNeeded() {
+        int seed = plugin.getConfig().getInt("koth.schedule-seed", 0);
+        if (seed >= SCHEDULE_SEED) return;
+        plugin.getConfig().set("koth.schedules", seededSchedules());
+        plugin.getConfig().set("koth.schedule-seed", SCHEDULE_SEED);
+        plugin.saveConfig();
+        plugin.getLogger().info("[KoTH] schedule-seed " + seed + " -> " + SCHEDULE_SEED
+                + " (Clash gone; denser Colosseum/End; daily Dino 16:30 / Mesa 20:45).");
+    }
+
+    /** Default Europe/Berlin grid. Colosseum entries omit {@code hill} (Snow default). */
+    static List<Map<String, Object>> seededSchedules() {
+        List<Map<String, Object>> list = new ArrayList<Map<String, Object>>();
+        list.add(slot("00:30", EVERY_DAY));
+        list.add(slot("02:00", EVERY_DAY, "end"));
+        list.add(citadel("03:30", SUNDAY));
+        list.add(slot("04:00", EVERY_DAY));
+        list.add(slot("06:00", EVERY_DAY, "end"));
+        list.add(slot("08:00", EVERY_DAY));
+        list.add(slot("09:30", EVERY_DAY, "end"));
+        list.add(slot("11:00", EVERY_DAY));
+        list.add(slot("12:00", EVERY_DAY, "end"));
+        list.add(slot("13:15", EVERY_DAY));
+        list.add(slot("14:00", EVERY_DAY, "end"));
+        list.add(slot("15:15", EVERY_DAY));
+        list.add(slot("16:30", EVERY_DAY, "dinosaur"));
+        list.add(slot("18:00", EVERY_DAY));
+        list.add(slot("19:30", EVERY_DAY, "end"));
+        list.add(slot("20:45", EXCEPT_SATURDAY, "mesa"));
+        list.add(citadel("21:00", SATURDAY));
+        list.add(slot("21:30", EXCEPT_SATURDAY));
+        list.add(slot("22:30", EVERY_DAY, "end"));
+        list.add(slot("23:30", EVERY_DAY));
+        return list;
+    }
+
+    private static Map<String, Object> slot(String time, List<String> days) {
+        Map<String, Object> entry = new LinkedHashMap<String, Object>();
+        entry.put("time", time);
+        entry.put("days", new ArrayList<String>(days));
+        return entry;
+    }
+
+    private static Map<String, Object> slot(String time, List<String> days, String hill) {
+        Map<String, Object> entry = slot(time, days);
+        entry.put("hill", hill);
+        return entry;
+    }
+
+    private static Map<String, Object> citadel(String time, List<String> days) {
+        Map<String, Object> entry = slot(time, days);
+        entry.put("type", "CITADEL");
+        return entry;
     }
 
     private void loadRewards(ConfigurationSection section) {
@@ -956,6 +1036,7 @@ public class KothManager {
 
     public boolean saveScheduleDraft(int index, KothScheduleDraft draft) {
         if (draft == null || !draft.isValid()) return false;
+        if (draft.getType() == KothEvent.KothType.CLASH) return false;
         try {
             KothSchedule schedule = draft.toSchedule();
             if (index < 0) {
@@ -1372,7 +1453,7 @@ public class KothManager {
             } else if (hill == KothHill.DINOSAUR) {
                 hill = KothHill.MESA;
             } else {
-                type = KothEvent.KothType.CLASH;
+                type = KothEvent.KothType.CITADEL;
             }
         }
 

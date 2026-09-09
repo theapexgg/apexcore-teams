@@ -93,7 +93,7 @@ public class KitManager {
     };
 
     /** Bump when default/rank/special seed loadouts change so live kits.yml migrates. */
-    private static final int KIT_SEED_VERSION = 15;
+    private static final int KIT_SEED_VERSION = 16;
 
     private static final String[] REMOVED_MONTHLY_KIT_IDS = {
             "defaultmonthly", "warriormonthly", "vanguardmonthly", "serpentmonthly", "apexmonthly"
@@ -166,7 +166,7 @@ public class KitManager {
                 .weapon(weapon(Material.DIAMOND_SWORD, 3, 0, 0))
                 .bow(bow(2, 0, 0))
                 .extra(gapple(24), carrots(32), arrows(40), fishrod(), enderPearl(4), speed(2, 2),
-                        instantHeal(8), expBottle(16));
+                        instantHeal(8));
     }
 
     public void giveFirstLoginKit(Player p) {
@@ -440,9 +440,10 @@ public class KitManager {
     // KIT REGISTRATION (seed defaults when kits.yml is empty / seed-version bump)
     // ==========================================================================
 
-    // Ladder: 247 is full diamond P3 (Starter-tagged). Daily is fight-back util only.
-    // Weekly is a partial mergeable P3/P4 set (never 4/4) plus books. God apples stay
-    // in /shop. P5 not from /kit. Special sets stay crates/events. Monthly kits removed.
+    // Ladder: 247 is full diamond P3 (Starter-tagged). Daily is fight-back util only
+    // (pearls / heals / XP / gapples). Weekly is a partial mergeable P3/P4 set (never
+    // 4/4) plus books and XP. 247 / first-join / special kits have no XP bottles.
+    // God apples stay in /shop. P5 not from /kit. Monthly kits removed.
     private void seedDefaultKits() {
 
         // ── Free kits ──────────────────────────────────────────────────────────
@@ -456,21 +457,21 @@ public class KitManager {
                         .weapon(weapon(Material.DIAMOND_SWORD, 2, 0, 0))
                         .bow(bow(2, 0, 0))
                         .extra(gapple(24), carrots(32), arrows(40), fishrod(), enderPearl(4), speed(2, 2),
-                                instantHeal(8), expBottle(16)));
+                                instantHeal(8)));
 
         reg("defaultdaily", "&aDaily Kit", "&7Pearls, heals, XP, gapples.\n&7Free once per &e24h&7. No extra armor.",
                 Material.GOLDEN_APPLE, 86400, null, 0,
                 new KitLoadout()
                         .extra(gapple(16), enderPearl(8), speed(2, 2), instantHeal(8), expBottle(16)));
 
-        reg("defaultweekly", "&aWeekly Kit", "&7Chest + legs P3, Sharp III, Common, Prot I.\n&7Free once per &e7 days&7.",
+        reg("defaultweekly", "&aWeekly Kit", "&7Chest + legs P3, Sharp III, Common, Prot IV.\n&7Free once per &e7 days&7.",
                 Material.DIAMOND_CHESTPLATE, 604800, null, 0,
                 new KitLoadout()
                         .chest(armor(Material.DIAMOND_CHESTPLATE, 3, 3))
                         .legs(armor(Material.DIAMOND_LEGGINGS, 3, 3))
                         .weapon(weapon(Material.DIAMOND_SWORD, 3, 0, 0))
                         .extra(gapple(24), carrots(32), arrows(40), fishrod(), enderPearl(8), speed(2, 4),
-                                instantHeal(8), expBottle(32), mysteryBook("Common"), prot1Book()));
+                                instantHeal(8), expBottle(32), mysteryBook("Common"), prot4Book()));
 
         // ── Warrior ───────────────────────────────────────────────────────────
         reg("warrior247", "&6Warrior &7Default", "&7Diamond P3 U3 + Sharp II.\n&7Always-on rank kit.",
@@ -483,7 +484,7 @@ public class KitManager {
                         .weapon(weapon(Material.DIAMOND_SWORD, 2, 0, 0))
                         .bow(bow(2, 0, 0))
                         .extra(gapple(28), carrots(32), arrows(40), fishrod(), enderPearl(6), speed(2, 2),
-                                instantHeal(8), expBottle(20)));
+                                instantHeal(8)));
 
         reg("warriordaily", "&6Warrior &7Daily", "&7Pearls, heals, XP, gapples.\n&7Cooldown: &e24h&7.",
                 Material.GOLDEN_APPLE, 86400, "apex.donator.daily", 0,
@@ -511,7 +512,7 @@ public class KitManager {
                         .weapon(weapon(Material.DIAMOND_SWORD, 2, 0, 0))
                         .bow(bow(2, 0, 0))
                         .extra(gapple(24), carrots(32), arrows(48), fishrod(), enderPearl(6), speed(2, 3),
-                                instantHeal(5), expBottle(12)));
+                                instantHeal(5)));
 
         reg("vanguarddaily", "&dVanguard &7Daily", "&7Pearls, heals, XP, gapples.\n&7Cooldown: &e24h&7.",
                 Material.GOLDEN_APPLE, 86400, "apex.donator.daily", 0,
@@ -540,7 +541,7 @@ public class KitManager {
                         .weapon(weapon(Material.DIAMOND_SWORD, 2, 0, 0))
                         .bow(bow(3, 0, 0))
                         .extra(gapple(28), carrots(32), arrows(48), fishrod(), enderPearl(6), speed(2, 3),
-                                instantHeal(6), expBottle(16)));
+                                instantHeal(6)));
 
         reg("serpentdaily", "&aSerpent &7Daily", "&7Pearls, heals, XP, gapples.\n&7Cooldown: &e24h&7.",
                 Material.GOLDEN_APPLE, 86400, "apex.donator.daily", 0,
@@ -570,7 +571,7 @@ public class KitManager {
                         .weapon(weapon(Material.DIAMOND_SWORD, 3, 0, 0))
                         .bow(bow(3, 0, 0))
                         .extra(gapple(32), carrots(32), arrows(48), fishrod(), enderPearl(6), speed(2, 3),
-                                instantHeal(6), expBottle(24)));
+                                instantHeal(6)));
 
         reg("apexdaily", "&cAPEX &7Daily", "&7Pearls, heals, XP, gapples.\n&7Cooldown: &e24h&7.",
                 Material.GOLDEN_APPLE, 86400, "apex.donator.daily", 0,
@@ -603,7 +604,7 @@ public class KitManager {
                         .weapon(specialWeapon(Material.DIAMOND_SWORD, 3, 2))
                         .bow(specialBow(4, 2, 2))
                         .extra(gapple(32), carrots(32), arrows(48), fishrod(), enderPearl(12), speed(2, 5),
-                                instantHeal(8), expBottle(48)));
+                                instantHeal(8)));
 
         // ── Seasonal / exclusive special kits (P3/P4 mix, long CD) ────────────
         reg("easter", "&a&lEaster Kit", "&7P3/P4 mix seasonal.\n&7Cooldown: &e7 days&7.",
@@ -614,7 +615,7 @@ public class KitManager {
                         .weapon(weapon(Material.DIAMOND_SWORD, 3, 0, 0))
                         .bow(bow(3, 1, 2))
                         .extra(gapple(24), carrots(32), arrows(48), fishrod(), enderPearl(8), speed(2, 4),
-                                instantHeal(6), expBottle(32)));
+                                instantHeal(6)));
 
         reg("summer", "&e&lSummer Kit", "&7P3/P4 mix seasonal.\n&7Cooldown: &e7 days&7.",
                 Material.MELON, 604800, "apex.kit.summer", 0,
@@ -624,7 +625,7 @@ public class KitManager {
                         .weapon(weapon(Material.DIAMOND_SWORD, 3, 0, 0))
                         .bow(bow(3, 1, 2))
                         .extra(gapple(24), carrots(32), arrows(48), fishrod(), enderPearl(8), speed(2, 4),
-                                instantHeal(6), expBottle(32)));
+                                instantHeal(6)));
 
         reg("partner", "&d&lPartner Kit", "&7P3/P4 mix partner kit.\n&7Cooldown: &e7 days&7.",
                 Material.NETHER_STAR, 604800, "apex.kit.partner", 0,
@@ -634,7 +635,7 @@ public class KitManager {
                         .weapon(weapon(Material.DIAMOND_SWORD, 3, 0, 0))
                         .bow(bow(4, 2, 2))
                         .extra(gapple(32), carrots(32), arrows(48), fishrod(), enderPearl(12), speed(2, 5),
-                                instantHeal(8), expBottle(48)));
+                                instantHeal(8)));
     }
 
     /** One-call registration helper (seed / in-memory). */
@@ -2455,8 +2456,8 @@ public class KitManager {
     private ItemStack vanillaBook(Enchantment ench, int level, String name) {
         return plugin.getItemManager().createVanillaEnchantBook(ench, level, name);
     }
-    private ItemStack prot1Book() {
-        return vanillaBook(Enchantment.PROTECTION_ENVIRONMENTAL, 1, "&bProtection I Book");
+    private ItemStack prot4Book() {
+        return vanillaBook(Enchantment.PROTECTION_ENVIRONMENTAL, 4, "&bProtection IV Book");
     }
     private ItemStack sharp5Book() {
         return vanillaBook(Enchantment.DAMAGE_ALL, 5, "&cSharpness V Book");

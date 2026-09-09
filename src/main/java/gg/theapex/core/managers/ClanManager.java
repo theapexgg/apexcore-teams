@@ -970,7 +970,8 @@ public class ClanManager {
         if (prefixes == null || prefixes.isEmpty()) {
             prefixes = Arrays.asList(
                     "koth-", "citadel-", "clash-", "hardpoint-", "dtc-",
-                    "boss-", "bloodbath", "target-event", "locked-airdrop", "clanwar-", "well-");
+                    "boss-", "bloodbath", "target-event", "locked-airdrop", "clanwar-", "well-",
+                    "minigame-win");
         }
         String lower = source.toLowerCase(Locale.ROOT);
         for (String raw : prefixes) {
@@ -1065,8 +1066,12 @@ public class ClanManager {
      *
      * @param sinceEpochMs {@code 0} = all history (season); otherwise only entries
      *                     with timestamp &gt;= this sprint epoch (weekly)
+     * @param weeklySourcesOnly when true, skip sources that do not
+     *                          {@link #countsTowardWeekly(String)} (same list as
+     *                          {@code /team top} weekly)
      */
-    public MemberPointSummary summarizeMemberPointHistory(Clan clan, long sinceEpochMs) {
+    public MemberPointSummary summarizeMemberPointHistory(Clan clan, long sinceEpochMs,
+                                                          boolean weeklySourcesOnly) {
         Map<UUID, Double> byMember = new LinkedHashMap<UUID, Double>();
         double remainder = 0D;
         if (clan == null || clan.getMembers() == null) {
@@ -1094,6 +1099,7 @@ public class ClanManager {
             }
             if (sinceEpochMs > 0L && epoch < sinceEpochMs) continue;
             String source = parts[1];
+            if (weeklySourcesOnly && !countsTowardWeekly(source)) continue;
             double applied;
             try {
                 applied = Double.parseDouble(parts[3]);

@@ -96,7 +96,10 @@ public class VoteGUI implements Listener {
         }
         int xpBottles = plugin.getConfig().getInt("vote.rewards.xp-bottles", 16);
         lore.add(ChatUtil.color(" &8- &b" + xpBottles + " XP bottles"));
-        lore.add(ChatUtil.color(" &8- &6+10 Team Points"));
+        int voteTokens = plugin.getConfig().getInt("team-tokens.rewards.vote", 0);
+        if (voteTokens > 0) {
+            lore.add(ChatUtil.color(" &8- &b+" + voteTokens + " Team Tokens"));
+        }
         lore.add(ChatUtil.color(" &8- &a$" + (int) plugin.getConfig().getDouble("vote.rewards.money", 400)));
         int mobMin = plugin.getConfig().getInt("vote.rewards.mobcoins-min", 50);
         int mobMax = Math.max(mobMin, plugin.getConfig().getInt("vote.rewards.mobcoins-max", 100));

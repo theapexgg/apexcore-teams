@@ -542,7 +542,7 @@ public final class ApexTheme {
         }
         if (hover.length() > 0) hover.append('\n');
         hover.append(metaLine("Location", "&f/boss tp"));
-        hover.append('\n').append(metaLine("Rewards", "Team Points + Tokens"));
+        hover.append('\n').append(metaLine("Rewards", "Keys + Boss Cache"));
         return hover.toString();
     }
 
@@ -1115,44 +1115,58 @@ public final class ApexTheme {
     private static final String[] CONTEST_MEDALS = {"&6&l#1", "&e&l#2", "&f&l#3", "&7#4", "&7#5"};
 
     /**
-     * Contest begin — activity + duration. Payouts sit on hover.
+     * Contest begin — 1st–3rd cash in chat, 4th–5th on hover. No Team Points.
      */
-    public static void announceFishingStart(int durationSeconds, double[] cashRewards, double[] clanPointRewards) {
+    public static void announceFishingStart(int durationSeconds, double[] cashRewards) {
         announceContestStart(
                 "&a&lFISHING CONTEST",
                 "&7Head to a lake and start catching fish.",
-                durationSeconds, cashRewards, clanPointRewards);
+                durationSeconds, cashRewards);
     }
 
-    public static void announceSilverfishStart(int durationSeconds, double[] cashRewards, double[] clanPointRewards) {
+    public static void announceSilverfishStart(int durationSeconds, double[] cashRewards) {
         announceContestStart(
                 "&7&lSILVERFISH CONTEST",
                 "&7Head to the pit and start slaying silvermites.",
-                durationSeconds, cashRewards, clanPointRewards);
+                durationSeconds, cashRewards);
     }
 
     private static void announceContestStart(String header, String activityLine, int durationSeconds,
-                                             double[] cashRewards, double[] clanPointRewards) {
-        BroadcastUtil.centeredStackHover(
-                header,
-                buildContestStartHover(activityLine, cashRewards, clanPointRewards),
+                                             double[] cashRewards) {
+        String[] centered = new String[] {
                 activityLine,
                 "&7The contest runs for &f" + formatHumanDuration(durationSeconds) + "&7."
-        );
+        };
+        List<String> visiblePrizes = new ArrayList<String>();
+        int shown = Math.min(3, contestPrizeCount(cashRewards));
+        for (int i = 0; i < shown; i++) {
+            String row = formatContestPlacementPrize(i, cashRewards);
+            if (row != null) {
+                visiblePrizes.add(row);
+            }
+        }
+        String[] aligned = visiblePrizes.isEmpty()
+                ? new String[0]
+                : ChatUtil.indentBlockCentered(visiblePrizes.toArray(new String[0]));
+        BroadcastUtil.centeredStackHoverAligned(
+                header,
+                buildContestStartHover(activityLine, cashRewards),
+                centered,
+                aligned);
     }
 
-    private static String buildContestStartHover(String activityLine, double[] cashRewards, double[] clanPointRewards) {
+    private static String buildContestStartHover(String activityLine, double[] cashRewards) {
         StringBuilder hover = new StringBuilder();
         if (activityLine != null && !activityLine.isEmpty()) {
             hover.append(activityLine).append("\n\n");
         }
-        int count = contestPrizeCount(cashRewards, clanPointRewards);
+        int count = contestPrizeCount(cashRewards);
         if (count == 0) {
-            hover.append("&7Top five pay &a$ &7and &6Team Points");
+            hover.append("&7Top five pay cash.");
             return hover.toString();
         }
         for (int i = 0; i < count; i++) {
-            String row = formatContestPlacementPrize(i, cashRewards, clanPointRewards);
+            String row = formatContestPlacementPrize(i, cashRewards);
             if (row != null) {
                 hover.append(row).append("\n");
             }
@@ -1160,28 +1174,16 @@ public final class ApexTheme {
         return hover.toString();
     }
 
-    private static int contestPrizeCount(double[] cashRewards, double[] clanPointRewards) {
-        int n = 0;
-        if (cashRewards != null) n = Math.max(n, cashRewards.length);
-        if (clanPointRewards != null) n = Math.max(n, clanPointRewards.length);
-        return Math.min(n, CONTEST_MEDALS.length);
+    private static int contestPrizeCount(double[] cashRewards) {
+        if (cashRewards == null) return 0;
+        return Math.min(cashRewards.length, CONTEST_MEDALS.length);
     }
 
-    /** e.g. {@code » 1st Place: $2,500 and 200 Team Points} */
-    private static String formatContestPlacementPrize(int index, double[] cashRewards, double[] clanPointRewards) {
+    /** e.g. {@code » 1st Place: $2,500} */
+    private static String formatContestPlacementPrize(int index, double[] cashRewards) {
         boolean hasCash = cashRewards != null && index < cashRewards.length && cashRewards[index] > 0;
-        boolean hasPts = clanPointRewards != null && index < clanPointRewards.length && clanPointRewards[index] > 0;
-        if (!hasCash && !hasPts) return null;
-        StringBuilder sb = new StringBuilder("&8» &7");
-        sb.append(contestOrdinal(index)).append(" Place: ");
-        if (hasCash) {
-            sb.append("&a$").append(formatContestMoney(cashRewards[index]));
-        }
-        if (hasPts) {
-            if (hasCash) sb.append(" &7and ");
-            sb.append("&6").append(formatContestMoney(clanPointRewards[index])).append(" Team Points");
-        }
-        return sb.toString();
+        if (!hasCash) return null;
+        return "&8» &7" + contestOrdinal(index) + " Place: &a$" + formatContestMoney(cashRewards[index]);
     }
 
     private static String contestOrdinal(int index) {

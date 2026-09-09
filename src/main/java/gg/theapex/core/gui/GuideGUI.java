@@ -98,7 +98,7 @@ public final class GuideGUI implements Listener {
                 new String[] {
                         "&7When chat says it's live:",
                         "&e/koth",
-                        "&e/boss &7team damage war",
+                        "&e/boss &7keys + cache",
                         "&e/event &7Relic, HG, OITC",
                         "&e/tournament"
                 },

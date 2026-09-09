@@ -349,8 +349,9 @@ public class GiveItemCommand implements CommandExecutor, TabCompleter {
             case "book_sharp5":
             case "book_sharpv":
                 return plugin.getItemManager().getSharpnessVBook();
+            case "book_prot4":
             case "book_prot1":
-                return plugin.getItemManager().getProtectionIBook();
+                return plugin.getItemManager().getProtectionIVBook();
 
             // ── Combat Items ──────────────────────────────────────────────
             case "combatweb":
@@ -475,7 +476,7 @@ public class GiveItemCommand implements CommandExecutor, TabCompleter {
             case "setbox_spring":
                 return plugin.getItemManager().createSpringSetBox();
             case "setbox_easter":
-                return plugin.getItemManager().createSpecialSetBox("Easter", 5, 5);
+                return plugin.getItemManager().createEasterSetBox();
 
             // ── Economy Items ─────────────────────────────────────────────
             case "banknote_10k":

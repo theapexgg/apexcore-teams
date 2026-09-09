@@ -9,11 +9,11 @@ Companion to `minecraft-1.8.9.mdc`. CarbonSpigot 1.8.9 / Java 8 only.
 
 ## Kit ladder invariants
 
-- **247:** full diamond **P3 mix**, Starter-tagged. **Daily:** fight-back util only (pearls / heals / XP / gapples). **Weekly:** partial mergeable **P3/P4** (2–3 pieces, never 4/4) plus books. Kit ceiling is **P4U3 mix**, not P5
+- **247:** full diamond **P3 mix**, Starter-tagged. **Daily:** fight-back util only (pearls / heals / XP / gapples). **Weekly:** partial mergeable **P3/P4** (2–3 pieces, never 4/4) plus books and XP. Kit ceiling is **P4U3 mix**, not P5
 - **No iron gear in seeded kits** — armor and swords are diamond; Sharp scales by rank / cooldown
 - **No monthly kits** — do not re-add `*monthly` seed IDs
 - Prefer normal golden apples + golden carrots on kits; enchanted golden apples (god apples) are **`/shop` only**
-- XP bottles + ender pearls scale on every cadence (247 / daily / weekly)
+- Ender pearls scale on every cadence (247 / daily / weekly). XP bottles are daily / weekly only — not 247, first-join, or special / seasonal kits
 - **P5 not from `/kit` or set upgrade** — existing Prot V stays; new upgrade output is P4U3. Named special sets stay crates/events (usually P4U3)
 - World loot: **P3/P4 mix scraps**, **P4U3**, **P4U3 special sets**, leftover **P5U5** as trophy
 - 247 / default gear stays **Starter-tagged** (no anvil merge toward P5)
@@ -26,7 +26,7 @@ Companion to `minecraft-1.8.9.mdc`. CarbonSpigot 1.8.9 / Java 8 only.
 - **Team Tokens** = spendable upgrade currency
 - Do not award Team Points on raw PvP kills or deaths (farmable)
 - Do not pad Top Team from safe PvE (silvermite baseline CP stays 0; fishing / silverfish contests pay 0)
-- Team Points sit on fight objectives: KoTH, Citadel, Clash, Hardpoint, DTC, bosses, and The Well (+20 / 10m hold). Bloodbath is a small warzone sprinkle, not a hill.
+- Team Points sit on fight objectives: KoTH, Citadel, Hardpoint, DTC, and The Well (+20 / 10m hold). Bloodbath is a small warzone sprinkle, not a hill. Bosses are a **loot path** (keys / cache / P4U3) with a Bloodbath-sized TP sprinkle, not a PvE board farm. Minigame wins sprinkle **25** once per team (TDM / LMS / Sumo / …). Fishing / silverfish contests stay 0.
 - Keep sinks intentional when changing kill rewards or death tax
 
 ## Immersion copy

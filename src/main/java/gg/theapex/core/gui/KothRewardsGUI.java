@@ -42,7 +42,6 @@ public class KothRewardsGUI implements Listener {
     private static final int HUB_DINOSAUR = 14;
     private static final int HUB_MESA = 16;
     private static final int HUB_CITADEL = 22;
-    private static final int HUB_CLASH = 24;
     private static final int HUB_BACK = 40;
 
     private static final int[] TIER_SLOTS = {10, 13, 16};
@@ -111,14 +110,6 @@ public class KothRewardsGUI implements Listener {
                 "&8#3 &7" + km.getCitadelRewards().getThird().formatShort(),
                 "",
                 "&6Click to edit"));
-        inv.setItem(HUB_CLASH, icon(Material.DIAMOND_SWORD, "&d&lClash Rewards",
-                "&7Short warzone hill payouts",
-                "",
-                "&8#1 &7" + km.getClashRewards().getFirst().formatShort(),
-                "&8#2 &7" + km.getClashRewards().getSecond().formatShort(),
-                "&8#3 &7" + km.getClashRewards().getThird().formatShort(),
-                "",
-                "&dClick to edit"));
         inv.setItem(HUB_DINOSAUR, icon(Material.MONSTER_EGG, "&2&lDinosaur KoTH Rewards",
                 "&7Dinosaur hill payouts",
                 "",
@@ -271,10 +262,6 @@ public class KothRewardsGUI implements Listener {
         }
         if (slot == HUB_CITADEL) {
             openEditor(player, KothRewards.Mode.CITADEL);
-            return;
-        }
-        if (slot == HUB_CLASH) {
-            openEditor(player, KothRewards.Mode.CLASH);
         }
     }
 

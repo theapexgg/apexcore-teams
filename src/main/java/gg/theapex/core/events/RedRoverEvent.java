@@ -549,7 +549,15 @@ public class RedRoverEvent extends GameEvent implements Listener {
         broadcastTitle(ChatUtil.color("&6&l" + winnerLabel), ChatUtil.color("&7Red Rover ended!"));
         broadcastSound(Sound.FIREWORK_LAUNCH, 1f, 1.2f);
 
-        manager.endEvent(winnerLabel + " wins!");
+        // Defer past PlayerDeathEvent. A same-tick endEvent leaveEvent() races
+        // KillListener (HIGHEST) / bounty / clan and counts the wiping kill as KitPvP.
+        final String endReason = winnerLabel + " wins!";
+        Bukkit.getScheduler().runTaskLater(plugin, new Runnable() {
+            @Override
+            public void run() {
+                manager.endEvent(endReason);
+            }
+        }, 3L);
     }
 
     @Override

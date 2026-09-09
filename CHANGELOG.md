@@ -2,10 +2,70 @@
 
 Player- and staff-facing notes for shipped changes. Newest first.
 
+## 2026-09-08 — Catch-up books only
+
+### Changed
+- **`/shop` Enchant Shop** dropped Prot I–III, Sharp I–II, Unb I–II, Power I–II, Fire Aspect I, and Knockback I. Page 2 is Prot IV / Unb III / Sharp III / Fire Aspect II / Knockback II / Power III / Infinity, plus mystery and named Common/Rare CEs. Live `shop.yml` rewrites on seed-version **5**.
+- **Vote / Parkour** crate previews no longer list a Prot I book. That roll is **Prot IV** now (`book_prot4`). Live `crates.yml` rewrites on `enchant-book-seed` **1**.
+- **Free weekly** kit menu/loadout hands a Prot IV book instead of Prot I. Spring / Easter set boxes mint **P4U3**.
+
+---
+
+## 2026-09-08 — Bosses are a loot path
+
+### Changed
+- Boss **Team Points** are a Bloodbath-sized sprinkle: **50 / 25 / 15** for #1–3. Rarity no longer multiplies TP (Apex #1 stays 50, not 800). Tokens and cash still scale.
+- Top damage keys scale with rarity (Elite/Apex #1 get **2** premium keys). Boss Cache can roll a Boss Key on Standard now.
+- **Boss** crate: mergeable **P4U3** scraps plus a small named-set chance. **Premium Boss**: more scraps, Arsenal/Mint/Titan/Drip pieces, rare **P5U5** trophy. Event crate still beats them on named sets.
+- `/boss` and `/team top` stop selling bosses as a hill. Live: restart. `boss.s3-loot-seed` **1** and `crates.boss.s3-loot-seed` **1** rewrite the live files.
+
+---
+
 ## 2026-09-08 — Private vault double-open dupe
 
 ### Fixed
 - Spam-clicking a vault from the menu could open a stale copy and write it back. Only one load runs at a time. Esc-to-menu waits 2 ticks and skips if an item is still on the cursor.
+
+---
+
+## 2026-09-08 — What pays Team Points
+
+### Changed
+- **`/team top` scoring** lists the real board: hills / Citadel, The Well, Target, Bloodbath / Boss 50, minigame 25. No kills, contests, votes, or quests.
+- **Chat games** no longer fall back to **+50 Team Points** when the table is 0, and stop advertising them.
+- **`/vote`** dropped the fake **+10 Team Points** line (tokens stay). **`/quests`** and **`/team challenges`** help no longer promise Team Points.
+
+---
+
+## 2026-09-08 — Denser KoTH clock, Clash off the board
+
+### Changed
+- **Clash** times are gone. Colosseum / End fill the day instead. **Dinosaur** is daily **16:30**, **Mesa** is **20:45** every day except Saturday (Citadel **21:00**).
+- Extra hills in the EU gaps: **12:00** End, **13:15** / **15:15** Colosseum, then **21:30** Colosseum and **22:30** End after Mesa.
+- Live server: restart. `koth.schedule-seed` **1** rewrites `koth.schedules`. Paste the dino / mesa spawn hologram times if you use those files.
+
+---
+
+## 2026-09-08 — Cage victim lock
+
+### Changed
+- **Cage pet** still 120s for the caster. After a trap, that player cannot be caged again for **120s** (anyone, including teammates). Stops five pets chaining the same guy.
+- Cannot cage a teammate. Last-hit that is still immune does not fall through to a random nearby player.
+
+---
+
+## 2026-09-08 — Minigame wins sprinkle Team Points again
+
+### Changed
+- **Minigames** pay **+25 Team Points** to the winner's team (once per match, not per TDM/Red Rover roster). Counts on weekly `/team top`. Host chat shows it again. Restart rewrites live `clan-points.minigame-win` to **25**.
+- **Fishing / Silverfish** contests stay cash + keys. They do not take the minigame sprinkle.
+
+---
+
+## 2026-09-08 — Red Rover wiping kill no longer resets KS
+
+### Fixed
+- **Red Rover** last-man-on-a-team deaths no longer count as KitPvP. The match used to end on that same tick, so killstreak, bounty, and clan deaths could fire. Mid-match Red Rover deaths were already sandboxed.
 
 ---
 
@@ -14,6 +74,20 @@ Player- and staff-facing notes for shipped changes. Newest first.
 ### Fixed
 - **Apex Stim** applies **Regen IV + Resistance III** for **0:45** (plus Strength I for **10:00**). Drink finish used to strip Regen / Res, so leftover bottles did nothing.
 - **Stims** land on right-click. No drink animation, so spawn / looking at a player cannot eat the click.
+
+---
+
+## 2026-09-08 — Contest start is cash only
+
+### Changed
+- **Fishing / Silverfish** start chat lists **$** again (`» 1st Place: $2,500`) with no Team Points. Hover is the full cash five. Finish and personal lines match. Silverfish autobroadcast no longer teases contest Team Points.
+
+---
+
+## 2026-09-08 — /team contrib matches weekly board
+
+### Fixed
+- **Weekly `/team contrib`** (and `/team info` name hover) only counts fight sources — same list as `/team top` weekly. Fishing / silverfish contest leftovers no longer pad a member's week.
 
 ---
 
@@ -28,6 +102,62 @@ Player- and staff-facing notes for shipped changes. Newest first.
 
 ### Fixed
 - **APEX `/pv 6`** now opens. Vault count (and APEX's no-cooldown) follows `apex.rank.*` like `/kit` and `/ec`, not only the leftover `apex.vault.*` nodes. `/ranks` already advertised 6 vaults.
+
+---
+
+## 2026-09-06 — XP bottles only on daily / weekly kits
+
+### Changed
+- **XP bottles** stay on daily and weekly kits. 247 / default, first-join, Special, Easter, Summer, and Partner no longer dump XP. `kits.yml` seed-version **16**.
+
+---
+
+## 2026-09-06 — Silverfish contest is 5 minutes
+
+### Changed
+- **Silverfish contest** runs **5 minutes**, same as fishing. Staff `/silverfishcontest start` used to default to 20 minutes. Restart rewrites live `events.silverfishcontest.duration`.
+
+---
+
+## 2026-09-06 — Fishing win chat
+
+### Fixed
+- **Fishing / Silverfish #1** win chat no longer dumps stale Team Points (placement + minigame-win stacked, e.g. 1437.5 and 287.5). Payout is **$ + Event Key + MobCoins**. Live `clan-points.minigame-win` and contest TP tables rewrite to **0** on restart.
+
+---
+
+## 2026-09-06 — Citadel is the weekly exclusive
+
+### Changed
+- **Citadel** weekend payout is the board spike: **$15,000 / 5,000 TP / 5–6 keys / 200 Tokens** on #1 (was $8k / 2k / 3–4 / 100). #2 is **$7,500 / 2,000 / 3 keys / 80**. #3 is **$4,000 / 1,000 / 2 keys / 40**. Live server: merge `koth.rewards.citadel` and `team-tokens.rewards.citadel-*`.
+
+---
+
+## 2026-09-06 — Clash retired for The Well
+
+### Changed
+- **Clash** is gone. The Well is the warzone hold. `/koth` no longer shows a Clash tile, Clash times are stripped from the schedule, and `/koth start clash` points at `/outpost`. Delete the old Clash hologram on the Drip pad.
+
+---
+
+## 2026-09-06 — Citadel sidebar in combat
+
+### Fixed
+- **Citadel / KoTH / Clash / Hardpoint / boss** stay on the scoreboard while combat tagged (same as DTC). Combat timer stays as one line.
+
+---
+
+## 2026-09-06 — /koth menu
+
+### Changed
+- **`/koth`** layout is grouped: four hills, then Clash / Citadel, then schedule / standings / how to play. Live event gets **`[ACTIVE]`** on the header and that tile, lime top glass, and glow. Standings stay visible when idle. Citadel lore shows floor lock times.
+
+---
+
+## 2026-09-06 — APEX crate sets are P5U5
+
+### Changed
+- **APEX crate** named set pieces (Arsenal, Mint, Titan, Shrine, Drip, Leviathan, Citadel, Spring) mint **P5U5**, not P4U3. Spring / Event crates stay P4U3.
 
 ---
 

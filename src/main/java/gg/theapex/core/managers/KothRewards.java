@@ -168,9 +168,9 @@ public final class KothRewards {
 
         public static Set defaultsCitadel() {
             return new Set(
-                    new Tier(12000, 4, 4, 3000, "conquest"),
-                    new Tier(6000, 2, 2, 1200, "conquest"),
-                    new Tier(3000, 1, 1, 600, "conquest")
+                    new Tier(15000, 5, 6, 5000, "conquest"),
+                    new Tier(7500, 3, 3, 2000, "conquest"),
+                    new Tier(4000, 2, 2, 1000, "conquest")
             );
         }
 

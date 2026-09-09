@@ -666,7 +666,7 @@ public class ClanCommand implements CommandExecutor, TabCompleter {
             if (plugin.getTeamSprintManager() != null) {
                 weekEpoch = plugin.getTeamSprintManager().getCurrentEpochMs();
             }
-            contribSummary = clanManager.summarizeMemberPointHistory(clan, weekEpoch);
+            contribSummary = clanManager.summarizeMemberPointHistory(clan, weekEpoch, true);
         }
 
         sendInfoLabeledMembers(p, "Leader: ", Collections.singletonList(clan.getLeader()), clan, contribSummary);
@@ -1672,7 +1672,7 @@ public class ClanCommand implements CommandExecutor, TabCompleter {
         sendHelpLine(p, "vault", "/team vault", "/team vault", "Open the team vault.", true);
         sendHelpLine(p, "upgrades", "/team upgrades", "/team upgrades", "Spend Team Tokens.", true);
         sendHelpLine(p, "tokens", "/team tokens", "/team tokens", "View token balance.", true);
-        sendHelpLine(p, "challenges", "/team challenges", "/team challenges", "Weekly goals for tokens and Team Points.", true);
+        sendHelpLine(p, "challenges", "/team challenges", "/team challenges", "Weekly goals for Team Tokens.", true);
         sendHelpLine(p, "contributions", "/team contributions", "/team contributions", "Who grinded the most Team Points this week.", true);
         sendHelpLine(p, "accolades", "/team accolades", "/team accolades", "View accolades.", true);
         sendHelpLine(p, "perms", "/team perms", "/team perms", "Edit rank permissions.", true);

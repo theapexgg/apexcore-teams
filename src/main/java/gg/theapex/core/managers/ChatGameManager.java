@@ -438,8 +438,10 @@ public class ChatGameManager implements Listener {
         // Centered stack: type / instruction / prompt / timer — prize on hover.
         String hover = "&e&l" + typeTag + "\n\n"
                 + hoverExtra + "\n\n"
-                + "&7Prize: " + rewardColoredRaw(reward)
-                + " &7+ &a" + ClanManager.formatClanPoints(clanPts) + " Team Points";
+                + "&7Prize: " + rewardColoredRaw(reward);
+        if (clanPts > 0) {
+            hover += " &7+ &a" + ClanManager.formatClanPoints(clanPts) + " Team Points";
+        }
 
         BroadcastUtil.centeredStackHover(
                 "&e&l" + typeTag,
@@ -533,11 +535,14 @@ public class ChatGameManager implements Listener {
         else if (streak == 3) streakBody = "&7Streak: &6" + streak + "x";
         else if (streak >= 4) streakBody = "&7Streak: &c" + streak + "x";
 
+        String prizeLine = "&7Prize: " + rewardColoredRaw(finalReward);
+        if (clanPoints > 0) {
+            prizeLine += " &7+ &a" + ClanManager.formatClanPoints(clanPoints) + " Team Points";
+        }
         BroadcastUtil.centeredStack(
                 "&e&lChat Game",
                 "&a" + winner.getName() + " &7won in &f" + timeStr + "s&7.",
-                "&7Prize: " + rewardColoredRaw(finalReward)
-                        + " &7+ &a" + ClanManager.formatClanPoints(clanPoints) + " Team Points",
+                prizeLine,
                 streakBody
         );
 
@@ -595,8 +600,9 @@ public class ChatGameManager implements Listener {
     // ── UX helpers ────────────────────────────────────────────────────────────
 
     private double getChatGameClanPoints(int streak) {
+        if (plugin.getClanManager() == null) return 0;
         double base = plugin.getClanManager().getConfiguredClanPoints("chat-game-win");
-        if (base <= 0) base = 50;
+        if (base <= 0) return 0;
         if (streak < 3) return base;
         double streakBonus = plugin.getClanManager().getConfiguredClanPoints("chat-game-win-streak");
         return streakBonus > 0 ? streakBonus : base * 2;

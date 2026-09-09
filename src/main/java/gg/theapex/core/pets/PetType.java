@@ -71,6 +71,14 @@ public enum PetType {
     }
 
     /**
+     * After a successful cage, the victim cannot be recaged by anyone.
+     * Matches caster CD so a second pet cannot land while their god is still down.
+     */
+    public static int getCageVictimImmunitySeconds() {
+        return 120;
+    }
+
+    /**
      * S3 pass: pets are clutch buttons, not rotation staples. Upgrades improve
      * duration/hearts — never the cooldown. Lion is retired (activation refused
      * in PetManager); value kept for old items.
@@ -111,7 +119,9 @@ public enum PetType {
             case LION:    return "&7Grants &cStrength I &7for &f" + getDurationSeconds(level) + "s";
             case RHINO:   return "&7Grants &6Absorption &7(" + (level == 1 ? "3" : level == 2 ? "4" : "5") + " golden hearts)";
             case CHEETAH: return "&7Grants &aSpeed III &7for &f" + getDurationSeconds(level) + "s";
-            case CAGE:    return "&7Traps last-hit enemy in a &fcage &7for &f" + getDurationSeconds(level) + "s";
+            case CAGE:    return "&7Traps last-hit enemy in a &fcage &7for &f"
+                    + getDurationSeconds(level) + "s&7. Can't recage for &f"
+                    + getCageVictimImmunitySeconds() + "s";
             default:      return "";
         }
     }

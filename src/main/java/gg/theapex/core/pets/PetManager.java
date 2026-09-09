@@ -2,9 +2,10 @@ package gg.theapex.core.pets;
 
 import de.tr7zw.changeme.nbtapi.NBTItem;
 import gg.theapex.core.ApexCore;
+import gg.theapex.core.data.Clan;
+import gg.theapex.core.data.PlayerData;
 import gg.theapex.core.managers.CombatManager;
 import gg.theapex.core.util.PetUseRegionUtil;
-import gg.theapex.core.data.PlayerData;
 import gg.theapex.core.utils.AbsorptionUtil;
 import gg.theapex.core.utils.BukkitSerialization;
 import gg.theapex.core.utils.ChatUtil;
@@ -153,6 +154,7 @@ public class PetManager implements Listener {
 
     private final Map<UUID, Map<PetType, Long>> cooldowns   = new ConcurrentHashMap<>();
     private final Map<UUID, ActiveCage>          activeCages = new ConcurrentHashMap<>();
+    private final Map<UUID, Long>                cageVictimImmunityUntil = new ConcurrentHashMap<>();
 
     private final Map<UUID, UUID> lastHitTargets = new ConcurrentHashMap<>();
     private final Map<UUID, Long> lastHitTimes   = new ConcurrentHashMap<>();
@@ -881,7 +883,9 @@ public class PetManager implements Listener {
                 Player lastHit = Bukkit.getPlayer(targetUUID);
                 if (lastHit != null && lastHit.isOnline()
                         && lastHit.getWorld().equals(user.getWorld())
-                        && lastHit.getLocation().distance(user.getLocation()) <= CAGE_RANGE_BLOCKS) {
+                        && lastHit.getLocation().distance(user.getLocation()) <= CAGE_RANGE_BLOCKS
+                        && !isSameClan(user, lastHit)) {
+                    // Immune last-hit fails closed — do not fall through to nearest.
                     return lastHit;
                 }
             }
@@ -892,8 +896,11 @@ public class PetManager implements Listener {
         for (Entity e : user.getNearbyEntities(CAGE_RANGE_BLOCKS, CAGE_RANGE_BLOCKS, CAGE_RANGE_BLOCKS)) {
             if (!(e instanceof Player) || e.equals(user)) continue;
             Player candidate = (Player) e;
+            if (isSameClan(user, candidate)) continue;
+            if (isCageImmune(candidate.getUniqueId())) continue;
+            if (getCageInvolvingPlayer(candidate.getUniqueId()) != null) continue;
             double dist = candidate.getLocation().distance(user.getLocation());
-            if (dist < nearestDist && getCageInvolvingPlayer(candidate.getUniqueId()) == null) {
+            if (dist < nearestDist) {
                 nearestDist = dist;
                 nearest = candidate;
             }
@@ -921,8 +928,21 @@ public class PetManager implements Listener {
             return false;
         }
 
+        if (isSameClan(user, target)) {
+            user.sendMessage(ChatUtil.color("&6&lCAGE &8» &7You cannot cage a teammate."));
+            return false;
+        }
+
         if (getCageInvolvingPlayer(target.getUniqueId()) != null) {
             user.sendMessage(ChatUtil.color("&cThat player is already trapped in a cage!"));
+            return false;
+        }
+
+        boolean cooldownBypass = plugin.getCooldownManager() != null
+                && plugin.getCooldownManager().hasPetCooldownBypass(user);
+        if (!cooldownBypass && isCageImmune(target.getUniqueId())) {
+            user.sendMessage(ChatUtil.color("&6&lCAGE &8» &f" + target.getName()
+                    + " &7can't be caged for &f" + getCageImmunityLeftSeconds(target.getUniqueId()) + "s&7."));
             return false;
         }
 
@@ -979,6 +999,7 @@ public class PetManager implements Listener {
         ActiveCage cage = new ActiveCage(user.getUniqueId(), target.getUniqueId(),
                 savedStates, center, PetType.CAGE.getCageDurationTicks(level));
         activeCages.put(user.getUniqueId(), cage);
+        setCageVictimImmunity(target.getUniqueId(), PetType.getCageVictimImmunitySeconds());
 
         new BukkitRunnable() {
             @Override public void run() {
@@ -1359,5 +1380,34 @@ public class PetManager implements Listener {
 
     public void clearCooldowns(Player player) {
         cooldowns.remove(player.getUniqueId());
+        cageVictimImmunityUntil.remove(player.getUniqueId());
+    }
+
+    private boolean isSameClan(Player a, Player b) {
+        if (a == null || b == null || plugin.getClanManager() == null) return false;
+        Clan clanA = plugin.getClanManager().getClanByPlayer(a);
+        if (clanA == null) return false;
+        Clan clanB = plugin.getClanManager().getClanByPlayer(b);
+        return clanB != null && clanA.getId().equals(clanB.getId());
+    }
+
+    private boolean isCageImmune(UUID playerId) {
+        Long expiry = cageVictimImmunityUntil.get(playerId);
+        if (expiry == null) return false;
+        if (System.currentTimeMillis() >= expiry) {
+            cageVictimImmunityUntil.remove(playerId);
+            return false;
+        }
+        return true;
+    }
+
+    private long getCageImmunityLeftSeconds(UUID playerId) {
+        Long expiry = cageVictimImmunityUntil.get(playerId);
+        if (expiry == null) return 0L;
+        return Math.max(0L, (expiry - System.currentTimeMillis()) / 1000L);
+    }
+
+    private void setCageVictimImmunity(UUID playerId, int seconds) {
+        cageVictimImmunityUntil.put(playerId, System.currentTimeMillis() + (seconds * 1000L));
     }
 }

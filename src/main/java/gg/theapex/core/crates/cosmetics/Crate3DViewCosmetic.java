@@ -9,21 +9,49 @@ import gg.theapex.core.utils.ApexTypography;
 import gg.theapex.core.utils.BroadcastUtil;
 import gg.theapex.core.utils.ChatUtil;
 
-import org.bukkit.*;
+import org.bukkit.Bukkit;
+import org.bukkit.ChatColor;
+import org.bukkit.Effect;
+import org.bukkit.Location;
+import org.bukkit.Material;
+import org.bukkit.Sound;
+import org.bukkit.World;
 import org.bukkit.block.Block;
 import org.bukkit.entity.ArmorStand;
 import org.bukkit.entity.Player;
+import org.bukkit.event.EventHandler;
+import org.bukkit.event.EventPriority;
+import org.bukkit.event.Listener;
+import org.bukkit.event.entity.EntityDamageEvent;
+import org.bukkit.event.entity.EntityDeathEvent;
+import org.bukkit.event.player.PlayerArmorStandManipulateEvent;
+import org.bukkit.event.player.PlayerInteractAtEntityEvent;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.scheduler.BukkitRunnable;
 import org.bukkit.util.EulerAngle;
 
-import java.util.*;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.Iterator;
+import java.util.List;
+import java.util.Random;
+import java.util.Set;
 import java.util.concurrent.ThreadLocalRandom;
 
 public class Crate3DViewCosmetic {
 
-    public static final List<ArmorStand> ACTIVE_STANDS = new ArrayList<>();
-    private static final int MAX_CONCURRENT_3D_OPENS = 4;
+    private static final Set<ArmorStand> ACTIVE_STANDS = new HashSet<ArmorStand>();
+    /** Hidden name so crash leftovers can be swept on boot. */
+    private static final String STAND_TAG = "§0§rapex-crate-3d";
+    private static final int MAX_CONCURRENT_3D_OPENS = 2;
+    private static int activeOpens = 0;
+    private static boolean guardRegistered = false;
+
+    public static void register(ApexCore plugin) {
+        if (plugin == null || guardRegistered) return;
+        guardRegistered = true;
+        plugin.getServer().getPluginManager().registerEvents(new StandGuard(), plugin);
+    }
 
     public static void cleanupAll() {
         Iterator<ArmorStand> it = ACTIVE_STANDS.iterator();
@@ -32,26 +60,42 @@ public class Crate3DViewCosmetic {
             if (s != null && s.isValid()) s.remove();
             it.remove();
         }
+        activeOpens = 0;
+    }
+
+    public static void cleanupOrphans() {
+        for (World world : Bukkit.getWorlds()) {
+            for (ArmorStand stand : world.getEntitiesByClass(ArmorStand.class)) {
+                if (isFxStand(stand) && stand.isValid()) {
+                    stand.remove();
+                }
+            }
+        }
+        ACTIVE_STANDS.clear();
+        activeOpens = 0;
     }
 
     private static final double Y_OFFSET = 0.75;
 
-    // ── Phase boundaries (unchanged) ─────────────────────────────────────────
     private static final int PHASE_ORBIT    = 100;
     private static final int PHASE_WINDUP   = 145;
     private static final int PHASE_COLLAPSE = 185;
-    private static final int TICKS_PER_REWARD = 65;
 
-    // ── Ring config (unchanged) ───────────────────────────────────────────────
+    /** Hold the prize fan so all 4–6 items are readable, then overlap the fly-ins. */
+    private static final int FAN_HOLD = 24;
+    private static final int FLY_STAGGER = 8;
+    private static final int FLY_DURATION = 26;
+
     private static final int[]    RING_COUNTS  = {14, 10, 8};
     private static final double[] RING_RADII   = {3.2, 2.3, 1.3};
     private static final double[] RING_HEIGHTS = {0.5, 1.7, 3.0};
     private static final double[] RING_SPEEDS  = {5.5, -8.5, 12.0};
 
     public static void open(Player player, Crate crate, ItemStack key) {
-        // Safety fallback under load: keep open animations smooth.
-        if (ACTIVE_STANDS.size() >= (MAX_CONCURRENT_3D_OPENS * 40)) {
-            CrateChestCosmetic.open(player, crate, key);
+        if (activeOpens >= MAX_CONCURRENT_3D_OPENS) {
+            player.sendMessage(ChatUtil.color(
+                    "&5&lAPEX &8» &7Wait for the current open, or sneak-click to skip."));
+            ApexCore.getInstance().getCrateManager().removeOpener(player);
             return;
         }
 
@@ -64,29 +108,25 @@ public class Crate3DViewCosmetic {
 
         final Location center = targetBlock.getLocation().clone().add(0.5, 0.0, 0.5);
 
-        // ── Roll rewards ──────────────────────────────────────────────────────
         final List<CrateReward> winningRewards;
         if (crate.getId().equalsIgnoreCase("apex")) {
             winningRewards = CrateOpenGUI.rollApexWinners(crate);
         } else {
-            winningRewards = new ArrayList<>();
+            winningRewards = new ArrayList<CrateReward>();
             winningRewards.add(getWeightedReward(crate));
         }
 
-        // ── Intro blast ───────────────────────────────────────────────────────
-        // FIX: Removed ENDERDRAGON_GROWL from intro — too jarring; kept EXPLODE only.
         Location blastLoc = center.clone().add(0, 1, 0);
         blastLoc.getWorld().playEffect(blastLoc, Effect.EXPLOSION_LARGE, 1);
         blastLoc.getWorld().playSound(center, Sound.EXPLODE, 0.8f, 0.85f);
 
-        // ── Build orbit stands ────────────────────────────────────────────────
-        final List<OrbitItem> orbitItems = new ArrayList<>();
+        final List<OrbitItem> orbitItems = new ArrayList<OrbitItem>();
         final List<CrateReward> allRewards = crate.getRewards();
         final Random rng = new Random();
 
         for (int ring = 0; ring < 3; ring++) {
             for (int i = 0; i < RING_COUNTS[ring]; i++) {
-                CrateReward display = allRewards.get(rng.nextInt(allRewards.size()));
+                CrateReward display = pickOrbitDisplay(allRewards, rng);
                 ArmorStand stand = spawnDisplayStand(
                         center.clone().subtract(0, Y_OFFSET, 0),
                         CratePreviewGUI.createSmartRewardDisplay(display));
@@ -101,6 +141,8 @@ public class Crate3DViewCosmetic {
             }
         }
 
+        activeOpens++;
+
         new BukkitRunnable() {
             int     ticks              = 0;
             boolean rewardPhaseActive  = false;
@@ -108,24 +150,17 @@ public class Crate3DViewCosmetic {
             int     rewardFlyStart     = 0;
             int     lastGrantedIndex   = -1;
 
-            final List<ArmorStand> rewardStands = new ArrayList<>();
+            final List<RewardFlight> flights = new ArrayList<RewardFlight>();
 
             @Override
             public void run() {
                 if (finished) return;
                 if (!player.isOnline()) { doFinish(); return; }
                 if (!player.getWorld().equals(center.getWorld()) || player.getLocation().distanceSquared(center) > 40 * 40) {
-                    // Player moved away; finish quickly to avoid wasting effect ticks.
                     doFinish();
                     return;
                 }
 
-                // ══════════════════════════════════════════════════════════════
-                // PHASE 1 — ORBIT  (0 → PHASE_ORBIT)
-                // FIX: ENDER_SIGNAL removed entirely from per-item loop.
-                //      SMOKE throttled to every 4 ticks. Only outer ring gets
-                //      a subtle portal particle every 3 ticks.
-                // ══════════════════════════════════════════════════════════════
                 if (ticks < PHASE_ORBIT) {
                     double pulse = Math.sin(ticks * 0.15) * 0.25;
                     double bob   = Math.sin(ticks * 0.10) * 0.14;
@@ -140,30 +175,21 @@ public class Crate3DViewCosmetic {
                         oi.stand.teleport(loc.clone().subtract(0, Y_OFFSET, 0));
                         oi.stand.setHeadPose(new EulerAngle(0, Math.toRadians(ticks * 12), 0));
 
-                        // FIX: Only outer ring (idx < RING_COUNTS[0]) gets particles,
-                        //      and only every 4 ticks. Inner rings are silent visually.
                         if (idx < RING_COUNTS[0] && ticks % 4 == 0) {
                             loc.getWorld().playEffect(loc, Effect.SMOKE, 4);
                         }
-                        // FIX: Portal only on every 6th item every 3 ticks — sparse accent
                         if (idx % 6 == 0 && ticks % 3 == 0) {
                             loc.getWorld().playEffect(loc, Effect.PORTAL, 0);
                         }
                     }
 
-                    // Ambient pling unchanged (tasteful, infrequent)
                     if (ticks % 15 == 0) {
                         float pitch = 0.4f + (ticks / (float) PHASE_ORBIT) * 1.0f;
                         center.getWorld().playSound(center, Sound.NOTE_PLING, 0.5f, pitch);
                     }
 
-                    // ══════════════════════════════════════════════════════════════
-                    // PHASE 2 — WIND-UP  (PHASE_ORBIT → PHASE_WINDUP)
-                    // FIX: ENDER_SIGNAL removed. PORTAL kept but every 2 ticks only.
-                    //      Speed/radius logic unchanged — that feels great.
-                    // ══════════════════════════════════════════════════════════════
                 } else if (ticks < PHASE_WINDUP) {
-                    double windProgress = (ticks - PHASE_ORBIT) / (double)(PHASE_WINDUP - PHASE_ORBIT);
+                    double windProgress = (ticks - PHASE_ORBIT) / (double) (PHASE_WINDUP - PHASE_ORBIT);
                     double speedMult    = 1.0 + windProgress * 4.0;
                     double radiusMult   = 1.0 - windProgress * 0.3;
 
@@ -176,47 +202,40 @@ public class Crate3DViewCosmetic {
                         oi.stand.teleport(loc.clone().subtract(0, Y_OFFSET, 0));
                         oi.stand.setHeadPose(new EulerAngle(0, Math.toRadians(ticks * 25), 0));
 
-                        // FIX: Only PORTAL, throttled — gives wind-up feel without seizure
                         if (ticks % 2 == 0) {
                             loc.getWorld().playEffect(loc, Effect.PORTAL, 0);
                         }
                     }
 
-                    // Portal sound every 5 ticks (was every 3 — too frequent)
-                    if (ticks % 5 == 0)
-                        center.getWorld().playSound(center, Sound.PORTAL, 0.5f,
-                                1.0f + (float)(windProgress) * 1.2f);
+                    if (ticks % 8 == 0) {
+                        center.getWorld().playSound(center, Sound.PORTAL, 0.32f,
+                                1.0f + (float) windProgress * 1.2f);
+                    }
 
-                    // ══════════════════════════════════════════════════════════════
-                    // PHASE 3 — VORTEX COLLAPSE  (PHASE_WINDUP → PHASE_COLLAPSE)
-                    // FIX: Freeze sub-phase: ENDER_SIGNAL removed, WITCH_MAGIC added
-                    //      sparingly. Vortex sub-phase: ENDER_SIGNAL → WITCH_MAGIC,
-                    //      only every other item, every 2 ticks.
-                    // ══════════════════════════════════════════════════════════════
                 } else if (ticks < PHASE_COLLAPSE) {
                     int collapseLocal    = ticks - PHASE_WINDUP;
                     int collapseDuration = PHASE_COLLAPSE - PHASE_WINDUP;
 
                     if (collapseLocal < 8) {
-                        // ── 3a: Freeze / stutter ──────────────────────────────
                         for (OrbitItem oi : orbitItems) {
                             double jitter = (Math.random() - 0.5) * 0.06;
                             Location cur = oi.stand.getLocation();
                             oi.stand.teleport(cur.clone().add(jitter, 0, jitter));
                             oi.stand.setHeadPose(new EulerAngle(0, Math.toRadians(ticks * 45), 0));
-                            // FIX: 1 WITCH_MAGIC per stand, only every 2 ticks
-                            if (collapseLocal % 2 == 0)
+                            if (collapseLocal % 2 == 0) {
                                 cur.getWorld().playEffect(cur.clone().add(0, Y_OFFSET, 0),
                                         Effect.WITCH_MAGIC, 0);
+                            }
                         }
-                        if (collapseLocal == 0 || collapseLocal == 2)
+                        if (collapseLocal == 0 || collapseLocal == 2) {
                             center.getWorld().playSound(center, Sound.NOTE_BASS, 1.2f, 0.4f);
-                        if (collapseLocal == 4 || collapseLocal == 6)
+                        }
+                        if (collapseLocal == 4 || collapseLocal == 6) {
                             center.getWorld().playSound(center, Sound.NOTE_BASS, 1.4f, 0.35f);
+                        }
 
                     } else {
-                        // ── 3b: True vortex spiral inward ─────────────────────
-                        double progress  = (collapseLocal - 8) / (double)(collapseDuration - 8);
+                        double progress  = (collapseLocal - 8) / (double) (collapseDuration - 8);
                         double eased     = easeInCubic(progress);
                         double speedMult = 5.0 + progress * 7.0;
 
@@ -229,183 +248,162 @@ public class Crate3DViewCosmetic {
                             Location loc = center.clone().add(Math.cos(rad) * r, h, Math.sin(rad) * r);
                             oi.stand.teleport(loc.clone().subtract(0, Y_OFFSET, 0));
 
-                            // FIX: Alternate PORTAL/WITCH_MAGIC per item, every 2 ticks
                             if (ticks % 2 == 0) {
-                                if (idx % 2 == 0)
+                                if (idx % 2 == 0) {
                                     loc.getWorld().playEffect(loc, Effect.PORTAL, 0);
-                                else
+                                } else {
                                     loc.getWorld().playEffect(loc, Effect.WITCH_MAGIC, 0);
+                                }
                             }
                         }
-                        // FIX: Sound every 3 ticks (was every 2)
-                        if (ticks % 3 == 0)
-                            center.getWorld().playSound(center, Sound.PORTAL, 0.7f, 1.8f);
+                        if (ticks % 5 == 0) {
+                            center.getWorld().playSound(center, Sound.PORTAL, 0.4f, 1.8f);
+                        }
                     }
 
-                    // ══════════════════════════════════════════════════════════════
-                    // PHASE 4 — POP  (single tick: PHASE_COLLAPSE)
-                    // FIX: Layers reduced 4→2. Points per layer halved. EXPLOSION_LARGE
-                    //      replaced with SMOKE+PORTAL combo (1.8 has no cheap burst).
-                    //      Ground shockwave: 32→16 points. Column: step 0.25→0.5.
-                    //      Kept 1 lightning strike (was fine). Reduced sounds 4→2.
-                    // ══════════════════════════════════════════════════════════════
                 } else if (ticks == PHASE_COLLAPSE) {
                     removeOrbitStands();
-                    Location popLoc = center.clone().add(0, 2.5, 0);
 
-                    // 2-layer ring burst (was 4)
                     for (int layer = 0; layer < 2; layer++) {
                         double layerY  = 1.2 + layer * 1.2;
-                        int    points  = 12 + layer * 4; // was 16+layer*4
+                        int    points  = 12 + layer * 4;
                         double burstR  = 0.8 + layer * 1.2;
                         for (int i = 0; i < points; i++) {
                             double rad = Math.toRadians((360.0 / points) * i);
                             Location burst = center.clone().add(
                                     Math.cos(rad) * burstR, layerY, Math.sin(rad) * burstR);
-                            // FIX: Alternating SMOKE/PORTAL instead of 3 effects stacked
-                            if (i % 2 == 0)
+                            if (i % 2 == 0) {
                                 burst.getWorld().playEffect(burst, Effect.SMOKE, 4);
-                            else
+                            } else {
                                 burst.getWorld().playEffect(burst, Effect.PORTAL, 0);
+                            }
                         }
                     }
 
-                    // Single EXPLOSION_LARGE at center top — the "wow" moment
                     center.clone().add(0, 2.5, 0).getWorld()
                             .playEffect(center.clone().add(0, 2.5, 0), Effect.EXPLOSION_LARGE, 1);
 
-                    // Ground shockwave: 16 points (was 32)
                     for (int i = 0; i < 16; i++) {
                         double rad = Math.toRadians(i * (360.0 / 16));
                         Location ground = center.clone().add(Math.cos(rad) * 3.5, 0.1, Math.sin(rad) * 3.5);
                         ground.getWorld().playEffect(ground, Effect.SMOKE, 4);
                     }
 
-                    // Vertical column: step 0.5 (was 0.25 — twice as many calls)
                     for (double dy = 0; dy <= 3.5; dy += 0.5) {
                         Location col = center.clone().add(0, dy, 0);
-                        col.getWorld().playEffect(col, Effect.ENDER_SIGNAL, 0); // OK here — 8 calls total, intentional vertical glyph
+                        col.getWorld().playEffect(col, Effect.ENDER_SIGNAL, 0);
                     }
 
-                    // Lightning + 2 sounds (was 4)
+                    Location popLoc = center.clone().add(0, 2.5, 0);
                     center.getWorld().strikeLightningEffect(center.clone().add(0, 1, 0));
                     popLoc.getWorld().playSound(popLoc, Sound.EXPLODE,  1.0f, 0.65f);
                     popLoc.getWorld().playSound(popLoc, Sound.LEVEL_UP, 0.8f, 0.9f);
 
-                    // Spawn reward stands
-                    for (CrateReward reward : winningRewards) {
+                    int prizeCount = winningRewards.size();
+                    for (int i = 0; i < prizeCount; i++) {
+                        CrateReward reward = winningRewards.get(i);
+                        Location fan = fanLocation(center, prizeCount, i, 0);
                         ArmorStand stand = spawnDisplayStand(
-                                popLoc.clone().subtract(0, Y_OFFSET, 0),
+                                fan.clone().subtract(0, Y_OFFSET, 0),
                                 CratePreviewGUI.createSmartRewardDisplay(reward));
-                        rewardStands.add(stand);
+                        RewardFlight flight = new RewardFlight();
+                        flight.stand = stand;
+                        flight.reward = reward;
+                        flights.add(flight);
                     }
 
-                    sendChatTitle(player, winningRewards.size());
+                    sendChatTitle(player, prizeCount);
                     rewardPhaseActive = true;
                     rewardFlyStart    = ticks + 1;
 
-                    // ══════════════════════════════════════════════════════════════
-                    // PHASE 5 — REWARD REVEAL
-                    // FIX: Trail in 5a: 6 particles → 3 (every other one).
-                    //      5b fly: COLOURED_DUST removed (buggy/ugly on 1.8).
-                    //      Arrival ring: 16→8 points, 2 effects→1 per point.
-                    // ══════════════════════════════════════════════════════════════
                 } else if (rewardPhaseActive) {
-                    int localTick    = ticks - rewardFlyStart;
-                    int expectedIndex = localTick / TICKS_PER_REWARD;
-
-                    if (expectedIndex >= rewardStands.size()) {
+                    int n = flights.size();
+                    if (n == 0) {
                         doFinish();
                         return;
                     }
 
-                    int        rewardLocalTick = localTick % TICKS_PER_REWARD;
-                    ArmorStand activeStand     = rewardStands.get(expectedIndex);
-                    CrateReward activeReward   = winningRewards.get(expectedIndex);
+                    int localTick = ticks - rewardFlyStart;
+                    int lastArrivalTick = FAN_HOLD + (n - 1) * FLY_STAGGER + FLY_DURATION;
+                    if (localTick >= lastArrivalTick) {
+                        doFinish();
+                        return;
+                    }
 
-                    // ── 5a: Helix Rise (0–19) ─────────────────────────────────
-                    if (rewardLocalTick < 20) {
-                        double riseP  = rewardLocalTick / 19.0;
-                        double y      = 2.5 + easeOutCubic(riseP) * 1.4;
-                        double helixR = 0.5 * (1.0 - riseP);
-                        double helixA = Math.toRadians(rewardLocalTick * 36);
-                        Location riseLoc = center.clone().add(
-                                Math.cos(helixA) * helixR, y, Math.sin(helixA) * helixR);
+                    Location targetLoc = player.getEyeLocation()
+                            .add(player.getLocation().getDirection().multiply(1.5));
 
-                        if (activeStand.isValid())
-                            activeStand.teleport(riseLoc.clone().subtract(0, Y_OFFSET, 0));
-                        activeStand.setHeadPose(
-                                new EulerAngle(0, Math.toRadians(rewardLocalTick * 22), 0));
+                    for (int i = 0; i < n; i++) {
+                        RewardFlight flight = flights.get(i);
+                        if (flight.granted || flight.stand == null || !flight.stand.isValid()) continue;
 
-                        // FIX: 3 trail particles (was 6) — still looks like a helix trail
-                        for (int a = 0; a < 3; a++) {
-                            double r2 = Math.toRadians(helixA + a * 120.0);
-                            Location trail = riseLoc.clone().add(
-                                    Math.cos(r2) * 0.6, 0, Math.sin(r2) * 0.6);
-                            trail.getWorld().playEffect(trail, Effect.WITCH_MAGIC, 0);
+                        int flyStart = FAN_HOLD + i * FLY_STAGGER;
+                        if (localTick < flyStart) {
+                            Location fan = fanLocation(center, n, i, localTick);
+                            flight.stand.teleport(fan.clone().subtract(0, Y_OFFSET, 0));
+                            flight.stand.setHeadPose(new EulerAngle(0, Math.toRadians(localTick * 18), 0));
+                            if (localTick % 4 == 0 && i % 2 == 0) {
+                                fan.getWorld().playEffect(fan, Effect.WITCH_MAGIC, 0);
+                            }
+                            continue;
                         }
 
-                        if (rewardLocalTick == 0) {
-                            center.getWorld().strikeLightningEffect(center.clone().add(0, 1, 0));
-                            center.getWorld().playSound(center, Sound.NOTE_PLING, 0.9f, 1.4f);
-                            center.getWorld().playSound(center, Sound.NOTE_BASS,  0.5f, 0.8f);
+                        int flyTick = localTick - flyStart;
+                        if (flyTick >= FLY_DURATION) continue;
+
+                        if (flyTick == 0) {
+                            flight.launchLoc = fanLocation(center, n, i, flyStart);
+                            player.getWorld().playSound(player.getLocation(), Sound.NOTE_PLING,
+                                    0.7f, 1.2f + i * 0.08f);
                         }
 
-                        // ── 5b: Fly to Player (20–64) ─────────────────────────────
-                    } else {
-                        int    flyTick = rewardLocalTick - 20;
-                        double easeOut = easeOutCubic(flyTick / 44.0);
+                        Location start = flight.launchLoc != null
+                                ? flight.launchLoc
+                                : fanLocation(center, n, i, flyStart);
+                        double t = easeOutCubic(flyTick / (double) Math.max(1, FLY_DURATION - 1));
+                        Location flyLoc = new Location(center.getWorld(),
+                                lerp(start.getX(), targetLoc.getX(), t),
+                                lerp(start.getY(), targetLoc.getY(), t),
+                                lerp(start.getZ(), targetLoc.getZ(), t));
+                        flight.stand.teleport(flyLoc.clone().subtract(0, Y_OFFSET, 0));
+                        flight.stand.setHeadPose(new EulerAngle(0, Math.toRadians(ticks * 22), 0));
 
-                        Location startLoc  = center.clone().add(0, 3.7, 0);
-                        Location targetLoc = player.getEyeLocation()
-                                .add(player.getLocation().getDirection().multiply(1.5));
-
-                        double x = lerp(startLoc.getX(), targetLoc.getX(), easeOut);
-                        double y = lerp(startLoc.getY(), targetLoc.getY(), easeOut);
-                        double z = lerp(startLoc.getZ(), targetLoc.getZ(), easeOut);
-
-                        Location flyLoc = new Location(center.getWorld(), x, y, z);
-                        if (activeStand.isValid())
-                            activeStand.teleport(flyLoc.clone().subtract(0, Y_OFFSET, 0));
-                        activeStand.setHeadPose(
-                                new EulerAngle(0, Math.toRadians(ticks * 22), 0));
-
-                        // FIX: Only FIREWORKS_SPARK — COLOURED_DUST removed (unreliable on 1.8)
-                        if (flyTick % 2 == 0)
+                        if (flyTick % 2 == 0) {
                             flyLoc.getWorld().playEffect(flyLoc, Effect.FIREWORKS_SPARK, 0);
+                        }
 
-                        if (flyTick == 0)
-                            player.getWorld().playSound(player.getLocation(), Sound.LEVEL_UP, 0.7f, 1.3f);
-
-                        // ── Final tick: give reward ────────────────────────────
-                        if (rewardLocalTick == TICKS_PER_REWARD - 1) {
-                            if (activeStand.isValid()) {
-                                activeStand.remove();
-                                ACTIVE_STANDS.remove(activeStand);
-                            }
-
-                            Location arrivalLoc = player.getLocation().add(0, 1, 0);
-                            // FIX: 8 points (was 16), 1 effect per point (was 3)
-                            for (int i = 0; i < 8; i++) {
-                                double rad = Math.toRadians(i * (360.0 / 8));
-                                Location ring = arrivalLoc.clone().add(
-                                        Math.cos(rad) * 1.4, 0.3, Math.sin(rad) * 1.4);
-                                ring.getWorld().playEffect(ring, Effect.FIREWORKS_SPARK, 0);
-                            }
-
-                            player.getWorld().strikeLightningEffect(player.getLocation());
-                            player.getWorld().playSound(player.getLocation(), Sound.ITEM_PICKUP, 1f, 1.6f);
-                            player.getWorld().playSound(player.getLocation(), Sound.NOTE_PLING,  1f, 1.8f);
-
-                            CrateOpenGUI.giveRewardSilent(player, activeReward, crate);
-                            lastGrantedIndex = expectedIndex;
-                            player.sendMessage(ChatUtil.color(
-                                    ApexTypography.SEP_META.trim() + " &7You received " + activeReward.getName()));
+                        if (flyTick == FLY_DURATION - 1) {
+                            grantArrival(player, crate, flight, i);
                         }
                     }
                 }
 
                 ticks++;
+            }
+
+            private void grantArrival(Player p, Crate opened, RewardFlight flight, int index) {
+                if (flight.granted) return;
+                flight.granted = true;
+
+                if (flight.stand != null && flight.stand.isValid()) {
+                    flight.stand.remove();
+                    ACTIVE_STANDS.remove(flight.stand);
+                }
+
+                Location arrivalLoc = p.getLocation().add(0, 1, 0);
+                for (int i = 0; i < 8; i++) {
+                    double rad = Math.toRadians(i * (360.0 / 8));
+                    Location ring = arrivalLoc.clone().add(
+                            Math.cos(rad) * 1.4, 0.3, Math.sin(rad) * 1.4);
+                    ring.getWorld().playEffect(ring, Effect.FIREWORKS_SPARK, 0);
+                }
+                p.getWorld().playSound(p.getLocation(), Sound.ITEM_PICKUP, 1f, 1.6f);
+                p.getWorld().playSound(p.getLocation(), Sound.NOTE_PLING,  1f, 1.8f);
+
+                CrateOpenGUI.giveRewardSilent(p, flight.reward, opened);
+                lastGrantedIndex = index;
+                p.sendMessage(ChatUtil.color(
+                        ApexTypography.SEP_META.trim() + " &7You received " + flight.reward.getName()));
             }
 
             private void removeOrbitStands() {
@@ -424,19 +422,25 @@ public class Crate3DViewCosmetic {
                 this.cancel();
 
                 removeOrbitStands();
-                for (ArmorStand stand : rewardStands) {
-                    if (stand != null && stand.isValid()) {
-                        stand.remove();
-                        ACTIVE_STANDS.remove(stand);
+                for (RewardFlight flight : flights) {
+                    if (flight.stand != null && flight.stand.isValid()) {
+                        flight.stand.remove();
+                        ACTIVE_STANDS.remove(flight.stand);
                     }
                 }
-                rewardStands.clear();
+                flights.clear();
 
                 for (int i = lastGrantedIndex + 1; i < winningRewards.size(); i++) {
                     CrateOpenGUI.giveRewardSilent(player, winningRewards.get(i), crate);
                 }
 
-                boolean doBroadcast = winningRewards.stream().anyMatch(CrateReward::isBroadcast);
+                boolean doBroadcast = false;
+                for (CrateReward reward : winningRewards) {
+                    if (reward.isBroadcast()) {
+                        doBroadcast = true;
+                        break;
+                    }
+                }
                 if (doBroadcast) {
                     BroadcastUtil.inlineChannel("CRATES",
                             "&f" + player.getName() + " &7opened an &5&lAPEX &7crate"
@@ -446,16 +450,39 @@ public class Crate3DViewCosmetic {
                 CrateOpenGUI.recordOpen(player, crate, winningRewards);
                 ApexCore.getInstance().getCrateManager().awardCrateOpenXp(player);
                 ApexCore.getInstance().getCrateManager().removeOpener(player);
+                releaseOpen();
             }
 
         }.runTaskTimer(ApexCore.getInstance(), 0L, 1L);
+    }
+
+    private static void releaseOpen() {
+        if (activeOpens > 0) activeOpens--;
+    }
+
+    private static Location fanLocation(Location center, int count, int index, int localTick) {
+        double y = 2.7;
+        if (count <= 1) {
+            return center.clone().add(0, y, 0);
+        }
+        double spin = localTick * 3.5;
+        double ang = Math.toRadians(spin + (360.0 / count) * index);
+        double r = 1.15 + count * 0.08;
+        return center.clone().add(Math.cos(ang) * r, y, Math.sin(ang) * r);
     }
 
     private static ArmorStand spawnDisplayStand(Location loc, ItemStack display) {
         ArmorStand stand = loc.getWorld().spawn(loc, ArmorStand.class);
         stand.setVisible(false);
         stand.setGravity(false);
+        stand.setBasePlate(false);
+        stand.setArms(true);
+        stand.setMarker(true);
         stand.setSmall(true);
+        stand.setRemoveWhenFarAway(false);
+        stand.setCanPickupItems(false);
+        stand.setCustomName(STAND_TAG);
+        stand.setCustomNameVisible(false);
         equipDisplayStand(stand, display);
         ACTIVE_STANDS.add(stand);
         return stand;
@@ -478,6 +505,21 @@ public class Crate3DViewCosmetic {
         } else {
             stand.setItemInHand(display);
         }
+    }
+
+    private static CrateReward pickOrbitDisplay(List<CrateReward> allRewards, Random rng) {
+        if (allRewards == null || allRewards.isEmpty()) return null;
+        List<CrateReward> showcase = new ArrayList<CrateReward>();
+        for (CrateReward reward : allRewards) {
+            if (reward == null) continue;
+            if (reward.isBroadcast() || reward.getChance() < 5.0) {
+                showcase.add(reward);
+            }
+        }
+        if (!showcase.isEmpty() && rng.nextDouble() < 0.7) {
+            return showcase.get(rng.nextInt(showcase.size()));
+        }
+        return allRewards.get(rng.nextInt(allRewards.size()));
     }
 
     private static double easeOutCubic(double t) { return 1.0 - Math.pow(1.0 - t, 3); }
@@ -503,8 +545,51 @@ public class Crate3DViewCosmetic {
         player.sendMessage("");
     }
 
+    static boolean isFxStand(ArmorStand stand) {
+        if (stand == null) return false;
+        if (ACTIVE_STANDS.contains(stand)) return true;
+        String name = stand.getCustomName();
+        return name != null && name.startsWith(STAND_TAG);
+    }
+
     private static class OrbitItem {
         ArmorStand stand;
         double baseRadius, baseHeight, currentAngle, speed;
+    }
+
+    private static class RewardFlight {
+        ArmorStand stand;
+        CrateReward reward;
+        Location launchLoc;
+        boolean granted;
+    }
+
+    private static final class StandGuard implements Listener {
+        @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+        public void onDamage(EntityDamageEvent e) {
+            if (e.getEntity() instanceof ArmorStand && isFxStand((ArmorStand) e.getEntity())) {
+                e.setCancelled(true);
+            }
+        }
+
+        @EventHandler(priority = EventPriority.HIGHEST)
+        public void onManipulate(PlayerArmorStandManipulateEvent e) {
+            if (isFxStand(e.getRightClicked())) e.setCancelled(true);
+        }
+
+        @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+        public void onInteractAt(PlayerInteractAtEntityEvent e) {
+            if (e.getRightClicked() instanceof ArmorStand && isFxStand((ArmorStand) e.getRightClicked())) {
+                e.setCancelled(true);
+            }
+        }
+
+        @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+        public void onDeath(EntityDeathEvent e) {
+            if (e.getEntity() instanceof ArmorStand && isFxStand((ArmorStand) e.getEntity())) {
+                e.getDrops().clear();
+                e.setDroppedExp(0);
+            }
+        }
     }
 }

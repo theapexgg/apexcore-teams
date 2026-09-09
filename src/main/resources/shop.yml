@@ -1,7 +1,7 @@
 # ApexCore item shop (page 1) + enchant shop (page 2).
 #
-# Page 2 is YAML vanilla books + last-resort CE. Builtin rotating black market
-# stays off unless page2-builtin-black-market is true.
+# Page 2 is catch-up vanilla books (Prot IV / Unb III / Sharp III) plus last-resort CE.
+# Builtin rotating black market stays off unless page2-builtin-black-market is true.
 #
 # seed-version: bump ShopManager.SHOP_SEED_VERSION when default listings change
 # so live plugins/ApexCore/shop.yml rewrites on load (same idea as kits.yml).
@@ -11,7 +11,7 @@
 
 shop:
   enabled: true
-  seed-version: 4
+  seed-version: 5
   page1-title: '&8Item Shop (1/2)'
   page2-title: '&8Enchant Shop (2/2)'
   black-market-rotate-hours: 2
@@ -192,110 +192,88 @@ shop:
     display-name: '&cStrength I (8:00)'
   page2-items:
   - slot: 10
-    price: 80.0
-    type: enchanted_book
-    display-name: '&bProtection I Book'
-    enchantments:
-      PROTECTION_ENVIRONMENTAL: 1
-  - slot: 11
-    price: 160.0
-    type: enchanted_book
-    display-name: '&bProtection II Book'
-    enchantments:
-      PROTECTION_ENVIRONMENTAL: 2
-  - slot: 12
-    price: 280.0
-    type: enchanted_book
-    display-name: '&bProtection III Book'
-    enchantments:
-      PROTECTION_ENVIRONMENTAL: 3
-  - slot: 13
     price: 400.0
     type: enchanted_book
     display-name: '&bProtection IV Book'
     enchantments:
       PROTECTION_ENVIRONMENTAL: 4
-  - slot: 14
-    price: 80.0
-    type: enchanted_book
-    display-name: '&cSharpness I Book'
-    enchantments:
-      DAMAGE_ALL: 1
-  - slot: 15
-    price: 160.0
-    type: enchanted_book
-    display-name: '&cSharpness II Book'
-    enchantments:
-      DAMAGE_ALL: 2
-  - slot: 16
-    price: 280.0
-    type: enchanted_book
-    display-name: '&cSharpness III Book'
-    enchantments:
-      DAMAGE_ALL: 3
-  - slot: 19
-    price: 60.0
-    type: enchanted_book
-    display-name: '&eUnbreaking I Book'
-    enchantments:
-      DURABILITY: 1
-  - slot: 20
-    price: 140.0
-    type: enchanted_book
-    display-name: '&eUnbreaking II Book'
-    enchantments:
-      DURABILITY: 2
-  - slot: 21
+  - slot: 11
     price: 280.0
     type: enchanted_book
     display-name: '&eUnbreaking III Book'
     enchantments:
       DURABILITY: 3
-  - slot: 22
-    price: 150.0
+  - slot: 12
+    price: 280.0
     type: enchanted_book
-    display-name: '&6Fire Aspect I Book'
+    display-name: '&cSharpness III Book'
     enchantments:
-      FIRE_ASPECT: 1
-  - slot: 23
+      DAMAGE_ALL: 3
+  - slot: 13
     price: 350.0
     type: enchanted_book
     display-name: '&6Fire Aspect II Book'
     enchantments:
       FIRE_ASPECT: 2
-  - slot: 24
-    price: 120.0
-    type: enchanted_book
-    display-name: '&7Knockback I Book'
-    enchantments:
-      KNOCKBACK: 1
-  - slot: 25
+  - slot: 14
     price: 280.0
     type: enchanted_book
     display-name: '&7Knockback II Book'
     enchantments:
       KNOCKBACK: 2
-  - slot: 28
-    price: 80.0
-    type: enchanted_book
-    display-name: '&aPower I Book'
-    enchantments:
-      ARROW_DAMAGE: 1
-  - slot: 29
-    price: 160.0
-    type: enchanted_book
-    display-name: '&aPower II Book'
-    enchantments:
-      ARROW_DAMAGE: 2
-  - slot: 30
+  - slot: 15
     price: 280.0
     type: enchanted_book
     display-name: '&aPower III Book'
     enchantments:
       ARROW_DAMAGE: 3
-  - slot: 31
+  - slot: 16
     price: 1000.0
     type: enchanted_book
     display-name: '&dInfinity Book'
     enchantments:
       ARROW_INFINITE: 1
+  - slot: 19
+    price: 750.0
+    mystery-tier: Common
+  - slot: 20
+    price: 1300.0
+    mystery-tier: Rare
+  - slot: 21
+    price: 2600.0
+    mystery-tier: Legendary
+  - slot: 22
+    price: 2500.0
+    type: custom_enchant
+    enchant: poison
+    level: 1
+  - slot: 23
+    price: 2500.0
+    type: custom_enchant
+    enchant: cripple
+    level: 1
+  - slot: 24
+    price: 2500.0
+    type: custom_enchant
+    enchant: autospeed
+    level: 1
+  - slot: 25
+    price: 2500.0
+    type: custom_enchant
+    enchant: jumpboost
+    level: 1
+  - slot: 28
+    price: 6500.0
+    type: custom_enchant
+    enchant: wither
+    level: 1
+  - slot: 29
+    price: 6500.0
+    type: custom_enchant
+    enchant: web
+    level: 1
+  - slot: 30
+    price: 6500.0
+    type: custom_enchant
+    enchant: blaze
+    level: 1

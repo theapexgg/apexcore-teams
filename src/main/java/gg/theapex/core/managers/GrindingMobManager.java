@@ -86,7 +86,7 @@ public class GrindingMobManager implements Listener {
         this.plugin = plugin;
         this.grindNetherStarProbe = createGrindNetherStarStack(1);
         this.grindEmeraldProbe = createGrindEmeraldStack(1);
-        int defaultDuration = plugin.getConfig().getInt("events.silverfishcontest.duration", 600);
+        int defaultDuration = plugin.getConfig().getInt("events.silverfishcontest.duration", 300);
         this.silverfishContest = new SilverfishContest(plugin, defaultDuration);
         startSilverfishSchedule();
     }
@@ -95,7 +95,7 @@ public class GrindingMobManager implements Listener {
         String base = "events.silverfishcontest";
         if (!plugin.getConfig().getBoolean(base + ".enabled", true)) return;
 
-        int duration = plugin.getConfig().getInt(base + ".duration", 600);
+        int duration = plugin.getConfig().getInt(base + ".duration", 300);
         List<String> times = plugin.getConfig().getStringList(base + ".daily-times");
         if (times.isEmpty()) {
             times = Arrays.asList("10:00", "14:00", "18:00", "22:00");

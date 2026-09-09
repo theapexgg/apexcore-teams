@@ -28,7 +28,7 @@ import java.util.logging.Level;
 
 /**
  * Player-facing dollar shop GUI.
- * Page 1 = items; page 2 = mid-tier vanilla books plus last-resort custom enchants.
+ * Page 1 = items; page 2 = catch-up vanilla books plus last-resort custom enchants.
  */
 public final class ShopGUI implements Listener {
 

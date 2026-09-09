@@ -53,7 +53,7 @@ public class ShopManager {
     public static String TITLE_PAGE_2 = ChatUtil.color("&8Enchant Shop");
 
     /** Bump when default page1/page2 listings change so live shop.yml rewrites on load. */
-    static final int SHOP_SEED_VERSION = 4;
+    static final int SHOP_SEED_VERSION = 5;
 
     /** Inner rows only — avoids overwriting the glass frame (see shop.yml comments). */
     private static final int[] VALID_ITEM_SLOTS = {
@@ -217,12 +217,9 @@ public class ShopManager {
         if (page1 == null || page1.isEmpty()) return false;
 
         shop.set("page1-items", page1);
-        List<?> livePage2 = shop.getMapList("page2-items");
-        if (livePage2 == null || livePage2.isEmpty()) {
-            List<?> page2 = jarShop.getMapList("page2-items");
-            if (page2 != null && !page2.isEmpty()) {
-                shop.set("page2-items", page2);
-            }
+        List<?> page2 = jarShop.getMapList("page2-items");
+        if (page2 != null && !page2.isEmpty()) {
+            shop.set("page2-items", page2);
         }
         shop.set("seed-version", SHOP_SEED_VERSION);
         try {
@@ -250,39 +247,28 @@ public class ShopManager {
     }
 
     /**
-     * Live shop.yml often has an empty or CE-only page 2. Fill leftover slots
-     * so vanilla books and last-resort CE appear without wiping custom listings.
+     * Fill leftover page-2 slots with catch-up books (Prot IV / Unb III / Sharp III)
+     * and last-resort CE. Low-tier Prot I–III / Sharp I–II / Unb I–II stay off.
      */
     private void fillDefaultEnchantShopSlots() {
         int added = 0;
-        added += putPageTwoIfEmpty(10, vanillaBook(Enchantment.PROTECTION_ENVIRONMENTAL, 1, "&bProtection I Book", 80));
-        added += putPageTwoIfEmpty(11, vanillaBook(Enchantment.PROTECTION_ENVIRONMENTAL, 2, "&bProtection II Book", 160));
-        added += putPageTwoIfEmpty(12, vanillaBook(Enchantment.PROTECTION_ENVIRONMENTAL, 3, "&bProtection III Book", 280));
-        added += putPageTwoIfEmpty(13, vanillaBook(Enchantment.PROTECTION_ENVIRONMENTAL, 4, "&bProtection IV Book", 400));
-        added += putPageTwoIfEmpty(14, vanillaBook(Enchantment.DAMAGE_ALL, 1, "&cSharpness I Book", 80));
-        added += putPageTwoIfEmpty(15, vanillaBook(Enchantment.DAMAGE_ALL, 2, "&cSharpness II Book", 160));
-        added += putPageTwoIfEmpty(16, vanillaBook(Enchantment.DAMAGE_ALL, 3, "&cSharpness III Book", 280));
-        added += putPageTwoIfEmpty(19, vanillaBook(Enchantment.DURABILITY, 1, "&eUnbreaking I Book", 60));
-        added += putPageTwoIfEmpty(20, vanillaBook(Enchantment.DURABILITY, 2, "&eUnbreaking II Book", 140));
-        added += putPageTwoIfEmpty(21, vanillaBook(Enchantment.DURABILITY, 3, "&eUnbreaking III Book", 280));
-        added += putPageTwoIfEmpty(22, vanillaBook(Enchantment.FIRE_ASPECT, 1, "&6Fire Aspect I Book", 150));
-        added += putPageTwoIfEmpty(23, vanillaBook(Enchantment.FIRE_ASPECT, 2, "&6Fire Aspect II Book", 350));
-        added += putPageTwoIfEmpty(24, vanillaBook(Enchantment.KNOCKBACK, 1, "&7Knockback I Book", 120));
-        added += putPageTwoIfEmpty(25, vanillaBook(Enchantment.KNOCKBACK, 2, "&7Knockback II Book", 280));
-        added += putPageTwoIfEmpty(28, vanillaBook(Enchantment.ARROW_DAMAGE, 1, "&aPower I Book", 80));
-        added += putPageTwoIfEmpty(29, vanillaBook(Enchantment.ARROW_DAMAGE, 2, "&aPower II Book", 160));
-        added += putPageTwoIfEmpty(30, vanillaBook(Enchantment.ARROW_DAMAGE, 3, "&aPower III Book", 280));
-        added += putPageTwoIfEmpty(31, vanillaBook(Enchantment.ARROW_INFINITE, 1, "&dInfinity Book", 1000));
-        added += putPageTwoIfEmpty(32, new ShopItem(createMysteryBook("Common"), 1500.0, "Common", null, -1));
-        added += putPageTwoIfEmpty(33, new ShopItem(createMysteryBook("Rare"), 4000.0, "Rare", null, -1));
-        added += putPageTwoIfEmpty(34, new ShopItem(createMysteryBook("Legendary"), 12000.0, "Legendary", null, -1));
-        added += putPageTwoIfEmpty(37, namedCe(ApexEnchant.POISON, 1, 2500.0));
-        added += putPageTwoIfEmpty(38, namedCe(ApexEnchant.CRIPPLE, 1, 2500.0));
-        added += putPageTwoIfEmpty(39, namedCe(ApexEnchant.AUTOSPEED, 1, 2500.0));
-        added += putPageTwoIfEmpty(40, namedCe(ApexEnchant.JUMPBOOST, 1, 2500.0));
-        added += putPageTwoIfEmpty(41, namedCe(ApexEnchant.WITHER, 1, 6500.0));
-        added += putPageTwoIfEmpty(42, namedCe(ApexEnchant.WEB, 1, 6500.0));
-        added += putPageTwoIfEmpty(43, namedCe(ApexEnchant.BLAZE, 1, 6500.0));
+        added += putPageTwoIfEmpty(10, vanillaBook(Enchantment.PROTECTION_ENVIRONMENTAL, 4, "&bProtection IV Book", 400));
+        added += putPageTwoIfEmpty(11, vanillaBook(Enchantment.DURABILITY, 3, "&eUnbreaking III Book", 280));
+        added += putPageTwoIfEmpty(12, vanillaBook(Enchantment.DAMAGE_ALL, 3, "&cSharpness III Book", 280));
+        added += putPageTwoIfEmpty(13, vanillaBook(Enchantment.FIRE_ASPECT, 2, "&6Fire Aspect II Book", 350));
+        added += putPageTwoIfEmpty(14, vanillaBook(Enchantment.KNOCKBACK, 2, "&7Knockback II Book", 280));
+        added += putPageTwoIfEmpty(15, vanillaBook(Enchantment.ARROW_DAMAGE, 3, "&aPower III Book", 280));
+        added += putPageTwoIfEmpty(16, vanillaBook(Enchantment.ARROW_INFINITE, 1, "&dInfinity Book", 1000));
+        added += putPageTwoIfEmpty(19, new ShopItem(createMysteryBook("Common"), priceMysteryCommon, "Common", null, -1));
+        added += putPageTwoIfEmpty(20, new ShopItem(createMysteryBook("Rare"), priceMysteryRare, "Rare", null, -1));
+        added += putPageTwoIfEmpty(21, new ShopItem(createMysteryBook("Legendary"), priceMysteryLegendary, "Legendary", null, -1));
+        added += putLiveCe(22, ApexEnchant.POISON, 1, 2500.0);
+        added += putLiveCe(23, ApexEnchant.CRIPPLE, 1, 2500.0);
+        added += putLiveCe(24, ApexEnchant.AUTOSPEED, 1, 2500.0);
+        added += putLiveCe(25, ApexEnchant.JUMPBOOST, 1, 2500.0);
+        added += putLiveCe(28, ApexEnchant.WITHER, 1, 6500.0);
+        added += putLiveCe(29, ApexEnchant.WEB, 1, 6500.0);
+        added += putLiveCe(30, ApexEnchant.BLAZE, 1, 6500.0);
         if (added > 0) {
             plugin.getLogger().info("[Shop] Filled " + added + " empty enchant-shop slot(s).");
         }
@@ -300,6 +286,11 @@ public class ShopManager {
 
     private ShopItem namedCe(ApexEnchant enchant, int level, double price) {
         return new ShopItem(createCustomEnchantBook(enchant, level), price);
+    }
+
+    private int putLiveCe(int slot, ApexEnchant enchant, int level, double price) {
+        if (enchant == null || enchant.getWeight() <= 0) return 0;
+        return putPageTwoIfEmpty(slot, namedCe(enchant, level, price));
     }
 
     private static String color(String raw) {

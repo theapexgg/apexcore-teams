@@ -1,9 +1,10 @@
 # DecentHolograms — Citadel capture board
 # Paste into plugins/DecentHolograms/holograms/
 # Requires PlaceholderAPI + ApexCore (%apex_*%)
-# Set location to the Citadel zone (conquest_zone).
+# Live pad: Citadel warp / conquest_zone staging (Y 63).
 # Bar ticks: 3:00 / 7:00 / 12:00  →  [----::-----::------::]
-location: world:0.500:80.000:0.500
+# Gold :: = locked floor. Leave the zone and time snaps back to the last gold tick.
+location: world:614.029:63.500:1997.967
 enabled: true
 display-range: 48
 update-range: 48
@@ -18,6 +19,8 @@ pages:
     height: 0.3
   - content: '%apex_citadel_progress_bar%'
     height: 0.3
+  - content: '&7Floors &8&l| &63:00 &7/ &67:00 &7/ &612:00 &8· &7leave snaps back'
+    height: 0.28
   - content: '&7Next event &8&l| &d%apex_citadel_next%'
     height: 0.28
   actions: {}

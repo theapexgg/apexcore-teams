@@ -26,19 +26,19 @@ public final class BossCacheLootTable {
                 money = 1200 + ThreadLocalRandom.current().nextInt(601);
                 xp = 100 + ThreadLocalRandom.current().nextInt(50);
                 eventKeyChance = 0.30;
-                bossKeyChance = 0.14;
+                bossKeyChance = 0.18;
                 break;
             case ELITE:
                 money = 450 + ThreadLocalRandom.current().nextInt(250);
                 xp = 45 + ThreadLocalRandom.current().nextInt(25);
                 eventKeyChance = 0.18;
-                bossKeyChance = 0.06;
+                bossKeyChance = 0.10;
                 break;
             default:
                 money = 200 + ThreadLocalRandom.current().nextInt(150);
                 xp = 20 + ThreadLocalRandom.current().nextInt(15);
-                eventKeyChance = 0.08;
-                bossKeyChance = 0.0;
+                eventKeyChance = 0.12;
+                bossKeyChance = 0.04;
                 break;
         }
 

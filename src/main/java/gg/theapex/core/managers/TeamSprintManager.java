@@ -7,16 +7,20 @@ import gg.theapex.core.util.ContestDailyScheduler;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.LocalTime;
 import java.time.ZoneId;
+import java.time.ZonedDateTime;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
+import java.time.temporal.ChronoUnit;
 import java.util.Locale;
 
 /**
  * Season 3 weekly sprint windows for Team Top weekly points.
  *
  * <p>Week 1 runs from SOTW {@code start} until {@code first-reset}.
- * Later weeks are 7-day epochs starting at {@code first-reset}.
+ * {@code first-reset} is the week-2 epoch id and must not move mid-season.
+ * Later Mondays reset at {@code weekly-reset-time} (default 20:00) in the sprint zone.
  */
 public class TeamSprintManager {
 
@@ -24,6 +28,8 @@ public class TeamSprintManager {
     private static final int MAX_PAYOUTS = 8;
     private static final DateTimeFormatter LOCAL = DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm");
     private static final DateTimeFormatter PAY_DAY = DateTimeFormatter.ofPattern("d MMMM", Locale.ENGLISH);
+    private static final DateTimeFormatter RESET_CLOCK = DateTimeFormatter.ofPattern("EEEE HH:mm z", Locale.ENGLISH);
+    private static final DateTimeFormatter RESET_CLOCK_SHORT = DateTimeFormatter.ofPattern("EEE HH:mm z", Locale.ENGLISH);
 
     private final ApexCore plugin;
 
@@ -44,6 +50,32 @@ public class TeamSprintManager {
         return parseConfigDateTime("team-sprints.first-reset", "2026-08-31T00:00");
     }
 
+    /** Local clock for Mondays after {@code first-reset}. */
+    public LocalTime getWeeklyResetTime() {
+        String raw = plugin.getConfig().getString("team-sprints.weekly-reset-time", "20:00");
+        if (raw == null || raw.trim().isEmpty()) raw = "20:00";
+        try {
+            return LocalTime.parse(raw.trim());
+        } catch (DateTimeParseException ex) {
+            plugin.getLogger().warning("[TeamSprint] Bad team-sprints.weekly-reset-time: " + raw
+                    + " (expected HH:mm). Using 20:00.");
+            return LocalTime.of(20, 0);
+        }
+    }
+
+    /**
+     * Sprint boundary {@code n}. {@code 0} is {@code first-reset} (week 2 start).
+     * {@code n >= 1} is that weekday plus n weeks, at {@link #getWeeklyResetTime()}.
+     */
+    public long getResetMs(int n) {
+        long first = getFirstResetMs();
+        if (n <= 0) return first;
+        ZoneId zone = getZone();
+        LocalDate firstDay = Instant.ofEpochMilli(first).atZone(zone).toLocalDate();
+        return firstDay.plusDays(7L * (long) n).atTime(getWeeklyResetTime())
+                .atZone(zone).toInstant().toEpochMilli();
+    }
+
     /**
      * Current sprint epoch id (ms), or {@code 0} before season start.
      */
@@ -53,8 +85,7 @@ public class TeamSprintManager {
         long firstReset = getFirstResetMs();
         if (now < start) return 0L;
         if (now < firstReset) return start;
-        long weeks = (now - firstReset) / WEEK_MS;
-        return firstReset + weeks * WEEK_MS;
+        return getResetMs(currentResetIndex(now));
     }
 
     /** True once SOTW has started. */
@@ -69,8 +100,7 @@ public class TeamSprintManager {
         long firstReset = getFirstResetMs();
         if (now < start) return start;
         if (now < firstReset) return firstReset;
-        long weeks = (now - firstReset) / WEEK_MS;
-        return firstReset + (weeks + 1L) * WEEK_MS;
+        return getResetMs(currentResetIndex(now) + 1);
     }
 
     /**
@@ -90,7 +120,18 @@ public class TeamSprintManager {
     /** Instant of payout {@code index} (1-based), or {@code 0} if out of range. */
     public long getPayoutMs(int index) {
         if (index < 1 || index > getPayoutCount()) return 0L;
-        return getFirstResetMs() + (index - 1L) * WEEK_MS;
+        if (index == 1) return getFirstResetMs();
+        return getResetMs(index - 1);
+    }
+
+    /** Player copy, e.g. {@code Monday 20:00 CEST}. */
+    public String formatResetClock() {
+        return formatResetSample(RESET_CLOCK);
+    }
+
+    /** Compact player copy, e.g. {@code Mon 20:00 CEST}. */
+    public String formatResetClockShort() {
+        return formatResetSample(RESET_CLOCK_SHORT);
     }
 
     /**
@@ -148,7 +189,28 @@ public class TeamSprintManager {
         long firstReset = getFirstResetMs();
         if (now < start) return 0;
         if (now < firstReset) return 1;
-        return 2 + (int) ((now - firstReset) / WEEK_MS);
+        return 2 + currentResetIndex(now);
+    }
+
+    /**
+     * Largest {@code n} with {@link #getResetMs(int)} {@code <= now}. Call only when
+     * {@code now >= first-reset}.
+     */
+    private int currentResetIndex(long now) {
+        ZoneId zone = getZone();
+        LocalDate firstDay = Instant.ofEpochMilli(getFirstResetMs()).atZone(zone).toLocalDate();
+        LocalDate today = Instant.ofEpochMilli(now).atZone(zone).toLocalDate();
+        int n = (int) (ChronoUnit.DAYS.between(firstDay, today) / 7L);
+        if (n < 0) n = 0;
+        if (now < getResetMs(n)) {
+            n--;
+        }
+        return n < 0 ? 0 : n;
+    }
+
+    private String formatResetSample(DateTimeFormatter formatter) {
+        ZonedDateTime sample = Instant.ofEpochMilli(getResetMs(1)).atZone(getZone());
+        return sample.format(formatter);
     }
 
     /** Weekly points that belong to the current sprint epoch (0 if the clan is still on last week). */

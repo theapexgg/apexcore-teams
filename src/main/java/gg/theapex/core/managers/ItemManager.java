@@ -1431,14 +1431,14 @@ public class ItemManager implements Listener {
         return nbt.getItem();
     }
 
-    /** Spring Set Box — Protection V, Unbreaking V */
+    /** Spring Set Box — Protection IV, Unbreaking III */
     public ItemStack createSpringSetBox() {
-        return createSpecialSetBox("Spring", 5, 5);
+        return createSpecialSetBox("Spring", 4, 3);
     }
 
-    /** Easter Set Box — Protection V, Unbreaking V */
+    /** Easter Set Box — Protection IV, Unbreaking III */
     public ItemStack createEasterSetBox() {
-        return createSpecialSetBox("Easter", 5, 5);
+        return createSpecialSetBox("Easter", 4, 3);
     }
 
     private static final Material[] SEASONAL_ARMOR_PIECES = {
@@ -1622,8 +1622,8 @@ public class ItemManager implements Listener {
         return createVanillaEnchantBook(Enchantment.DAMAGE_ALL, 5, "&cSharpness V Book");
     }
 
-    public ItemStack getProtectionIBook() {
-        return createVanillaEnchantBook(Enchantment.PROTECTION_ENVIRONMENTAL, 1, "&bProtection I Book");
+    public ItemStack getProtectionIVBook() {
+        return createVanillaEnchantBook(Enchantment.PROTECTION_ENVIRONMENTAL, 4, "&bProtection IV Book");
     }
 
     public ItemStack createRankNametag(String rank) {

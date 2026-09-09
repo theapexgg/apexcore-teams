@@ -1,7 +1,8 @@
 package gg.theapex.core.boss;
 
 /**
- * Boss rarities. Team TP/Token payouts scale by {@link #teamMultiplier}.
+ * Boss rarities. Tokens, cash, and key counts scale by {@link #teamMultiplier}.
+ * Team Points stay a flat sprinkle so PvE cannot pad Top Team.
  */
 public enum BossRarity {
 

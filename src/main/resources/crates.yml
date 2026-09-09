@@ -5,6 +5,7 @@ cosmetics:
     permission: apexcore.crate.cosmetics.gui
   3d-view:
     permission: apexcore.crate.cosmetics.3d-view
+enchant-book-seed: 1
 crates:
   vote:
     name: '&d&lVOTE'
@@ -98,10 +99,10 @@ crates:
       chance: 3.5
       commands:
       - giveitem book_sharp5 %player%
-    - name: '&b&lProtection I Book'
+    - name: '&b&lProtection IV Book'
       chance: 4.0
       commands:
-      - giveitem book_prot1 %player%
+      - giveitem book_prot4 %player%
     - name: '&a&lSmall Money Pouch'
       chance: 8.0
       commands:
@@ -226,10 +227,10 @@ crates:
       chance: 3.5
       commands:
       - giveitem book_sharp5 %player%
-    - name: '&b&lProtection I Book'
+    - name: '&b&lProtection IV Book'
       chance: 4.0
       commands:
-      - giveitem book_prot1 %player%
+      - giveitem book_prot4 %player%
     - name: '&7Slowness Splash (3:00)'
       chance: 4.0
       preview-material: POTION 1 16458
@@ -968,6 +969,7 @@ crates:
       - EXP_BOTTLE 64
   apex:
     name: '&5&lAPEX'
+    set-tier-seed: 1
     cosmetic: 3d-view
     preview-glass: 10
     rewards-min: 4
@@ -985,42 +987,42 @@ crates:
       chance: 6.0
       broadcast: true
       commands:
-      - giveitem setp4u3_blackbeard_random %player%
+      - giveitem set_blackbeard_random %player%
     - name: '&6&lMint Piece'
       chance: 2.5
       broadcast: true
       commands:
-      - giveitem setp4u3_barbossa_random %player%
+      - giveitem set_barbossa_random %player%
     - name: '&5&lTitan Piece'
       chance: 2.5
       broadcast: true
       commands:
-      - giveitem setp4u3_armando_random %player%
+      - giveitem set_armando_random %player%
     - name: '&9&lShrine Piece'
       chance: 5.5
       broadcast: true
       commands:
-      - giveitem setp4u3_aether_random %player%
+      - giveitem set_aether_random %player%
     - name: '&d&lDrip Piece'
       chance: 4.0
       broadcast: true
       commands:
-      - giveitem setp4u3_immortal_random %player%
+      - giveitem set_immortal_random %player%
     - name: '&b&lLeviathan Piece'
       chance: 5.0
       broadcast: true
       commands:
-      - giveitem setp4u3_davy_jones_random %player%
+      - giveitem set_davy_jones_random %player%
     - name: '&4&lCitadel Piece'
       chance: 5.0
       broadcast: true
       commands:
-      - giveitem setp4u3_oblivion_random %player%
+      - giveitem set_oblivion_random %player%
     - name: '&6&lSpring Piece'
       chance: 1.5
       broadcast: true
       commands:
-      - giveitem spring_piece %player%
+      - giveitem set_spring_random %player%
     - name: '&c&lPvP Blade (+5%)'
       chance: 1.5
       broadcast: true
@@ -1249,63 +1251,89 @@ crates:
     - '&7(Right-Click to open)'
     key-lore:
     - '&8'
-    - '&6Boss &8» &7Team war loot'
+    - '&6Boss &8» &7Keys, cache, P4U3 scraps'
     - '&7From top boss damage'
     - '&7&oRight-click a crate to open.'
+    s3-loot-seed: 1
     rewards:
     - name: '&a&l$2,500'
-      chance: 18.0
+      chance: 12.0
       preview-material: GOLD_INGOT
       commands:
       - eco give %player% 2500
     - name: '&a&l$5,000'
-      chance: 10.0
+      chance: 6.0
       preview-material: GOLD_BLOCK
       commands:
       - eco give %player% 5000
     - name: '&b&l32 XP Bottles'
-      chance: 14.0
+      chance: 12.0
       preview-material: EXP_BOTTLE
       items:
       - EXP_BOTTLE 32
     - name: '&b&l64 XP Bottles'
-      chance: 8.0
+      chance: 6.0
       preview-material: EXP_BOTTLE
       items:
       - EXP_BOTTLE 64
     - name: '&d&l8 Ender Pearls'
-      chance: 12.0
+      chance: 10.0
       preview-material: ENDER_PEARL
       items:
       - ENDER_PEARL 8
     - name: '&d&l16 Ender Pearls'
-      chance: 6.0
+      chance: 5.0
       preview-material: ENDER_PEARL
       items:
       - ENDER_PEARL 16
     - name: '&6&l8 Golden Apples'
-      chance: 10.0
+      chance: 8.0
       preview-material: GOLDEN_APPLE
       items:
       - GOLDEN_APPLE 8
     - name: '&e&lEvent Key'
-      chance: 8.0
+      chance: 7.0
       broadcast: true
       commands:
       - crate key %player% event 1
     - name: '&a&lKoTH Key'
-      chance: 4.0
+      chance: 3.0
       broadcast: true
       commands:
       - crate key %player% koth 1
     - name: '&e&lRare CE Book'
-      chance: 5.0
+      chance: 4.0
       commands:
       - giveitem book_rare %player%
     - name: '&7&lCommon CE Book'
-      chance: 5.0
+      chance: 4.0
       commands:
       - giveitem book_common %player%
+    - name: '&b&lP4U3 Piece'
+      chance: 12.0
+      broadcast: true
+      commands:
+      - giveitem p4u3_piece %player%
+    - name: '&c&lArsenal Piece'
+      chance: 1.0
+      broadcast: true
+      commands:
+      - giveitem setp4u3_blackbeard_random %player%
+    - name: '&6&lMint Piece'
+      chance: 1.0
+      broadcast: true
+      commands:
+      - giveitem setp4u3_barbossa_random %player%
+    - name: '&5&lTitan Piece'
+      chance: 1.0
+      broadcast: true
+      commands:
+      - giveitem setp4u3_armando_random %player%
+    - name: '&d&lDrip Piece'
+      chance: 1.0
+      broadcast: true
+      commands:
+      - giveitem setp4u3_immortal_random %player%
   boss-premium:
     name: '&e&lPREMIUM BOSS'
     cosmetic: gui
@@ -1318,64 +1346,95 @@ crates:
     key-lore:
     - '&8'
     - '&ePremium Boss &8» &7#1 damage loot'
-    - '&7Top individual on a world boss'
+    - '&7P4U3 scraps + named pieces + rare trophy'
     - '&7&oRight-click a crate to open.'
+    s3-loot-seed: 1
     rewards:
     - name: '&a&l$5,000'
-      chance: 16.0
+      chance: 8.0
       preview-material: GOLD_INGOT
       commands:
       - eco give %player% 5000
     - name: '&a&l$10,000'
-      chance: 10.0
+      chance: 6.0
       preview-material: GOLD_BLOCK
       commands:
       - eco give %player% 10000
     - name: '&b&l64 XP Bottles'
-      chance: 14.0
+      chance: 10.0
       preview-material: EXP_BOTTLE
       items:
       - EXP_BOTTLE 64
     - name: '&b&l128 XP Bottles'
-      chance: 6.0
+      chance: 5.0
       preview-material: EXP_BOTTLE
       items:
       - EXP_BOTTLE 64
       - EXP_BOTTLE 64
     - name: '&d&l16 Ender Pearls'
-      chance: 12.0
+      chance: 8.0
       preview-material: ENDER_PEARL
       items:
       - ENDER_PEARL 16
     - name: '&6&l16 Golden Apples'
-      chance: 10.0
+      chance: 7.0
       preview-material: GOLDEN_APPLE
       items:
       - GOLDEN_APPLE 16
     - name: '&e&l2x Event Key'
-      chance: 10.0
+      chance: 8.0
       broadcast: true
       commands:
       - crate key %player% event 2
     - name: '&a&lKoTH Key'
-      chance: 7.0
+      chance: 5.0
       broadcast: true
       commands:
       - crate key %player% koth 1
     - name: '&6&lBoss Key'
-      chance: 5.0
+      chance: 4.0
       broadcast: true
       commands:
       - crate key %player% boss 1
     - name: '&e&lRare CE Book'
-      chance: 5.0
+      chance: 4.0
       commands:
       - giveitem book_rare %player%
     - name: '&6&lLegendary CE Book'
-      chance: 5.0
+      chance: 4.0
       broadcast: true
       commands:
       - giveitem book_legendary %player%
+    - name: '&b&lP4U3 Piece'
+      chance: 14.0
+      broadcast: true
+      commands:
+      - giveitem p4u3_piece %player%
+    - name: '&c&lArsenal Piece'
+      chance: 2.4
+      broadcast: true
+      commands:
+      - giveitem setp4u3_blackbeard_random %player%
+    - name: '&6&lMint Piece'
+      chance: 2.4
+      broadcast: true
+      commands:
+      - giveitem setp4u3_barbossa_random %player%
+    - name: '&5&lTitan Piece'
+      chance: 2.4
+      broadcast: true
+      commands:
+      - giveitem setp4u3_armando_random %player%
+    - name: '&d&lDrip Piece'
+      chance: 2.4
+      broadcast: true
+      commands:
+      - giveitem setp4u3_immortal_random %player%
+    - name: '&6&lP5U5 Trophy'
+      chance: 1.5
+      broadcast: true
+      commands:
+      - giveitem p5u5_piece %player%
 locations:
 - world,4009,178,4791,koth
 - world,3997,178,4787,parkour

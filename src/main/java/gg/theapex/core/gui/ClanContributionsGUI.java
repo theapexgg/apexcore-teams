@@ -105,7 +105,8 @@ public class ClanContributionsGUI {
         }
 
         ClanManager.MemberPointSummary summary =
-                plugin.getClanManager().summarizeMemberPointHistory(clan, sinceEpochMs);
+                plugin.getClanManager().summarizeMemberPointHistory(clan, sinceEpochMs,
+                        mode == Mode.WEEKLY);
 
         Holder holder = new Holder(clan.getId(), mode);
         Inventory inv = Bukkit.createInventory(holder, 54, TITLE);

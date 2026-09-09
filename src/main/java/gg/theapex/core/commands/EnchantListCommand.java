@@ -524,11 +524,6 @@ public class EnchantListCommand implements CommandExecutor, Listener, TabComplet
             case WEB:
             case INSULATION:
                 return "Scaling";
-            case EXECUTE:
-            case BERSERKER:
-            case COMBO:
-            case REPULSE:
-                return "Retired";
             case AUTOSPEED:
             case JUMPBOOST:
             case BLAZE:
@@ -546,11 +541,6 @@ public class EnchantListCommand implements CommandExecutor, Listener, TabComplet
                 return valueByLevel(e, lvl -> hearts(e.getValue(lvl))) + " hearts drained";
             case PLASMA:
                 return valueByLevel(e, lvl -> hearts(e.getValue(lvl))) + " bonus hearts (armor applies)";
-            case EXECUTE:
-            case BERSERKER:
-            case COMBO:
-            case REPULSE:
-                return "Retired — no combat effect";
             case POISON:
             case WITHER:
             case CRIPPLE:
@@ -654,6 +644,7 @@ public class EnchantListCommand implements CommandExecutor, Listener, TabComplet
             List<String> out = new ArrayList<String>();
             String p = args[2].toLowerCase();
             for (ApexEnchant ae : ApexEnchant.values()) {
+                if (ae.getWeight() <= 0) continue;
                 if (ae.name().toLowerCase().startsWith(p) || ae.getName().toLowerCase().startsWith(p)) {
                     out.add(ae.getName());
                 }

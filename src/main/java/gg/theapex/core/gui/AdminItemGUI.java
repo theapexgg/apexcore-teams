@@ -123,7 +123,7 @@ public class AdminItemGUI implements Listener {
         registerItem(AdminCategory.RANKS, plugin.getItemManager().getMysteryBook("Rare"), "book_rare");
         registerItem(AdminCategory.RANKS, plugin.getItemManager().getMysteryBook("Legendary"), "book_legendary");
         registerItem(AdminCategory.RANKS, plugin.getItemManager().getSharpnessVBook(), "book_sharp5");
-        registerItem(AdminCategory.RANKS, plugin.getItemManager().getProtectionIBook(), "book_prot1");
+        registerItem(AdminCategory.RANKS, plugin.getItemManager().getProtectionIVBook(), "book_prot4");
         registerItem(AdminCategory.RANKS, plugin.getItemManager().createHead("Apex"), "adminhead");
 
         registerItem(AdminCategory.VOUCHERS, plugin.getItemManager().createLoadoutVoucher("Serpent Weekly Kit", "serpent_weekly"), "voucher_serpent_weekly");
@@ -138,7 +138,7 @@ public class AdminItemGUI implements Listener {
         registerItem(AdminCategory.VOUCHERS, plugin.getItemManager().createTagVoucher("dev", "DEV"), "tag_voucher_dev");
         registerItem(AdminCategory.VOUCHERS, plugin.getItemManager().createTagVoucher("owner", "OWNER"), "tag_voucher_owner");
         registerItem(AdminCategory.VOUCHERS, plugin.getItemManager().createSpringSetBox(), "setbox_spring");
-        registerItem(AdminCategory.VOUCHERS, plugin.getItemManager().createSpecialSetBox("Easter", 5, 5), "setbox_easter");
+        registerItem(AdminCategory.VOUCHERS, plugin.getItemManager().createEasterSetBox(), "setbox_easter");
         registerItem(AdminCategory.VOUCHERS,
                 plugin.getItemManager().createSetPieceP4U3(SetBonus.SPRING, Material.DIAMOND_CHESTPLATE),
                 "spring_piece");

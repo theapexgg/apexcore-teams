@@ -1,8 +1,8 @@
-# DecentHolograms — Clash capture board (same pad as the old Drip plate)
-# Paste over the live hologram at this location. Copy is Clash, never The Drip.
-# Requires PlaceholderAPI + ApexCore (%apex_*%)
+# RETIRED — Clash is gone. The Well is the hold outpost.
+# Delete this hologram on the live map (old Drip / Clash pad at these coords).
+# Use well-control-point.yml at the Well pad instead.
 location: world:3994.500:65.500:4653.500
-enabled: true
+enabled: false
 display-range: 48
 update-range: 12
 update-interval: 250
@@ -10,12 +10,6 @@ facing: 0.0
 down-origin: false
 pages:
 - lines:
-  - content: '<#ANIM:wave:&d&l,&5&l>CLASH</#ANIM>'
+  - content: '&8Retired'
     height: 0.3
-  - content: '&7Short warzone hill'
-    height: 0.45
-  - content: '%apex_clash_progress_bar%'
-    height: 0.25
-  - content: '&7Next &8» &f%apex_clash_next%'
-    height: 0.35
   actions: {}

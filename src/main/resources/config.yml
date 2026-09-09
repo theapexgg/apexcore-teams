@@ -176,10 +176,10 @@ events:
     - 0
     - 0
     - 0
-  contest-clan-points-seed: 2
+  contest-clan-points-seed: 5
   silverfishcontest:
     enabled: true
-    duration: 600
+    duration: 300
     # Clock: Europe/Berlin. 01:00 / 05:00 = NA evening (ET/PT).
     timezone: Europe/Berlin
     daily-times:
@@ -268,9 +268,10 @@ clans:
       enabled: true
 clan-points:
   history-limit: 5000
-  # Fight objectives pay via their own tables. These keys stay 0 so PvE / minigames cannot pad Top Team.
-    table-seed: 2
-  minigame-win: 0
+  # Hills / Citadel / The Well pay via their own tables. Bosses are a loot path (tiny TP sprinkle).
+  # Minigame wins sprinkle 25 (once per team). Contests, KOTL, chat, quests, votes stay 0.
+  table-seed: 4
+  minigame-win: 25
   target-event-win: 150
   fishing-catch: 0
   fishing-rare: 0
@@ -299,9 +300,9 @@ team-tokens:
     dtc-win: 40
     koth-second: 15
     koth-third: 10
-    citadel-win: 100
-    citadel-second: 50
-    citadel-third: 25
+    citadel-win: 200
+    citadel-second: 80
+    citadel-third: 40
     event-win: 50
     target-win: 25
     bloodbath-first: 25
@@ -553,6 +554,7 @@ team-sprints:
   - locked-airdrop
   - clanwar-
   - well-
+  - minigame-win
 contest-presence:
   enabled: true
   min-seconds: 5
@@ -1070,9 +1072,10 @@ parkour:
 koth:
   # Clock: Europe/Berlin. Overnight 00:00–08:00 = NA evening (ET/PT).
   timezone: Europe/Berlin
-  # If a slot is blocked (live hill / Hardpoint / pop gate), retry this long so Clash does not gap.
-  # 90m covers a max Citadel so Sat 21:15 Clash still fires after 21:00 Citadel.
+  # Retry a blocked slot this long (live hill still running). 90m covers a max Citadel.
   schedule-catchup-minutes: 90
+  # Bump KothManager.SCHEDULE_SEED when default times change so live config.yml rewrites.
+  schedule-seed: 1
   auto-cancel-minutes: 55
   region: koth_colosseum
   display-name: Colosseum KoTH
@@ -1203,22 +1206,22 @@ koth:
         key-type: koth
     citadel:
       first:
-        money: 8000
-        min-keys: 3
-        max-keys: 4
-        clan-points: 2000
+        money: 15000
+        min-keys: 5
+        max-keys: 6
+        clan-points: 5000
         key-type: conquest
       second:
+        money: 7500
+        min-keys: 3
+        max-keys: 3
+        clan-points: 2000
+        key-type: conquest
+      third:
         money: 4000
         min-keys: 2
         max-keys: 2
-        clan-points: 800
-        key-type: conquest
-      third:
-        money: 2000
-        min-keys: 1
-        max-keys: 1
-        clan-points: 400
+        clan-points: 1000
         key-type: conquest
     colosseum:
       first:
@@ -1259,6 +1262,7 @@ koth:
         clan-points: 60
         key-type: event
   # Clock: Europe/Berlin. 00:30-08:00 = NA evening; 11:00-23:30 = EU peak.
+  # Dino 16:30 daily. Mesa 20:45 every day except Saturday (Citadel 21:00).
   schedules:
   - time: '00:30'
     days:
@@ -1279,10 +1283,6 @@ koth:
     - SATURDAY
     - SUNDAY
     hill: end
-  - time: '02:30'
-    days:
-    - TUESDAY
-    hill: dinosaur
   - time: '03:30'
     days:
     - SUNDAY
@@ -1315,7 +1315,36 @@ koth:
     - FRIDAY
     - SATURDAY
     - SUNDAY
+  - time: '09:30'
+    days:
+    - MONDAY
+    - TUESDAY
+    - WEDNESDAY
+    - THURSDAY
+    - FRIDAY
+    - SATURDAY
+    - SUNDAY
+    hill: end
   - time: '11:00'
+    days:
+    - MONDAY
+    - TUESDAY
+    - WEDNESDAY
+    - THURSDAY
+    - FRIDAY
+    - SATURDAY
+    - SUNDAY
+  - time: '12:00'
+    days:
+    - MONDAY
+    - TUESDAY
+    - WEDNESDAY
+    - THURSDAY
+    - FRIDAY
+    - SATURDAY
+    - SUNDAY
+    hill: end
+  - time: '13:15'
     days:
     - MONDAY
     - TUESDAY
@@ -1334,7 +1363,7 @@ koth:
     - SATURDAY
     - SUNDAY
     hill: end
-  - time: '17:00'
+  - time: '15:15'
     days:
     - MONDAY
     - TUESDAY
@@ -1343,10 +1372,25 @@ koth:
     - FRIDAY
     - SATURDAY
     - SUNDAY
+  - time: '16:30'
+    days:
+    - MONDAY
+    - TUESDAY
+    - WEDNESDAY
+    - THURSDAY
+    - FRIDAY
+    - SATURDAY
+    - SUNDAY
+    hill: dinosaur
   - time: '18:00'
     days:
     - MONDAY
-    hill: dinosaur
+    - TUESDAY
+    - WEDNESDAY
+    - THURSDAY
+    - FRIDAY
+    - SATURDAY
+    - SUNDAY
   - time: '19:30'
     days:
     - MONDAY
@@ -1357,20 +1401,28 @@ koth:
     - SATURDAY
     - SUNDAY
     hill: end
-  - time: '21:00'
-    days:
-    - SATURDAY
-    type: CITADEL
-  - time: '22:00'
+  - time: '20:45'
     days:
     - MONDAY
     - TUESDAY
     - WEDNESDAY
     - THURSDAY
     - FRIDAY
-    - SATURDAY
     - SUNDAY
-  - time: '23:30'
+    hill: mesa
+  - time: '21:00'
+    days:
+    - SATURDAY
+    type: CITADEL
+  - time: '21:30'
+    days:
+    - MONDAY
+    - TUESDAY
+    - WEDNESDAY
+    - THURSDAY
+    - FRIDAY
+    - SUNDAY
+  - time: '22:30'
     days:
     - MONDAY
     - TUESDAY
@@ -1380,7 +1432,7 @@ koth:
     - SATURDAY
     - SUNDAY
     hill: end
-  - time: '01:20'
+  - time: '23:30'
     days:
     - MONDAY
     - TUESDAY
@@ -1389,87 +1441,6 @@ koth:
     - FRIDAY
     - SATURDAY
     - SUNDAY
-    type: CLASH
-  - time: '05:20'
-    days:
-    - MONDAY
-    - TUESDAY
-    - WEDNESDAY
-    - THURSDAY
-    - FRIDAY
-    - SATURDAY
-    - SUNDAY
-    type: CLASH
-  - time: '07:20'
-    days:
-    - MONDAY
-    - TUESDAY
-    - WEDNESDAY
-    - THURSDAY
-    - FRIDAY
-    - SATURDAY
-    - SUNDAY
-    type: CLASH
-  - time: '09:30'
-    days:
-    - MONDAY
-    - TUESDAY
-    - WEDNESDAY
-    - THURSDAY
-    - FRIDAY
-    - SATURDAY
-    - SUNDAY
-    type: CLASH
-  - time: '12:15'
-    days:
-    - MONDAY
-    - TUESDAY
-    - WEDNESDAY
-    - THURSDAY
-    - FRIDAY
-    - SATURDAY
-    - SUNDAY
-    type: CLASH
-  - time: '13:20'
-    days:
-    - MONDAY
-    - TUESDAY
-    - WEDNESDAY
-    - THURSDAY
-    - FRIDAY
-    - SATURDAY
-    - SUNDAY
-    type: CLASH
-  - time: '16:00'
-    days:
-    - MONDAY
-    - TUESDAY
-    - WEDNESDAY
-    - THURSDAY
-    - FRIDAY
-    - SATURDAY
-    - SUNDAY
-    type: CLASH
-  - time: '18:30'
-    days:
-    - MONDAY
-    - TUESDAY
-    - WEDNESDAY
-    - THURSDAY
-    - FRIDAY
-    - SATURDAY
-    - SUNDAY
-    type: CLASH
-  - time: '21:15'
-    days:
-    - MONDAY
-    - TUESDAY
-    - WEDNESDAY
-    - THURSDAY
-    - FRIDAY
-    - SATURDAY
-    - SUNDAY
-    type: CLASH
   auto-start: false
   auto-interval-minutes: 45
 hardpoint:
@@ -1912,8 +1883,8 @@ autobroadcast:
     duels. &d/cf &7or &d/rps'
   - '&e&lAUCTION HOUSE &8» &7Looking for cheap gear or selling rare loot? Browse the
     player market today. &e/ah'
-  - '&f&lSILVERFISH &8┬╗ &7XP farm + quests in &fSilverfish Arena&7. Light star drops
-    ÔÇö watch for &econtests&7 for real payouts.'
+  - '&f&lSILVERFISH &8» &7XP farm + quests in &fSilverfish Arena&7. Light star drops.
+    Contests pay &acash&7.'
   - '&b&lDAILY PARKOUR &8» &7Finish parkour for a &eParkour Key&7, a &fCommon book&7,
     and &bXP bottles&7. &e/parkour'
   - '&6&lMOB SHOP &8┬╗ &7Earn &6MobCoins &7from &fPvP kills&7, &fplaytime&7, and &fevents&7.
@@ -2043,6 +2014,8 @@ punishments:
     proxy-owns-blacklist: true
     source-server: colosseum
 boss:
+  # S3: loot path (keys / cache / P4U3). Team Points stay a Bloodbath-sized sprinkle.
+  s3-loot-seed: 1
   eligibility:
     min-boss-health-percent: 1.0
     min-active-seconds: 90
@@ -2053,27 +2026,27 @@ boss:
   team-rewards:
     first:
       min-percent: 10
-      clan-points: 400
+      clan-points: 50
       team-tokens: 60
       money: 3000
     second:
       min-percent: 7
-      clan-points: 200
+      clan-points: 25
       team-tokens: 35
       money: 1500
     third:
       min-percent: 5
-      clan-points: 100
+      clan-points: 15
       team-tokens: 20
       money: 800
     fourth:
       min-percent: 3
-      clan-points: 50
+      clan-points: 0
       team-tokens: 12
       money: 400
     fifth:
       min-percent: 3
-      clan-points: 30
+      clan-points: 0
       team-tokens: 8
       money: 200
   individual-rewards:

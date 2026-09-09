@@ -100,6 +100,21 @@ public class KillListener implements Listener {
     // DEATH HANDLER
     // ─────────────────────────────────────────────
 
+    /**
+     * Stamp minigame deaths at LOWEST while the victim is still on the roster.
+     * Red Rover (and similar) can endEvent/leaveEvent at NORMAL on the wiping kill,
+     * which would otherwise miss KillListener's HIGHEST sandbox and reset KS.
+     */
+    @EventHandler(priority = EventPriority.LOWEST)
+    public void stampMinigameDeath(PlayerDeathEvent event) {
+        EventManager em = plugin.getEventManager();
+        if (em == null) return;
+        Player victim = event.getEntity();
+        if (em.isPlayerInEvent(victim)) {
+            em.markMinigameDeath(victim);
+        }
+    }
+
     @EventHandler(priority = EventPriority.HIGHEST)
     public void onPlayerDeath(PlayerDeathEvent event) {
         Player victim = event.getEntity();
@@ -137,9 +152,9 @@ public class KillListener implements Listener {
         // no lightning, no drops. Each event class handles its own logic.
         // LMS and live Hunger Games keep ground bags.
         EventManager em = plugin.getEventManager();
-        boolean lmsDeath = em != null && em.isEventRunning() && em.isServerLmsEvent() && em.isPlayerInEvent(victim);
-        boolean hgDeath = em != null && em.isLiveHungerGames() && em.isPlayerInEvent(victim);
-        if (em != null && em.isPlayerInEvent(victim)) {
+        boolean lmsDeath = em != null && em.isEventRunning() && em.isServerLmsEvent() && em.isMinigameDeath(victim);
+        boolean hgDeath = em != null && em.isLiveHungerGames() && em.isMinigameDeath(victim);
+        if (em != null && em.isMinigameDeath(victim)) {
             if (!lmsDeath && !hgDeath) {
                 event.getDrops().clear();
             }

@@ -18,7 +18,8 @@ import java.util.Map;
 import java.util.UUID;
 
 /**
- * End-of-fight payouts (kill only): team TP/Tokens/cash + top-5 damage + kill cache.
+ * End-of-fight payouts (kill only): team Tokens/cash + small TP sprinkle,
+ * top-5 damage keys, and Boss Cache for every eligible fighter.
  */
 public class BossRewardService {
 
@@ -61,7 +62,7 @@ public class BossRewardService {
             Clan clan = findClan(e.getKey());
             if (clan == null) continue;
 
-            int tp = scale(getTeamPoints(def, TEAM_RANKS[i]), mult);
+            int tp = getTeamPoints(def, TEAM_RANKS[i]);
             int tokens = scale(getTeamTokens(def, TEAM_RANKS[i]), mult);
             int money = scale(getTeamMoney(def, TEAM_RANKS[i]), mult);
 
@@ -137,7 +138,7 @@ public class BossRewardService {
         String rank = INDIV_RANKS[place];
         int money = scale(plugin.getConfig().getInt("boss.individual-rewards." + rank + ".money", 0), mult);
         String keyId = plugin.getConfig().getString("boss.individual-rewards." + rank + ".key", "");
-        int keyAmount = plugin.getConfig().getInt("boss.individual-rewards." + rank + ".keys", 1);
+        int keyAmount = scale(plugin.getConfig().getInt("boss.individual-rewards." + rank + ".keys", 1), mult);
 
         String color = place == 0 ? "&6" : (place == 1 ? "&e" : (place == 2 ? "&c" : "&7"));
         StringBuilder got = new StringBuilder();
@@ -175,7 +176,8 @@ public class BossRewardService {
                 + (money > 0 ? " &a+$" + money : ""));
         staffDump.append(" | DMG#").append(place + 1).append("=")
                 .append(BossDamageTracker.playerName(uuid))
-                .append(" $=").append(money).append(" key=").append(keyId);
+                .append(" $=").append(money).append(" key=").append(keyId)
+                .append(" x").append(keyAmount);
     }
 
     private String[] buildAnnounceBody(List<String> teams, List<String> indiv) {
@@ -194,7 +196,7 @@ public class BossRewardService {
             lines.addAll(indiv);
         }
         lines.add(null);
-        lines.add("&7Kill share + caches for all eligible. No ground loot.");
+        lines.add("&7Kill share + caches + keys. No ground loot.");
         return lines.toArray(new String[lines.size()]);
     }
 

@@ -69,6 +69,7 @@ public class BossManager {
 
     public void reload() {
         plugin.reloadConfig();
+        migrateS3LootTable();
         eligibilityMinPercent = plugin.getConfig().getDouble("boss.eligibility.min-boss-health-percent", 1.0);
         eligibilityMinActiveSeconds = plugin.getConfig().getInt("boss.eligibility.min-active-seconds", 90);
 
@@ -370,24 +371,25 @@ public class BossManager {
         plugin.getConfig().set("boss.rarity-multipliers.elite", 1.5);
         plugin.getConfig().set("boss.rarity-multipliers.apex", 2.0);
 
+        plugin.getConfig().set("boss.s3-loot-seed", 1);
         plugin.getConfig().set("boss.team-rewards.first.min-percent", 10);
-        plugin.getConfig().set("boss.team-rewards.first.clan-points", 400);
+        plugin.getConfig().set("boss.team-rewards.first.clan-points", 50);
         plugin.getConfig().set("boss.team-rewards.first.team-tokens", 60);
         plugin.getConfig().set("boss.team-rewards.first.money", 3000);
         plugin.getConfig().set("boss.team-rewards.second.min-percent", 7);
-        plugin.getConfig().set("boss.team-rewards.second.clan-points", 200);
+        plugin.getConfig().set("boss.team-rewards.second.clan-points", 25);
         plugin.getConfig().set("boss.team-rewards.second.team-tokens", 35);
         plugin.getConfig().set("boss.team-rewards.second.money", 1500);
         plugin.getConfig().set("boss.team-rewards.third.min-percent", 5);
-        plugin.getConfig().set("boss.team-rewards.third.clan-points", 100);
+        plugin.getConfig().set("boss.team-rewards.third.clan-points", 15);
         plugin.getConfig().set("boss.team-rewards.third.team-tokens", 20);
         plugin.getConfig().set("boss.team-rewards.third.money", 800);
         plugin.getConfig().set("boss.team-rewards.fourth.min-percent", 3);
-        plugin.getConfig().set("boss.team-rewards.fourth.clan-points", 50);
+        plugin.getConfig().set("boss.team-rewards.fourth.clan-points", 0);
         plugin.getConfig().set("boss.team-rewards.fourth.team-tokens", 12);
         plugin.getConfig().set("boss.team-rewards.fourth.money", 400);
         plugin.getConfig().set("boss.team-rewards.fifth.min-percent", 3);
-        plugin.getConfig().set("boss.team-rewards.fifth.clan-points", 30);
+        plugin.getConfig().set("boss.team-rewards.fifth.clan-points", 0);
         plugin.getConfig().set("boss.team-rewards.fifth.team-tokens", 8);
         plugin.getConfig().set("boss.team-rewards.fifth.money", 200);
 
@@ -424,6 +426,42 @@ public class BossManager {
         saveDefinition(sentinel);
         saveDefinition(titan);
         plugin.saveConfig();
+    }
+
+    /**
+     * Live {@code config.yml} is never overwritten from the jar. Cut boss Team Points
+     * to a Bloodbath-sized sprinkle so PvE cannot pad Top Team.
+     */
+    private void migrateS3LootTable() {
+        int seed = plugin.getConfig().getInt("boss.s3-loot-seed", 0);
+        if (seed >= 1) {
+            return;
+        }
+        plugin.getConfig().set("boss.team-rewards.first.clan-points", 50);
+        plugin.getConfig().set("boss.team-rewards.second.clan-points", 25);
+        plugin.getConfig().set("boss.team-rewards.third.clan-points", 15);
+        plugin.getConfig().set("boss.team-rewards.fourth.clan-points", 0);
+        plugin.getConfig().set("boss.team-rewards.fifth.clan-points", 0);
+
+        ConfigurationSection bosses = plugin.getConfig().getConfigurationSection(BOSSES_PATH);
+        if (bosses != null) {
+            for (String id : bosses.getKeys(false)) {
+                ConfigurationSection tr = bosses.getConfigurationSection(id + ".team-rewards");
+                if (tr == null) {
+                    continue;
+                }
+                tr.set("first.clan-points", 50);
+                tr.set("second.clan-points", 25);
+                tr.set("third.clan-points", 15);
+                tr.set("fourth.clan-points", 0);
+                tr.set("fifth.clan-points", 0);
+            }
+        }
+
+        plugin.getConfig().set("boss.s3-loot-seed", 1);
+        plugin.saveConfig();
+        plugin.getLogger().info("[Boss] s3-loot-seed " + seed + " -> 1"
+                + " (Team Points 50/25/15 sprinkle; keys and cache are the loot path).");
     }
 
     private void persistRotationIndexes() {

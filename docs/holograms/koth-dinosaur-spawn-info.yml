@@ -12,7 +12,7 @@ pages:
 - lines:
   - content: '&8&m        &r &2&lDINOSAUR KOTH &8&m        '
     height: 0.55
-  - content: '&7Special hill &8&l| &2Mon 18:00 &7+ &2Tue 02:30 &8&l| &fCET'
+  - content: '&7Special hill &8&l| &2Daily 16:30 &8&l| &fCET'
     height: 0.28
   - content: '&7Next event &8&l| &2%apex_dinosaur_koth_next%'
     height: 0.28

@@ -85,8 +85,8 @@ public class BossGUI implements Listener {
                         GuiTypography.DIV,
                         GuiTypography.bullet("Team damage war. Stay in the fight."),
                         GuiTypography.bullet("Deal &a1%+ &7boss HP for &f90s+&7."),
-                        GuiTypography.bullet("Top teams: &aTP&7, &bTokens&7, cash."),
-                        GuiTypography.bullet("Top &f5 &7damage + kill share for you."),
+                        GuiTypography.bullet("Top teams: &bTokens&7, cash, tiny Team Points."),
+                        GuiTypography.bullet("You: keys, Boss Cache, P4U3 gear."),
                         GuiTypography.bullet("Click &fTeleport &7or &f/boss tp &7when live."),
                         GuiTypography.bullet("Boss chips gear — webs, swarms, arrows."),
                         GuiTypography.DIV

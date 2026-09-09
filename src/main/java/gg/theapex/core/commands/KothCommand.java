@@ -84,7 +84,8 @@ public class KothCommand implements CommandExecutor {
                     if (args[1].equalsIgnoreCase("citadel")) {
                         type = KothEvent.KothType.CITADEL;
                     } else if (args[1].equalsIgnoreCase("clash")) {
-                        type = KothEvent.KothType.CLASH;
+                        sender.sendMessage(c("&cClash is gone. Hold &fThe Well &coutpost instead. &7(/outpost)"));
+                        return true;
                     } else {
                         hill = KothHill.fromConfig(args[1]);
                     }
@@ -92,7 +93,6 @@ public class KothCommand implements CommandExecutor {
                 plugin.getKothManager().startEvent(type, hill);
                 String eventLabel;
                 if (type == KothEvent.KothType.CITADEL) eventLabel = "CITADEL";
-                else if (type == KothEvent.KothType.CLASH) eventLabel = "CLASH";
                 else eventLabel = hill.name() + " KoTH";
                 sender.sendMessage(c("&a✓ Force-started &e" + eventLabel + "&a!"));
                 break;
@@ -112,7 +112,7 @@ public class KothCommand implements CommandExecutor {
             case "setregion":
                 if (!checkPerm(sender)) return true;
                 if (args.length < 2) {
-                    sender.sendMessage(c("&cUsage: /koth setregion <snow|end|dinosaur|mesa|citadel|clash> [region]"));
+                    sender.sendMessage(c("&cUsage: /koth setregion <snow|end|dinosaur|mesa|citadel> [region]"));
                     sender.sendMessage(c("&7Omit region while standing in the cap to use WG at your feet."));
                     return true;
                 }
@@ -128,14 +128,7 @@ public class KothCommand implements CommandExecutor {
                         sender.sendMessage(c("&cUsage: /koth setregion citadel <region>"));
                     }
                 } else if (zone.equals("clash")) {
-                    if (args.length >= 3) {
-                        kmSet.setClashRegion(args[2]);
-                        sender.sendMessage(c("&a✓ Clash region set to &f" + args[2]));
-                    } else if (sender instanceof Player) {
-                        kmSet.setClashRegionFromFeet((Player) sender);
-                    } else {
-                        sender.sendMessage(c("&cUsage: /koth setregion clash <region>"));
-                    }
+                    sender.sendMessage(c("&cClash is gone. The Well is an outpost. &7(/outpost admin setregion well)"));
                 } else if (zone.equals("end")) {
                     if (args.length >= 3) {
                         kmSet.setEndRegion(args[2]);
@@ -393,9 +386,9 @@ public class KothCommand implements CommandExecutor {
         sender.sendMessage(c(" &7Event Running:   " + (km.isRunning() ? "&a✓ Yes" : "&c✗ No")));
         sender.sendMessage(c(""));
         sender.sendMessage(c("&eAdmin Commands:"));
-        sender.sendMessage(c("  &f/koth start [snow|end|dinosaur|mesa|citadel|clash] &8— &7Force-start"));
+        sender.sendMessage(c("  &f/koth start [snow|end|dinosaur|mesa|citadel] &8— &7Force-start"));
         sender.sendMessage(c("  &f/koth stop               &8— &7Force-stop current event"));
-        sender.sendMessage(c("  &f/koth setregion <snow|end|dinosaur|mesa|citadel|clash> [region]"));
+        sender.sendMessage(c("  &f/koth setregion <snow|end|dinosaur|mesa|citadel> [region]"));
         sender.sendMessage(c("  &f/koth setcitadelspawn add|clear|list|remove <#>"));
         sender.sendMessage(c("  &f/koth setdinosaurspawn add|clear|list|remove <#>"));
         sender.sendMessage(c("  &f/koth setmesaspawn add|clear|list|remove <#>"));

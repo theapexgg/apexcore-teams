@@ -308,11 +308,10 @@ public class ApexExpansion extends PlaceholderExpansion {
             return citadelProgressBar();
         }
         if (params.equalsIgnoreCase("clash_next")) {
-            return ChatColor.translateAlternateColorCodes('&',
-                    plugin.getKothManager().getNextEventFormatted(KothEvent.KothType.CLASH));
+            return ChatColor.translateAlternateColorCodes('&', "&7The Well");
         }
         if (params.equalsIgnoreCase("clash_progress_bar")) {
-            return clashProgressBar();
+            return ChatColor.translateAlternateColorCodes('&', "&8[----------]");
         }
 
         if (params.startsWith("koth_")) {
@@ -579,12 +578,7 @@ public class ApexExpansion extends PlaceholderExpansion {
 
             // One-line Drip / shrine holo (random points + random interval aware)
             if (params.equalsIgnoreCase("outpost_drip_line")) {
-                if (plugin.getKothManager() != null) {
-                    return ChatColor.translateAlternateColorCodes('&',
-                            "&dClash &8» " + plugin.getKothManager().getNextEventFormatted(
-                                    KothEvent.KothType.CLASH));
-                }
-                return "";
+                return ChatColor.translateAlternateColorCodes('&', "&3The Well &8» &7/outpost");
             }
             if (params.equalsIgnoreCase("outpost_shrine_line")) {
                 return om.getClanPointsDripHologramLine("shrine");
@@ -1335,21 +1329,6 @@ public class ApexExpansion extends PlaceholderExpansion {
         }
     }
 
-    private String clashProgressBar() {
-        try {
-            KothManager km = plugin.getKothManager();
-            if (km == null || !km.isRunning()) return emptyKothBar();
-            KothEvent koth = km.getActiveKoth();
-            if (koth == null || koth.getType() != KothEvent.KothType.CLASH) return emptyKothBar();
-            int maxTime = Math.max(koth.getMaxTime(), 1);
-            int timeHeld = koth.getCapStreakSeconds();
-            if (timeHeld <= 0) return emptyKothBar();
-            return ChatColor.translateAlternateColorCodes('&', "&8[" + buildBar(timeHeld, maxTime) + "&8]");
-        } catch (Exception e) {
-            return emptyKothBar();
-        }
-    }
-
     private String buildBar(int current, int max) {
         if (max <= 0) max = 1;
         int filled = Math.max(0, Math.min(20, (int) ((double) current / max * 20)));
@@ -1476,7 +1455,6 @@ public class ApexExpansion extends PlaceholderExpansion {
 
         if (km != null) {
             rows.add(new UpcomingEventRow(3, "Citadel", km.getSecondsUntilNext(KothEvent.KothType.CITADEL)));
-            rows.add(new UpcomingEventRow(11, "Clash", km.getSecondsUntilNext(KothEvent.KothType.CLASH)));
         }
 
         if (plugin.getBossManager() != null) {

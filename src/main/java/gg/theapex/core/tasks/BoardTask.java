@@ -186,7 +186,6 @@ public class BoardTask extends BukkitRunnable {
 
         String dateStr = formatBoardDate(new Date());
         boolean combatSidebar = plugin.getCombatManager() != null && plugin.getCombatManager().isTagged(player);
-        boolean dtcLive = plugin.getDTCManager() != null && plugin.getDTCManager().isActive();
         Outpost cappingOutpost = plugin.getOutpostManager().getPlayerCappingOutpost(player);
         boolean compactPlayer = requiresCompactPlayerStats(player, currentEventSnapshot, cappingOutpost);
 
@@ -211,8 +210,10 @@ public class BoardTask extends BukkitRunnable {
         }
 
         lines.add(layout.format("player.name", "player", player.getName()));
-        // Combat HUD replaces the team block. Keep Destroy The Core visible while tagged.
-        if (combatSidebar && !dtcLive) {
+        // Combat HUD replaces the team block. Fight objectives (KoTH / Citadel / Clash /
+        // Hardpoint / DTC / boss) stay on the board while tagged.
+        boolean fightSidebar = keepFightSidebarInCombat();
+        if (combatSidebar && !fightSidebar) {
             double godAppleSeconds = plugin.getCooldownManager().getGodAppleCooldown(player);
             long combatTagMillis = plugin.getCombatManager().getTagRemainingMillis(player);
 
@@ -243,7 +244,7 @@ public class BoardTask extends BukkitRunnable {
         if (compactPlayer) {
             lines.add(layout.format("player.kills", "kills", killsS));
             lines.add(layout.format("player.kdr", "kdr", kdrS));
-            if (combatSidebar && dtcLive) {
+            if (combatSidebar && fightSidebar) {
                 // Stay inside the 15-line cap: combat timer instead of streak / god apple.
                 lines.add(layout.format("combat.combat-tag",
                         "value", formatActionbarStyleSeconds(
@@ -593,6 +594,26 @@ public class BoardTask extends BukkitRunnable {
     private static String duelMmSs(int totalSeconds) {
         int s = Math.max(0, totalSeconds);
         return String.format("%02d:%02d", s / 60, s % 60);
+    }
+
+    /**
+     * Fight objectives that must stay on the sidebar while combat tagged.
+     * DTC already did this; Citadel / KoTH / Clash / Hardpoint / boss were dropping off.
+     */
+    private boolean keepFightSidebarInCombat() {
+        if (plugin.getDTCManager() != null && plugin.getDTCManager().isActive()) {
+            return true;
+        }
+        if (plugin.getHardpointManager() != null && plugin.getHardpointManager().isActive()) {
+            gg.theapex.core.hardpoint.HardpointEvent hp = plugin.getHardpointManager().getActiveEvent();
+            if (hp != null && hp.isActive()) return true;
+        }
+        if (plugin.getBossManager() != null && plugin.getBossManager().isActive()
+                && plugin.getBossManager().getScoreboardLine() != null) {
+            return true;
+        }
+        return currentEventSnapshot != null
+                && currentEventSnapshot.getState() == GameEvent.GameState.RUNNING;
     }
 
     /** Compact player stats when an event/duel/outpost module replaces the team block. */

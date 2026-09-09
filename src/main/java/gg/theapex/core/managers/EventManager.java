@@ -40,12 +40,13 @@ import org.bukkit.scheduler.BukkitTask;
 import java.io.File;
 import java.io.IOException;
 import java.util.*;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ThreadLocalRandom;
 
 public class EventManager {
 
     private static final int DEFAULT_WIN_MOBCOINS = 125;
-    private static final double DEFAULT_MINIGAME_WIN_CLAN_POINTS = 0;
+    private static final double DEFAULT_MINIGAME_WIN_CLAN_POINTS = 25;
     /** Countdown marks that re-broadcast the join call (easy to miss the initial host message). */
     private static final int[] COUNTDOWN_JOIN_REMINDER_SECONDS = {60, 30};
 
@@ -81,11 +82,13 @@ public class EventManager {
     private final Map<UUID, BukkitTask> pendingLeaveFinalizations = new HashMap<>();
 
     /**
-     * Teams already credited Team Tokens for the current event. {@link #giveToken}
-     * runs once per winning player, so team minigames (TDM, RedRover) would
-     * otherwise pay a team once per winner. Cleared in {@link #hostEvent}.
+     * Teams already credited Team Tokens / Team Points for the current event.
+     * {@link #giveToken} runs once per winning player, so team minigames
+     * (TDM, RedRover) would otherwise pay a team once per winner.
+     * Cleared in {@link #hostEvent} and LMS start.
      */
     private final Set<String> eventTokenAwardedClans = new HashSet<>();
+    private final Set<String> eventPointsAwardedClans = new HashSet<>();
     private final Set<UUID> skipNextRespawnKit = new HashSet<>();
     /**
      * After restoring a minigame stash, ignore the delayed spawn-kit apply
@@ -107,6 +110,12 @@ public class EventManager {
 
     /** Jail/ban: restorePlayer must not clear or profile-save after the stash was handed to jail. */
     private final Set<UUID> skipInventoryOnRestore = new HashSet<UUID>();
+
+    /**
+     * Same-tick minigame death sandbox. Event classes may {@code endEvent}/{@code leaveEvent}
+     * at NORMAL before KillListener (HIGHEST). Stamp at LOWEST so KitPvP stats / KS stay out.
+     */
+    private final Set<UUID> sandboxedMinigameDeaths = ConcurrentHashMap.newKeySet();
 
     /** Wall-clock estimate for the next auto-scheduler tick (mini game queue). */
     private volatile long nextAutoScheduleEpochMs = 0L;
@@ -297,6 +306,7 @@ public class EventManager {
         this.isRunning = false;
         this.players.clear();
         this.eventTokenAwardedClans.clear();
+        this.eventPointsAwardedClans.clear();
         cancelIdleTask();
 
         // Auto-cancel after 3 minutes if nobody has joined
@@ -427,6 +437,8 @@ public class EventManager {
         this.isRunning = false;
         this.players.clear();
         this.lmsParticipants.clear();
+        this.eventTokenAwardedClans.clear();
+        this.eventPointsAwardedClans.clear();
         cancelIdleTask();
         cancelLmsCountdown();
 
@@ -1463,19 +1475,21 @@ public class EventManager {
     /**
      * Gives the winner an Events Crate Key via CrateManager.
      * Falls back to a Nether Star if the crate system is unavailable.
+     * Team Points are a once-per-team sprinkle on real minigames; contests
+     * should call {@link #giveToken(Player, int, boolean)} with false.
      */
     public MinigameWinReward giveToken(Player p, int amount) {
+        return giveToken(p, amount, true);
+    }
+
+    public MinigameWinReward giveToken(Player p, int amount, boolean awardTeamPoints) {
         if (amount <= 0 || p == null) return MinigameWinReward.NONE;
         plugin.getStatsManager().addStat(p.getUniqueId(), "tokens", amount);
 
         int scaledKeys = displayEventKeys(amount);
-        double clanPointsApplied = 0;
-        if (plugin.getClanManager() != null) {
-            double clanPts = plugin.getConfig().getDouble("clan-points.minigame-win", DEFAULT_MINIGAME_WIN_CLAN_POINTS);
-            clanPts = WeekendRewardBoost.scaleDouble(plugin, WeekendRewardBoost.EVENT_CFG, clanPts);
-            if (clanPts > 0) {
-                clanPointsApplied = plugin.getClanManager().awardClanPoints(p, clanPts, true, false, "minigame-win");
-            }
+        double clanPointsDisplay = awardTeamPoints ? displayMinigameWinClanPoints() : 0;
+        if (awardTeamPoints) {
+            awardEventWinClanPoints(p);
         }
 
         int mobCoinsApplied = grantWinMobCoins(p, scaledKeys);
@@ -1487,11 +1501,11 @@ public class EventManager {
 
         if (players.contains(p.getUniqueId())) {
             pendingEventKeys.merge(p.getUniqueId(), scaledKeys, Integer::sum);
-            return new MinigameWinReward(clanPointsApplied, mobCoinsApplied);
+            return new MinigameWinReward(clanPointsDisplay, mobCoinsApplied);
         }
 
         giveEventKeysNow(p, scaledKeys);
-        return new MinigameWinReward(clanPointsApplied, mobCoinsApplied);
+        return new MinigameWinReward(clanPointsDisplay, mobCoinsApplied);
     }
 
     /**
@@ -1509,6 +1523,24 @@ public class EventManager {
         plugin.getTeamTokenManager().awardFromConfig(clan, "event-win", winner.getName(), eventName + " win");
     }
 
+    /** Once per team per match, same gate as Team Tokens. */
+    private double awardEventWinClanPoints(Player winner) {
+        if (winner == null || plugin.getClanManager() == null) return 0;
+        Clan clan = plugin.getClanManager().getClanByPlayer(winner);
+        if (clan == null) return 0;
+        if (!eventPointsAwardedClans.add(clan.getId())) return 0;
+
+        double base = displayMinigameWinClanPoints();
+        if (base <= 0) return 0;
+        return plugin.getClanManager().awardClanPoints(winner, base, true, false, "minigame-win");
+    }
+
+    private double displayMinigameWinClanPoints() {
+        double base = plugin.getConfig().getDouble("clan-points.minigame-win", DEFAULT_MINIGAME_WIN_CLAN_POINTS);
+        if (base <= 0) return 0;
+        return WeekendRewardBoost.scaleDouble(plugin, WeekendRewardBoost.EVENT_CFG, base);
+    }
+
     private int displayEventKeys(int baseKeys) {
         return WeekendRewardBoost.scaleInt(plugin, WeekendRewardBoost.EVENT_CFG, baseKeys);
     }
@@ -1519,10 +1551,8 @@ public class EventManager {
 
     private List<String> formatHostRewardBullets(GameEvent event) {
         int keys = displayEventKeys(1);
-        double clanPts = WeekendRewardBoost.scaleDouble(plugin, WeekendRewardBoost.EVENT_CFG,
-                plugin.getConfig().getDouble("clan-points.minigame-win", DEFAULT_MINIGAME_WIN_CLAN_POINTS));
         int mobCoins = plugin.getConfig().getInt("events.settings.win-mobcoins", DEFAULT_WIN_MOBCOINS) * keys;
-        List<String> lines = formatWinRewardBullets(keys, clanPts, mobCoins);
+        List<String> lines = formatWinRewardBullets(keys, displayMinigameWinClanPoints(), mobCoins);
         if (minigameBonusLootChancePercent() > 0) {
             lines.add("&8- &eRare shot at bonus loot");
         }
@@ -1536,9 +1566,16 @@ public class EventManager {
         String keyBit = keys > 1
                 ? "&6×" + keys + " Event Keys"
                 : "&6Event Keys";
-        double clanPts = plugin.getConfig().getDouble("clan-points.minigame-win", DEFAULT_MINIGAME_WIN_CLAN_POINTS);
-        String extra = clanPts > 0 ? "&7, &6MobCoins &7& &6Team Points" : "&7, &6MobCoins";
-        return who + keyBit + extra;
+        String tease = who + keyBit + "&7, &6MobCoins";
+        double pts = displayMinigameWinClanPoints();
+        if (pts > 0) {
+            if (isTeamMinigame(event)) {
+                tease = tease + "&7. Team &6+" + ClanManager.formatClanPoints(pts) + " Team Points";
+            } else {
+                tease = tease + "&7, &6" + ClanManager.formatClanPoints(pts) + " Team Points";
+            }
+        }
+        return tease;
     }
 
     private double minigameBonusLootChancePercent() {
@@ -1583,7 +1620,7 @@ public class EventManager {
         return Math.max(0, after - before);
     }
 
-    /** Formats {@code ×N Event Key(s) + mobcoins + team points} for win broadcasts. */
+    /** Formats {@code ×N Event Key(s) + mobcoins} for win broadcasts. */
     public String formatWinRewardLine(int keys, MinigameWinReward reward, String... extraParts) {
         return formatWinRewardLine(keys,
                 reward != null ? reward.clanPoints : 0,
@@ -1638,7 +1675,13 @@ public class EventManager {
         if (detailLine != null && !detailLine.isEmpty()) body.add(detailLine);
         body.add(null);
         body.add("&7Each winner");
-        body.addAll(formatWinRewardBullets(displayEventKeys(keysPerPlayer), rewardPerPlayer));
+        body.addAll(formatWinRewardBullets(displayEventKeys(keysPerPlayer),
+                0,
+                rewardPerPlayer != null ? rewardPerPlayer.mobCoins : 0));
+        if (rewardPerPlayer != null && rewardPerPlayer.clanPoints > 0) {
+            body.add("&7Team");
+            body.add("&8- &6" + ClanManager.formatClanPoints(rewardPerPlayer.clanPoints) + " Team Points");
+        }
         boolean hasExtra = false;
         for (String line : extraBodyLines) {
             if (line != null && !line.isEmpty()) hasExtra = true;
@@ -1721,6 +1764,27 @@ public class EventManager {
     public Set<UUID> getPlayers() { return players; }
     public boolean isPlayerInEvent(Player p) { return players.contains(p.getUniqueId()); }
     public boolean isSpectating(Player p) { return spectators.contains(p.getUniqueId()); }
+
+    /**
+     * Stamp a death while the victim is still on the minigame roster so later listeners
+     * (and a same-tick leave) still treat it as event-sandboxed.
+     */
+    public void markMinigameDeath(Player p) {
+        if (p == null) return;
+        final UUID uuid = p.getUniqueId();
+        sandboxedMinigameDeaths.add(uuid);
+        Bukkit.getScheduler().runTaskLater(plugin, new Runnable() {
+            @Override
+            public void run() {
+                sandboxedMinigameDeaths.remove(uuid);
+            }
+        }, 5L);
+    }
+
+    /** True for KitPvP sandbox: still in the roster, or this death was stamped as minigame. */
+    public boolean isMinigameDeath(Player p) {
+        return p != null && (isPlayerInEvent(p) || sandboxedMinigameDeaths.contains(p.getUniqueId()));
+    }
 
     /**
      * True while a solo anonymous match (FFA / Hunger Games) is running and

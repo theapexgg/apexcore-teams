@@ -13,7 +13,7 @@ pages:
 - lines:
   - content: '&8&m        &r &c&lMESA KOTH &8&m        '
     height: 0.55
-  - content: '&7Special hill &8&l| &cstaff start / schedule &8&l| &fCET'
+  - content: '&7Special hill &8&l| &cDaily 20:45 &7(not Sat) &8&l| &fCET'
     height: 0.28
   - content: '&7Next event &8&l| &c%apex_mesa_koth_next%'
     height: 0.28

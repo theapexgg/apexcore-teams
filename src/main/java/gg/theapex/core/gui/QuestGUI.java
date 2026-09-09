@@ -99,7 +99,7 @@ public class QuestGUI implements Listener {
         lore.add("&8▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬");
         lore.add("&7You get &f3 dailies&7 — &a1 Easy&7, &61 Normal&7, &c1 Hard");
         lore.add("&7(&dplus a weekly&7 when active). Finish them to bank");
-        lore.add("&a$&7, earn &bApex Pass XP&7, gain &6Team Points&7, and sometimes grab");
+        lore.add("&a$&7, earn &bApex Pass XP&7, and sometimes grab");
         lore.add("&7extra &ditem drops&7 — rewards land as soon as you");
         lore.add("&7meet the goal (&fno claim button needed&7).");
         lore.add("");

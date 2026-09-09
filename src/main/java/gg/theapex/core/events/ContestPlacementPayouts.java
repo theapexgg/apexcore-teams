@@ -2,16 +2,18 @@ package gg.theapex.core.events;
 
 import gg.theapex.core.ApexCore;
 
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Locale;
 
 /**
  * Fishing / silverfish contest placement Team Points. Live configs keep old
- * lists until this seed rewrite; payouts also cap to the jar table (now 0).
+ * lists until this seed rewrite; payouts also cap to the jar table (0).
  */
 public final class ContestPlacementPayouts {
 
-    public static final int SEED_VERSION = 2;
+    public static final int SEED_VERSION = 5;
     private static final String SEED_PATH = "events.contest-clan-points-seed";
 
     public static final double[] FISHING_CLAN_POINTS = {0.0, 0.0, 0.0, 0.0, 0.0};
@@ -28,10 +30,30 @@ public final class ContestPlacementPayouts {
                 Arrays.asList(0, 0, 0, 0, 0));
         plugin.getConfig().set("events.silverfishcontest.placement-clan-points",
                 Arrays.asList(0, 0, 0, 0, 0));
+        plugin.getConfig().set("events.silverfishcontest.duration", 300);
+        rewriteSilverfishBroadcast(plugin);
         plugin.getConfig().set(SEED_PATH, SEED_VERSION);
         plugin.saveConfig();
-        plugin.getLogger().info("[Events] Contest Team Points seed " + seed + " -> " + SEED_VERSION
-                + " (fishing / silverfish placements pay 0).");
+        plugin.getLogger().info("[Events] Contest seed " + seed + " -> " + SEED_VERSION
+                + " (placements pay 0; silverfish 5 minutes; contest copy is cash).");
+    }
+
+    private static void rewriteSilverfishBroadcast(ApexCore plugin) {
+        List<String> messages = new ArrayList<String>(
+                plugin.getConfig().getStringList("autobroadcast.messages"));
+        boolean changed = false;
+        for (int i = 0; i < messages.size(); i++) {
+            String line = messages.get(i);
+            if (line == null) continue;
+            String lower = line.toLowerCase(Locale.ENGLISH);
+            if (lower.contains("silverfish") && (lower.contains("contest") || lower.contains("payout"))) {
+                messages.set(i, "&f&lSILVERFISH &8» &7XP farm + quests in &fSilverfish Arena&7. Light star drops. Contests pay &acash&7.");
+                changed = true;
+            }
+        }
+        if (changed) {
+            plugin.getConfig().set("autobroadcast.messages", messages);
+        }
     }
 
     /**

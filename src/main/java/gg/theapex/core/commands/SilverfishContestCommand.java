@@ -18,9 +18,11 @@ public class SilverfishContestCommand implements CommandExecutor, TabCompleter {
     private static final String PREFIX = ChatUtil.color("&7&lSILVERFISH &8» ");
     private static final String NO_PERM = ChatUtil.color("&cYou don't have permission to do that.");
 
+    private final ApexCore plugin;
     private final GrindingMobManager manager;
 
     public SilverfishContestCommand(ApexCore plugin) {
+        this.plugin = plugin;
         this.manager = plugin.getGrindingMobManager();
     }
 
@@ -32,7 +34,7 @@ public class SilverfishContestCommand implements CommandExecutor, TabCompleter {
                 return true;
             }
 
-            int duration = 1200;
+            int duration = plugin.getConfig().getInt("events.silverfishcontest.duration", 300);
             if (args.length >= 2) {
                 try {
                     duration = Integer.parseInt(args[1]);

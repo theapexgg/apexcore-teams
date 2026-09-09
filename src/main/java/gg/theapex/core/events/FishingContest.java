@@ -68,7 +68,7 @@ public class FishingContest {
         leaderScore = 0;
         leaderboard.clear();
 
-        ApexTheme.announceFishingStart(maxTime, scaledPlacementRewards(), scaledPlacementClanPoints());
+        ApexTheme.announceFishingStart(maxTime, scaledPlacementRewards());
         playGlobalSound(Sound.NOTE_PLING, 1.0f, 1.5f);
 
         for (Player p : Bukkit.getOnlinePlayers()) {
@@ -178,10 +178,6 @@ public class FishingContest {
             if (i < rewards.length) {
                 hint.append("&a$").append(MONEY.format(scaledReward(i)));
             }
-            if (i < clanPointRewards.length && scaledClanPointReward(i) > 0) {
-                if (hint.length() > 0) hint.append(" &8· ");
-                hint.append("&6").append(ClanManager.formatClanPoints(scaledClanPointReward(i))).append(" CP");
-            }
             hints[i] = hint.toString();
         }
         ApexTheme.announceContestResults("&a&lFISHING", "fish", names, scores, hints);
@@ -191,7 +187,7 @@ public class FishingContest {
         for (int i = 0; i < top.size() && i < rewards.length; i++) {
             PlayerScore s = top.get(i);
             double cashReward = scaledReward(i);
-            double clanPointsApplied = awardPlacementClanPoints(s, scaledClanPointReward(i));
+            awardPlacementClanPoints(s, scaledClanPointReward(i));
             int placement = i + 1;
 
             if (plugin.getEconomyManager() != null) {
@@ -204,13 +200,8 @@ public class FishingContest {
             Player online = Bukkit.getPlayer(s.getUuid());
             if (online != null && online.isOnline()) {
                 online.playSound(online.getLocation(), Sound.LEVEL_UP, 1f, 1.0f);
-                StringBuilder personal = new StringBuilder(ChatUtil.color(
+                online.sendMessage(ChatUtil.color(
                         "&a&lFISHING &8» &7#" + placement + " &8· &a$" + MONEY.format(cashReward)));
-                if (clanPointsApplied > 0) {
-                    personal.append(ChatUtil.color(" &8· &6+"
-                            + ClanManager.formatClanPoints(clanPointsApplied) + " CP"));
-                }
-                online.sendMessage(personal.toString());
 
                 if (placement == 1) {
                     TitleUtils.sendTitle(online,
@@ -218,19 +209,12 @@ public class FishingContest {
                             "&7Fishing Contest",
                             TITLE_FADE_IN, TITLE_STAY * 2, TITLE_FADE_OUT);
                     playGlobalSound(Sound.LEVEL_UP, 1.0f, 1.2f);
-                    EventManager.MinigameWinReward winReward = plugin.getEventManager().giveToken(online, 1);
-                    String[] extraParts = {"&a$" + MONEY.format(cashReward)};
-                    if (clanPointsApplied > 0) {
-                        extraParts = new String[]{
-                                "&a$" + MONEY.format(cashReward),
-                                "&6" + ClanManager.formatClanPoints(clanPointsApplied) + " Team Points"
-                        };
-                    }
+                    EventManager.MinigameWinReward winReward = plugin.getEventManager().giveToken(online, 1, false);
                     plugin.getEventManager().announceMinigameWinner(
                             "&a&lFISHING &8» &6" + online.getName() + " &ewins",
                             "&7Most fish caught this round.",
                             1, winReward,
-                            extraParts);
+                            "&a$" + MONEY.format(cashReward));
                     online.sendMessage(ChatUtil.color(plugin.getEventManager().formatWinRewardLine(1, winReward)));
                 }
             }
@@ -255,14 +239,6 @@ public class FishingContest {
         double[] scaled = new double[rewards.length];
         for (int i = 0; i < rewards.length; i++) {
             scaled[i] = scaledReward(i);
-        }
-        return scaled;
-    }
-
-    private double[] scaledPlacementClanPoints() {
-        double[] scaled = new double[clanPointRewards.length];
-        for (int i = 0; i < clanPointRewards.length; i++) {
-            scaled[i] = scaledClanPointReward(i);
         }
         return scaled;
     }

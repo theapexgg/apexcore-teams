@@ -5,6 +5,7 @@ import eu.decentsoftware.holograms.api.DecentHologramsAPI;
 import gg.theapex.core.ApexCore;
 import gg.theapex.core.utils.StackableItemUtil;
 import gg.theapex.core.crates.Crate;
+import gg.theapex.core.crates.cosmetics.Crate3DViewCosmetic;
 import gg.theapex.core.quests.QuestType;
 import gg.theapex.core.crates.CrateCosmeticType;
 import gg.theapex.core.crates.CrateReward;
@@ -38,6 +39,9 @@ import org.bukkit.scheduler.BukkitRunnable;
 import org.bukkit.scheduler.BukkitTask;
 
 import java.io.File;
+import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.nio.charset.StandardCharsets;
 import java.text.SimpleDateFormat;
 import java.util.*;
 
@@ -61,6 +65,13 @@ public class CrateManager {
     private final LinkedList<CrateOpenLogEntry> recentOpens = new LinkedList<>();
     private static final SimpleDateFormat OPEN_LOG_TIME = new SimpleDateFormat("HH:mm:ss");
 
+    /** APEX crate named sets mint P5U5 (`set_*`). Live crates.yml keeps chance edits. */
+    private static final int APEX_SET_TIER_SEED = 1;
+    /** Boss / Premium Boss crates: P4U3 scraps + named pieces. Live file copies from jar once. */
+    private static final int BOSS_LOOT_SEED = 1;
+    /** Vote / Parkour Prot I books → Prot IV (P3 247 cannot use Prot I). */
+    private static final int PROT_BOOK_SEED = 1;
+
     /** Soft idle FX at placed crates — Apex keeps its own 3D open show. */
     private BukkitTask ambientParticleTask;
     /** Startup holograms wait until DecentHolograms is actually running. */
@@ -72,7 +83,11 @@ public class CrateManager {
     public CrateManager(ApexCore plugin) {
         this.plugin = plugin;
         createCratesFile();
+        migrateApexSetTierIfNeeded();
+        migrateBossCrateLootIfNeeded();
+        migrateProt1BooksIfNeeded();
         killOrphanedHolograms(); // nuke world-saved stands BEFORE spawning new ones
+        Crate3DViewCosmetic.cleanupOrphans();
         loadCosmetics();
         loadCrates();
         loadLocations(false); // clicks work immediately; holos wait for DH / loaded chunks
@@ -104,6 +119,175 @@ public class CrateManager {
         } catch (Exception e) {
             e.printStackTrace();
         }
+    }
+
+    /**
+     * Live crates.yml is not overwritten from the jar. Rewrite APEX set grants from
+     * {@code setp4u3_*} / {@code spring_piece} to {@code set_*} (P5U5) once.
+     */
+    private void migrateApexSetTierIfNeeded() {
+        int current = cratesConfig.getInt("crates.apex.set-tier-seed", 0);
+        if (current >= APEX_SET_TIER_SEED) {
+            return;
+        }
+        List<Map<?, ?>> raw = cratesConfig.getMapList("crates.apex.rewards");
+        if (raw != null && !raw.isEmpty()) {
+            List<Map<String, Object>> rewritten = new ArrayList<Map<String, Object>>();
+            boolean changed = false;
+            for (Map<?, ?> row : raw) {
+                Map<String, Object> copy = new LinkedHashMap<String, Object>();
+                for (Map.Entry<?, ?> entry : row.entrySet()) {
+                    if (entry.getKey() != null) {
+                        copy.put(String.valueOf(entry.getKey()), entry.getValue());
+                    }
+                }
+                Object cmdsObj = copy.get("commands");
+                if (cmdsObj instanceof List) {
+                    List<?> cmds = (List<?>) cmdsObj;
+                    List<String> next = new ArrayList<String>();
+                    boolean rowChanged = false;
+                    for (Object cmd : cmds) {
+                        String original = String.valueOf(cmd);
+                        String migrated = migrateApexSetCommand(original);
+                        if (!migrated.equals(original)) {
+                            rowChanged = true;
+                        }
+                        next.add(migrated);
+                    }
+                    if (rowChanged) {
+                        copy.put("commands", next);
+                        changed = true;
+                    }
+                }
+                rewritten.add(copy);
+            }
+            if (changed) {
+                cratesConfig.set("crates.apex.rewards", rewritten);
+                plugin.getLogger().info("[Crates] APEX crate set pieces now mint P5U5.");
+            }
+        }
+        cratesConfig.set("crates.apex.set-tier-seed", APEX_SET_TIER_SEED);
+        saveConfig();
+    }
+
+    private static String migrateApexSetCommand(String command) {
+        if (command == null || command.isEmpty()) {
+            return command;
+        }
+        String migrated = command.replace("setp4u3_", "set_");
+        String lower = migrated.toLowerCase(Locale.ROOT);
+        int idx = lower.indexOf("spring_piece");
+        if (idx >= 0) {
+            migrated = migrated.substring(0, idx) + "set_spring_random"
+                    + migrated.substring(idx + "spring_piece".length());
+        }
+        return migrated;
+    }
+
+    /**
+     * Live crates.yml is not overwritten from the jar. Copy Season 3 boss crate
+     * tables (P4U3 scraps + named pieces) once.
+     */
+    private void migrateBossCrateLootIfNeeded() {
+        int current = cratesConfig.getInt("crates.boss.s3-loot-seed", 0);
+        if (current >= BOSS_LOOT_SEED) {
+            return;
+        }
+        YamlConfiguration jar = loadJarCratesYaml();
+        if (jar != null) {
+            copyCrateLootFromJar(jar, "boss");
+            copyCrateLootFromJar(jar, "boss-premium");
+        }
+        cratesConfig.set("crates.boss.s3-loot-seed", BOSS_LOOT_SEED);
+        cratesConfig.set("crates.boss-premium.s3-loot-seed", BOSS_LOOT_SEED);
+        saveConfig();
+        plugin.getLogger().info("[Crates] boss s3-loot-seed " + current + " -> " + BOSS_LOOT_SEED
+                + " (P4U3 scraps + named pieces on Boss / Premium Boss).");
+    }
+
+    /**
+     * Prot I books do nothing on P3 247. Preview menus and crate rolls switch to Prot IV.
+     */
+    private void migrateProt1BooksIfNeeded() {
+        int current = cratesConfig.getInt("enchant-book-seed", 0);
+        if (current >= PROT_BOOK_SEED) {
+            return;
+        }
+        ConfigurationSection root = cratesConfig.getConfigurationSection("crates");
+        boolean dirty = false;
+        if (root != null) {
+            for (String crateId : root.getKeys(false)) {
+                String path = "crates." + crateId + ".rewards";
+                List<Map<?, ?>> rewards = cratesConfig.getMapList(path);
+                if (rewards == null || rewards.isEmpty()) {
+                    continue;
+                }
+                List<Map<String, Object>> next = new ArrayList<Map<String, Object>>();
+                boolean crateDirty = false;
+                for (Map<?, ?> raw : rewards) {
+                    Map<String, Object> row = new LinkedHashMap<String, Object>();
+                    for (Map.Entry<?, ?> e : raw.entrySet()) {
+                        if (e.getKey() != null) {
+                            row.put(String.valueOf(e.getKey()), e.getValue());
+                        }
+                    }
+                    Object name = row.get("name");
+                    if (name instanceof String && ((String) name).contains("Protection I Book")) {
+                        row.put("name", ((String) name).replace("Protection I Book", "Protection IV Book"));
+                        crateDirty = true;
+                    }
+                    Object cmds = row.get("commands");
+                    if (cmds instanceof List) {
+                        List<?> list = (List<?>) cmds;
+                        List<String> newCmds = new ArrayList<String>();
+                        boolean cmdChanged = false;
+                        for (Object c : list) {
+                            String s = String.valueOf(c);
+                            if (s.contains("book_prot1")) {
+                                s = s.replace("book_prot1", "book_prot4");
+                                cmdChanged = true;
+                            }
+                            newCmds.add(s);
+                        }
+                        if (cmdChanged) {
+                            row.put("commands", newCmds);
+                            crateDirty = true;
+                        }
+                    }
+                    next.add(row);
+                }
+                if (crateDirty) {
+                    cratesConfig.set(path, next);
+                    dirty = true;
+                }
+            }
+        }
+        cratesConfig.set("enchant-book-seed", PROT_BOOK_SEED);
+        saveConfig();
+        if (dirty) {
+            plugin.getLogger().info("[Crates] enchant-book-seed " + current + " -> " + PROT_BOOK_SEED
+                    + " (Prot I books are now Prot IV).");
+        }
+    }
+
+    private void copyCrateLootFromJar(YamlConfiguration jar, String crateId) {
+        String path = "crates." + crateId;
+        List<Map<?, ?>> rewards = jar.getMapList(path + ".rewards");
+        if (rewards != null && !rewards.isEmpty()) {
+            cratesConfig.set(path + ".rewards", rewards);
+        }
+        List<String> lore = jar.getStringList(path + ".key-lore");
+        if (lore != null && !lore.isEmpty()) {
+            cratesConfig.set(path + ".key-lore", lore);
+        }
+    }
+
+    private YamlConfiguration loadJarCratesYaml() {
+        InputStream in = plugin.getResource("crates.yml");
+        if (in == null) {
+            return null;
+        }
+        return YamlConfiguration.loadConfiguration(new InputStreamReader(in, StandardCharsets.UTF_8));
     }
 
     // ── Cosmetics ─────────────────────────────────────────────────────────────
@@ -144,6 +328,7 @@ public class CrateManager {
         listenersRegistered = true;
         plugin.getServer().getPluginManager().registerEvents(new CrateAdminGUI(plugin), plugin);
         plugin.getServer().getPluginManager().registerEvents(new CrateHologramListener(), plugin);
+        Crate3DViewCosmetic.register(plugin);
     }
 
     private final class CrateHologramListener implements Listener {

@@ -109,13 +109,29 @@ public class ClanTopGUI {
         return new ItemBuilder(Material.STAINED_GLASS_PANE, 1, data).setName(" ").build();
     }
 
+    private static String resetClock() {
+        ApexCore core = ApexCore.getInstance();
+        if (core == null || core.getTeamSprintManager() == null) {
+            return "Monday 20:00 CEST";
+        }
+        return core.getTeamSprintManager().formatResetClock();
+    }
+
+    private static String resetClockShort() {
+        ApexCore core = ApexCore.getInstance();
+        if (core == null || core.getTeamSprintManager() == null) {
+            return "Mon 20:00 CEST";
+        }
+        return core.getTeamSprintManager().formatResetClockShort();
+    }
+
     private static void headerItem(Inventory inv, Mode mode) {
         List<String> lore = new ArrayList<>();
         lore.add(ChatUtil.color("&8Season 3 standings"));
         lore.add("");
         if (mode == Mode.WEEKLY) {
             lore.add(ChatUtil.color("&7Top teams by &bweekly points&7."));
-            lore.add(ChatUtil.color("&7Resets &fMonday 00:00 CEST&7."));
+            lore.add(ChatUtil.color("&7Resets &f" + resetClock() + "&7."));
         } else {
             lore.add(ChatUtil.color("&7Top teams by &6season points&7."));
             lore.add(ChatUtil.color("&7Map ends &fMon Sep 21&7."));
@@ -148,7 +164,7 @@ public class ClanTopGUI {
         lore.add("");
         lore.add(ChatUtil.color("&7Cash &8» &f$600 &7across 4 weeks"));
         lore.add(ChatUtil.color("&7Credit &8» &f$600 &7(#2-#3)"));
-        lore.add(ChatUtil.color("&7Reset &8» &fMon 00:00 CEST"));
+        lore.add(ChatUtil.color("&7Reset &8» &f" + resetClockShort()));
         lore.add(ChatUtil.color("&7Roster &8» &f8-man"));
         if (mode == Mode.SEASON) {
             lore.add("");
@@ -158,9 +174,10 @@ public class ClanTopGUI {
         }
         lore.add("");
         lore.add(ChatUtil.color("&6Scoring"));
-        lore.add(ChatUtil.color("  &8- &7Kill &8» &a+1 &8· &7Death &8» &c-5"));
-        lore.add(ChatUtil.color("  &8- &7KoTH / HP &8» &a400 &7#1"));
-        lore.add(ChatUtil.color("  &8- &7Target &8» &a150 &8· &7Minigame &8» &a200"));
+        lore.add(ChatUtil.color("  &8- &7KoTH / HP / DTC / Citadel"));
+        lore.add(ChatUtil.color("  &8- &7The Well &8» &a+20 &7/ 10m"));
+        lore.add(ChatUtil.color("  &8- &7Target &8» &a150 &8· &7Bloodbath / Boss &8» &a50"));
+        lore.add(ChatUtil.color("  &8- &7Minigame &8» &a25 &7once / team"));
         lore.add(ChatUtil.color(GuiTypography.DIV));
 
         String name = mode == Mode.WEEKLY

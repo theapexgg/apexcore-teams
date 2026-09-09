@@ -31,7 +31,7 @@ import java.util.UUID;
  * Interactive KoTH editor ({@code /koth editor} / {@code /koth setup}).
  *
  * One hub for everything KoTH:
- *  - Live controls — start Snow / End / Dinosaur / Mesa / Clash / Citadel, stop the active event, live status.
+ *  - Live controls — start Snow / End / Dinosaur / Mesa / Citadel, stop the active event, live status.
  *  - Zones — WG capture zones, Citadel zone, menu-TP spawns.
  *  - Names — player-facing labels used in titles, chat, and the scoreboard.
  *  - Timing — capture time, uncaptured auto-cancel.
@@ -70,13 +70,12 @@ public class KothSetupGUI implements Listener {
     private static final int SLOT_START_ANNOUNCE = 33;
 
     // Row 4 — live controls
-    private static final int SLOT_START_CLASH = 36;
-    private static final int SLOT_START_SNOW = 37;
-    private static final int SLOT_START_END = 38;
-    private static final int SLOT_START_DINOSAUR = 39;
-    private static final int SLOT_START_MESA = 40;
-    private static final int SLOT_START_CITADEL = 41;
-    private static final int SLOT_STOP = 42;
+    private static final int SLOT_START_SNOW = 36;
+    private static final int SLOT_START_END = 37;
+    private static final int SLOT_START_DINOSAUR = 38;
+    private static final int SLOT_START_MESA = 39;
+    private static final int SLOT_START_CITADEL = 40;
+    private static final int SLOT_STOP = 41;
 
     private static final int[] CONTENT_SLOTS = {
             SLOT_STATUS,
@@ -85,7 +84,7 @@ public class KothSetupGUI implements Listener {
             SLOT_LIST_REGIONS, SLOT_LIST_SPAWNS, SLOT_RENAME,
             SLOT_CAPTURE_TIME, SLOT_REWARDS, SLOT_SCHEDULE, SLOT_AUTO_CANCEL,
             SLOT_START_ANNOUNCE,
-            SLOT_START_CLASH, SLOT_START_SNOW, SLOT_START_END, SLOT_START_DINOSAUR, SLOT_START_MESA, SLOT_START_CITADEL, SLOT_STOP
+            SLOT_START_SNOW, SLOT_START_END, SLOT_START_DINOSAUR, SLOT_START_MESA, SLOT_START_CITADEL, SLOT_STOP
     };
 
     private static final int NAMES_SIZE = 27;
@@ -235,10 +234,6 @@ public class KothSetupGUI implements Listener {
                 "&eShift-Right &7— edit coords line"));
 
         // ── Live controls ────────────────────────────────────────────────────
-        inv.setItem(SLOT_START_CLASH, icon(Material.DIAMOND_SWORD, "&d&lStart Clash",
-                "&7Force-starts Clash (90s consecutive hold).",
-                "",
-                "&aClick to start"));
         inv.setItem(SLOT_START_SNOW, icon(Material.SNOW_BLOCK, "&f&lStart Snow KoTH",
                 "&7Force-starts &f" + km.getDisplayNameForHill(KothHill.SNOW) + "&7.",
                 "",
@@ -542,9 +537,6 @@ public class KothSetupGUI implements Listener {
                 return;
             case SLOT_START_MESA:
                 startFromEditor(p, km, KothEvent.KothType.STANDARD, KothHill.MESA);
-                return;
-            case SLOT_START_CLASH:
-                startFromEditor(p, km, KothEvent.KothType.CLASH, null);
                 return;
             case SLOT_START_CITADEL:
                 startFromEditor(p, km, KothEvent.KothType.CITADEL, null);
