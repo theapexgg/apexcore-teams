@@ -2,6 +2,13 @@
 
 Player- and staff-facing notes for shipped changes. Newest first.
 
+## 2026-09-10 — Outpost locks removed
+
+### Changed
+- Outposts are contestable the moment they flip. No post-capture seal, and taking a site no longer locks you off other plates. Max hold and The Well's online gate are unchanged.
+
+---
+
 ## 2026-09-09 — Cheat jail hits the last team
 
 ### Changed

@@ -1,5 +1,5 @@
 # DecentHolograms — In-world Shrine Outpost control point
-# Same layout as Arsenal. Shrine has no post-capture lock, so the lock line stays blank.
+# Same layout as Arsenal. Hold line stays blank unless the site is closed.
 # Requires PlaceholderAPI + ApexCore (%apex_*%)
 location: world:4078.500:64.500:4612.500
 enabled: true

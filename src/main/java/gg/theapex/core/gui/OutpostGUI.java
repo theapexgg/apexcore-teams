@@ -134,13 +134,12 @@ public class OutpostGUI {
             lore.add("");
         }
 
-        lore.add(c("&fHold"));
-        lore.add(c(" &8» " + lockSummary(op)));
         int holdCap = plugin.getOutpostManager().getMaxHoldMinutes(op);
         if (holdCap > 0) {
+            lore.add(c("&fHold"));
             lore.add(c(" &8» &f" + holdCap + "m &7max hold, then neutral"));
+            lore.add("");
         }
-        lore.add("");
         lore.add(RULE);
 
         if (plugin.getOutpostManager().isPopulationClosed(op)) {
@@ -215,32 +214,13 @@ public class OutpostGUI {
             case "forge":
                 return c("&8Team points &8· &7season ranking");
             case "shrine":
-                return c("&8XP & defence &8· &7always open");
+                return c("&8XP & defence");
             case "mint":
                 return c("&8Kill money &8· &7coin multiplier");
             case "well":
                 return c("&8Team Points &8· &7every 10 minutes");
             default:
                 return null;
-        }
-    }
-
-    private String lockSummary(Outpost op) {
-        switch (op.getPostCaptureLockMode()) {
-            case NONE:
-                return c("&aNone &8· &7contestable after capture");
-            case REWARD_AWARE: {
-                long skipMs = op.getLockSkipRewardWithinMs() >= 0L
-                        ? op.getLockSkipRewardWithinMs()
-                        : plugin.getConfig().getLong("outposts.reward-lock-skip-within-ms", 900000L);
-                return c("&eSkipped &7if payout is within &f" + (skipMs / 60000L) + "m");
-            }
-            case NORMAL:
-            default: {
-                long globalLock = plugin.getConfig().getLong("outposts.lock-duration-ms", 900000L);
-                long lockMs = op.resolvePostCaptureLockMs(globalLock);
-                return c("&f" + (lockMs / 60000L) + "m &7post-capture, then open");
-            }
         }
     }
 

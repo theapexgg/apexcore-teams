@@ -157,10 +157,7 @@ public class OutpostCommand implements CommandExecutor, TabCompleter {
             p.sendMessage(c(" &7Status: &7Neutral"));
         }
 
-        long globalLockMs = plugin.getConfig().getLong("outposts.lock-duration-ms", 900000L);
-        long effLockMs = op.resolvePostCaptureLockMs(globalLockMs);
-        p.sendMessage(c(" &7Capture: &f" + op.getMaxCapTime() + "s &7full bar &8| &7Lock after cap: &f"
-                + Math.max(0L, effLockMs / 60000L) + "m"));
+        p.sendMessage(c(" &7Capture: &f" + op.getMaxCapTime() + "s &7full bar"));
 
         // Buffs
         if (!op.getBuffs().isEmpty()) {
@@ -219,7 +216,7 @@ public class OutpostCommand implements CommandExecutor, TabCompleter {
         p.sendMessage(c(""));
         p.sendMessage(c(" &c/outpost admin reload"));
         p.sendMessage(c("   &7→ Reload &fconfig.yml &7and rebuild outposts"));
-        p.sendMessage(c("   &8(&cresets capture progress, post-capture locks, and reward timers&8)"));
+        p.sendMessage(c("   &8(&cresets capture progress and reward timers&8)"));
         p.sendMessage(c("&8&m-----------------------------"));
     }
 
@@ -488,7 +485,7 @@ public class OutpostCommand implements CommandExecutor, TabCompleter {
         p.sendMessage(c("&7Reloading outpost configuration..."));
         plugin.reloadConfig();
         plugin.getOutpostManager().reloadFromConfig();
-        p.sendMessage(c("&aOutposts reloaded from &fconfig.yml&a. Capture state and locks were reset."));
+        p.sendMessage(c("&aOutposts reloaded from &fconfig.yml&a. Capture state was reset."));
     }
 
     private void listBuffTypes(Player p) {

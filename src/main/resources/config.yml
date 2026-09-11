@@ -1541,16 +1541,12 @@ clearlag:
   warning-seconds-before: 10
   excluded-worlds: []
 outposts:
-  lock-duration-ms: 900000
-  reward-lock-skip-within-ms: 900000
   contested-broadcast-cooldown-ms: 30000
   solo-hint-interval-ms: 10000
   lock-actionbar-interval-ms: 4000
   idle-neutralize-ms: 7200000
   max-hold-minutes: 60
   reward-upcoming-warn-ms: 300000
-  # After a take, players on the plate cannot start another site for this long. Defend still allowed.
-  player-capture-lock-ms: 600000
   # Seconds to fill or drain the plate (1/s). Neutral cap = this. Peel = drain, then recap.
   arsenal:
     name: The Arsenal
@@ -1562,7 +1558,6 @@ outposts:
       y: 62
       z: 4657
     hidden: false
-    post-capture-lock-mode: reward-aware
     owner: None
     buffs:
       damage_boost:
@@ -1593,7 +1588,6 @@ outposts:
       y: 61
       z: 4718
     hidden: false
-    post-capture-lock-mode: reward-aware
     owner: 5bcbd397-697d-4f1c-ac1a-ab228e761ad5
     buffs:
       points_boost:
@@ -1630,8 +1624,6 @@ outposts:
       y: 62
       z: 4612
     hidden: false
-    lock-duration-ms: 600000
-    post-capture-lock-mode: none
     owner: 5bcbd397-697d-4f1c-ac1a-ab228e761ad5
     buffs:
       xp_boost:
@@ -1649,7 +1641,6 @@ outposts:
       y: 63
       z: 4900
     hidden: false
-    post-capture-lock-mode: reward-aware
     owner: e287ef81-a188-4f2a-8a15-20fed58c3268
     buffs:
       coin_boost:
@@ -1668,7 +1659,6 @@ outposts:
     max-hold-minutes: 30
     min-online: 5
     hidden: false
-    post-capture-lock-mode: none
     capture-points: 0
     seed-version: 2
     owner: None

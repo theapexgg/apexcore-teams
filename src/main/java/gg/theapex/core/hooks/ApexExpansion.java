@@ -526,7 +526,7 @@ public class ApexExpansion extends PlaceholderExpansion {
                 return om.getPercentage(op) + "%";
             }
 
-            // Post-capture lock — blank when unlocked (DecentHolograms hides a single space)
+            // Retired lock placeholders — blank so live holograms collapse the line
             if (params.startsWith("outpost_locked_")) {
                 return om.getHoloLockedLabel(params.substring(16));
             }

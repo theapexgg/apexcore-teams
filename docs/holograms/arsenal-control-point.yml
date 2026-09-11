@@ -1,5 +1,5 @@
 # DecentHolograms — In-world Arsenal Outpost control point
-# Paste over the live hologram. Lock line is blank when unlocked (height 0.18).
+# Paste over the live hologram. Hold line is blank unless the site is closed.
 # Requires PlaceholderAPI + ApexCore (%apex_*%)
 location: world:4059.500:64.900:4657.500
 enabled: true

@@ -2,9 +2,8 @@
 # Copy to: plugins/DecentHolograms/holograms/arena-information.yml (or arena-outposts.yml)
 # Requires PlaceholderAPI + ApexCore (%apex_*%)
 #
-# Layout per outpost: Title → Status → Lock (when active) → Perks → Reward line(s) → Divider
-# Lock line: %apex_outpost_holo_lock_<id>% → Locked » timer, else Drops in, else space.
-# Split: %apex_outpost_locked_<id>% / %apex_outpost_lock_time_<id>%
+# Layout per outpost: Title → Status → Hold remaining → Perks → Reward line(s) → Divider
+# Hold line: %apex_outpost_holo_lock_<id>% → Drops in » timer while held, else space.
 # Production spawn uses Y=98.550; optional lower duplicate may use Y=96.750.
 location: world:1996.500:98.550:2018.500
 enabled: true

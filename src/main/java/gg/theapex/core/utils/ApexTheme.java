@@ -68,20 +68,6 @@ public final class ApexTheme {
                 + " &f" + outpostName + " &8· &e" + clamped + "%");
     }
 
-    /** Post-capture lock bar — {@code OUTPOST »} channel style. */
-    public static String barOutpostLock(String outpostName, boolean owner, String timeLeft) {
-        if (owner) {
-            return ChatUtil.channel("OUTPOST") + ChatUtil.color("&aHold &f" + outpostName + " &8· &a" + timeLeft);
-        }
-        return ChatUtil.channel("OUTPOST") + ChatUtil.color("&f" + outpostName + " &8· &c&lLocked &7" + timeLeft);
-    }
-
-    /** Personal cap lock after finishing a take. */
-    public static String barPlayerCapLock(String outpostName, String timeLeft) {
-        return ChatUtil.channel("OUTPOST") + ChatUtil.color("&cCap lock &f" + timeLeft
-                + " &8· &7cannot start &f" + outpostName);
-    }
-
     /** Solo player in a capture zone without a team. */
     public static String barOutpostSolo(String outpostName) {
         return ChatUtil.channel("OUTPOST") + ChatUtil.color("&7Need a team to cap &e" + outpostName);
@@ -112,7 +98,7 @@ public final class ApexTheme {
 
     // ── Outpost chat broadcasts (centered stack, killstreak style) ───────────
 
-    /** Capture announce — lock / bonus details on hover. */
+    /** Capture announce — bonus details on hover. */
     public static void announceOutpostCaptured(String clanName, String outpostName, String hoverAmpersand) {
         BroadcastUtil.centeredStackHover(
                 "&a&lOUTPOST CAPTURED",

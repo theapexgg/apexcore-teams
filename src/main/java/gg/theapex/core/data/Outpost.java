@@ -18,13 +18,6 @@ public class Outpost {
     private final int maxCapTime;
     private boolean hidden = false;
 
-    /** -1 = use global {@code outposts.lock-duration-ms}; else post-capture lock length in ms for this site. */
-    private long lockDurationMsOverride = -1L;
-
-    private PostCaptureLockMode postCaptureLockMode = PostCaptureLockMode.NORMAL;
-    /** -1 = use global {@code outposts.reward-lock-skip-within-ms} for {@link PostCaptureLockMode#REWARD_AWARE}. */
-    private long lockSkipRewardWithinMs = -1L;
-
     // Configurable reward/buff system
     private final Map<OutpostRewardType, RewardConfig> rewards = new HashMap<>();
     private final Map<OutpostBuffType, BuffConfig> buffs = new HashMap<>();
@@ -132,71 +125,9 @@ public class Outpost {
     public boolean isHidden() { return hidden; }
     public void setHidden(boolean hidden) { this.hidden = hidden; }
 
-    /**
-     * @param ms lock duration in ms, or {@code -1} to inherit global default from config.
-     */
-    public void setLockDurationMsOverride(long ms) {
-        this.lockDurationMsOverride = ms;
-    }
-
-    /** @return override in ms, or {@code -1} when unset (use global). */
-    public long getLockDurationMsOverride() {
-        return lockDurationMsOverride;
-    }
-
-    public long resolvePostCaptureLockMs(long globalDefaultMs) {
-        if (lockDurationMsOverride >= 0L) {
-            return lockDurationMsOverride;
-        }
-        return Math.max(0L, globalDefaultMs);
-    }
-
-    public PostCaptureLockMode getPostCaptureLockMode() {
-        return postCaptureLockMode;
-    }
-
-    public void setPostCaptureLockMode(PostCaptureLockMode mode) {
-        this.postCaptureLockMode = mode == null ? PostCaptureLockMode.NORMAL : mode;
-    }
-
-    public long getLockSkipRewardWithinMs() {
-        return lockSkipRewardWithinMs;
-    }
-
-    public void setLockSkipRewardWithinMs(long ms) {
-        this.lockSkipRewardWithinMs = ms;
-    }
-
     // =========================================================================
     // INNER CLASSES
     // =========================================================================
-
-    /**
-     * Post-capture contest lock behaviour (WorldGuard cap zone still contests; lock skips tick processing).
-     */
-    public enum PostCaptureLockMode {
-        /** Standard timed lock after capture. */
-        NORMAL,
-        /** No post-capture lock (site stays capturable immediately). */
-        NONE,
-        /** Skip lock when the next scheduled payout is sooner than the configured threshold. */
-        REWARD_AWARE;
-
-        public static PostCaptureLockMode fromConfig(String raw) {
-            if (raw == null || raw.trim().isEmpty()) return NORMAL;
-            switch (raw.trim().toLowerCase(Locale.ROOT)) {
-                case "none":
-                case "off":
-                    return NONE;
-                case "reward-aware":
-                case "reward_aware":
-                case "rewardaware":
-                    return REWARD_AWARE;
-                default:
-                    return NORMAL;
-            }
-        }
-    }
 
     public enum OutpostRewardType {
         MONEY_PERIODIC,      // Deposits money every X seconds

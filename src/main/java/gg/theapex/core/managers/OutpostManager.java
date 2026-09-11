@@ -71,9 +71,6 @@ public class OutpostManager {
 
     public static final String PREFIX = ChatUtil.channel("APEX");
 
-    // Post-capture lock
-    private final Map<String, Long> outpostLocks = new HashMap<>();
-
     // Contested decay: tracks last time players were present, and tick accumulator for -1% per 2 min
     private final Map<String, Long> lastContestTime = new ConcurrentHashMap<>();
     private final Map<String, Long> capturedAtTime = new ConcurrentHashMap<>();
@@ -100,11 +97,8 @@ public class OutpostManager {
     /** Solo players in an outpost WG region: occasional capture hint (no progress without a team). */
     private final Map<UUID, Long> soloOutpostHintThrottle = new ConcurrentHashMap<>();
 
-    /** Throttle post-capture lock action bars: key {@code outpostId:playerUuid}. */
-    private final Map<String, Long> lockActionbarThrottle = new ConcurrentHashMap<>();
-
-    /** Per-player capture lock after finishing a take. Restart clears. */
-    private final Map<UUID, Long> playerCaptureLockUntil = new ConcurrentHashMap<>();
+    /** Throttle closed-site action bars: key {@code outpostId:closed:playerUuid}. */
+    private final Map<String, Long> hudActionbarThrottle = new ConcurrentHashMap<>();
 
     // Domination tracking: clans that have already received a domination broadcast this session
     private final Set<String> dominationAlerted = Collections.newSetFromMap(new ConcurrentHashMap<>());
@@ -154,7 +148,7 @@ public class OutpostManager {
 
     /**
      * Reloads outposts from {@code config.yml} after {@link ApexCore#reloadConfig()} (or disk reload).
-     * Clears runtime capture state, locks, and reward timers; reapplies owners from config.
+     * Clears runtime capture state and reward timers; reapplies owners from config.
      */
     public synchronized void reloadFromConfig() {
         cancelAllRewardTasks();
@@ -164,9 +158,8 @@ public class OutpostManager {
         capperCache.clear();
         lastContestTime.clear();
         lastContestedBroadcastTime.clear();
-        outpostLocks.clear();
         dominationAlerted.clear();
-        lockActionbarThrottle.clear();
+        hudActionbarThrottle.clear();
         soloOutpostHintThrottle.clear();
         rewardUpcomingWarnSentForCycle.clear();
         lastAlarmTime.clear();
@@ -174,7 +167,6 @@ public class OutpostManager {
         lastHolderCache.clear();
         capturedAtTime.clear();
         holdNeutralWarnSent.clear();
-        playerCaptureLockUntil.clear();
         loadOutpostStateFile();
         migrateWellSeed();
         loadOutpostsFromConfig();
@@ -199,7 +191,7 @@ public class OutpostManager {
             if (outpostState != null) {
                 outpostState.set(path + ".owner", "None");
                 outpostState.set(path + ".captured-at", null);
-                outpostState.set(path + ".lock-until", null);
+                outpostState.set(path + ".lock-until", null); // leftover from retired post-capture locks
             }
         }
 
@@ -207,9 +199,8 @@ public class OutpostManager {
         capperCache.clear();
         lastContestTime.clear();
         lastContestedBroadcastTime.clear();
-        outpostLocks.clear();
         dominationAlerted.clear();
-        lockActionbarThrottle.clear();
+        hudActionbarThrottle.clear();
         soloOutpostHintThrottle.clear();
         rewardUpcomingWarnSentForCycle.clear();
         lastAlarmTime.clear();
@@ -217,7 +208,6 @@ public class OutpostManager {
         lastHolderCache.clear();
         capturedAtTime.clear();
         holdNeutralWarnSent.clear();
-        playerCaptureLockUntil.clear();
 
         saveOutpostStateFile();
         plugin.getLogger().info("[OutpostManager] Cleared all outpost owners for season reset.");
@@ -321,29 +311,7 @@ public class OutpostManager {
         return null;
     }
 
-    /** Action bar for clans standing in a post-capture locked zone (defenders vs attackers). */
-    private void tickPostCaptureLockFeedback(Outpost outpost, long lockUntil, Map<UUID, List<Player>> byClan) {
-        if (byClan == null || byClan.isEmpty()) return;
-        UUID ownerId = outpost.getController();
-        long remainSec = Math.max(0L, (lockUntil - System.currentTimeMillis()) / 1000L);
-        String timeStr = formatLockCountdown(remainSec);
-        long now = System.currentTimeMillis();
-        long throttleMs = plugin.getConfig().getLong("outposts.lock-actionbar-interval-ms", 4000L);
-        if (throttleMs < 1500L) throttleMs = 1500L;
-
-        for (Map.Entry<UUID, List<Player>> e : byClan.entrySet()) {
-            boolean isOwner = ownerId != null && ownerId.equals(e.getKey());
-            for (Player pl : e.getValue()) {
-                String tKey = outpost.getId() + ":" + pl.getUniqueId();
-                Long last = lockActionbarThrottle.get(tKey);
-                if (last != null && now - last < throttleMs) continue;
-                lockActionbarThrottle.put(tKey, now);
-                TitleUtils.sendActionBar(pl, ApexTheme.barOutpostLock(outpost.getDisplayName(), isOwner, timeStr));
-            }
-        }
-    }
-
-    private static String formatLockCountdown(long totalSeconds) {
+    private static String formatCountdown(long totalSeconds) {
         if (totalSeconds <= 0L) return "0s";
         long h = totalSeconds / 3600L;
         long m = (totalSeconds % 3600L) / 60L;
@@ -400,29 +368,14 @@ public class OutpostManager {
         }
         if (tickMaxHold(outpost)) return;
 
-        Long lockUntil = outpostLocks.get(outpost.getId());
-        long nowMs = System.currentTimeMillis();
-        if (lockUntil != null && nowMs < lockUntil) {
-            tickPostCaptureLockFeedback(outpost, lockUntil, byClan);
-            return;
-        }
-        if (lockUntil != null) {
-            outpostLocks.remove(outpost.getId());
-            saveOutpostsDeferred();
-        }
-
         if (byClan == null || byClan.isEmpty()) {
             tickPassive(outpost);
             return;
         }
 
-        Map<UUID, List<Player>> contesting = contestingBodies(outpost, byClan);
-        if (contesting == null || contesting.isEmpty()) {
-            tickPassive(outpost);
-            return;
-        }
+        Map<UUID, List<Player>> contesting = byClan;
 
-        // Unlocked bodies present: refresh contest timestamp to reset idle neutralize window.
+        // Bodies present: refresh contest timestamp to reset idle neutralize window.
         lastContestTime.put(outpost.getId(), System.currentTimeMillis());
 
         // Contested broadcast: 2+ different clans in zone — throttled to once per 30s
@@ -454,7 +407,7 @@ public class OutpostManager {
             capperCache.remove(outpost.getId());
         }
 
-        // Elect capper from unlocked bodies only
+        // Elect capper from bodies on the plate
         if (controllerId == null && outpost.getCapper() == null) {
             UUID leadingId = null;
             int leadingCount = 0;
@@ -554,7 +507,7 @@ public class OutpostManager {
                         winner = clanLookup.get(capperId);
                     }
                     if (winner != null) {
-                        handleCapture(outpost, winner, byClan.get(capperId));
+                        handleCapture(outpost, winner);
                     } else {
                         plugin.getLogger().warning("[OutpostManager] Capture on '" + outpost.getId()
                                 + "' aborted: capper clan " + capperId + " has no online members. Resetting.");
@@ -593,9 +546,9 @@ public class OutpostManager {
         for (List<Player> players : byClan.values()) {
             for (Player pl : players) {
                 String tKey = outpost.getId() + ":closed:" + pl.getUniqueId();
-                Long last = lockActionbarThrottle.get(tKey);
+                Long last = hudActionbarThrottle.get(tKey);
                 if (last != null && now - last < throttleMs) continue;
-                lockActionbarThrottle.put(tKey, now);
+                hudActionbarThrottle.put(tKey, now);
                 TitleUtils.sendActionBar(pl, bar);
             }
         }
@@ -603,7 +556,7 @@ public class OutpostManager {
 
     /**
      * Wall-clock max hold: drops a captured site even if it is camped.
-     * Runs every tick (lock, occupied, or empty) so sitting on the plate cannot freeze the timer.
+     * Runs every tick (occupied or empty) so sitting on the plate cannot freeze the timer.
      *
      * @return true if the outpost was neutralized this tick
      */
@@ -736,7 +689,7 @@ public class OutpostManager {
     // CAPTURE / NEUTRALIZE
     // =========================================================================
 
-    private void handleCapture(Outpost outpost, Clan clan, List<Player> onPlate) {
+    private void handleCapture(Outpost outpost, Clan clan) {
         UUID clanId = safeClanUuid(clan);
         if (clanId == null) {
             plugin.getLogger().warning("[OutpostManager] handleCapture: invalid clan UUID for '"
@@ -762,19 +715,8 @@ public class OutpostManager {
             plugin.getTeamChallengeManager().onEventProgress(clan, TeamChallengeType.OUTPOST_CAPTURES);
         }
 
-        // Schedule rewards first so REWARD_AWARE lock can read next payout times.
+        // Schedule rewards for the new holder.
         startRewardTasks(outpost);
-
-        long globalLock = plugin.getConfig().getLong("outposts.lock-duration-ms", 15L * 60L * 1000L);
-        long intendedLockMs = outpost.resolvePostCaptureLockMs(globalLock);
-        long appliedLockMs = resolveAppliedPostCaptureLockMs(outpost, intendedLockMs);
-        if (appliedLockMs > 0L) {
-            outpostLocks.put(outpost.getId(), System.currentTimeMillis() + appliedLockMs);
-        } else {
-            outpostLocks.remove(outpost.getId());
-        }
-
-        applyPlayerCaptureLocks(clan, onPlate);
 
         // Capture counts as activity — reset idle neutralize window.
         lastContestTime.put(outpost.getId(), System.currentTimeMillis());
@@ -788,21 +730,13 @@ public class OutpostManager {
                     "outpost-capture", "system", outpost.getId() + " capture bonus");
         }
 
-        StringBuilder captureHover = new StringBuilder();
-        if (captureBonus > 0) {
-            captureHover.append("&6+").append((int) captureBonus).append(" team points &7for the capture.");
-        }
-        if (appliedLockMs > 0L) {
-            if (captureHover.length() > 0) captureHover.append("\n");
-            captureHover.append("&7Locked for &f").append(formatLockCountdown(appliedLockMs / 1000L)).append("&7.");
-        } else {
-            if (captureHover.length() > 0) captureHover.append("\n");
-            captureHover.append("&7Open for immediate contest.");
-        }
+        String captureHover = captureBonus > 0
+                ? "&6+" + ((int) captureBonus) + " team points &7for the capture."
+                : "";
         ApexTheme.announceOutpostCaptured(
                 clan.getName(),
                 outpost.getDisplayName(),
-                captureHover.toString());
+                captureHover);
 
         int progressionXp = plugin.getConfig().getInt("progression-xp.outpost-capture", 120);
         int vanillaXp = plugin.getConfig().getInt("vanilla-xp.outpost-capture", 12);
@@ -823,105 +757,6 @@ public class OutpostManager {
         }
     }
 
-    /**
-     * Unlocked bodies per clan. Locked players get the lock bar and do not fill, drain,
-     * or elect capper. Defend-own-site still counts (lock exception).
-     */
-    private Map<UUID, List<Player>> contestingBodies(Outpost outpost, Map<UUID, List<Player>> byClan) {
-        if (byClan == null || byClan.isEmpty()) return byClan;
-        Map<UUID, List<Player>> active = new HashMap<UUID, List<Player>>();
-        for (Map.Entry<UUID, List<Player>> entry : byClan.entrySet()) {
-            List<Player> unlocked = new ArrayList<Player>();
-            for (Player p : entry.getValue()) {
-                if (isPlayerBlockedFromContesting(p, outpost)) {
-                    sendPlayerCapLockBar(p, outpost);
-                    continue;
-                }
-                unlocked.add(p);
-            }
-            if (!unlocked.isEmpty()) {
-                active.put(entry.getKey(), unlocked);
-            }
-        }
-        return active;
-    }
-
-    private void applyPlayerCaptureLocks(Clan clan, List<Player> onPlate) {
-        long lockMs = plugin.getConfig().getLong("outposts.player-capture-lock-ms", 600000L);
-        if (lockMs <= 0L || clan == null || onPlate == null || onPlate.isEmpty()) return;
-        long until = System.currentTimeMillis() + lockMs;
-        for (Player player : onPlate) {
-            if (player == null || !player.isOnline()) continue;
-            if (!clan.getMembers().containsKey(player.getUniqueId())) continue;
-            playerCaptureLockUntil.put(player.getUniqueId(), until);
-        }
-    }
-
-    private boolean isPlayerBlockedFromContesting(Player player, Outpost site) {
-        if (player == null || site == null) return false;
-        Long until = playerCaptureLockUntil.get(player.getUniqueId());
-        if (until == null) return false;
-        if (until <= System.currentTimeMillis()) {
-            playerCaptureLockUntil.remove(player.getUniqueId());
-            return false;
-        }
-        Clan clan = plugin.getClanManager().getClanByPlayer(player);
-        if (clan != null && site.getController() != null && site.getController().equals(clan.getId())) {
-            return false;
-        }
-        return true;
-    }
-
-    private void sendPlayerCapLockBar(Player player, Outpost site) {
-        Long until = playerCaptureLockUntil.get(player.getUniqueId());
-        if (until == null) return;
-        long remain = Math.max(0L, (until - System.currentTimeMillis()) / 1000L);
-        long now = System.currentTimeMillis();
-        long throttleMs = plugin.getConfig().getLong("outposts.lock-actionbar-interval-ms", 4000L);
-        if (throttleMs < 1500L) throttleMs = 1500L;
-        String tKey = "pcap:" + site.getId() + ":" + player.getUniqueId();
-        Long last = lockActionbarThrottle.get(tKey);
-        if (last != null && now - last < throttleMs) return;
-        lockActionbarThrottle.put(tKey, now);
-        TitleUtils.sendActionBar(player, ApexTheme.barPlayerCapLock(site.getDisplayName(), formatLockCountdown(remain)));
-    }
-
-    private long resolveAppliedPostCaptureLockMs(Outpost outpost, long intendedLockMs) {
-        switch (outpost.getPostCaptureLockMode()) {
-            case NONE:
-                return 0L;
-            case REWARD_AWARE:
-                long threshold = outpost.getLockSkipRewardWithinMs() >= 0L
-                        ? outpost.getLockSkipRewardWithinMs()
-                        : plugin.getConfig().getLong("outposts.reward-lock-skip-within-ms", 900000L);
-                long minNext = getMinMillisUntilNextReward(outpost.getId());
-                if (minNext == Long.MAX_VALUE) {
-                    return intendedLockMs;
-                }
-                long delta = minNext - System.currentTimeMillis();
-                if (delta < threshold) {
-                    return 0L;
-                }
-                return intendedLockMs;
-            default:
-                return intendedLockMs;
-        }
-    }
-
-    private long getMinMillisUntilNextReward(String outpostId) {
-        Map<OutpostRewardType, Long> times = nextRewardTimes.get(outpostId);
-        if (times == null || times.isEmpty()) {
-            return Long.MAX_VALUE;
-        }
-        long min = Long.MAX_VALUE;
-        for (Long t : times.values()) {
-            if (t != null && t < min) {
-                min = t;
-            }
-        }
-        return min;
-    }
-
     private void neutralizeOutpost(Outpost outpost) {
         neutralizeOutpost(outpost, null);
     }
@@ -934,7 +769,6 @@ public class OutpostManager {
 
         holdNeutralWarnSent.remove(outpost.getId());
         entrenchmentDrainTick.remove(outpost.getId());
-        outpostLocks.remove(outpost.getId());
         outpost.setController(null);
         outpost.resetCap();
         controllerCache.remove(outpost.getId());
@@ -2041,6 +1875,7 @@ public class OutpostManager {
 
     private void loadOutpostsFromConfig() {
         purgeDeprecatedOutpostConfig();
+        purgeRetiredLockConfig();
         migrateArsenalLootSeed();
 
         ConfigurationSection sec = plugin.getConfig().getConfigurationSection("outposts");
@@ -2065,17 +1900,6 @@ public class OutpostManager {
                 outpost.setCenterEffectLocation(center);
             }
             outpost.setHidden(opSec.getBoolean("hidden", false));
-            if (opSec.contains("lock-duration-ms")) {
-                outpost.setLockDurationMsOverride(opSec.getLong("lock-duration-ms"));
-            } else {
-                outpost.setLockDurationMsOverride(-1L);
-            }
-            outpost.setPostCaptureLockMode(Outpost.PostCaptureLockMode.fromConfig(opSec.getString("post-capture-lock-mode")));
-            if (opSec.contains("lock-skip-if-reward-within-ms")) {
-                outpost.setLockSkipRewardWithinMs(opSec.getLong("lock-skip-if-reward-within-ms"));
-            } else {
-                outpost.setLockSkipRewardWithinMs(-1L);
-            }
 
             // Load rewards
             ConfigurationSection rewardsSec = opSec.getConfigurationSection("rewards");
@@ -2314,16 +2138,6 @@ public class OutpostManager {
         }
     }
 
-    /** Restores post-capture lock if {@code lock-until} is still in the future. */
-    private void restoreLockUntil(Outpost outpost) {
-        if (outpost == null || outpost.getController() == null || outpostState == null) return;
-        String path = outpost.getId().toLowerCase(Locale.ROOT) + ".lock-until";
-        long stored = outpostState.getLong(path, 0L);
-        if (stored > System.currentTimeMillis()) {
-            outpostLocks.put(outpost.getId(), stored);
-        }
-    }
-
     private Location resolveCenterLocation(String outpostId, ConfigurationSection opSec) {
         String id = outpostId.toLowerCase(Locale.ROOT);
         if (outpostState.contains(id + ".center.world")) {
@@ -2381,7 +2195,6 @@ public class OutpostManager {
                     outpost.setCapTimer(outpost.getMaxCapTime());
                     controllerCache.put(outpost.getId(), owner);
                     restoreCapturedAt(outpost);
-                    restoreLockUntil(outpost);
                     startRewardTasks(outpost);
                 }
             } else {
@@ -2433,7 +2246,6 @@ public class OutpostManager {
             plugin.getConfig().set(path + ".max-hold-minutes", 30);
             plugin.getConfig().set(path + ".min-online", 5);
             plugin.getConfig().set(path + ".hidden", false);
-            plugin.getConfig().set(path + ".post-capture-lock-mode", "none");
             plugin.getConfig().set(path + ".capture-points", 0);
             plugin.getConfig().set(path + ".owner", "None");
             ensureRegionOnList("combat.no-knockback-regions", "outpost_well");
@@ -2504,6 +2316,47 @@ public class OutpostManager {
         }
     }
 
+    /** Drops retired post-capture / player-cap lock keys from live config. */
+    private void purgeRetiredLockConfig() {
+        boolean dirty = false;
+        if (plugin.getConfig().contains("outposts.lock-duration-ms")) {
+            plugin.getConfig().set("outposts.lock-duration-ms", null);
+            dirty = true;
+        }
+        if (plugin.getConfig().contains("outposts.reward-lock-skip-within-ms")) {
+            plugin.getConfig().set("outposts.reward-lock-skip-within-ms", null);
+            dirty = true;
+        }
+        if (plugin.getConfig().contains("outposts.player-capture-lock-ms")) {
+            plugin.getConfig().set("outposts.player-capture-lock-ms", null);
+            dirty = true;
+        }
+        ConfigurationSection sec = plugin.getConfig().getConfigurationSection("outposts");
+        if (sec != null) {
+            for (String key : sec.getKeys(false)) {
+                ConfigurationSection opSec = sec.getConfigurationSection(key);
+                if (opSec == null) continue;
+                String path = "outposts." + key;
+                if (opSec.contains("lock-duration-ms")) {
+                    plugin.getConfig().set(path + ".lock-duration-ms", null);
+                    dirty = true;
+                }
+                if (opSec.contains("post-capture-lock-mode")) {
+                    plugin.getConfig().set(path + ".post-capture-lock-mode", null);
+                    dirty = true;
+                }
+                if (opSec.contains("lock-skip-if-reward-within-ms")) {
+                    plugin.getConfig().set(path + ".lock-skip-if-reward-within-ms", null);
+                    dirty = true;
+                }
+            }
+        }
+        if (dirty) {
+            plugin.saveConfig();
+            plugin.getLogger().info("[OutpostManager] Removed retired outpost lock keys from config.yml.");
+        }
+    }
+
     public static boolean isDeprecatedOutpostId(String id) {
         return id != null && DEPRECATED_OUTPOST_IDS.contains(id.trim().toLowerCase(Locale.ROOT));
     }
@@ -2536,12 +2389,7 @@ public class OutpostManager {
             } else {
                 outpostState.set(path + ".captured-at", null);
             }
-            Long lockUntil = outpostLocks.get(op.getId());
-            if (op.getController() != null && lockUntil != null && lockUntil > System.currentTimeMillis()) {
-                outpostState.set(path + ".lock-until", lockUntil.longValue());
-            } else {
-                outpostState.set(path + ".lock-until", null);
-            }
+            outpostState.set(path + ".lock-until", null);
             Location center = op.getCenterEffectLocation();
             if (center != null && center.getWorld() != null) {
                 outpostState.set(path + ".center.world", center.getWorld().getName());
@@ -2603,29 +2451,18 @@ public class OutpostManager {
         return holoRow(ChatColor.GRAY + "Neutral " + ChatColor.DARK_GRAY + "· " + ChatColor.GRAY + "Open");
     }
 
-    /** Remaining post-capture lock in seconds, or {@code 0} if unlocked / unknown. */
-    public long getLockRemainingSeconds(String rawId) {
-        Long lockUntil = lookupLockUntil(rawId);
-        if (lockUntil == null) return 0L;
-        return Math.max(0L, (lockUntil - System.currentTimeMillis()) / 1000L);
-    }
-
-    /** %apex_outpost_locked_<id>% — {@code Locked} while sealed, else a single space. */
+    /** %apex_outpost_locked_<id>% — always blank (locks retired). */
     public String getHoloLockedLabel(String rawId) {
-        if (getLockRemainingSeconds(rawId) <= 0L) return " ";
-        return ChatColor.RED.toString() + ChatColor.BOLD + "Locked";
+        return " ";
     }
 
-    /** %apex_outpost_lock_time_<id>% — {@code 12m 4s} while sealed, else a single space. */
+    /** %apex_outpost_lock_time_<id>% — always blank (locks retired). */
     public String getHoloLockTimer(String rawId) {
-        long remainSec = getLockRemainingSeconds(rawId);
-        if (remainSec <= 0L) return " ";
-        return ChatColor.YELLOW + formatLockCountdown(remainSec);
+        return " ";
     }
 
     /**
-     * %apex_outpost_lock_line_<id>% — in-world control-point boards (Status / Capture style).
-     * {@code Locked » 12m 4s} while sealed, else a single space.
+     * %apex_outpost_lock_line_<id>% — Closed when gated, else a single space.
      */
     public String getControlPointLockLine(String rawId) {
         Outpost op = getOutpost(resolveOutpostIdKey(rawId));
@@ -2634,25 +2471,15 @@ public class OutpostManager {
                     + ChatColor.DARK_GRAY + " » "
                     + ChatColor.GRAY + "need " + getPopulationMinOnline(op) + " online";
         }
-        long remainSec = getLockRemainingSeconds(rawId);
-        if (remainSec <= 0L) return " ";
-        return ChatColor.RED.toString() + ChatColor.BOLD + "Locked"
-                + ChatColor.DARK_GRAY + " » "
-                + ChatColor.YELLOW + formatLockCountdown(remainSec);
+        return " ";
     }
 
-    /** %apex_outpost_holo_lock_<id>% — post-capture lock, else remaining max-hold, else blank. */
+    /** %apex_outpost_holo_lock_<id>% — remaining max-hold, else blank. */
     public String getHoloLockLine(String rawId) {
         String id = resolveOutpostIdKey(rawId);
         Outpost op = getOutpost(id);
         if (isPopulationClosed(op)) {
             return " ";
-        }
-        long remainSec = getLockRemainingSeconds(id);
-        if (remainSec > 0L) {
-            return holoRow(ChatColor.RED.toString() + ChatColor.BOLD + "Locked"
-                    + ChatColor.DARK_GRAY + " » "
-                    + ChatColor.YELLOW + formatLockCountdown(remainSec));
         }
         String holdLeft = getMaxHoldRemainingCompact(id);
         if (holdLeft != null) {
@@ -2661,14 +2488,6 @@ public class OutpostManager {
                     + ChatColor.WHITE + holdLeft);
         }
         return " ";
-    }
-
-    private Long lookupLockUntil(String rawId) {
-        String id = resolveOutpostIdKey(rawId);
-        Long until = outpostLocks.get(id);
-        if (until != null) return until;
-        Outpost op = getOutpost(id);
-        return op != null ? outpostLocks.get(op.getId()) : null;
     }
 
     /**
@@ -2681,10 +2500,10 @@ public class OutpostManager {
         int maxHoldMin = resolveMaxHoldMinutes(op);
         if (maxHoldMin < 1) return null;
         Long capturedAt = capturedAtTime.get(op.getId());
-        if (capturedAt == null) return formatLockCountdown(maxHoldMin * 60L);
+        if (capturedAt == null) return formatCountdown(maxHoldMin * 60L);
         long remainMs = capturedAt + (maxHoldMin * 60_000L) - System.currentTimeMillis();
         if (remainMs <= 0L) return "0s";
-        return formatLockCountdown(remainMs / 1000L);
+        return formatCountdown(remainMs / 1000L);
     }
 
     /** %apex_outpost_holo_perks_<id>% — static passive buffs from config (all configured buffs). */
@@ -3252,35 +3071,6 @@ public class OutpostManager {
             return "&7every &f" + formatSecRangeShort(lo, hi) + " &8(&7random&8)";
         }
         return "&7every &f" + formatSecondsShort((int) r.getIntervalSeconds());
-    }
-
-    /** Post-capture lock rules for the territory GUI (matches config behaviour). */
-    public List<String> describePostCaptureLockForGui(Outpost op) {
-        List<String> lines = new ArrayList<>();
-        if (op == null) return lines;
-        long skipMs = op.getLockSkipRewardWithinMs() >= 0L
-                ? op.getLockSkipRewardWithinMs()
-                : plugin.getConfig().getLong("outposts.reward-lock-skip-within-ms", 900000L);
-        int skipMin = (int) Math.max(1L, skipMs / 60000L);
-        switch (op.getPostCaptureLockMode()) {
-            case NONE:
-                lines.add("&7Lock: &aNone &8· &7Always contestable");
-                break;
-            case REWARD_AWARE:
-                lines.add("&7Lock: &eSkipped &7if next payout is within");
-                lines.add("&f" + skipMin + " minutes &7— otherwise timed lock applies");
-                break;
-            case NORMAL:
-            default:
-                long lockMs = op.resolvePostCaptureLockMs(
-                        plugin.getConfig().getLong("outposts.lock-duration-ms", 900000L));
-                int lockMin = (int) Math.max(1L, lockMs / 60000L);
-                lines.add("&7Lock: &f~" + lockMin + "m &7after capture, then &aopen");
-                lines.add("&7         &8· &7Anyone can flip the cap again");
-                break;
-        }
-        lines.add("&7Capture: &fTeams only &8· &7Solo players cannot progress");
-        return lines;
     }
 
     private static String formatSecondsShort(int sec) {

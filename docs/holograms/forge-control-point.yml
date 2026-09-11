@@ -1,5 +1,5 @@
 # DecentHolograms — In-world Forge Outpost capture point
-# Paste over the live hologram. Lock line is blank when unlocked (height 0.18).
+# Paste over the live hologram. Hold line is blank unless the site is closed.
 # Requires PlaceholderAPI + ApexCore (%apex_*%)
 location: world:3912.900:63.750:4717.700
 enabled: true
