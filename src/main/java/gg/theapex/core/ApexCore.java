@@ -95,6 +95,7 @@ public class ApexCore extends JavaPlugin {
     private WarpManager warpManager;
     private ClanManager clanManager;
     private WagerManager wagerManager;
+    private SeriesManager seriesManager;
     private TeamTokenManager teamTokenManager;
     private TeamChallengeManager teamChallengeManager;
     private TeamSprintManager teamSprintManager;
@@ -288,6 +289,7 @@ public class ApexCore extends JavaPlugin {
         if (combatEnchantListener != null) combatEnchantListener.clearPassivesOnShutdown();
         if (eventManager != null) eventManager.endEvent("Plugin Disabled", true);
         if (wagerManager != null) wagerManager.shutdown();
+        if (seriesManager != null) seriesManager.shutdown();
         if (clanWarManager != null) clanWarManager.shutdown();
         if (playerDataManager != null && !mongoWritesSuspended) {
             persistOpenItemStores(true);
@@ -394,6 +396,7 @@ public class ApexCore extends JavaPlugin {
         this.teamBundlesAdminGUI = new gg.theapex.core.gui.TeamBundlesAdminGUI(this);
         getServer().getPluginManager().registerEvents(this.teamBundlesAdminGUI, this);
         this.crateManager = new CrateManager(this);
+        this.seriesManager = new SeriesManager(this);
 
         this.outpostManager = new OutpostManager(this);
         this.outpostGUI = new OutpostGUI(this);
@@ -804,6 +807,7 @@ public class ApexCore extends JavaPlugin {
 
     private void registerCommands() {
         reg("team", new ClanCommand(this));
+        reg("series", new gg.theapex.core.commands.SeriesCommand(this));
         reg("ah", new AuctionCommand(this));
         reg("stats", new StatsCommand(this));
         reg("pv", new VaultCommand(this));
@@ -1248,6 +1252,7 @@ public class ApexCore extends JavaPlugin {
     public PlayerDataManager getPlayerDataManager() { return playerDataManager; }
     public ClanManager getClanManager() { return clanManager; }
     public WagerManager getWagerManager() { return wagerManager; }
+    public SeriesManager getSeriesManager() { return seriesManager; }
     public TeamTokenManager getTeamTokenManager() { return teamTokenManager; }
     public TeamChallengeManager getTeamChallengeManager() { return teamChallengeManager; }
     public TeamSprintManager getTeamSprintManager() { return teamSprintManager; }

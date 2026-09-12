@@ -779,6 +779,10 @@ public class EventManager {
             p.sendMessage(ChatUtil.color("&c&l! &7You cannot join a mini game during Ranked."));
             return;
         }
+        if (plugin.getSeriesManager() != null && plugin.getSeriesManager().isInSeries(p)) {
+            p.sendMessage(ChatUtil.color("&c&l! &7You cannot join a mini game mid-series."));
+            return;
+        }
         if (players.contains(p.getUniqueId())) { p.sendMessage(ChatUtil.color("&c&l! &7Already joined.")); return; }
         if (players.size() >= currentEvent.getMaxPlayers()) { p.sendMessage(ChatUtil.color("&c&l! &7This mini game lobby is full.")); return; }
         if (isRunning) { p.sendMessage(ChatUtil.color("&c&l! &7Match in progress.")); return; }

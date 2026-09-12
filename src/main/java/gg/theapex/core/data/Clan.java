@@ -72,6 +72,14 @@ public class Clan {
     private int wagerWins;
     private int wagerLosses;
 
+    // ─── Series ─────────────────────────────────────────────────────────────
+    /**
+     * The Series slate — exactly 4 fighters picked from the roster by
+     * leader/captains. Rotatable through the week; frozen Sunday 20:00.
+     * Stored as UUID strings for Gson stability.
+     */
+    private List<String> seriesSlate = new ArrayList<>();
+
     // ─── Economy ────────────────────────────────────────────────────────────
     private double balance;
     private List<String> logs = new ArrayList<>();
@@ -193,6 +201,7 @@ public class Clan {
         if (weeklyChallenges == null) weeklyChallenges = new ArrayList<>();
         if (accolades       == null) accolades        = new LinkedHashSet<>();
         if (claimedTeamBundles == null) claimedTeamBundles = new LinkedHashSet<>();
+        if (seriesSlate     == null) seriesSlate      = new ArrayList<>();
         if (vaultPermissions == null) {
             vaultPermissions = new LinkedHashMap<>();
             initDefaultVaultPermissions();
@@ -855,6 +864,42 @@ public class Clan {
         this.wagerElo = 1000;
         this.wagerWins = 0;
         this.wagerLosses = 0;
+    }
+
+    /** Series slate as UUIDs — drops any entry that is no longer on the roster. */
+    public List<UUID> getSeriesSlate() {
+        if (seriesSlate == null) seriesSlate = new ArrayList<>();
+        List<UUID> out = new ArrayList<>();
+        Iterator<String> it = seriesSlate.iterator();
+        while (it.hasNext()) {
+            String raw = it.next();
+            UUID id = null;
+            try {
+                id = UUID.fromString(raw);
+            } catch (IllegalArgumentException ignored) {
+            }
+            if (id == null || !members.containsKey(id)) {
+                it.remove();
+                continue;
+            }
+            if (!out.contains(id)) out.add(id);
+        }
+        return out;
+    }
+
+    public void setSeriesSlate(List<UUID> slate) {
+        if (seriesSlate == null) seriesSlate = new ArrayList<>();
+        seriesSlate.clear();
+        if (slate == null) return;
+        for (UUID id : slate) {
+            if (id != null && !seriesSlate.contains(id.toString())) {
+                seriesSlate.add(id.toString());
+            }
+        }
+    }
+
+    public boolean isOnSeriesSlate(UUID uuid) {
+        return uuid != null && seriesSlate != null && seriesSlate.contains(uuid.toString());
     }
 
     public double getBalance()                { return balance; }

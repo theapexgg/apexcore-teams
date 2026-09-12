@@ -799,6 +799,9 @@ public class ClanWarFightManager implements Listener {
         if (plugin.getWagerManager() != null && plugin.getWagerManager().isInWager(p)) {
             return "&cLeave Ranked first.";
         }
+        if (plugin.getSeriesManager() != null && plugin.getSeriesManager().isInSeries(p)) {
+            return "&cFinish the series first.";
+        }
         if (plugin.getEventManager() != null && plugin.getEventManager().isPlayerInEvent(p)) {
             return "&cLeave the event first.";
         }

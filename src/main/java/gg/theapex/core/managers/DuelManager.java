@@ -147,6 +147,11 @@ public class DuelManager implements Listener {
             sender.sendMessage(ChatColor.RED + "✖ Cannot duel during Ranked.");
             return;
         }
+        if (plugin.getSeriesManager() != null
+                && (plugin.getSeriesManager().isInSeries(sender) || plugin.getSeriesManager().isInSeries(receiver))) {
+            sender.sendMessage(ChatColor.RED + "✖ Cannot duel mid-series.");
+            return;
+        }
         if (isDuelBlockedByTournament(sender, receiver)) return;
         if (isDuelBlockedByCombat(sender, receiver)) return;
 

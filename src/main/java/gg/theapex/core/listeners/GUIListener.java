@@ -615,11 +615,11 @@ public class GUIListener implements Listener {
 
         if (item == null || item.getType() == Material.AIR) return;
 
-        // TEAM TOP — Season / Weekly filter
+        // TEAM TOP — Series Week / Last Sunday filter
         if (title.equals(ClanTopGUI.TITLE)
                 || invHolder instanceof ClanTopGUI.Holder) {
             if (event.getSlot() == ClanTopGUI.SLOT_FILTER) {
-                ClanTopGUI.Mode current = ClanTopGUI.Mode.SEASON;
+                ClanTopGUI.Mode current = ClanTopGUI.Mode.SERIES;
                 if (invHolder instanceof ClanTopGUI.Holder) {
                     current = ((ClanTopGUI.Holder) invHolder).getMode();
                 }

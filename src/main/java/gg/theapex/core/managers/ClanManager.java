@@ -278,6 +278,9 @@ public class ClanManager {
      */
     public String purchaseUpgrade(Player buyer, Clan clan, TeamUpgrade upgrade) {
         if (buyer == null || clan == null || upgrade == null) return "Invalid upgrade.";
+        if (upgrade == TeamUpgrade.EXPANDED_ROSTER_I || upgrade == TeamUpgrade.EXPANDED_ROSTER_II) {
+            return "Rosters cap at 8 now. The Series slate is 4 from your 8.";
+        }
         if (clan.getUpgradeLevel(upgrade) >= upgrade.getMaxLevel()) {
             return "That upgrade is already maxed.";
         }
@@ -343,16 +346,14 @@ public class ClanManager {
         }
     }
 
-    /** Never decreases an existing cap. Base 8, Roster I 12, Roster II 16. */
+    /**
+     * Series era: rosters are hard-capped at 8. Expanded Roster (12/16) is
+     * retired — the Series slate is 4 picked from a clan of 8. Clans that
+     * still hold more than 8 members keep them, but cannot invite past 8.
+     */
     public void applyRosterCap(Clan clan) {
         if (clan == null) return;
-        int cap = MAX_MEMBERS;
-        if (clan.hasUpgrade(TeamUpgrade.EXPANDED_ROSTER_II)) {
-            cap = ABSOLUTE_MAX_MEMBERS;
-        } else if (clan.hasUpgrade(TeamUpgrade.EXPANDED_ROSTER_I)) {
-            cap = ROSTER_I_MEMBERS;
-        }
-        clan.setMaxMembers(Math.max(clan.getMaxMembers(), cap));
+        clan.setMaxMembers(MAX_MEMBERS);
     }
 
     public void saveClan(Clan clan) {
@@ -550,6 +551,11 @@ public class ClanManager {
 
     public void disbandClan(Clan clan) {
         if (clan == null) return;
+
+        // Series: disband/reform dodging voids the tag's week.
+        if (plugin.getSeriesManager() != null) {
+            plugin.getSeriesManager().onClanDisbanded(clan);
+        }
 
         // ── 1. Pay back the team bank balance to the leader (or first online member) ──
         double balance = clan.getBalance();
@@ -1286,12 +1292,25 @@ public class ClanManager {
     }
 
     /**
+     * Series era: Team Points are retired as a scoreboard. FFA loops pay loot,
+     * keys and store credit; the only team ladder is Series. Gameplay sources
+     * are hard-gated here so no event, boss, hill, or wager can move the old
+     * board. Staff {@code admin-*} sources still work for legacy cleanup.
+     */
+    public boolean isTeamPointsEnabled() {
+        return plugin.getConfig().getBoolean("team-points.enabled", false);
+    }
+
+    /**
      * Single audited entry point for all clan competitive point changes.
      * @return amount actually applied after outpost multiplier
      */
     public double modifyCompetitivePoints(Clan clan, double baseAmount, boolean applyMultiplier,
                                           String source, String playerName, String detail) {
         if (clan == null || baseAmount == 0) return 0;
+        if (!isTeamPointsEnabled() && (source == null || !source.startsWith("admin"))) {
+            return 0;
+        }
         double finalPoints = baseAmount;
         if (applyMultiplier && plugin.getOutpostManager() != null) {
             double boost = plugin.getOutpostManager().getPointsBoost(clan);
@@ -1355,8 +1374,13 @@ public class ClanManager {
         return modifyCompetitivePoints(clan, points, applyMultiplier, "legacy", "system", "");
     }
 
-    /** Reads {@code clan-points.<key>} from config (e.g. {@code fishing-catch}). */
+    /**
+     * Reads {@code clan-points.<key>} from config (e.g. {@code fishing-catch}).
+     * Series era: returns 0 while Team Points are retired so events neither
+     * award nor advertise "+N Team Points" lines.
+     */
     public double getConfiguredClanPoints(String configKey) {
+        if (!isTeamPointsEnabled()) return 0;
         return plugin.getConfig().getDouble("clan-points." + configKey, 0);
     }
 

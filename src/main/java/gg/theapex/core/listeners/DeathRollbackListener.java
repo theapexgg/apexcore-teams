@@ -31,6 +31,7 @@ public class DeathRollbackListener implements Listener {
         if (plugin.getDuelManager() != null && plugin.getDuelManager().isActiveFightDeath(p, killer)) return;
         if (plugin.getTournamentManager() != null && plugin.getTournamentManager().isFighting(p)) return;
         if (plugin.getWagerManager() != null && plugin.getWagerManager().isInWager(p)) return;
+        if (plugin.getSeriesManager() != null && plugin.getSeriesManager().isInSeries(p)) return;
         if (plugin.getClanWarManager() != null && plugin.getClanWarManager().getFights() != null
                 && plugin.getClanWarManager().getFights().isInFight(p)) return;
 

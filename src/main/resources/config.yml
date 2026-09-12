@@ -549,6 +549,10 @@ season:
   number: 4
   map-end-date: '2026-09-21'
   map-end-label: 21st September
+# Series era: Team Points retired as a scoreboard. FFA pays loot/keys/credit;
+# the only team ladder is Series. admin-* sources still work for cleanup.
+team-points:
+  enabled: false
 team-sprints:
   timezone: Europe/Berlin
   start: 2026-08-21T20:00
@@ -851,6 +855,16 @@ combat-balance:
   wither:
     proc-chance-base: 0.04
     proc-chance-per-level: 0.01
+    duration-ticks-per-level: 12
+    cooldown-ms: 6000
+  snare:
+    proc-chance-base: 0.05
+    proc-chance-per-level: 0.015
+    duration-ticks-per-level: 15
+    cooldown-ms: 5000
+  frost:
+    proc-chance-base: 0.06
+    proc-chance-per-level: 0.015
     duration-ticks-per-level: 12
     cooldown-ms: 6000
   thunderstrike:
@@ -2383,4 +2397,35 @@ team-wagers:
   short-match-seconds: 20
   history-limit: 50
   arena-region: ''
+# Series — the weekly 4v4 ladder and the only cash path. Ships with S4.
+series:
+  enabled: true
+  timezone: Europe/Berlin
+  slate-size: 4
+  rounds-to-win: 2
+  final-rounds-to-win: 3
+  round-seconds: 300
+  reconnect-seconds: 30
+  ready-seconds: 60
+  queue-idle-seconds: 180
+  # Counted-series pacing: one per rolling 20h, five a week, three to make Sunday.
+  counted-cooldown-hours: 20
+  max-counted-per-week: 5
+  min-counted-for-sunday: 3
+  # One counted series per opponent tag per week is enforced in code.
+  saturday-close-hour: 23
+  sunday-freeze-hour: 20
+  # First Money Sunday week (a Monday — the S4 wipe week). Every second week
+  # from here pays $300 cash / $100 credit / $50 credit on the /giftcard path.
+  money-week-anchor: '2026-09-21'
+  kill-keys-per-player-week: 5
+  event-keys-per-player-week: 2
+  roster-tenure-hours: 24
+  min-clan-age-hours: 24
+  alt-lookback-days: 14
+  ready-dodge-lock-minutes: 30
+  caps:
+    web: 8
+    web-field: 2
+    switch-snowball: 4
 

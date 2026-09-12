@@ -96,6 +96,10 @@ public class CombatManager implements Listener {
                 && (plugin.getWagerManager().isInWager(victim) || plugin.getWagerManager().isInWager(attacker))) {
             return;
         }
+        if (plugin.getSeriesManager() != null
+                && (plugin.getSeriesManager().isInSeries(victim) || plugin.getSeriesManager().isInSeries(attacker))) {
+            return;
+        }
         if (plugin.getClanWarManager() != null && plugin.getClanWarManager().getFights() != null
                 && (plugin.getClanWarManager().getFights().isInFight(victim)
                 || plugin.getClanWarManager().getFights().isInFight(attacker))) {

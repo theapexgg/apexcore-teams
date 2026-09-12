@@ -58,6 +58,10 @@ public class ClanChatListener implements Listener {
                 && (plugin.getWagerManager().isInWager(attacker) || plugin.getWagerManager().isInWager(victim))) {
             return;
         }
+        if (plugin.getSeriesManager() != null
+                && (plugin.getSeriesManager().isInSeries(attacker) || plugin.getSeriesManager().isInSeries(victim))) {
+            return;
+        }
         if (plugin.getClanWarManager() != null && plugin.getClanWarManager().getFights() != null
                 && (plugin.getClanWarManager().getFights().isInFight(attacker)
                 || plugin.getClanWarManager().getFights().isInFight(victim))) {

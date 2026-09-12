@@ -173,6 +173,11 @@ public class CombatWebManager {
         if (player != null && isDuelFightingPlacementAllowed(player, loc)) {
             return true;
         }
+        // Series pads: own kit with Apex specials ON — webs are part of the show.
+        if (player != null && plugin.getSeriesManager() != null
+                && plugin.getSeriesManager().isWebPlacementAllowed(player, loc)) {
+            return true;
+        }
         if (worldGuard == null) return true;
 
         RegionManager rm = worldGuard.getRegionManager(loc.getWorld());

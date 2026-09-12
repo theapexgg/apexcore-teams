@@ -30,49 +30,48 @@ public class ClanTopCache extends BukkitRunnable {
     public void run() {
         if (plugin.getClanManager() == null) return;
 
-        TeamSprintManager sprint = plugin.getTeamSprintManager();
-        if (sprint != null) {
-            for (Clan clan : plugin.getClanManager().getAllClans()) {
-                if (sprint.ensureClanWeekCurrent(clan)) {
-                    plugin.getClanManager().saveClan(clan);
-                }
+        SeriesManager series = plugin.getSeriesManager();
+
+        // Series week board — the only team ladder now.
+        List<CachedClan> seriesCache = new ArrayList<>();
+        if (series != null) {
+            List<SeriesManager.Standing> standings = series.getStandings();
+            int rank = 0;
+            for (SeriesManager.Standing s : standings) {
+                if (rank >= 10) break;
+                Clan clan = plugin.getClanManager().getClanById(s.clanId);
+                if (clan == null) continue;
+                rank++;
+                String leaderName = resolveLeaderName(clan);
+                SkullTextureUtil.Skin skin = SkullTextureUtil.resolve(clan.getLeader(), leaderName);
+                ItemStack skull = ClanTopGUI.buildSeriesSkullItem(clan, leaderName, rank,
+                        ClanTopGUI.Mode.SERIES, skin, s);
+                seriesCache.add(new CachedClan(clan, leaderName, rank, skull, skin));
             }
         }
 
-        ClanManager clans = plugin.getClanManager();
-        List<CachedClan> seasonCache = buildTop(
-                clans.getAllClans().stream()
-                        .sorted(Comparator.comparingDouble(clans::getEffectivePoints).reversed())
-                        .limit(10)
-                        .collect(Collectors.toList()),
-                ClanTopGUI.Mode.SEASON);
+        // Last Sunday podium.
+        List<CachedClan> sundayCache = new ArrayList<>();
+        if (series != null) {
+            int rank = 0;
+            for (String name : series.getLastSundayPodium()) {
+                Clan clan = plugin.getClanManager().getClanByName(name);
+                if (clan == null) continue;
+                rank++;
+                String leaderName = resolveLeaderName(clan);
+                SkullTextureUtil.Skin skin = SkullTextureUtil.resolve(clan.getLeader(), leaderName);
+                ItemStack skull = ClanTopGUI.buildSeriesSkullItem(clan, leaderName, rank,
+                        ClanTopGUI.Mode.SUNDAY, skin, null);
+                sundayCache.add(new CachedClan(clan, leaderName, rank, skull, skin));
+            }
+        }
 
-        List<CachedClan> weeklyCache = buildTop(
-                clans.getAllClans().stream()
-                        .sorted(Comparator.comparingDouble(clans::getEffectiveWeeklyPoints).reversed())
-                        .limit(10)
-                        .collect(Collectors.toList()),
-                ClanTopGUI.Mode.WEEKLY);
-
-        topClans = seasonCache;
-        topWeeklyClans = weeklyCache;
+        topClans = seriesCache;
+        topWeeklyClans = sundayCache;
 
         if (plugin.getClanTopNPCManager() != null) {
             plugin.getClanTopNPCManager().scheduleRefresh();
         }
-    }
-
-    private List<CachedClan> buildTop(List<Clan> sorted, ClanTopGUI.Mode mode) {
-        List<CachedClan> newCache = new ArrayList<>();
-        for (int i = 0; i < sorted.size(); i++) {
-            Clan clan = sorted.get(i);
-            int rank = i + 1;
-            String leaderName = resolveLeaderName(clan);
-            SkullTextureUtil.Skin skin = SkullTextureUtil.resolve(clan.getLeader(), leaderName);
-            ItemStack skull = ClanTopGUI.buildClanSkullItem(clan, leaderName, rank, mode, skin);
-            newCache.add(new CachedClan(clan, leaderName, rank, skull, skin));
-        }
-        return newCache;
     }
 
     /**
@@ -127,7 +126,7 @@ public class ClanTopCache extends BukkitRunnable {
     }
 
     public static List<CachedClan> getTop(ClanTopGUI.Mode mode) {
-        return mode == ClanTopGUI.Mode.WEEKLY ? topWeeklyClans : topClans;
+        return mode == ClanTopGUI.Mode.SUNDAY ? topWeeklyClans : topClans;
     }
 
     public static class CachedClan {

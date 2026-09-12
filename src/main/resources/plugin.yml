@@ -293,6 +293,11 @@ commands:
     usage: /<command>
     aliases: [clan, c, f]
 
+  series:
+    description: Series — the weekly 4v4 team ladder and Sunday final
+    usage: /<command> [queue|leave|ready|challenge|accept|deny|slate|spec|top|forfeit]
+    aliases: [teamseries]
+
   forcetarget:
     description: Force start a target event (Admin)
     usage: /<command>
@@ -752,6 +757,9 @@ commands:
     permission: apex.admin.clearlag
 
 permissions:
+  apex.series.admin:
+    description: Run Series staff tools — pads, Sunday bracket, prize mode
+    default: op
   apex.enchant.combine:
     description: Open the custom-enchant combiner
     default: true

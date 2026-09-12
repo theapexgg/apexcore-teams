@@ -2,6 +2,66 @@
 
 Player- and staff-facing notes for shipped changes. Newest first.
 
+## 2026-09-12 — Series (ships with the S4 wipe)
+
+The Teams realm becomes two loops: **FFA** (freeroam KitPvP — loot, keys, store
+credit, building the loadout) and **Series** (the only team ladder and the only
+cash path). Deploy this with the S4 wipe, not mid-map.
+
+### Added
+- **`/series`** — the weekly 4v4 ladder. Own kit with Apex specials ON, first
+  to 2 rounds, kit snapshots at the start and refills every round (the
+  snapshot is a copy — dying on the pad never deletes the FFA kit). Stack
+  caps on the pads: 8 webs, 2 Web Field, 4 switch snowballs; god apples,
+  event flares, and P5 trophy pieces stay in the bank.
+- **Slate** — exactly 4 fighters picked from the clan of 8. Leader/captains
+  rotate it through the week (`/series slate add|remove`), never mid-fight.
+  Slates freeze Sunday 20:00; tenure, alt-family, and live same-IP checks run
+  on every slate.
+- **Counted series** — one per rolling 20h, max 5 a week, one counted series
+  per opponent tag per week, minimum 3 to make Sunday. Extra queue time is
+  practice: no board, no keys. Challenges (`/series challenge <team>`) are
+  first-class; the queue prefers similar records.
+- **Keys** — counted win pays **1 Kill key** to each of the 4 who played
+  (cap 5/player/week). Tag streaks **3** and **5** pay **+1 Event key** each,
+  once (cap 2/player/week). Losers, practice, DC wins, and forfeits pay 0.
+- **Sunday final** — top 8 (min 4 qualified tags), seeded off the week board.
+  **Money Sunday every 2nd week: $300 cash / $100 credit / $50 credit** on the
+  existing `/giftcard` path, double-elim, final can run first-to-3. Off-week
+  is single-elim for the title plus Event keys. Staff on a slate take no cash.
+- Staff tools under `apex.series.admin`: `setspawn a|b|spec`, `setarena`,
+  `setnpc`, `arenainfo`, `status`, `seed`, `start`, `win`, `cancel`, `skip`,
+  `prize auto|money|off`, `resetcd`, `freeze`/`unfreeze`, `forfeitteam`.
+  Spawn NPC (`/series setnpc`) opens the Series panel.
+- Spawn hologram template: `docs/holograms/teams-series.yml` (replaces
+  `teams-sprint.yml` / `teams-ranked.yml`). New placeholders:
+  `%apex_series_top_name_N%`, `%apex_series_top_value_N%`,
+  `%apex_series_sunday%`, `%apex_series_place%`, `%apex_series_record%`.
+
+### Changed
+- **Team Points are retired.** No event, hill, boss, contest, or chat game
+  moves the old board (`team-points.enabled: false` gates every award and the
+  "+N Team Points" copy). `/team top` now shows the **Series week** (wins →
+  round diff → head-to-head) and the **last Sunday podium**; the sideboard
+  shows Series place and record; Team Top NPCs mirror the Series board.
+- **Rosters cap at 8.** Expanded Roster (12/16) is retired — the upgrade tiles
+  are gone and the purchase path is closed. Oversized clans keep members but
+  cannot invite past 8.
+- **Ranked/wager retired.** `/team wager` points at `/series` (staff keep
+  `cancel`/`reverse` for legacy cleanup). Remove or repoint the old Ranked NPC.
+- Combat webs now place for live Series fighters inside the arena, and the
+  anti-abuse bones carry over: reconnect grace, DC at 0-0/1-0 voids the
+  series, walking at 2-0 down gives the board win but no keys, ready-dodge is
+  a 30m lock, disband voids the tag's week, and a cheat jail voids the tag's
+  board wins.
+
+### Notes
+- FFA events keep paying loot and keys; Saturday Citadel is the store-credit
+  spike (staff pays winners on `/giftcard`). No PayPal anywhere in FFA.
+- First Money Sunday: **27 Sep 2026** (wipe week — `series.money-week-anchor`).
+
+---
+
 ## 2026-09-12 — Season 3 custom enchants
 
 ### Added

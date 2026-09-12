@@ -218,6 +218,9 @@ public class KitManager {
         if (plugin.getWagerManager() != null && plugin.getWagerManager().shouldKeepRankedKit(p)) {
             return;
         }
+        if (plugin.getSeriesManager() != null && plugin.getSeriesManager().shouldKeepSeriesKit(p)) {
+            return;
+        }
         if (plugin.getClanWarManager() != null && plugin.getClanWarManager().getFights() != null
                 && plugin.getClanWarManager().getFights().shouldKeepWarKit(p)) {
             return;

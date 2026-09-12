@@ -39,9 +39,8 @@ public class ClanUpgradeGUI {
         map.put(28, TeamUpgrade.ENTRENCHMENT);
         map.put(37, TeamUpgrade.OUTPOST_RECOVERY);
 
-        // Team — roster column
-        map.put(12, TeamUpgrade.EXPANDED_ROSTER_I);
-        map.put(21, TeamUpgrade.EXPANDED_ROSTER_II);
+        // Series era: Expanded Roster retired — clans cap at 8, the Series
+        // slate is 4 from your 8. Slots 12/21 stay empty (no locked tease).
 
         // Team — vault column
         map.put(14, TeamUpgrade.VAULT_EXPANSION_I);

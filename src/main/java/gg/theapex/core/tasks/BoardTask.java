@@ -21,6 +21,7 @@ import gg.theapex.core.events.TDMEvent;
 import gg.theapex.core.managers.DuelManager;
 import gg.theapex.core.managers.EventManager;
 import gg.theapex.core.managers.DTCManager;
+import gg.theapex.core.managers.SeriesManager;
 import gg.theapex.core.managers.WagerManager;
 import gg.theapex.core.utils.KothRegionUtil;
 import org.bukkit.Bukkit;
@@ -331,6 +332,14 @@ public class BoardTask extends BukkitRunnable {
         }
 
         if (!specialEventShown && !kothSidebar && !dtcSidebar) {
+            SeriesManager seriesMgr = plugin.getSeriesManager();
+            if (seriesMgr != null && seriesMgr.isInSeries(player)) {
+                addSeriesSidebar(lines, player);
+                specialEventShown = true;
+            }
+        }
+
+        if (!specialEventShown && !kothSidebar && !dtcSidebar) {
             DuelManager duelMgr = plugin.getDuelManager();
             if (duelMgr != null) {
                 if (duelMgr.isInDuel(player)) {
@@ -361,21 +370,17 @@ public class BoardTask extends BukkitRunnable {
             if (clan != null) {
                 // Fixed gold — nametag upgrade colour stays on nametags only, not the sidebar.
                 lines.add(layout.format("clan.header", "clan", clan.getName()));
-                String weeklyPlace = "-";
-                if (plugin.getClanManager() != null) {
-                    List<Clan> weekly = plugin.getClanManager().getAllClansSortedByWeeklyPoints();
-                    for (int i = 0; i < weekly.size(); i++) {
-                        if (weekly.get(i).getId().equals(clan.getId())) {
-                            weeklyPlace = String.valueOf(i + 1);
-                            break;
-                        }
-                    }
+                // Series era: the sideboard shows the week's Series place and record.
+                String seriesPlace = "-";
+                String seriesRecord = "0W-0L";
+                SeriesManager seriesMgr = plugin.getSeriesManager();
+                if (seriesMgr != null) {
+                    int place = seriesMgr.getStandingPlace(clan);
+                    if (place > 0) seriesPlace = String.valueOf(place);
+                    seriesRecord = seriesMgr.getWeekRecord(clan);
                 }
-                lines.add(layout.format("clan.ranking", "rank", weeklyPlace));
-                double boardPts = plugin.getClanManager() != null
-                        ? plugin.getClanManager().getEffectiveWeeklyPoints(clan)
-                        : clan.getWeeklyPoints();
-                lines.add(layout.format("clan.points", "points", formatMoneyShort(boardPts)));
+                lines.add(layout.format("clan.ranking", "rank", seriesPlace));
+                lines.add(layout.format("clan.points", "points", seriesRecord));
             } else {
                 lines.add(layout.format("clan.no-team"));
                 lines.add(layout.format("clan.no-team-hint-1"));
@@ -591,6 +596,35 @@ public class BoardTask extends BukkitRunnable {
         lines.add(layout.format("wager.stake", "stake", String.valueOf(match.stake)));
     }
 
+    private void addSeriesSidebar(List<String> lines, Player viewer) {
+        SeriesManager sm = plugin.getSeriesManager();
+        if (sm == null || sm.getLive() == null) return;
+        SeriesManager.SeriesMatch match = sm.getLive();
+        boolean onA = match.rosterA.contains(viewer.getUniqueId());
+        Clan them = plugin.getClanManager().getClanById(onA ? match.clanB : match.clanA);
+        String opp = them != null ? them.getName() : "---";
+        int remain = (int) Math.max(0L, (match.roundEndsAt - System.currentTimeMillis()) / 1000L);
+        int scoreUs = onA ? match.scoreA : match.scoreB;
+        int scoreThem = onA ? match.scoreB : match.scoreA;
+        int aliveUs = countStanding(match, onA ? match.rosterA : match.rosterB);
+        int aliveThem = countStanding(match, onA ? match.rosterB : match.rosterA);
+        lines.add(layout.format("series.header"));
+        lines.add(layout.format("series.vs", "opponent", opp));
+        lines.add(layout.format("series.score", "us", String.valueOf(scoreUs), "them", String.valueOf(scoreThem)));
+        lines.add(layout.format("series.alive", "us", String.valueOf(aliveUs), "them", String.valueOf(aliveThem)));
+        lines.add(layout.format("series.time", "time", duelMmSs(remain)));
+    }
+
+    private int countStanding(SeriesManager.SeriesMatch match, java.util.Set<java.util.UUID> roster) {
+        int n = 0;
+        for (java.util.UUID id : roster) {
+            if (match.eliminated.contains(id)) continue;
+            Player p = org.bukkit.Bukkit.getPlayer(id);
+            if (p != null && p.isOnline()) n++;
+        }
+        return n;
+    }
+
     private static String duelMmSs(int totalSeconds) {
         int s = Math.max(0, totalSeconds);
         return String.format("%02d:%02d", s / 60, s % 60);
@@ -643,6 +677,9 @@ public class BoardTask extends BukkitRunnable {
             return true;
         }
         if (plugin.getWagerManager() != null && plugin.getWagerManager().isInWager(player)) {
+            return true;
+        }
+        if (plugin.getSeriesManager() != null && plugin.getSeriesManager().isInSeries(player)) {
             return true;
         }
         return cappingOutpost != null;

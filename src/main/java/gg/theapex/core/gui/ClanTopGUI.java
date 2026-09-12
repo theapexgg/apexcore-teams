@@ -1,9 +1,8 @@
 package gg.theapex.core.gui;
 
 import gg.theapex.core.ApexCore;
-import gg.theapex.core.managers.ClanManager;
 import gg.theapex.core.managers.ClanTopCache;
-import gg.theapex.core.utils.ApexTypography;
+import gg.theapex.core.managers.SeriesManager;
 import gg.theapex.core.utils.ChatUtil;
 import gg.theapex.core.utils.GuiTypography;
 import gg.theapex.core.utils.ItemBuilder;
@@ -27,7 +26,8 @@ import java.util.Map;
 import java.util.UUID;
 
 /**
- * Season 3 team leaderboard — podium layout with Season / Weekly filter.
+ * Series era team leaderboard — the week's Series board plus the last Sunday
+ * final. Team Points are gone; the board is series wins and round diff.
  * Title must stay in sync with {@link #TITLE}.
  */
 public class ClanTopGUI {
@@ -35,11 +35,10 @@ public class ClanTopGUI {
     public static final String TITLE = ChatUtil.color("&8&lTHE APEX &8» &6Team Standings");
 
     public enum Mode {
-        SEASON,
-        WEEKLY
+        SERIES,
+        SUNDAY
     }
 
-    private static final DecimalFormat DF_POINTS = new DecimalFormat("#,##0.##", DecimalFormatSymbols.getInstance(Locale.US));
     private static final DecimalFormat DF_KDR = new DecimalFormat("0.00", DecimalFormatSymbols.getInstance(Locale.US));
 
     private static final int SLOT_HEADER = 4;
@@ -51,12 +50,12 @@ public class ClanTopGUI {
     private static final Map<UUID, Mode> LAST_MODE = new HashMap<>();
 
     public static void open(Player p) {
-        Mode mode = LAST_MODE.getOrDefault(p.getUniqueId(), Mode.WEEKLY);
+        Mode mode = LAST_MODE.getOrDefault(p.getUniqueId(), Mode.SERIES);
         open(p, mode);
     }
 
     public static void open(Player p, Mode mode) {
-        if (mode == null) mode = Mode.SEASON;
+        if (mode == null) mode = Mode.SERIES;
         LAST_MODE.put(p.getUniqueId(), mode);
 
         Holder holder = new Holder(mode);
@@ -81,7 +80,12 @@ public class ClanTopGUI {
     }
 
     public static Mode toggleMode(Mode current) {
-        return current == Mode.WEEKLY ? Mode.SEASON : Mode.WEEKLY;
+        return current == Mode.SERIES ? Mode.SUNDAY : Mode.SERIES;
+    }
+
+    private static SeriesManager series() {
+        ApexCore core = ApexCore.getInstance();
+        return core == null ? null : core.getSeriesManager();
     }
 
     private static void fillFrame(Inventory inv) {
@@ -109,40 +113,28 @@ public class ClanTopGUI {
         return new ItemBuilder(Material.STAINED_GLASS_PANE, 1, data).setName(" ").build();
     }
 
-    private static String resetClock() {
-        ApexCore core = ApexCore.getInstance();
-        if (core == null || core.getTeamSprintManager() == null) {
-            return "Monday 20:00 CEST";
-        }
-        return core.getTeamSprintManager().formatResetClock();
-    }
-
-    private static String resetClockShort() {
-        ApexCore core = ApexCore.getInstance();
-        if (core == null || core.getTeamSprintManager() == null) {
-            return "Mon 20:00 CEST";
-        }
-        return core.getTeamSprintManager().formatResetClockShort();
-    }
-
     private static void headerItem(Inventory inv, Mode mode) {
+        SeriesManager sm = series();
         List<String> lore = new ArrayList<>();
-        lore.add(ChatUtil.color("&8Season 3 standings"));
+        lore.add(ChatUtil.color("&8Season 4 — Series"));
         lore.add("");
-        if (mode == Mode.WEEKLY) {
-            lore.add(ChatUtil.color("&7Top teams by &bweekly points&7."));
-            lore.add(ChatUtil.color("&7Resets &f" + resetClock() + "&7."));
+        if (mode == Mode.SERIES) {
+            lore.add(ChatUtil.color("&7This week's board — &fseries wins&7,"));
+            lore.add(ChatUtil.color("&7then &fround diff&7, then head-to-head."));
+            lore.add(ChatUtil.color("&7Board closes Saturday night."));
         } else {
-            lore.add(ChatUtil.color("&7Top teams by &6season points&7."));
-            lore.add(ChatUtil.color("&7Map ends &fMon Sep 21&7."));
+            lore.add(ChatUtil.color("&7Last Sunday's podium."));
+            if (sm != null) {
+                lore.add(ChatUtil.color("&7Next: &f" + ChatUtil.color("&7" + sm.formatSundayLabel())));
+            }
         }
         lore.add(ChatUtil.color("&7Skulls show the &fleader&7."));
         lore.add("");
         lore.add(ChatUtil.color(GuiTypography.DIV));
 
-        String name = mode == Mode.WEEKLY
-                ? "&b&lAPEX &8// &f&lWeekly Sprint &7· &e&lS3"
-                : "&6&lAPEX &8// &f&lTeam Season &7· &e&lIII";
+        String name = mode == Mode.SERIES
+                ? "&6&lAPEX &8// &f&lSeries Week &7· &e&lS4"
+                : "&b&lAPEX &8// &f&lSunday Final &7· &e&lS4";
 
         ItemStack icon = new ItemBuilder(Material.DIAMOND_SWORD)
                 .setName(name)
@@ -153,36 +145,30 @@ public class ClanTopGUI {
     }
 
     private static void infoPanel(Inventory inv, Mode mode) {
+        SeriesManager sm = series();
         List<String> lore = new ArrayList<>();
         lore.add(ChatUtil.color(GuiTypography.DIV));
-        lore.add(ChatUtil.color("&6&lPrize Map &8— &7Season 3"));
-        lore.add(ChatUtil.color("&7Top 3 paid &fevery Monday&7."));
+        lore.add(ChatUtil.color("&6&lSERIES &8— &7the ladder that pays"));
+        lore.add(ChatUtil.color("&74v4 &8· &7own kit, specials on &8· &7first to 2"));
         lore.add("");
-        lore.add(ChatUtil.color("  &6#1 &8» &f$150 cash"));
-        lore.add(ChatUtil.color("  &e#2 &8» &f$100 credit"));
-        lore.add(ChatUtil.color("  &7#3 &8» &f$50 credit"));
+        lore.add(ChatUtil.color("&7Weekdays &8» &7counted series pay &fKill keys"));
+        lore.add(ChatUtil.color("&7Streak 3 / 5 &8» &f+1 Event key &7each, once"));
+        lore.add(ChatUtil.color("&7Min &f3 &7counted &8» &7a Sunday seat, top 8 fight"));
         lore.add("");
-        lore.add(ChatUtil.color("&7Cash &8» &f$600 &7across 4 weeks"));
-        lore.add(ChatUtil.color("&7Credit &8» &f$600 &7(#2-#3)"));
-        lore.add(ChatUtil.color("&7Reset &8» &f" + resetClockShort()));
-        lore.add(ChatUtil.color("&7Roster &8» &f8-man"));
-        if (mode == Mode.SEASON) {
-            lore.add("");
-            lore.add(ChatUtil.color("&7Season board is totals."));
-            lore.add(ChatUtil.color("&7Money is the weekly board."));
-            lore.add(ChatUtil.color("&7Map ends &8» &fMon Sep 21"));
+        if (sm != null) {
+            lore.add(ChatUtil.color("&7" + sm.formatSundayLabel()));
         }
+        lore.add(ChatUtil.color("&7Money Sunday runs every &f2nd week&7."));
+        lore.add(ChatUtil.color("&7Payouts land on &f/giftcard&7."));
         lore.add("");
-        lore.add(ChatUtil.color("&6Scoring"));
-        lore.add(ChatUtil.color("  &8- &7KoTH / HP / DTC / Citadel"));
-        lore.add(ChatUtil.color("  &8- &7The Well &8» &a+20 &7/ 10m"));
-        lore.add(ChatUtil.color("  &8- &7Target &8» &a150 &8· &7Bloodbath / Boss &8» &a50"));
-        lore.add(ChatUtil.color("  &8- &7Minigame &8» &a25 &7once / team"));
+        lore.add(ChatUtil.color("&6FFA is the other loop"));
+        lore.add(ChatUtil.color("  &8- &7Hills, bosses, Citadel &8» &floot + keys"));
+        lore.add(ChatUtil.color("  &8- &7Saturday Citadel &8» &fstore credit"));
         lore.add(ChatUtil.color(GuiTypography.DIV));
 
-        String name = mode == Mode.WEEKLY
-                ? "&b&lWeekly &8· &eRewards"
-                : "&6&lSeason &8· &eRewards";
+        String name = mode == Mode.SERIES
+                ? "&6&lSeries &8· &eHow it pays"
+                : "&b&lSunday &8· &eHow it pays";
 
         ItemStack star = new ItemBuilder(Material.NETHER_STAR)
                 .setName(name)
@@ -195,17 +181,17 @@ public class ClanTopGUI {
     private static void filterButton(Inventory inv, Mode mode) {
         List<String> lore = new ArrayList<>();
         lore.add(ChatUtil.color(GuiTypography.DIV));
-        lore.add(ChatUtil.color("&7Click to switch leaderboard."));
+        lore.add(ChatUtil.color("&7Click to switch board."));
         lore.add("");
-        lore.add(ChatUtil.color((mode == Mode.SEASON ? "&a> " : "&8> ") + "&6Season Team Leaderboard"));
-        lore.add(ChatUtil.color("&8  &7Most points this season"));
+        lore.add(ChatUtil.color((mode == Mode.SERIES ? "&a> " : "&8> ") + "&6Series Week"));
+        lore.add(ChatUtil.color("&8  &7Counted wins this week"));
         lore.add("");
-        lore.add(ChatUtil.color((mode == Mode.WEEKLY ? "&a> " : "&8> ") + "&bWeekly Team Leaderboard"));
-        lore.add(ChatUtil.color("&8  &7This sprint " + ApexTypography.SEP_META + "&f$150 / $100 / $50"));
+        lore.add(ChatUtil.color((mode == Mode.SUNDAY ? "&a> " : "&8> ") + "&bLast Sunday"));
+        lore.add(ChatUtil.color("&8  &7Final podium"));
         lore.add(ChatUtil.color(GuiTypography.DIV));
 
         ItemStack filter = new ItemBuilder(Material.HOPPER)
-                .setName("&e&lFilter &8» &f" + (mode == Mode.WEEKLY ? "&bWeekly" : "&6Season"))
+                .setName("&e&lFilter &8» &f" + (mode == Mode.SERIES ? "&6Series Week" : "&bLast Sunday"))
                 .setLore(lore)
                 .addGlow()
                 .build();
@@ -243,20 +229,9 @@ public class ClanTopGUI {
     }
 
     /** Built async in {@link ClanTopCache} — avoid calling from main thread in hot paths. */
-    public static ItemStack buildClanSkullItem(ClanTopCache.CachedClan cache, int rank) {
-        return buildClanSkullItem(cache.clan, cache.leaderName, rank, Mode.SEASON, cache.skin);
-    }
-
-    public static ItemStack buildClanSkullItem(gg.theapex.core.data.Clan clan, String leaderName, int rank) {
-        return buildClanSkullItem(clan, leaderName, rank, Mode.SEASON, null);
-    }
-
-    public static ItemStack buildClanSkullItem(gg.theapex.core.data.Clan clan, String leaderName, int rank, Mode mode) {
-        return buildClanSkullItem(clan, leaderName, rank, mode, null);
-    }
-
-    public static ItemStack buildClanSkullItem(gg.theapex.core.data.Clan clan, String leaderName, int rank, Mode mode,
-                                               SkullTextureUtil.Skin skin) {
+    public static ItemStack buildSeriesSkullItem(gg.theapex.core.data.Clan clan, String leaderName, int rank,
+                                                 Mode mode, SkullTextureUtil.Skin skin,
+                                                 SeriesManager.Standing standing) {
         RankStyle style = RankStyle.forRank(rank, mode);
 
         String tag = clan.getTag();
@@ -264,28 +239,19 @@ public class ClanTopGUI {
                 ? "&8[&6" + tag.toUpperCase(Locale.US) + "&8] "
                 : "";
 
-        ClanManager clans = ApexCore.getInstance() != null ? ApexCore.getInstance().getClanManager() : null;
-        double pts = clans == null
-                ? (mode == Mode.WEEKLY ? clan.getWeeklyPoints() : clan.getPoints())
-                : (mode == Mode.WEEKLY ? clans.getEffectiveWeeklyPoints(clan) : clans.getEffectivePoints(clan));
-        double seasonPts = clans == null ? clan.getPoints() : clans.getEffectivePoints(clan);
-        double weeklyPts = clans == null ? clan.getWeeklyPoints() : clans.getEffectiveWeeklyPoints(clan);
-
         List<String> lore = new ArrayList<>();
         lore.add("&8&m▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬");
         lore.add("&7Leader &8» &f" + leaderName);
         lore.add("&7Roster &8» &f" + clan.getMembers().size() + " &7members");
         lore.add("&7KDR &8» &f" + DF_KDR.format(clan.getKDR()));
         lore.add("");
-        if (mode == Mode.WEEKLY) {
-            lore.add("&bWeekly Points &8» &e" + DF_POINTS.format(pts));
-            lore.add("&6Season Points &8» &e" + DF_POINTS.format(seasonPts));
-        } else {
-            lore.add("&6Points &8» &e" + DF_POINTS.format(pts));
-            lore.add("&bWeekly &8» &e" + DF_POINTS.format(weeklyPts));
+        if (standing != null) {
+            lore.add("&6Series &8» &e" + standing.wins + "W-" + (standing.counted - standing.wins) + "L");
+            lore.add("&bRound diff &8» &e" + (standing.roundDiff() >= 0 ? "+" : "") + standing.roundDiff());
+            lore.add("&7Counted &8» &f" + standing.counted);
+        } else if (mode == Mode.SUNDAY) {
+            lore.add(rank == 1 ? "&6Sunday champion" : "&7Sunday podium");
         }
-        lore.add("&aKills &8» &f" + clan.getKills());
-        lore.add("&cDeaths &8» &f" + clan.getDeaths());
         if (style.prizeLine != null) {
             lore.add("");
             lore.add(style.prizeLine);
@@ -313,9 +279,7 @@ public class ClanTopGUI {
         S1("&6&l", null),
         S2("&f&l", null),
         S3("&c&l", null),
-        W1("&6&l", "&6&l#1 &8» &f$150 cash"),
-        W2("&f&l", "&f&l#2 &8» &f$100 credit"),
-        W3("&c&l", "&c&l#3 &8» &f$50 credit"),
+        M1("&6&l", "&6&l#1 &8» &fMoney Sunday seat"),
         OTHER("&7&l", null);
 
         final String namePrefix;
@@ -327,10 +291,10 @@ public class ClanTopGUI {
         }
 
         static RankStyle forRank(int rank, Mode mode) {
-            if (mode == Mode.WEEKLY) {
-                if (rank == 1) return W1;
-                if (rank == 2) return W2;
-                if (rank == 3) return W3;
+            if (mode == Mode.SERIES) {
+                if (rank == 1) return M1;
+                if (rank == 2) return S2;
+                if (rank == 3) return S3;
                 return OTHER;
             }
             if (rank == 1) return S1;
@@ -344,7 +308,7 @@ public class ClanTopGUI {
         private final Mode mode;
 
         public Holder(Mode mode) {
-            this.mode = mode == null ? Mode.SEASON : mode;
+            this.mode = mode == null ? Mode.SERIES : mode;
         }
 
         public Mode getMode() {

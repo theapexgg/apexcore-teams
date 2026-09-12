@@ -601,6 +601,7 @@ public class ChatGameManager implements Listener {
 
     private double getChatGameClanPoints(int streak) {
         if (plugin.getClanManager() == null) return 0;
+        if (!plugin.getClanManager().isTeamPointsEnabled()) return 0;
         double base = plugin.getClanManager().getConfiguredClanPoints("chat-game-win");
         if (base <= 0) return 0;
         if (streak < 3) return base;

@@ -479,6 +479,9 @@ public class PunishmentManager {
                 if (plugin.getWagerManager() != null) {
                     plugin.getWagerManager().onPlayerBanned(uuid);
                 }
+                if (plugin.getSeriesManager() != null) {
+                    plugin.getSeriesManager().onPlayerBanned(uuid);
+                }
             }
         });
     }

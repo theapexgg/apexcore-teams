@@ -238,6 +238,46 @@ public class ApexExpansion extends PlaceholderExpansion {
         }
 
         // ------------------------------------------------------------------ //
+        //  series_* — the Series week board (S4)                              //
+        //  %apex_series_top_name_N% %apex_series_top_value_N% (record)         //
+        //  %apex_series_sunday% %apex_series_place% %apex_series_record%       //
+        // ------------------------------------------------------------------ //
+        if (lowerParams.startsWith("series_")) {
+            gg.theapex.core.managers.SeriesManager series = plugin.getSeriesManager();
+            if (series == null) return "-";
+            if (lowerParams.equals("series_sunday")) {
+                return ChatColor.translateAlternateColorCodes('&', series.formatSundayLabel());
+            }
+            if (lowerParams.equals("series_place")) {
+                if (player == null) return "-";
+                Clan clan = safeGetClan(player);
+                int place = clan == null ? -1 : series.getStandingPlace(clan);
+                return place > 0 ? "#" + place : "-";
+            }
+            if (lowerParams.equals("series_record")) {
+                if (player == null) return "-";
+                Clan clan = safeGetClan(player);
+                return clan == null ? "-" : series.getWeekRecord(clan);
+            }
+            if (lowerParams.startsWith("series_top_name_") || lowerParams.startsWith("series_top_value_")) {
+                boolean wantName = lowerParams.startsWith("series_top_name_");
+                String rankRaw = lowerParams.substring(wantName
+                        ? "series_top_name_".length() : "series_top_value_".length());
+                try {
+                    int rank = Integer.parseInt(rankRaw);
+                    java.util.List<gg.theapex.core.managers.SeriesManager.Standing> standings = series.getStandings();
+                    if (rank < 1 || rank > standings.size()) return "---";
+                    gg.theapex.core.managers.SeriesManager.Standing s = standings.get(rank - 1);
+                    if (wantName) return s.name;
+                    return s.wins + "W-" + (s.counted - s.wins) + "L";
+                } catch (NumberFormatException e) {
+                    return "-";
+                }
+            }
+            return "-";
+        }
+
+        // ------------------------------------------------------------------ //
         //  clan_*                                                              //
         // ------------------------------------------------------------------ //
         if (params.startsWith("clan_")) {

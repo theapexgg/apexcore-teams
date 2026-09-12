@@ -186,6 +186,15 @@ public class KillListener implements Listener {
             assistMap.remove(victim.getUniqueId());
             return;
         }
+        if (plugin.getSeriesManager() != null && plugin.getSeriesManager().isInSeries(victim)) {
+            event.getDrops().clear();
+            event.setDroppedExp(0);
+            if (plugin.getKillDeathHistoryManager() != null) {
+                plugin.getKillDeathHistoryManager().logDeath(victim, killer, "SERIES", false, victimStreakBeforeDeath, -1);
+            }
+            assistMap.remove(victim.getUniqueId());
+            return;
+        }
         if (plugin.getClanWarManager() != null && plugin.getClanWarManager().getFights() != null
                 && plugin.getClanWarManager().getFights().isInFight(victim)) {
             event.getDrops().clear();

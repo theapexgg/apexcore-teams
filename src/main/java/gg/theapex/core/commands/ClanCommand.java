@@ -127,6 +127,9 @@ public class ClanCommand implements CommandExecutor, TabCompleter {
             case "list":
                 ClanTopGUI.open(p);
                 break;
+            case "series":
+                handleSeries(p, args);
+                break;
             case "wager":
             case "ranked":
                 handleWager(p, args);
@@ -140,98 +143,32 @@ public class ClanCommand implements CommandExecutor, TabCompleter {
         return true;
     }
 
+    /** /team series … — same flow as /series. */
+    private void handleSeries(Player p, String[] args) {
+        String[] tail = new String[Math.max(0, args.length - 1)];
+        if (args.length > 1) System.arraycopy(args, 1, tail, 0, args.length - 1);
+        gg.theapex.core.commands.SeriesCommand.dispatch(plugin, p, tail);
+    }
+
+    /**
+     * Ranked/wager retired at S4 — Series took its pads and its bones.
+     * Staff keep cancel/reverse for legacy cleanup.
+     */
     private void handleWager(Player p, String[] args) {
         gg.theapex.core.managers.WagerManager wm = plugin.getWagerManager();
-        if (wm == null) {
-            p.sendMessage(ERROR_PREFIX + "Ranked is not loaded.");
-            return;
-        }
-        if (args.length < 2) {
-            wm.openGui(p);
-            return;
-        }
-        String sub = args[1].toLowerCase();
-        switch (sub) {
-            case "queue":
-                wm.openGui(p);
-                if (clanManager.getClanByPlayer(p) != null
-                        && clanManager.getClanByPlayer(p).isCaptain(p.getUniqueId())) {
-                    wm.confirmQueue(p);
-                }
-                break;
-            case "leave":
-                wm.leaveQueue(p);
-                break;
-            case "ready":
-                wm.ready(p);
-                break;
-            case "challenge":
-                if (args.length < 3) {
-                    wm.msg(p, "&cUsage: /team wager challenge <team>");
-                    return;
-                }
-                wm.challenge(p, args[2]);
-                break;
-            case "accept":
-                wm.accept(p);
-                break;
-            case "deny":
-                wm.deny(p);
-                break;
-            case "top":
-            case "status":
-                wm.sendTop(p, 10);
-                break;
-            case "setspawn":
-                if (!p.hasPermission("apex.admin")) {
-                    p.sendMessage(ERROR_PREFIX + "No permission.");
-                    return;
-                }
-                if (args.length < 3) {
-                    wm.msg(p, "&cUsage: /team wager setspawn a|b|spec");
-                    return;
-                }
-                wm.setSpawn(p, args[2].toLowerCase());
-                break;
-            case "setarena":
-                if (!p.hasPermission("apex.admin")) {
-                    p.sendMessage(ERROR_PREFIX + "No permission.");
-                    return;
-                }
-                wm.setArenaRegion(p, args.length > 2 ? args[2] : null);
-                break;
-            case "setnpc":
-                if (!p.hasPermission("apex.admin")) {
-                    p.sendMessage(ERROR_PREFIX + "No permission.");
-                    return;
-                }
-                wm.setNpc(p);
-                break;
-            case "arenainfo":
-                if (!p.hasPermission("apex.admin")) {
-                    p.sendMessage(ERROR_PREFIX + "No permission.");
-                    return;
-                }
-                wm.sendArenaInfo(p);
-                break;
-            case "cancel":
-                if (!p.hasPermission("apex.admin")) {
-                    p.sendMessage(ERROR_PREFIX + "No permission.");
-                    return;
-                }
+        String sub = args.length > 1 ? args[1].toLowerCase() : "";
+        if (wm != null && p.hasPermission("apex.admin")) {
+            if ("cancel".equals(sub)) {
                 wm.cancelLive(p);
-                break;
-            case "reverse":
-                if (!p.hasPermission("apex.admin")) {
-                    p.sendMessage(ERROR_PREFIX + "No permission.");
-                    return;
-                }
+                return;
+            }
+            if ("reverse".equals(sub)) {
                 wm.reverseLast(p);
-                break;
-            default:
-                wm.openGui(p);
-                break;
+                return;
+            }
         }
+        p.sendMessage(gg.theapex.core.utils.ChatUtil.channel("SERIES")
+                + gg.theapex.core.utils.ChatUtil.color("&7Ranked is gone. The ladder is &fSeries &7now. &f/series"));
     }
 
     private void handleAdmin(Player p, String[] args) {
@@ -1709,8 +1646,8 @@ public class ClanCommand implements CommandExecutor, TabCompleter {
         sendHelpLine(p, "leave", "/team leave", "/team leave", "Leave your team.", true);
         sendHelpLine(p, "kick", "/team kick <player>", "/team kick ", "Kick a member.", false);
         sendHelpLine(p, "info", "/team info [name]", "/team info ", "View team info.", false);
-        sendHelpLine(p, "top", "/team top", "/team top", "Season standings.", true);
-        sendHelpLine(p, "wager", "/team wager", "/team wager", "Keep-kit teamfights.", true);
+        sendHelpLine(p, "top", "/team top", "/team top", "Series standings.", true);
+        sendHelpLine(p, "series", "/series", "/series", "The 4v4 ladder that pays.", true);
         sendHelpLine(p, "chat", "/team chat <msg>", "/team chat ", "Message your roster.", false);
         sendHelpLine(p, "bank", "/team bank", "/team bank", "View the team bank.", true);
         sendHelpLine(p, "deposit", "/team deposit <amount>", "/team deposit ", "Deposit gold.", false);
@@ -1719,7 +1656,7 @@ public class ClanCommand implements CommandExecutor, TabCompleter {
         sendHelpLine(p, "upgrades", "/team upgrades", "/team upgrades", "Spend Team Tokens.", true);
         sendHelpLine(p, "tokens", "/team tokens", "/team tokens", "View token balance.", true);
         sendHelpLine(p, "challenges", "/team challenges", "/team challenges", "Weekly goals for Team Tokens.", true);
-        sendHelpLine(p, "contributions", "/team contributions", "/team contributions", "Who grinded the most Team Points this week.", true);
+        sendHelpLine(p, "contributions", "/team contributions", "/team contributions", "Roster contributions.", true);
         sendHelpLine(p, "accolades", "/team accolades", "/team accolades", "View accolades.", true);
         sendHelpLine(p, "perms", "/team perms", "/team perms", "Edit rank permissions.", true);
         sendHelpLine(p, "promote", "/team promote <player>", "/team promote ", "Promote a member.", false);

@@ -84,6 +84,10 @@ public class SpawnCommand implements CommandExecutor {
             player.sendMessage(ChatUtil.color("&6&lRANKED &8» &cFinish the fight."));
             return true;
         }
+        if (plugin.getSeriesManager() != null && plugin.getSeriesManager().isInSeries(player)) {
+            player.sendMessage(ChatUtil.color("&6&lSERIES &8» &cFinish the series."));
+            return true;
+        }
 
         // Cancel pending warmup
         if (pendingTasks.containsKey(uuid)) {

@@ -24,8 +24,8 @@ combat:
 
 clan:
   header: "&6&l{clan}"
-  ranking: "{detail}&7Ranking: &e#{rank}"
-  points: "{detail}&7Points: &e{points}"
+  ranking: "{detail}&7Series: &e#{rank}"
+  points: "{detail}&7Record: &e{points}"
   no-team: "&6No Team"
   no-team-hint-1: "{detail}&7Type &f/team"
   no-team-hint-2: "{detail}&7to create one!"
@@ -50,6 +50,13 @@ wager:
   time: "{detail}&7Time: &e{time}"
   alive: "{detail}&7Alive: &a{us} &8vs &c{them}"
   stake: "{detail}&7Stake: &e{stake} Pts"
+
+series:
+  header: "&6&lSERIES"
+  vs: "{detail}&7vs: &e{opponent}"
+  score: "{detail}&7Rounds: &a{us} &8- &c{them}"
+  alive: "{detail}&7Alive: &a{us} &8vs &c{them}"
+  time: "{detail}&7Round: &e{time}"
 
 koth:
   # Standard hills: Status / Capper / Capture / X / Z HUD ({status} is colored in Java)

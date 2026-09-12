@@ -45,6 +45,9 @@ public class RespawnListener implements Listener {
         if (plugin.getWagerManager() != null && plugin.getWagerManager().shouldKeepRankedKit(player)) {
             return;
         }
+        if (plugin.getSeriesManager() != null && plugin.getSeriesManager().shouldKeepSeriesKit(player)) {
+            return;
+        }
 
         // [BUG FIX] Clear fire ticks and potion effects immediately upon respawn
         player.setFireTicks(0);
@@ -69,6 +72,7 @@ public class RespawnListener implements Listener {
                         || eventManager.hasStashedInventory(uuid)
                         || eventManager.shouldSuppressRespawnKit(uuid)
                         || (plugin.getWagerManager() != null && plugin.getWagerManager().shouldKeepRankedKit(player))
+                        || (plugin.getSeriesManager() != null && plugin.getSeriesManager().shouldKeepSeriesKit(player))
                         || (plugin.getClanWarManager() != null && plugin.getClanWarManager().getFights() != null
                         && plugin.getClanWarManager().getFights().shouldKeepWarKit(player));
                 // Auto-equip best available kit on respawn (not in events)

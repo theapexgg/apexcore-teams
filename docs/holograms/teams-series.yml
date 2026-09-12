@@ -1,0 +1,38 @@
+# DecentHolograms — Series week board (spawn), Season 4
+# Copy to: plugins/DecentHolograms/holograms/teams-series.yml
+# Requires PlaceholderAPI + ApexCore (%apex_series_*%)
+#
+# Replaces teams-sprint.yml and teams-ranked.yml — Team Points and the weekly
+# grind board are gone. This is the Series week: counted 4v4 wins, first-to-2,
+# top 8 fight Sunday ~21:00 (Money Sunday every 2nd week: $300 / $100 / $50
+# on the /giftcard path; off-week is the title night plus keys).
+#
+# Placeholders:
+#   %apex_series_top_name_N% / %apex_series_top_value_N%  (record, e.g. 3W-1L)
+#   %apex_series_sunday%  — "Money Sunday » $300 / $100 / $50" or title night
+location: world:3994.500:184.950:4739.500
+enabled: true
+display-range: 48
+update-range: 48
+update-interval: 1000
+facing: 0.0
+down-origin: false
+pages:
+- lines:
+  - content: '&6&lSERIES &7— this week'
+    height: 0.42
+  - content: ' &f#1 &f&l%apex_series_top_name_1% &8[&7&o%apex_series_top_value_1%&8]'
+    height: 0.32
+  - content: ' &7#2 &7%apex_series_top_name_2% &8[&7&o%apex_series_top_value_2%&8]'
+    height: 0.30
+  - content: ' &7#3 &7%apex_series_top_name_3% &8[&7&o%apex_series_top_value_3%&8]'
+    height: 0.30
+  - content: ' &7#4 &7%apex_series_top_name_4% &8[&7&o%apex_series_top_value_4%&8]'
+    height: 0.30
+  - content: ' &7#5 &7%apex_series_top_name_5% &8[&7&o%apex_series_top_value_5%&8]'
+    height: 0.36
+  - content: '&7%apex_series_sunday%'
+    height: 0.28
+  - content: '&74v4 &8· &7own kit, specials on &8· &7min 3 counted for Sunday'
+    height: 0.28
+  actions: {}
