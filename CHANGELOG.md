@@ -2,6 +2,22 @@
 
 Player- and staff-facing notes for shipped changes. Newest first.
 
+## 2026-09-12 — Season 3 custom enchants
+
+### Added
+- **Snare** (Rare, sword/axe): melee chance of Slow I. Fills the hole after Execute retired.
+- **Frost** (Rare, armor): chance to Slow I the attacker. Uses the highest Frost piece, not a 4-piece stack. Fills the hole after Repulse retired.
+
+### Changed
+- **JumpBoost** caps at **II**. Existing III boots run as Jump II.
+- **Explosive** still pops FX on live caps (KoTH, outposts, Hardpoint, DTC) but no longer launches you off the plate.
+- Fishing CE roll weights dropped so mystery Legendaries are not mostly Multi-Catch / QuickBite (Multi-Catch 75→18, QuickBite 40→16, Looter 50→28). Live `enchants.yml` rewrites on table-seed **6**. **`/shop` Enchant Shop** lists Snare and Frost. Live `shop.yml` rewrites on seed-version **6**.
+
+### Unchanged
+- Execute, Combo, Repulse, and Berserker stay retired. No Strength-on-armor, no extra DR stack, no hill knockback CE.
+
+---
+
 ## 2026-09-10 — Outpost locks removed
 
 ### Changed

@@ -11,7 +11,7 @@
 
 shop:
   enabled: true
-  seed-version: 5
+  seed-version: 6
   page1-title: '&8Item Shop (1/2)'
   page2-title: '&8Enchant Shop (2/2)'
   black-market-rotate-hours: 2
@@ -276,4 +276,14 @@ shop:
     price: 6500.0
     type: custom_enchant
     enchant: blaze
+    level: 1
+  - slot: 31
+    price: 6500.0
+    type: custom_enchant
+    enchant: snare
+    level: 1
+  - slot: 32
+    price: 6500.0
+    type: custom_enchant
+    enchant: frost
     level: 1

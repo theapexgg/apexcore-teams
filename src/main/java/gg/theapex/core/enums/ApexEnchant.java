@@ -16,16 +16,18 @@ public enum ApexEnchant {
             "Has a chance to slow enemies hit by your arrows.", 70),
     AUTOSPEED("AutoSpeed", "autospeed", 2, EnchantType.BOOTS, EnchantRarity.COMMON,
             "Grants Speed while worn on boots.", 50),
-    JUMPBOOST("JumpBoost", "jumpboost", 3, EnchantType.BOOTS, EnchantRarity.COMMON,
+    JUMPBOOST("JumpBoost", "jumpboost", 2, EnchantType.BOOTS, EnchantRarity.COMMON,
             "Grants Jump Boost while worn on boots.", 60),
     MULTI_CATCH("Multi-Catch", "multicatch", 3, EnchantType.FISHING_ROD, EnchantRarity.LEGENDARY,
-            "Has a chance to catch extra fish.", 75),
+            "Has a chance to catch extra fish.", 18),
 
     // ===================================
     // TIER 2: RARE
     // ===================================
     WITHER("Wither", "wither", 3, EnchantType.WEAPON, EnchantRarity.RARE,
             "Has a chance to wither enemies on hit.", 42),
+    SNARE("Snare", "snare", 3, EnchantType.WEAPON, EnchantRarity.RARE,
+            "Has a chance to slow enemies on melee hit.", 40),
     /** Legacy — no longer rolls or applies combat effects. Kept so old gear lore still parses. */
     EXECUTE("Execute", "execute", 2, EnchantType.WEAPON, EnchantRarity.RARE,
             "Retired. No longer applies in combat.", 0),
@@ -33,11 +35,13 @@ public enum ApexEnchant {
             "Chance to web the target on arrow hit.", 45),
     BLAZE("Blaze", "blaze", 1, EnchantType.ARMOR, EnchantRarity.RARE,
             "Grants Fire Resistance while equipped.", 60),
+    FROST("Frost", "frost", 3, EnchantType.ARMOR, EnchantRarity.RARE,
+            "Has a chance to slow attackers who hit you.", 45),
     /** Legacy — no longer rolls or knocks back. Kept so old gear lore still parses. */
     REPULSE("Repulse", "repulse", 3, EnchantType.ARMOR, EnchantRarity.RARE,
             "Retired. No longer applies in combat.", 0),
     LOOTER("Looter", "looter", 3, EnchantType.FISHING_ROD, EnchantRarity.RARE,
-            "Improves your odds of fishing rare loot.", 50),
+            "Improves your odds of fishing rare loot.", 28),
 
     // ===================================
     // TIER 3: LEGENDARY
@@ -56,7 +60,7 @@ public enum ApexEnchant {
     INSULATION("Insulation", "insulation", 3, EnchantType.ARMOR, EnchantRarity.LEGENDARY,
             "Reduces PvP damage taken. Wearing all 4 pieces adds a bonus.", 18),
     QUICK_BITE("QuickBite", "quickbite", 3, EnchantType.FISHING_ROD, EnchantRarity.LEGENDARY,
-            "Shortens how long you wait for a bite.", 40),
+            "Shortens how long you wait for a bite.", 16),
     /** Legacy — no longer rolls or adds combo damage. Kept so old gear lore still parses. */
     COMBO("Combo", "combo", 2, EnchantType.WEAPON, EnchantRarity.LEGENDARY,
             "Retired. No longer applies in combat.", 0);
@@ -159,6 +163,7 @@ public enum ApexEnchant {
             case POISON:        return safeLevel * 15;   // ticks
             case WISDOM:        return safeLevel * 5;    // extra vanilla XP per silvermite kill: 5/10/15
             case WITHER:        return safeLevel * 12;   // ticks
+            case SNARE:         return safeLevel * 15;   // slow ticks
             case COMBO:         return 0;                // retired
             // BOW
             case CRIPPLE:       return safeLevel * 20;   // slow ticks: 20/40/60
@@ -166,6 +171,7 @@ public enum ApexEnchant {
             case EXPLOSIVE:     return 0.6 + safeLevel * 0.1; // Y launch velocity
             // ARMOR
 
+            case FROST:         return safeLevel * 12;   // slow ticks on attacker
             case REPULSE:       return 0;                // retired
             // % PvP damage reduction per armor piece (see CombatEnchantListener)
             case INSULATION:    return safeLevel == 1 ? 0.75 : safeLevel == 2 ? 1.0 : 1.25;
@@ -173,7 +179,7 @@ public enum ApexEnchant {
             case BERSERKER:     return 0; // retired
             // BOOTS
             case AUTOSPEED:     return (safeLevel >= 2) ? 1 : 0; // speed amp: 0/1
-            case JUMPBOOST:     return safeLevel - 1;    // jump amp: 0/1/2
+            case JUMPBOOST:     return safeLevel - 1;    // jump amp: 0/1
             // FISHING
             case MULTI_CATCH:   return safeLevel == 1 ? 1 : safeLevel == 2 ? 2 : 3; // bonus fish when proc succeeds
             case LOOTER:        return 0.5 + safeLevel * 0.25;

@@ -53,7 +53,7 @@ public class ShopManager {
     public static String TITLE_PAGE_2 = ChatUtil.color("&8Enchant Shop");
 
     /** Bump when default page1/page2 listings change so live shop.yml rewrites on load. */
-    static final int SHOP_SEED_VERSION = 5;
+    static final int SHOP_SEED_VERSION = 6;
 
     /** Inner rows only — avoids overwriting the glass frame (see shop.yml comments). */
     private static final int[] VALID_ITEM_SLOTS = {
@@ -269,6 +269,8 @@ public class ShopManager {
         added += putLiveCe(28, ApexEnchant.WITHER, 1, 6500.0);
         added += putLiveCe(29, ApexEnchant.WEB, 1, 6500.0);
         added += putLiveCe(30, ApexEnchant.BLAZE, 1, 6500.0);
+        added += putLiveCe(31, ApexEnchant.SNARE, 1, 6500.0);
+        added += putLiveCe(32, ApexEnchant.FROST, 1, 6500.0);
         if (added > 0) {
             plugin.getLogger().info("[Shop] Filled " + added + " empty enchant-shop slot(s).");
         }

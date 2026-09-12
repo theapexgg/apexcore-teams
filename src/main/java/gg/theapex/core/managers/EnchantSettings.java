@@ -52,7 +52,7 @@ public final class EnchantSettings {
     private int rarityBiasLegendary = 22;
     private int combatTypeDivisor = 2;
 
-    private static final int TABLE_SEED = 5;
+    private static final int TABLE_SEED = 6;
 
     private double priceCommon = 450.0D;
     private double priceRare = 1350.0D;
@@ -135,16 +135,18 @@ public final class EnchantSettings {
         }
 
         // Seed proc blocks from combat-balance where present
-        seedProc("life_leech", ApexEnchant.LIFE_LEECH, 0.025, 0.01, 4000L);
-        seedProc("plasma", ApexEnchant.PLASMA, 0.02, 0.01, 8000L);
-        seedProc("poison", ApexEnchant.POISON, 0.06, 0.015, 6000L);
-        seedProc("wither", ApexEnchant.WITHER, 0.04, 0.01, 6000L);
-        seedProc("thunderstrike", ApexEnchant.THUNDERSTRIKE, 0.025, 0.01, 10000L);
-        seedProc("repulse", ApexEnchant.REPULSE, 0.06, 0.015, 10000L);
-        seedProc("cripple", ApexEnchant.CRIPPLE, 0.08, 0.03, 4000L);
-        seedProc("web", ApexEnchant.WEB, 0.05, 0.025, 10000L);
-        seedProc("explosive", ApexEnchant.EXPLOSIVE, 0.06, 0.02, 3000L);
-        seedProc("multicatch", ApexEnchant.MULTI_CATCH, 0.12, 0.05, 0L);
+        dirty |= seedProc("life_leech", ApexEnchant.LIFE_LEECH, 0.025, 0.01, 4000L);
+        dirty |= seedProc("plasma", ApexEnchant.PLASMA, 0.02, 0.01, 8000L);
+        dirty |= seedProc("poison", ApexEnchant.POISON, 0.06, 0.015, 6000L);
+        dirty |= seedProc("wither", ApexEnchant.WITHER, 0.04, 0.01, 6000L);
+        dirty |= seedProc("snare", ApexEnchant.SNARE, 0.05, 0.015, 5000L);
+        dirty |= seedProc("frost", ApexEnchant.FROST, 0.06, 0.015, 6000L);
+        dirty |= seedProc("thunderstrike", ApexEnchant.THUNDERSTRIKE, 0.025, 0.01, 10000L);
+        dirty |= seedProc("repulse", ApexEnchant.REPULSE, 0.06, 0.015, 10000L);
+        dirty |= seedProc("cripple", ApexEnchant.CRIPPLE, 0.08, 0.03, 4000L);
+        dirty |= seedProc("web", ApexEnchant.WEB, 0.05, 0.025, 10000L);
+        dirty |= seedProc("explosive", ApexEnchant.EXPLOSIVE, 0.06, 0.02, 3000L);
+        dirty |= seedProc("multicatch", ApexEnchant.MULTI_CATCH, 0.12, 0.05, 0L);
 
         // Pull combat-balance overrides into enchants.yml on first seed
         String root = "combat-balance.";
@@ -152,6 +154,8 @@ public final class EnchantSettings {
         dirty |= copyCombatBalanceProc("plasma", "plasma", root);
         dirty |= copyCombatBalanceProc("poison", "poison", root);
         dirty |= copyCombatBalanceProc("wither", "wither", root);
+        dirty |= copyCombatBalanceProc("snare", "snare", root);
+        dirty |= copyCombatBalanceProc("frost", "frost", root);
         dirty |= copyCombatBalanceProc("thunderstrike", "thunderstrike", root);
         dirty |= copyCombatBalanceProc("repulse", "repulse", root);
 
@@ -166,6 +170,7 @@ public final class EnchantSettings {
      * Seed 3: 35% was still too slow.
      * Seed 4: spawn tables without 15 shelves never reached cost 30 (stuck at ~14%).
      * Seed 5: +50% blank + pity 1 made every click a CE. Pull back to a roll.
+     * Seed 6: fishing CEs were eating legendary mystery books. Snare/Frost fill rare holes.
      */
     private boolean migrateTableSeed() {
         int seed = config.getInt("enchanting.table-seed", 1);
@@ -253,17 +258,23 @@ public final class EnchantSettings {
             }
         }
 
+        if (seed < 6) {
+            config.set("weights.multicatch", 18);
+            config.set("weights.quickbite", 16);
+            config.set("weights.looter", 28);
+        }
+
         config.set("enchanting.table-seed", TABLE_SEED);
         return true;
     }
 
-    private void seedProc(String key, ApexEnchant ae, double base, double per, long cd) {
+    private boolean seedProc(String key, ApexEnchant ae, double base, double per, long cd) {
         String path = "procs." + key;
-        if (!config.isSet(path + ".proc-chance-base")) {
-            config.set(path + ".proc-chance-base", base);
-            config.set(path + ".proc-chance-per-level", per);
-            config.set(path + ".cooldown-ms", cd);
-        }
+        if (config.isSet(path + ".proc-chance-base")) return false;
+        config.set(path + ".proc-chance-base", base);
+        config.set(path + ".proc-chance-per-level", per);
+        config.set(path + ".cooldown-ms", cd);
+        return true;
     }
 
     private boolean copyCombatBalanceProc(String enchantsKey, String combatKey, String root) {
@@ -317,6 +328,8 @@ public final class EnchantSettings {
         putProc(ApexEnchant.PLASMA, "plasma", 0.02, 0.01, 8000L);
         putProc(ApexEnchant.POISON, "poison", 0.06, 0.015, 6000L);
         putProc(ApexEnchant.WITHER, "wither", 0.04, 0.01, 6000L);
+        putProc(ApexEnchant.SNARE, "snare", 0.05, 0.015, 5000L);
+        putProc(ApexEnchant.FROST, "frost", 0.06, 0.015, 6000L);
         putProc(ApexEnchant.THUNDERSTRIKE, "thunderstrike", 0.025, 0.01, 10000L);
         putProc(ApexEnchant.REPULSE, "repulse", 0.06, 0.015, 10000L);
         putProc(ApexEnchant.CRIPPLE, "cripple", 0.08, 0.03, 4000L);

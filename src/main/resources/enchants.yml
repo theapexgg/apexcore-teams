@@ -5,7 +5,7 @@
 # Pity stamps after N consecutive misses.
 
 enchanting:
-  table-seed: 5
+  table-seed: 6
   ce-on-vanilla-chance: 0.55
   empty-gear-bonus: 0.2
   pity-misses: 2
@@ -28,6 +28,9 @@ enchanting:
 weights:
   wisdom: 32
   autospeed: 40
+  looter: 28
+  multicatch: 18
+  quickbite: 16
 procs:
   life_leech:
     proc-chance-base: 0.025
@@ -49,6 +52,14 @@ procs:
     proc-chance-per-level: 0.01
     cooldown-ms: 6000
     seeded-from-combat-balance: true
+  snare:
+    proc-chance-base: 0.05
+    proc-chance-per-level: 0.015
+    cooldown-ms: 5000
+  frost:
+    proc-chance-base: 0.06
+    proc-chance-per-level: 0.015
+    cooldown-ms: 6000
   thunderstrike:
     proc-chance-base: 0.025
     proc-chance-per-level: 0.01

@@ -516,6 +516,8 @@ public class EnchantListCommand implements CommandExecutor, Listener, TabComplet
         switch (e) {
             case POISON:
             case WITHER:
+            case SNARE:
+            case FROST:
             case CRIPPLE:
             case THUNDERSTRIKE:
                 return "Duration";
@@ -543,13 +545,15 @@ public class EnchantListCommand implements CommandExecutor, Listener, TabComplet
                 return valueByLevel(e, lvl -> hearts(e.getValue(lvl))) + " bonus hearts (armor applies)";
             case POISON:
             case WITHER:
+            case SNARE:
+            case FROST:
             case CRIPPLE:
             case THUNDERSTRIKE:
                 return valueByLevel(e, lvl -> shortSeconds(e.getValue(lvl)));
             case AUTOSPEED:
                 return e.getMaxLevel() == 1 ? "Speed I" : "Speed I / Speed II";
             case JUMPBOOST:
-                return "Jump I / II / III";
+                return "Jump I / II";
             case WEB:
                 return "3x3 / 4x4 / 5x5 floor ("
                         + valueByLevel(e, lvl -> String.format("%.0fs", e.getValue(lvl))) + ")";
@@ -565,7 +569,7 @@ public class EnchantListCommand implements CommandExecutor, Listener, TabComplet
             case LOOTER:
                 return "Better odds each level";
             case EXPLOSIVE:
-                return "Small blast on impact";
+                return "Small blast on impact (no launch on live caps)";
             case WISDOM:
                 return valueByLevel(e, lvl -> "+" + String.format("%.0f", e.getValue(lvl)))
                         + " XP per silvermite";

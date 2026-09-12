@@ -11,6 +11,7 @@ import gg.theapex.core.sets.SetBonus;
 import gg.theapex.core.utils.ChatUtil;
 import gg.theapex.core.utils.CustomEnchantUtil;
 import gg.theapex.core.utils.DamageUtil;
+import gg.theapex.core.utils.LiveCaptureZones;
 import gg.theapex.core.utils.TitleUtils;
 import net.minecraft.server.v1_8_R3.EntityLightning;
 import net.minecraft.server.v1_8_R3.PacketPlayOutSpawnEntityWeather;
@@ -75,6 +76,14 @@ public class CombatEnchantListener implements Listener {
     private double witherProcChancePerLevel = 0.01D;
     private int witherDurationTicksPerLevel = 12;
     private long witherCooldownMs = 6000L;
+    private double snareProcChanceBase = 0.05D;
+    private double snareProcChancePerLevel = 0.015D;
+    private int snareDurationTicksPerLevel = 15;
+    private long snareCooldownMs = 5000L;
+    private double frostProcChanceBase = 0.06D;
+    private double frostProcChancePerLevel = 0.015D;
+    private int frostDurationTicksPerLevel = 12;
+    private long frostCooldownMs = 6000L;
     private double thunderProcChanceBase = 0.025D;
     private double thunderProcChancePerLevel = 0.01D;
     private int thunderSlowTicksPerLevel = 15;
@@ -227,6 +236,18 @@ public class CombatEnchantListener implements Listener {
                 }
             }
 
+            // ── SNARE (Slow I on melee — fills the rare-weapon hole) ──────
+            int snare = getEnchantLevel(weapon, ApexEnchant.SNARE);
+            if (snare > 0 && !onCooldown(victim, "snare")) {
+                double chance = snareProcChanceBase + snare * snareProcChancePerLevel;
+                if (roll(chance)) {
+                    int ticks = snare * snareDurationTicksPerLevel;
+                    victim.addPotionEffect(new PotionEffect(PotionEffectType.SLOW, ticks, 0, true));
+                    setCooldown(victim, "snare", snareCooldownMs);
+                    notifyEnchantProc(attacker, "&eUsed Snare");
+                }
+            }
+
             // ── THUNDERSTRIKE (FX + brief Slow — no Blind) ─────────────────
             int thunder = getEnchantLevel(weapon, ApexEnchant.THUNDERSTRIKE);
 
@@ -299,7 +320,9 @@ public class CombatEnchantListener implements Listener {
                             victim.getLocation().getY(),
                             victim.getLocation().getZ(),
                             0F, false, false);
-                    victim.setVelocity(new Vector(0, 0.6 + explosive * 0.1, 0));
+                    if (!LiveCaptureZones.isOnLiveCap(plugin, victim)) {
+                        victim.setVelocity(new Vector(0, 0.6 + explosive * 0.1, 0));
+                    }
                     setCooldown(victim, "explosive", explosiveCooldownMs);
                 }
             }
@@ -339,6 +362,21 @@ public class CombatEnchantListener implements Listener {
         double totalCustomDrPct = Math.min(maxTotalCustomDrPercent, insulationPct + setDrPct);
         if (totalCustomDrPct > 0.0D) {
             finalDamage *= (1.0 - (totalCustomDrPct / 100.0D));
+        }
+
+        // ── FROST (Slow I on the attacker — max piece, not stacked) ──────
+        if (!tournamentNeutralized) {
+            int frost = getArmorEnchantMax(victim, ApexEnchant.FROST);
+            if (frost > 0 && !onCooldown(attacker, "frost")) {
+                double chance = frostProcChanceBase + frost * frostProcChancePerLevel;
+                if (roll(chance)) {
+                    int ticks = frost * frostDurationTicksPerLevel;
+                    attacker.addPotionEffect(new PotionEffect(PotionEffectType.SLOW, ticks, 0, true));
+                    attacker.getWorld().playSound(attacker.getLocation(), Sound.GLASS, 0.45f, 1.6f);
+                    setCooldown(attacker, "frost", frostCooldownMs);
+                    notifyEnchantProc(victim, "&eUsed Frost");
+                }
+            }
         }
 
         // ═══════════════════════════════════════════════════════════════════
@@ -746,7 +784,7 @@ public class CombatEnchantListener implements Listener {
         // ── JUMPBOOST ──────────────────────────────────────────────────────
         int jumpLevel = getBootsEnchant(p, ApexEnchant.JUMPBOOST);
         if (jumpLevel > 0) {
-            int amp = jumpLevel - 1;
+            int amp = Math.max(0, Math.min(jumpLevel, 2) - 1);
             applyOwnedPermanentEffect(p, PotionEffectType.JUMP, amp, META_JUMP);
         } else {
             removeOwnedPermanentEffect(p, PotionEffectType.JUMP, META_JUMP);
@@ -1049,6 +1087,14 @@ public class CombatEnchantListener implements Listener {
         witherProcChancePerLevel = plugin.getConfig().getDouble(root + "wither.proc-chance-per-level", 0.01D);
         witherDurationTicksPerLevel = plugin.getConfig().getInt(root + "wither.duration-ticks-per-level", 12);
         witherCooldownMs = plugin.getConfig().getLong(root + "wither.cooldown-ms", 6000L);
+        snareProcChanceBase = plugin.getConfig().getDouble(root + "snare.proc-chance-base", 0.05D);
+        snareProcChancePerLevel = plugin.getConfig().getDouble(root + "snare.proc-chance-per-level", 0.015D);
+        snareDurationTicksPerLevel = plugin.getConfig().getInt(root + "snare.duration-ticks-per-level", 15);
+        snareCooldownMs = plugin.getConfig().getLong(root + "snare.cooldown-ms", 5000L);
+        frostProcChanceBase = plugin.getConfig().getDouble(root + "frost.proc-chance-base", 0.06D);
+        frostProcChancePerLevel = plugin.getConfig().getDouble(root + "frost.proc-chance-per-level", 0.015D);
+        frostDurationTicksPerLevel = plugin.getConfig().getInt(root + "frost.duration-ticks-per-level", 12);
+        frostCooldownMs = plugin.getConfig().getLong(root + "frost.cooldown-ms", 6000L);
         thunderProcChanceBase = plugin.getConfig().getDouble(root + "thunderstrike.proc-chance-base", 0.025D);
         thunderProcChancePerLevel = plugin.getConfig().getDouble(root + "thunderstrike.proc-chance-per-level", 0.01D);
         thunderSlowTicksPerLevel = plugin.getConfig().getInt(root + "thunderstrike.slow-ticks-per-level",
@@ -1070,6 +1116,8 @@ public class CombatEnchantListener implements Listener {
         applyProc(settings, ApexEnchant.PLASMA);
         applyProc(settings, ApexEnchant.POISON);
         applyProc(settings, ApexEnchant.WITHER);
+        applyProc(settings, ApexEnchant.SNARE);
+        applyProc(settings, ApexEnchant.FROST);
         applyProc(settings, ApexEnchant.THUNDERSTRIKE);
         applyProc(settings, ApexEnchant.CRIPPLE);
         applyProc(settings, ApexEnchant.WEB);
@@ -1100,6 +1148,16 @@ public class CombatEnchantListener implements Listener {
                 witherProcChanceBase = p.chanceBase;
                 witherProcChancePerLevel = p.chancePerLevel;
                 witherCooldownMs = p.cooldownMs;
+                break;
+            case SNARE:
+                snareProcChanceBase = p.chanceBase;
+                snareProcChancePerLevel = p.chancePerLevel;
+                snareCooldownMs = p.cooldownMs;
+                break;
+            case FROST:
+                frostProcChanceBase = p.chanceBase;
+                frostProcChancePerLevel = p.chancePerLevel;
+                frostCooldownMs = p.cooldownMs;
                 break;
             case THUNDERSTRIKE:
                 thunderProcChanceBase = p.chanceBase;
