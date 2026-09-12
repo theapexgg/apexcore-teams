@@ -12,8 +12,9 @@ cash path). Deploy this with the S4 wipe, not mid-map.
 - **`/series`** — the weekly 4v4 ladder. Own kit with Apex specials ON, first
   to 2 rounds, kit snapshots at the start and refills every round (the
   snapshot is a copy — dying on the pad never deletes the FFA kit). Stack
-  caps on the pads: 8 webs, 2 Web Field, 4 switch snowballs; god apples,
-  event flares, and P5 trophy pieces stay in the bank.
+  caps on the pads: 8 webs, 2 Web Field, 4 switch snowballs, **one cage per
+  player per round**; god apples, event flares, and P5 trophy pieces stay in
+  the bank.
 - **Slate** — exactly 4 fighters picked from the clan of 8. Leader/captains
   rotate it through the week (`/series slate add|remove`), never mid-fight.
   Slates freeze Sunday 20:00; tenure, alt-family, and live same-IP checks run
@@ -49,7 +50,9 @@ cash path). Deploy this with the S4 wipe, not mid-map.
   cannot invite past 8.
 - **Ranked/wager retired.** `/team wager` points at `/series` (staff keep
   `cancel`/`reverse` for legacy cleanup). Remove or repoint the old Ranked NPC.
-- Combat webs now place for live Series fighters inside the arena, and the
+- Apex specials are ON on the pads: combat webs place, switch snowballs and
+  combat pets fire inside a live round even if the arena region inherits
+  pvp-deny (they stay off between rounds and for eliminated fighters), and the
   anti-abuse bones carry over: reconnect grace, DC at 0-0/1-0 voids the
   series, walking at 2-0 down gives the board win but no keys, ready-dodge is
   a 30m lock, disband voids the tag's week, and a cheat jail voids the tag's

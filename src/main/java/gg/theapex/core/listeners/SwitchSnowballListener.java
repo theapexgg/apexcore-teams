@@ -218,6 +218,11 @@ public class SwitchSnowballListener implements Listener {
     }
 
     private String throwBlockedReason(Player player) {
+        // Series pads: switch is ON during a live round, off between rounds / after elimination.
+        if (plugin.getSeriesManager() != null && plugin.getSeriesManager().isInSeries(player)
+                && !plugin.getSeriesManager().isRoundLive(player)) {
+            return "&7Round is not live.";
+        }
         if (plugin.getEventManager() != null && plugin.getEventManager().isPlayerInEvent(player)) {
             if (!hungerGamesSwitchAllowed(player, null)) {
                 return "&7Not during events.";

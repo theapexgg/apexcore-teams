@@ -36,6 +36,15 @@ public final class PetUseRegionUtil {
     public static boolean isActivationBlocked(Plugin plugin, Location loc) {
         if (loc == null || loc.getWorld() == null) return false;
 
+        // Series pads run Apex specials — the live arena never counts as a safe zone,
+        // even if the pad region inherits pvp-deny.
+        if (plugin instanceof gg.theapex.core.ApexCore) {
+            gg.theapex.core.ApexCore core = (gg.theapex.core.ApexCore) plugin;
+            if (core.getSeriesManager() != null && core.getSeriesManager().isLiveArenaLocation(loc)) {
+                return false;
+            }
+        }
+
         ApplicableRegionSet set = getApplicableRegions(loc);
         if (set == null) return false;
 

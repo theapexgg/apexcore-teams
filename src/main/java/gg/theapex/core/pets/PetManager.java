@@ -916,6 +916,12 @@ public class PetManager implements Listener {
             return false;
         }
 
+        // Series pads: one cage per player per round — five pets can't chain.
+        if (plugin.getSeriesManager() != null && !plugin.getSeriesManager().canUseCageThisRound(user)) {
+            user.sendMessage(ChatUtil.color("&6&lCAGE &8» &7One cage a round on the pads."));
+            return false;
+        }
+
         if (getCageInvolvingPlayer(user.getUniqueId()) != null) {
             user.sendMessage(ChatUtil.color("&cYou cannot use a cage while inside an active cage!"));
             return false;
@@ -961,6 +967,10 @@ public class PetManager implements Listener {
             user.sendMessage(ChatUtil.color(
                     "&c&lCAGE &8» &7Not enough open space nearby — try a clearer area."));
             return false;
+        }
+
+        if (plugin.getSeriesManager() != null) {
+            plugin.getSeriesManager().markCageUsed(user);
         }
 
         World world = center.getWorld();

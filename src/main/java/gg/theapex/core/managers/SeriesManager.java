@@ -217,6 +217,33 @@ public class SeriesManager implements Listener {
                 && !live.eliminated.contains(p.getUniqueId()) && inArena(loc);
     }
 
+    /** Apex specials (webs / switch / pets) are ON inside a live Series round. */
+    public boolean isLiveArenaLocation(Location loc) {
+        return live != null && !live.betweenRounds && inArena(loc);
+    }
+
+    /** True while this fighter is in a live round — false between rounds or after elimination. */
+    public boolean isRoundLive(Player p) {
+        return isInSeries(p) && live != null && !live.betweenRounds
+                && !live.eliminated.contains(p.getUniqueId());
+    }
+
+    /**
+     * One cage per player per round on the pads — five pets can't chain.
+     * Returns false when this fighter already burned their cage this round.
+     */
+    public boolean canUseCageThisRound(Player p) {
+        if (live == null || !live.contains(p.getUniqueId())) return true;
+        return isRoundLive(p) && !live.cageUsed.contains(p.getUniqueId());
+    }
+
+    /** Called once the cage actually lands — a whiffed activation doesn't burn the round. */
+    public void markCageUsed(Player p) {
+        if (live != null && live.contains(p.getUniqueId())) {
+            live.cageUsed.add(p.getUniqueId());
+        }
+    }
+
     public SeriesMatch getLive() {
         return live;
     }
@@ -879,6 +906,7 @@ public class SeriesManager implements Listener {
         if (live == null) return;
         live.betweenRounds = false;
         live.eliminated.clear();
+        live.cageUsed.clear();
         live.roundEndsAt = System.currentTimeMillis() + getRoundSeconds() * 1000L;
         List<Player> aPlayers = resolveOnline(live.rosterA);
         List<Player> bPlayers = resolveOnline(live.rosterB);
@@ -2507,6 +2535,7 @@ public class SeriesManager implements Listener {
         public long nextRoundAt;
         public long roundEndsAt;
         public final Set<UUID> eliminated = new HashSet<UUID>();
+        public final Set<UUID> cageUsed = new HashSet<UUID>();
         public final Map<UUID, Long> disconnected = new HashMap<UUID, Long>();
         public final Map<UUID, ItemStack[]> snapContents = new HashMap<UUID, ItemStack[]>();
         public final Map<UUID, ItemStack[]> snapArmor = new HashMap<UUID, ItemStack[]>();
