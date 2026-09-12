@@ -42,6 +42,8 @@ public class WarpGUI implements Listener {
     }
 
     public void openWarpMenu(Player p) {
+        if (!isStaff(p)) return;
+
         Inventory inv = Bukkit.createInventory(null, 54, TITLE);
 
         // Border: black panes on outer ring
@@ -113,6 +115,10 @@ public class WarpGUI implements Listener {
         return item;
     }
 
+    private static boolean isStaff(Player player) {
+        return player.hasPermission("apex.staff") || player.hasPermission("apex.admin");
+    }
+
     private boolean isBorder(int slot) {
         int row = slot / 9;
         int col = slot % 9;
@@ -144,6 +150,10 @@ public class WarpGUI implements Listener {
         if (!isWarpSlot) return;
 
         Player p = (Player) e.getWhoClicked();
+        if (!isStaff(p)) {
+            p.closeInventory();
+            return;
+        }
         String displayName = ChatColor.stripColor(item.getItemMeta().getDisplayName()).trim();
         String warpName = displayName.toLowerCase();
 

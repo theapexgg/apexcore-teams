@@ -167,10 +167,9 @@ commands:
     permission: apex.admin.setspawn
 
   warp:
-    description: Teleport to warp (5s cooldown)
-    usage: /warp
-    permission: apex.warp.use
-    permission-message: "&cYou don't have permission to use warps."
+    description: Teleport to a named warp
+    usage: /warp [name]
+    permission: apex.staff
 
   setwarp:
     description: Set new warp

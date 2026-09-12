@@ -9,6 +9,13 @@ Player- and staff-facing notes for shipped changes. Newest first.
 
 ---
 
+## 2026-09-10 — /warp is staff-only
+
+### Changed
+- **`/warp`** is staff-only. Players use `/spawn` and world routes. `/setwarp` stays admin.
+
+---
+
 ## 2026-09-09 — Cheat jail hits the last team
 
 ### Changed

@@ -149,8 +149,8 @@ This repo targets **CarbonSpigot 1.8.9** only. Do not introduce 1.9+ APIs (off-h
 - Feature files beside it: `shop.yml`, `crates.yml`, `kits.yml`, `events.yml`, `punishments.yml`, `battlepass_rewards.yml`, `supply.yml`, …
 - Full command list and permissions: `src/main/resources/plugin.yml`
 
-Common player commands: `/spawn`, `/warp`, `/kit`, `/shop`, `/ah`, `/team`, `/quests`, `/apexpass`, `/duel`, `/stats`, `/vote`, `/daily`, `/rewards`.  
-Common admin: `/apexcore`, `/event`, `/koth`, `/hardpoint`, `/boss`, `/crate`, `/giveitem`, `/season`-related via `/apexcore`.
+Common player commands: `/spawn`, `/kit`, `/shop`, `/ah`, `/team`, `/quests`, `/apexpass`, `/duel`, `/stats`, `/vote`, `/daily`, `/rewards`.  
+Common admin: `/apexcore`, `/event`, `/koth`, `/hardpoint`, `/boss`, `/crate`, `/giveitem`, `/warp`, `/season`-related via `/apexcore`.
 
 ---
 

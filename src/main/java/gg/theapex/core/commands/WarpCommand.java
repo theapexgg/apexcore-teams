@@ -36,8 +36,8 @@ public class WarpCommand implements CommandExecutor, TabCompleter {
 
         Player player = (Player) sender;
 
-        if (!player.hasPermission("apex.warp.use") && !player.hasPermission("apex.admin")) {
-            player.sendMessage(ChatColor.RED + "You don't have permission to use warps.");
+        if (!isStaff(player)) {
+            player.sendMessage(ChatColor.RED + "No permission.");
             return true;
         }
 
@@ -65,6 +65,7 @@ public class WarpCommand implements CommandExecutor, TabCompleter {
 
     @Override
     public List<String> onTabComplete(CommandSender sender, Command command, String alias, String[] args) {
+        if (!isStaff(sender)) return Collections.emptyList();
         if (args.length == 1) {
             List<String> out = new ArrayList<String>();
             String lower = args[0].toLowerCase();
@@ -74,5 +75,9 @@ public class WarpCommand implements CommandExecutor, TabCompleter {
             return out;
         }
         return Collections.emptyList();
+    }
+
+    private static boolean isStaff(CommandSender sender) {
+        return sender.hasPermission("apex.staff") || sender.hasPermission("apex.admin");
     }
 }
