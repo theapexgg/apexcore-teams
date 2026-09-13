@@ -236,6 +236,11 @@ public class DuelCommand implements CommandExecutor, TabCompleter {
                     Player target = Bukkit.getPlayer(args[1]);
                     if (target == null || !target.isOnline()) { player.sendMessage(cc("&cPlayer not found.")); return true; }
                     if (target.equals(player)) { player.sendMessage(cc("&cYou can't spectate yourself!")); return true; }
+                    // Series fighters spec through the Series pad, not the duel arenas.
+                    if (plugin.getSeriesManager() != null && plugin.getSeriesManager().isInSeries(target)) {
+                        plugin.getSeriesManager().spec(player);
+                        return true;
+                    }
                     DuelArena arena = dm.getPlayerArena(target);
                     if (arena == null) { player.sendMessage(cc("&c" + target.getName() + " is not in a duel!")); return true; }
                     if (arena.getState() != DuelState.FIGHTING) {
@@ -256,6 +261,9 @@ public class DuelCommand implements CommandExecutor, TabCompleter {
                             }
                         }
                         player.sendMessage(cc("&a✔ Left spectator mode."));
+                    } else if (plugin.getSeriesManager() != null
+                            && plugin.getSeriesManager().isOutsideSpec(player.getUniqueId())) {
+                        plugin.getSeriesManager().unspec(player);
                     } else {
                         player.sendMessage(cc("&cUsage: /spec <player>"));
                     }

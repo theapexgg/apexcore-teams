@@ -213,18 +213,18 @@ public class SeriesManager implements Listener {
 
     /** Specials stay ON on the pads — webs place for live fighters inside the arena. */
     public boolean isWebPlacementAllowed(Player p, Location loc) {
-        return isInSeries(p) && live != null && !live.betweenRounds
+        return isInSeries(p) && live != null && !live.betweenRounds && !live.paused
                 && !live.eliminated.contains(p.getUniqueId()) && inArena(loc);
     }
 
     /** Apex specials (webs / switch / pets) are ON inside a live Series round. */
     public boolean isLiveArenaLocation(Location loc) {
-        return live != null && !live.betweenRounds && inArena(loc);
+        return live != null && !live.betweenRounds && !live.paused && inArena(loc);
     }
 
     /** True while this fighter is in a live round — false between rounds or after elimination. */
     public boolean isRoundLive(Player p) {
-        return isInSeries(p) && live != null && !live.betweenRounds
+        return isInSeries(p) && live != null && !live.betweenRounds && !live.paused
                 && !live.eliminated.contains(p.getUniqueId());
     }
 
@@ -891,10 +891,12 @@ public class SeriesManager implements Listener {
         for (Player p : aPlayers) {
             p.playSound(p.getLocation(), Sound.WITHER_SPAWN, 0.5f, 1.4f);
             msg(p, "&aOwn kit, specials on. Kit refills every round.");
+            hideAllSpecsFrom(p);
         }
         for (Player p : bPlayers) {
             p.playSound(p.getLocation(), Sound.WITHER_SPAWN, 0.5f, 1.4f);
             msg(p, "&aOwn kit, specials on. Kit refills every round.");
+            hideAllSpecsFrom(p);
         }
         if (!counted && !sundayMatch) {
             broadcastToMatch("&7Practice series — no board, no keys.");
@@ -1017,10 +1019,10 @@ public class SeriesManager implements Listener {
         }
         for (UUID id : new ArrayList<UUID>(outsideSpecs)) {
             Player p = Bukkit.getPlayer(id);
-            outsideSpecs.remove(id);
-            if (p != null && p.isOnline() && plugin.getSpawnManager() != null) {
-                p.setGameMode(GameMode.SURVIVAL);
-                plugin.getSpawnManager().teleportToSpawn(p);
+            if (p != null && p.isOnline()) {
+                unspec(p);
+            } else {
+                outsideSpecs.remove(id);
             }
         }
         Bukkit.getScheduler().runTaskLater(plugin, new Runnable() {
@@ -1435,18 +1437,55 @@ public class SeriesManager implements Listener {
             return;
         }
         outsideSpecs.add(p.getUniqueId());
+        if (plugin.getInventoryManager() != null) {
+            plugin.getInventoryManager().saveInventory(p);
+        }
         if (plugin.getCombatManager() != null) plugin.getCombatManager().allowNextTeleport(p);
         p.teleport(specSpawn);
-        msg(p, "&7Watching. &f/series spec &7again to leave.");
+        // Hidden from fighters, FFA kit stashed — same idea as duel spec.
+        p.setGameMode(GameMode.SPECTATOR);
+        hideSpecFromFighters(p);
+        msg(p, "&7Watching. &f/series spec &7or &f/leave &7to exit.");
     }
 
     public void unspec(Player p) {
         if (!outsideSpecs.remove(p.getUniqueId())) return;
+        showSpecToFighters(p);
+        p.setGameMode(GameMode.SURVIVAL);
+        if (plugin.getInventoryManager() != null && plugin.getInventoryManager().hasSavedInventory(p)) {
+            plugin.getInventoryManager().restoreInventory(p);
+        }
         if (plugin.getSpawnManager() != null) {
             if (plugin.getCombatManager() != null) plugin.getCombatManager().allowNextTeleport(p);
             plugin.getSpawnManager().teleportToSpawn(p);
         }
         msg(p, "&7Back to spawn.");
+    }
+
+    @SuppressWarnings("deprecation")
+    private void hideSpecFromFighters(Player spec) {
+        if (live == null || spec == null) return;
+        for (UUID id : live.allFighters()) {
+            Player fighter = Bukkit.getPlayer(id);
+            if (fighter != null && fighter.isOnline()) fighter.hidePlayer(spec);
+        }
+    }
+
+    @SuppressWarnings("deprecation")
+    private void showSpecToFighters(Player spec) {
+        if (spec == null) return;
+        for (Player online : Bukkit.getOnlinePlayers()) {
+            online.showPlayer(spec);
+        }
+    }
+
+    @SuppressWarnings("deprecation")
+    private void hideAllSpecsFrom(Player fighter) {
+        if (fighter == null) return;
+        for (UUID id : outsideSpecs) {
+            Player spec = Bukkit.getPlayer(id);
+            if (spec != null && spec.isOnline()) fighter.hidePlayer(spec);
+        }
     }
 
     public boolean isOutsideSpec(UUID uuid) {
@@ -1704,6 +1743,203 @@ public class SeriesManager implements Listener {
         msg(staff, "&aSeries cancelled — nothing recorded.");
     }
 
+    public void pauseLive(CommandSender staff) {
+        if (live == null) {
+            msg(staff, "&cNo live series.");
+            return;
+        }
+        if (live.paused) {
+            msg(staff, "&cAlready paused.");
+            return;
+        }
+        live.paused = true;
+        live.pausedRemainingMs = Math.max(0L, live.roundEndsAt - System.currentTimeMillis());
+        broadcastToMatch("&ePaused by staff.");
+        msg(staff, "&aSeries paused. &7/series resume");
+    }
+
+    public void resumeLive(CommandSender staff) {
+        if (live == null) {
+            msg(staff, "&cNo live series.");
+            return;
+        }
+        if (!live.paused) {
+            msg(staff, "&cNot paused.");
+            return;
+        }
+        live.paused = false;
+        if (!live.betweenRounds) {
+            live.roundEndsAt = System.currentTimeMillis() + live.pausedRemainingMs;
+        }
+        live.pausedRemainingMs = 0L;
+        broadcastToMatch("&aResumed.");
+        msg(staff, "&aSeries resumed.");
+    }
+
+    /** Force the next round — ends the live round by timer rules, or starts immediately if parked. */
+    public void forceNextRound(CommandSender staff) {
+        if (live == null) {
+            msg(staff, "&cNo live series.");
+            return;
+        }
+        if (live.paused) {
+            msg(staff, "&cResume first. &7/series resume");
+            return;
+        }
+        if (live.betweenRounds) {
+            live.nextRoundAt = 0L;
+            startRound();
+            msg(staff, "&aNext round forced.");
+            return;
+        }
+        finishRoundByTimer();
+        msg(staff, "&aRound closed.");
+    }
+
+    /** Re-apply the match-start snapshot (pad bug / inventory desync). */
+    public void restoreSnapshot(CommandSender staff, String playerName) {
+        if (live == null) {
+            msg(staff, "&cNo live series.");
+            return;
+        }
+        if (playerName == null || playerName.isEmpty()) {
+            for (UUID id : live.allFighters()) {
+                Player p = Bukkit.getPlayer(id);
+                if (p != null && p.isOnline()) applySnapshot(p);
+            }
+            msg(staff, "&aSnapshots re-applied to the field.");
+            return;
+        }
+        Player target = Bukkit.getPlayer(playerName);
+        if (target == null || !target.isOnline() || !live.contains(target.getUniqueId())) {
+            msg(staff, "&cThat fighter is not in the live series.");
+            return;
+        }
+        applySnapshot(target);
+        msg(staff, "&aRestored &f" + target.getName() + "&a's pad kit.");
+        msg(target, "&aYour Series kit was restored.");
+    }
+
+    public void sendBracket(CommandSender staff) {
+        ensureWeekCurrent();
+        if (!sundaySeeded || sundayField.isEmpty()) {
+            msg(staff, "&cNo Sunday bracket seeded. &7/series seed");
+            return;
+        }
+        msg(staff, "&6&lSUNDAY BRACKET &8» &7" + formatSundayLabel()
+                + " &8· &f" + (isMoneyWeek() ? "double-elim" : "single-elim"));
+        int seed = 1;
+        for (String id : sundayField) {
+            Clan c = plugin.getClanManager().getClanById(id);
+            Integer losses = sundayLosses.get(id);
+            int L = losses == null ? 0 : losses.intValue();
+            String state = isEliminated(id) ? "&cOUT" : (L > 0 ? "&e" + L + "L" : "&aIN");
+            msg(staff, "&7#" + seed + " &f" + (c != null ? c.getName() : id) + " &8» " + state);
+            seed++;
+        }
+        List<Standing> standby = sundayQualifiers();
+        int shown = 0;
+        for (Standing s : standby) {
+            if (sundayField.contains(s.clanId)) continue;
+            if (shown >= 2) break;
+            msg(staff, "&7Standby &8» &f" + s.name);
+            shown++;
+        }
+        if (sundayChampionId != null) {
+            Clan champ = plugin.getClanManager().getClanById(sundayChampionId);
+            msg(staff, "&6Champion &8» &f" + (champ != null ? champ.getName() : "?"));
+        }
+    }
+
+    /** Pull the next standby (or a named tag) into the Sunday field after a no-show. */
+    public void advanceStandby(CommandSender staff, String tag) {
+        if (!sundaySeeded) {
+            msg(staff, "&cSeed first. &7/series seed");
+            return;
+        }
+        Clan incoming;
+        if (tag != null && !tag.isEmpty()) {
+            incoming = findClan(tag);
+            if (incoming == null) {
+                msg(staff, "&cTeam not found.");
+                return;
+            }
+        } else {
+            incoming = null;
+            for (Standing s : sundayQualifiers()) {
+                if (!sundayField.contains(s.clanId)) {
+                    incoming = plugin.getClanManager().getClanById(s.clanId);
+                    break;
+                }
+            }
+            if (incoming == null) {
+                msg(staff, "&cNo standby left.");
+                return;
+            }
+        }
+        if (sundayField.contains(incoming.getId())) {
+            msg(staff, "&cAlready in the field.");
+            return;
+        }
+        // Prefer replacing an eliminated seat; otherwise append if under 8.
+        String replace = null;
+        for (String id : sundayField) {
+            if (isEliminated(id)) {
+                replace = id;
+                break;
+            }
+        }
+        if (replace != null) {
+            int idx = sundayField.indexOf(replace);
+            sundayField.set(idx, incoming.getId());
+            sundayLosses.remove(replace);
+            sundayLosses.put(incoming.getId(), Integer.valueOf(0));
+        } else if (sundayField.size() < 8) {
+            sundayField.add(incoming.getId());
+            sundayLosses.put(incoming.getId(), Integer.valueOf(0));
+        } else {
+            msg(staff, "&cField is full and nobody is out. Forfeit a no-show first.");
+            return;
+        }
+        saveData();
+        Bukkit.broadcastMessage(prefix() + ChatUtil.color("&a" + incoming.getName()
+                + " &7steps into Sunday from standby."));
+        msg(staff, "&a" + incoming.getName() + " &7is in.");
+    }
+
+    public void openHostPanel(Player staff) {
+        msg(staff, "&6&lSERIES HOST");
+        msg(staff, "&7" + formatSundayLabel() + (sundaySeeded ? " &8· &aseeded" : " &8· &cnot seeded"));
+        if (live != null) {
+            Clan a = plugin.getClanManager().getClanById(live.clanA);
+            Clan b = plugin.getClanManager().getClanById(live.clanB);
+            msg(staff, "&7Live &8» &f" + (a != null ? a.getName() : "?")
+                    + " &7" + live.scoreA + "-" + live.scoreB + " &f"
+                    + (b != null ? b.getName() : "?")
+                    + (live.paused ? " &ePAUSED" : ""));
+        } else {
+            msg(staff, "&7Live &8» &fnone");
+        }
+        TextComponent row = new TextComponent("");
+        row.addExtra(button("&a&l[SEED]", "/series seed", "&aLock the Sunday field"));
+        row.addExtra(new TextComponent(ChatUtil.color(" ")));
+        row.addExtra(button("&e&l[BRACKET]", "/series bracket", "&eShow seeds + losses"));
+        row.addExtra(new TextComponent(ChatUtil.color(" ")));
+        row.addExtra(button("&b&l[STATUS]", "/series status", "&bWeek + pads"));
+        row.addExtra(new TextComponent(ChatUtil.color(" ")));
+        row.addExtra(button("&6&l[PRIZE]", "/series prize auto", "&6Reset prize to auto"));
+        staff.spigot().sendMessage(row);
+        TextComponent row2 = new TextComponent("");
+        row2.addExtra(button("&a&l[RESUME]", "/series resume", "&aUnpause"));
+        row2.addExtra(new TextComponent(ChatUtil.color(" ")));
+        row2.addExtra(button("&e&l[PAUSE]", "/series pause", "&eFreeze the clock"));
+        row2.addExtra(new TextComponent(ChatUtil.color(" ")));
+        row2.addExtra(button("&d&l[NEXT]", "/series next", "&dForce next round"));
+        row2.addExtra(new TextComponent(ChatUtil.color(" ")));
+        row2.addExtra(button("&c&l[CANCEL]", "/series cancel", "&cVoid the live series"));
+        staff.spigot().sendMessage(row2);
+    }
+
     public void resetCooldown(CommandSender staff, String tag) {
         Clan clan = findClan(tag);
         if (clan == null) {
@@ -1844,6 +2080,7 @@ public class SeriesManager implements Listener {
             if (e.getValue().expiresAt < now) challenges.remove(e.getKey());
         }
         if (live == null) return;
+        if (live.paused) return;
         if (live.betweenRounds) {
             if (now >= live.nextRoundAt) {
                 startRound();
@@ -1863,6 +2100,14 @@ public class SeriesManager implements Listener {
                 if (!inArena(p.getLocation())) {
                     Location pad = live.rosterA.contains(id) ? spawnA : spawnB;
                     if (pad != null) p.teleport(pad);
+                }
+            }
+            // Specs are in spectator gamemode — keep the noclip on the pad, not scouting the warzone.
+            for (UUID id : new ArrayList<UUID>(outsideSpecs)) {
+                Player p = Bukkit.getPlayer(id);
+                if (p == null || !p.isOnline()) continue;
+                if (!inArena(p.getLocation()) && specSpawn != null) {
+                    p.teleport(specSpawn);
                 }
             }
             if (specSpawn != null && specSpawn.getWorld() != null) {
@@ -1982,7 +2227,8 @@ public class SeriesManager implements Listener {
             e.setCancelled(true);
             return;
         }
-        if (live.betweenRounds
+        if (live.paused
+                || live.betweenRounds
                 || live.eliminated.contains(victim.getUniqueId())
                 || live.eliminated.contains(attacker.getUniqueId())) {
             e.setCancelled(true);
@@ -2084,7 +2330,17 @@ public class SeriesManager implements Listener {
     @EventHandler
     public void onQuit(PlayerQuitEvent e) {
         Player p = e.getPlayer();
-        outsideSpecs.remove(p.getUniqueId());
+        if (outsideSpecs.remove(p.getUniqueId())) {
+            // Don't let a spec relog into spectator gamemode at the pad.
+            showSpecToFighters(p);
+            p.setGameMode(GameMode.SURVIVAL);
+            if (plugin.getInventoryManager() != null && plugin.getInventoryManager().hasSavedInventory(p)) {
+                plugin.getInventoryManager().restoreInventory(p);
+            }
+            if (plugin.getSpawnManager() != null) {
+                plugin.getSpawnManager().teleportToSpawn(p);
+            }
+        }
         if (live != null && live.contains(p.getUniqueId()) && !live.eliminated.contains(p.getUniqueId())) {
             final UUID id = p.getUniqueId();
             int graceSecs = plugin.getConfig().getInt("series.reconnect-seconds", 30);
@@ -2534,6 +2790,8 @@ public class SeriesManager implements Listener {
         public boolean betweenRounds;
         public long nextRoundAt;
         public long roundEndsAt;
+        public boolean paused;
+        public long pausedRemainingMs;
         public final Set<UUID> eliminated = new HashSet<UUID>();
         public final Set<UUID> cageUsed = new HashSet<UUID>();
         public final Map<UUID, Long> disconnected = new HashMap<UUID, Long>();

@@ -32,8 +32,10 @@ cash path). Deploy this with the S4 wipe, not mid-map.
   is single-elim for the title plus Event keys. Staff on a slate take no cash.
 - Staff tools under `apex.series.admin`: `setspawn a|b|spec`, `setarena`,
   `setnpc`, `arenainfo`, `status`, `seed`, `start`, `win`, `cancel`, `skip`,
-  `prize auto|money|off`, `resetcd`, `freeze`/`unfreeze`, `forfeitteam`.
-  Spawn NPC (`/series setnpc`) opens the Series panel.
+  `prize auto|money|off`, `resetcd`, `freeze`/`unfreeze`, `forfeitteam`,
+  `pause`/`resume`, `next`, `restore`, `bracket`, `advance`, `panel`.
+  Spawn NPC (`/series setnpc`) opens the Series panel. Specs stash the FFA
+  kit, sit in spectator, and stay hidden from fighters (`/leave` out).
 - Spawn hologram template: `docs/holograms/teams-series.yml` (replaces
   `teams-sprint.yml` / `teams-ranked.yml`). New placeholders:
   `%apex_series_top_name_N%`, `%apex_series_top_value_N%`,
@@ -43,7 +45,8 @@ cash path). Deploy this with the S4 wipe, not mid-map.
 - **Team Points are retired.** No event, hill, boss, contest, or chat game
   moves the old board (`team-points.enabled: false` gates every award and the
   "+N Team Points" copy). `/team top` now shows the **Series week** (wins →
-  round diff → head-to-head) and the **last Sunday podium**; the sideboard
+  round diff → head-to-head), the **last Sunday podium**, and an **FFA store-
+  credit** vanity page (gift cards via `/giftcard`); the sideboard
   shows Series place and record; Team Top NPCs mirror the Series board.
 - **Rosters cap at 8.** Expanded Roster (12/16) is retired — the upgrade tiles
   are gone and the purchase path is closed. Oversized clans keep members but

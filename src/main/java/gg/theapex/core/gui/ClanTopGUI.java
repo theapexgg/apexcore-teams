@@ -36,7 +36,8 @@ public class ClanTopGUI {
 
     public enum Mode {
         SERIES,
-        SUNDAY
+        SUNDAY,
+        CREDIT
     }
 
     private static final DecimalFormat DF_KDR = new DecimalFormat("0.00", DecimalFormatSymbols.getInstance(Locale.US));
@@ -80,7 +81,9 @@ public class ClanTopGUI {
     }
 
     public static Mode toggleMode(Mode current) {
-        return current == Mode.SERIES ? Mode.SUNDAY : Mode.SERIES;
+        if (current == Mode.SERIES) return Mode.SUNDAY;
+        if (current == Mode.SUNDAY) return Mode.CREDIT;
+        return Mode.SERIES;
     }
 
     private static SeriesManager series() {
@@ -122,11 +125,15 @@ public class ClanTopGUI {
             lore.add(ChatUtil.color("&7This week's board — &fseries wins&7,"));
             lore.add(ChatUtil.color("&7then &fround diff&7, then head-to-head."));
             lore.add(ChatUtil.color("&7Board closes Saturday night."));
-        } else {
+        } else if (mode == Mode.SUNDAY) {
             lore.add(ChatUtil.color("&7Last Sunday's podium."));
             if (sm != null) {
                 lore.add(ChatUtil.color("&7Next: &f" + ChatUtil.color("&7" + sm.formatSundayLabel())));
             }
+        } else {
+            lore.add(ChatUtil.color("&7FFA store-credit vanity board."));
+            lore.add(ChatUtil.color("&7Gift cards from hills / Citadel / events."));
+            lore.add(ChatUtil.color("&7Does not touch Series or PayPal."));
         }
         lore.add(ChatUtil.color("&7Skulls show the &fleader&7."));
         lore.add("");
@@ -134,7 +141,9 @@ public class ClanTopGUI {
 
         String name = mode == Mode.SERIES
                 ? "&6&lAPEX &8// &f&lSeries Week &7· &e&lS4"
-                : "&b&lAPEX &8// &f&lSunday Final &7· &e&lS4";
+                : (mode == Mode.SUNDAY
+                ? "&b&lAPEX &8// &f&lSunday Final &7· &e&lS4"
+                : "&a&lAPEX &8// &f&lStore Credit &7· &e&lS4");
 
         ItemStack icon = new ItemBuilder(Material.DIAMOND_SWORD)
                 .setName(name)
@@ -168,7 +177,9 @@ public class ClanTopGUI {
 
         String name = mode == Mode.SERIES
                 ? "&6&lSeries &8· &eHow it pays"
-                : "&b&lSunday &8· &eHow it pays";
+                : (mode == Mode.SUNDAY
+                ? "&b&lSunday &8· &eHow it pays"
+                : "&a&lCredit &8· &eFFA gift cards");
 
         ItemStack star = new ItemBuilder(Material.NETHER_STAR)
                 .setName(name)
@@ -188,10 +199,15 @@ public class ClanTopGUI {
         lore.add("");
         lore.add(ChatUtil.color((mode == Mode.SUNDAY ? "&a> " : "&8> ") + "&bLast Sunday"));
         lore.add(ChatUtil.color("&8  &7Final podium"));
+        lore.add("");
+        lore.add(ChatUtil.color((mode == Mode.CREDIT ? "&a> " : "&8> ") + "&aStore Credit"));
+        lore.add(ChatUtil.color("&8  &7FFA gift-card vanity"));
         lore.add(ChatUtil.color(GuiTypography.DIV));
 
+        String filterName = mode == Mode.SERIES ? "&6Series Week"
+                : (mode == Mode.SUNDAY ? "&bLast Sunday" : "&aStore Credit");
         ItemStack filter = new ItemBuilder(Material.HOPPER)
-                .setName("&e&lFilter &8» &f" + (mode == Mode.SERIES ? "&6Series Week" : "&bLast Sunday"))
+                .setName("&e&lFilter &8» &f" + filterName)
                 .setLore(lore)
                 .addGlow()
                 .build();
@@ -232,6 +248,12 @@ public class ClanTopGUI {
     public static ItemStack buildSeriesSkullItem(gg.theapex.core.data.Clan clan, String leaderName, int rank,
                                                  Mode mode, SkullTextureUtil.Skin skin,
                                                  SeriesManager.Standing standing) {
+        return buildSeriesSkullItem(clan, leaderName, rank, mode, skin, standing, 0D);
+    }
+
+    public static ItemStack buildSeriesSkullItem(gg.theapex.core.data.Clan clan, String leaderName, int rank,
+                                                 Mode mode, SkullTextureUtil.Skin skin,
+                                                 SeriesManager.Standing standing, double creditTotal) {
         RankStyle style = RankStyle.forRank(rank, mode);
 
         String tag = clan.getTag();
@@ -251,6 +273,9 @@ public class ClanTopGUI {
             lore.add("&7Counted &8» &f" + standing.counted);
         } else if (mode == Mode.SUNDAY) {
             lore.add(rank == 1 ? "&6Sunday champion" : "&7Sunday podium");
+        } else if (mode == Mode.CREDIT) {
+            lore.add("&aStore credit &8» &f$" + String.format(Locale.US, "%.0f", creditTotal));
+            lore.add("&7Claimed on &f/giftcard");
         }
         if (style.prizeLine != null) {
             lore.add("");

@@ -59,6 +59,12 @@ public class LeaveCommand implements CommandExecutor {
             return true;
         }
 
+        if (plugin.getSeriesManager() != null
+                && plugin.getSeriesManager().isOutsideSpec(p.getUniqueId())) {
+            plugin.getSeriesManager().unspec(p);
+            return true;
+        }
+
         p.sendMessage(ChatUtil.color("&c&l! &7You're not spectating a minigame."));
         return true;
     }

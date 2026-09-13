@@ -190,6 +190,34 @@ public class SeriesCommand implements CommandExecutor, TabCompleter {
                 }
                 sm.staffForfeit(p, args[1]);
                 break;
+            case "pause":
+                if (!checkAdmin(p, sm)) return;
+                sm.pauseLive(p);
+                break;
+            case "resume":
+                if (!checkAdmin(p, sm)) return;
+                sm.resumeLive(p);
+                break;
+            case "next":
+                if (!checkAdmin(p, sm)) return;
+                sm.forceNextRound(p);
+                break;
+            case "restore":
+                if (!checkAdmin(p, sm)) return;
+                sm.restoreSnapshot(p, args.length > 1 ? args[1] : null);
+                break;
+            case "bracket":
+                if (!checkAdmin(p, sm)) return;
+                sm.sendBracket(p);
+                break;
+            case "advance":
+                if (!checkAdmin(p, sm)) return;
+                sm.advanceStandby(p, args.length > 1 ? args[1] : null);
+                break;
+            case "panel":
+                if (!checkAdmin(p, sm)) return;
+                sm.openHostPanel(p);
+                break;
             default:
                 sm.openPanel(p);
                 break;
@@ -222,7 +250,8 @@ public class SeriesCommand implements CommandExecutor, TabCompleter {
         if (sender.hasPermission(ADMIN_PERM) || sender.hasPermission("apex.admin")) {
             subs.addAll(Arrays.asList("setspawn", "setarena", "setnpc", "arenainfo", "status",
                     "seed", "start", "win", "cancel", "skip", "prize", "resetcd",
-                    "freeze", "unfreeze", "forfeitteam"));
+                    "freeze", "unfreeze", "forfeitteam",
+                    "pause", "resume", "next", "restore", "bracket", "advance", "panel"));
         }
         return filter(subs, args[0]);
     }
